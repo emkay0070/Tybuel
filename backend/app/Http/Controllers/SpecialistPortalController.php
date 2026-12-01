@@ -11,6 +11,9 @@ use App\Models\Booking;
 use App\Models\SpecialistTimeOff;
 use App\Services\CustomerWorkspaceInvitationService;
 use App\Services\SpecialistCapabilityResolver;
+use App\Services\SpecialistRegistrationService;
+use App\Services\SpecialistClaimService;
+use App\Support\IdentityLock;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
@@ -21,11 +24,19 @@ class SpecialistPortalController extends Controller
 {
     private CustomerWorkspaceInvitationService $invitationService;
     private SpecialistCapabilityResolver $capabilityResolver;
+    private SpecialistRegistrationService $registrationService;
+    private SpecialistClaimService $claimService;
 
-    public function __construct(CustomerWorkspaceInvitationService $invitationService, SpecialistCapabilityResolver $capabilityResolver)
-    {
+    public function __construct(
+        CustomerWorkspaceInvitationService $invitationService,
+        SpecialistCapabilityResolver $capabilityResolver,
+        SpecialistRegistrationService $registrationService,
+        SpecialistClaimService $claimService
+    ) {
         $this->invitationService = $invitationService;
         $this->capabilityResolver = $capabilityResolver;
+        $this->registrationService = $registrationService;
+        $this->claimService = $claimService;
     }
 
     /**
@@ -76,7 +87,9 @@ class SpecialistPortalController extends Controller
             'password' => 'required',
         ]);
 
-        $account = SpecialistAccount::where('email', $request->email)->first();
+        // Normalized (case-insensitive) identity lookup — matches the
+        // cross-table uniqueness convention.
+        $account = SpecialistAccount::whereRaw('lower(email) = ?', [IdentityLock::normalize($request->email)])->first();
 
         if (!$account || !Hash::check($request->password, $account->password)) {
             throw ValidationException::withMessages([
@@ -261,28 +274,86 @@ class SpecialistPortalController extends Controller
     }
 
     /**
-     * Register specialist account
+     * Register a brand-new specialist identity.
+     *
+     * Creates a NEW global Specialist identity and its SpecialistAccount
+     * atomically through the approved SECURITY DEFINER registration procedure.
+     *
+     * SECURITY: this endpoint deliberately does NOT accept a specialist_id. An
+     * existing profile is never claimed here — claiming requires proof of
+     * ownership through the verification-gated claim flow (requestClaim /
+     * verifyClaim). Submitting an id, e-mail, name or phone number alone can
+     * never establish control of an existing identity.
      */
     public function register(Request $request): JsonResponse
     {
-        $request->validate([
-            'specialist_id' => 'required|uuid|exists:specialists,id',
-            'email' => 'required|email|unique:specialist_accounts,email',
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email',
             'password' => 'required|min:8|confirmed',
-            'phone' => 'nullable|string',
+            'phone' => 'nullable|string|max:32',
         ]);
 
-        $account = SpecialistAccount::create([
-            'id' => \Illuminate\Support\Str::uuid(),
-            'specialist_id' => $request->specialist_id,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'phone' => $request->phone,
-        ]);
+        $result = $this->registrationService->register(
+            $validated['name'],
+            $validated['email'],
+            $validated['password'],
+            $validated['phone'] ?? null
+        );
+
+        $account = SpecialistAccount::find($result['account_id']);
+        $token = $account?->createToken('specialist-portal')->plainTextToken;
 
         return response()->json([
             'message' => 'Account created successfully',
             'account' => $account,
+            'specialist' => $account?->specialist,
+            'token' => $token,
+        ], 201);
+    }
+
+    /**
+     * Request to claim an EXISTING specialist profile.
+     *
+     * Enumeration-safe: always returns the same response whether or not the
+     * e-mail matches an unclaimed profile. A one-time, expiring verification
+     * link is sent ONLY to the address already stored on that profile.
+     */
+    public function requestClaim(Request $request): JsonResponse
+    {
+        $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $this->claimService->requestClaim($request->input('email'));
+
+        return response()->json([
+            'message' => 'If that email belongs to an unclaimed specialist profile, a verification link has been sent.',
+        ]);
+    }
+
+    /**
+     * Redeem a claim token: proof of e-mail possession plus the chosen password.
+     * The SpecialistAccount is created only here, atomically with token
+     * consumption.
+     */
+    public function verifyClaim(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => 'required|string',
+            'password' => 'required|min:8|confirmed',
+        ]);
+
+        $result = $this->claimService->redeemClaim($validated['token'], $validated['password']);
+
+        $account = SpecialistAccount::find($result['account_id']);
+        $token = $account?->createToken('specialist-portal')->plainTextToken;
+
+        return response()->json([
+            'message' => 'Identity verified and account created successfully',
+            'account' => $account,
+            'specialist' => $account?->specialist,
+            'token' => $token,
         ], 201);
     }
 

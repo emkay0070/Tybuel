@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Services\CustomerResolver;
 use App\Services\CapabilityService;
 use App\Services\LoyaltyService;
+use App\Support\IdentityLock;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -101,10 +102,22 @@ class PortalAuthService
             // The customer is confirmed to be associated with this Provider (lookup was scoped).
             // No cross-Provider attachment is performed.
 
+            // Cross-table normalized-email uniqueness: the shared transaction-scoped
+            // identity lock is acquired in a dedicated statement BEFORE the
+            // cross-table existence check; the insert runs in the same transaction.
+            $normalizedEmail = IdentityLock::normalize($email);
+            IdentityLock::acquire($normalizedEmail);
+
+            if (IdentityLock::exists($normalizedEmail)) {
+                throw ValidationException::withMessages([
+                    'email' => ['This email is already registered.'],
+                ]);
+            }
+
             // Create and link portal account
             $portalAccount = PortalAccount::create([
                 'customer_id' => $customer->id,
-                'email' => $email,
+                'email' => $normalizedEmail,
                 'password' => Hash::make($password),
             ]);
 
@@ -124,7 +137,10 @@ class PortalAuthService
      */
     public function login(array $credentials): array
     {
-        $portalAccount = PortalAccount::where('email', $credentials['email'])->first();
+        $portalAccount = PortalAccount::whereRaw(
+            'lower(email) = ?',
+            [IdentityLock::normalize($credentials['email'] ?? null)]
+        )->first();
 
         if (!$portalAccount || !Hash::check($credentials['password'], $portalAccount->password)) {
             throw ValidationException::withMessages([

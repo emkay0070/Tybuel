@@ -46,7 +46,38 @@ class TestSpecialistBreaks extends Command
             return 1;
         }
         $marko = $assignment->specialist;
-        $markoAccount = SpecialistAccount::firstOrCreate(['specialist_id' => $marko->id], ['email' => 'marko_break@test.com', 'password' => bcrypt('password')]);
+
+        // Provision the specialist account through the approved claim lifecycle
+        // (issue + redeem) against the specialist's STORED e-mail. The application
+        // role no longer holds INSERT on specialist_accounts. An already-claimed
+        // specialist is reused.
+        $markoAccount = SpecialistAccount::where('specialist_id', $marko->id)->first();
+        if (!$markoAccount) {
+            $tokenHash = hash('sha256', bin2hex(random_bytes(32)));
+            $issued = \DB::selectOne(
+                'SELECT * FROM issue_specialist_claim_token(?, ?, ?, ?, ?)',
+                [$marko->email, $tokenHash, 30, 5, 0]
+            );
+
+            if (!$issued || !$issued->o_issued) {
+                $this->error("Could not issue a claim token for specialist {$marko->id} (missing e-mail or already claimed).");
+                return 1;
+            }
+
+            $redeemed = \DB::selectOne(
+                'SELECT * FROM redeem_specialist_claim_token(?, ?)',
+                [$tokenHash, bcrypt('password')]
+            );
+
+            $markoAccount = $redeemed && $redeemed->o_account_id
+                ? SpecialistAccount::find($redeemed->o_account_id)
+                : null;
+        }
+
+        if (!$markoAccount) {
+            $this->error("Could not provision a specialist account for {$marko->id}.");
+            return 1;
+        }
 
         $sarahUser = User::firstOrCreate(['email' => 'sarah_receptionist_break@test.com'], ['name' => 'Sarah Receptionist', 'password' => bcrypt('password')]);
         \DB::table('provider_users')->insertOrIgnore(['id' => (string) \Illuminate\Support\Str::uuid(), 'user_id' => $sarahUser->id, 'provider_id' => $provider->id, 'role' => 'receptionist', 'authority_scope' => 'location_scoped', 'created_at' => now(), 'updated_at' => now()]);

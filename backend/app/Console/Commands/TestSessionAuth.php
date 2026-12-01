@@ -39,11 +39,38 @@ class TestSessionAuth extends Command
         $serviceId = is_array($assignment->services) && count($assignment->services) > 0 ? $assignment->services[0] : Service::where('provider_id', $provider->id)->first()->id;
         $service = Service::find($serviceId);
 
-        // 3. Setup Specialist (Marko) Account
-        $markoAccount = SpecialistAccount::firstOrCreate(
-            ['specialist_id' => $marko->id],
-            ['email' => 'marko_' . uniqid() . '@test.com', 'password' => bcrypt('password'), 'phone' => '0000000001']
-        );
+        // 3. Setup Specialist (Marko) Account.
+        // The application role no longer holds INSERT on specialist_accounts, so
+        // the account is provisioned through the approved claim lifecycle
+        // (issue + redeem) against the specialist's STORED e-mail — exactly like
+        // the production claiming flow. An already-claimed specialist is reused.
+        $markoAccount = SpecialistAccount::where('specialist_id', $marko->id)->first();
+        if (!$markoAccount) {
+            $tokenHash = hash('sha256', bin2hex(random_bytes(32)));
+            $issued = \DB::selectOne(
+                'SELECT * FROM issue_specialist_claim_token(?, ?, ?, ?, ?)',
+                [$marko->email, $tokenHash, 30, 5, 0]
+            );
+
+            if (!$issued || !$issued->o_issued) {
+                $this->error("Could not issue a claim token for specialist {$marko->id} (missing e-mail or already claimed).");
+                return;
+            }
+
+            $redeemed = \DB::selectOne(
+                'SELECT * FROM redeem_specialist_claim_token(?, ?)',
+                [$tokenHash, bcrypt('password')]
+            );
+
+            $markoAccount = $redeemed && $redeemed->o_account_id
+                ? SpecialistAccount::find($redeemed->o_account_id)
+                : null;
+        }
+
+        if (!$markoAccount) {
+            $this->error("Could not provision a specialist account for {$marko->id}.");
+            return;
+        }
 
         // 4. Setup Users
         // Just grab the first few ProviderUsers for this provider to act as our roles

@@ -10,6 +10,7 @@ use App\Models\BookingService as BookingServiceModel;
 use App\Models\ResourceAllocation;
 use App\Services\Payments\BookingPaymentService;
 use App\Services\BookingConflictService;
+use App\Support\IdentityLock;
 use App\Domain\Availability\DTOs\ProviderLocationContext;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -527,11 +528,23 @@ class BookingService
             // this transaction may have a portal account created directly.
             $portalAccount = null;
             if (!empty($data['create_account']) && $customer->wasRecentlyCreated && !$customer->hasPortalAccount()) {
-                $portalAccount = PortalAccount::create([
-                    'customer_id' => $customer->id,
-                    'email' => $data['account_email'] ?? $data['customer_email'],
-                    'password' => Hash::make($data['account_password']),
-                ]);
+                // Cross-table normalized-email uniqueness: the shared
+                // transaction-scoped identity lock is acquired in a dedicated
+                // statement BEFORE the cross-table existence check, and the insert
+                // runs in this same (outer) transaction. Account creation is
+                // secondary to the booking, so a cross-table collision skips it
+                // rather than aborting an otherwise valid booking.
+                $accountEmail = IdentityLock::normalize($data['account_email'] ?? $data['customer_email'] ?? null);
+
+                IdentityLock::acquire($accountEmail);
+
+                if (!IdentityLock::exists($accountEmail)) {
+                    $portalAccount = PortalAccount::create([
+                        'customer_id' => $customer->id,
+                        'email' => $accountEmail,
+                        'password' => Hash::make($data['account_password']),
+                    ]);
+                }
             }
 
             // Initialize payment only if deposit is required and payment method is provided

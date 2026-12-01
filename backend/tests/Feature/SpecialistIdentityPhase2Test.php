@@ -70,7 +70,9 @@ class SpecialistIdentityPhase2Test extends TestCase
 
         $this->admin()->statement('SET row_security = off');
 
-        $this->rand = Str::random(8);
+        // Lowercase so fixture e-mail addresses match the normalized form the
+        // identity layer persists (lower(btrim(email))).
+        $this->rand = Str::lower(Str::random(8));
         $this->cleanupTybuelfixtures();
         $this->seedTybuelfixtures();
     }

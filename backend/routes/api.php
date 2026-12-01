@@ -157,7 +157,13 @@ Route::prefix('v1')->group(function () {
     // Specialist portal routes (public - no auth required for login/register)
     Route::prefix('specialist-portal')->group(function () {
         Route::post('/login', [SpecialistPortalController::class, 'login']);
-        Route::post('/register', [SpecialistPortalController::class, 'register']);
+        // New global identity registration (creates Specialist + SpecialistAccount
+        // atomically via the approved SECURITY DEFINER procedure).
+        Route::post('/register', [SpecialistPortalController::class, 'register'])->middleware('throttle:6,1');
+        // Claiming an EXISTING profile: issuance is rate-limited, redemption
+        // requires proof of e-mail possession (one-time token).
+        Route::post('/claim/request', [SpecialistPortalController::class, 'requestClaim'])->middleware('throttle:6,1');
+        Route::post('/claim/verify', [SpecialistPortalController::class, 'verifyClaim'])->middleware('throttle:10,1');
         // Craft taxonomy for service categorization (public - used by both specialist and owner dashboards)
         Route::get('/craft/taxonomy', [SpecialistPortalController::class, 'getCraftTaxonomy']);
     });

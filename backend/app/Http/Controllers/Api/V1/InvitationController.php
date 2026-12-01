@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\PortalAccount;
 use App\Models\User;
 use App\Models\Provider;
+use App\Support\IdentityLock;
 use App\Support\TenantBootstrap;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -213,16 +214,30 @@ class InvitationController extends Controller
             return response()->json(['message' => 'Customer already has a portal account'], 409);
         }
 
-        // Check if email already used for another portal account globally
-        if (PortalAccount::where('email', $validated['email'])->exists()) {
+        $email = IdentityLock::normalize($validated['email']);
+
+        // Cross-table normalized-email uniqueness: the shared transaction-scoped
+        // identity lock is acquired in a dedicated statement BEFORE the
+        // cross-table existence check, and the insert happens in the same
+        // transaction — a concurrent creation for the same address on any of the
+        // three identity tables cannot slip between the check and the insert.
+        $portalAccount = DB::transaction(function () use ($customer, $email, $validated) {
+            IdentityLock::acquire($email);
+
+            if (IdentityLock::exists($email)) {
+                return null;
+            }
+
+            return PortalAccount::create([
+                'customer_id' => $customer->id,
+                'email'       => $email,
+                'password'    => Hash::make($validated['password']),
+            ]);
+        });
+
+        if (!$portalAccount) {
             return response()->json(['message' => 'Email is already registered'], 409);
         }
-
-        $portalAccount = PortalAccount::create([
-            'customer_id' => $customer->id,
-            'email'       => $validated['email'],
-            'password'    => Hash::make($validated['password']),
-        ]);
 
         $invitation->update([
             'status'           => 'accepted',
@@ -262,9 +277,11 @@ class InvitationController extends Controller
         // Use invitation location if specified, otherwise NULL for Provider-wide
         $locationId = $invitation->location_id;
 
+        $email = IdentityLock::normalize($validated['email']);
+
         // 2. Credential check BEFORE any write — a wrong password must never
         //    create partial state (behaviour preserved from the original flow).
-        $existingAccount = \App\Models\SpecialistAccount::where('email', $validated['email'])->first();
+        $existingAccount = \App\Models\SpecialistAccount::whereRaw('lower(email) = ?', [$email])->first();
         $specialist = null;
 
         if ($existingAccount) {
@@ -289,29 +306,42 @@ class InvitationController extends Controller
 
         // 3. All protected writes in one transaction under the inviting org context.
         return DB::transaction(function () use (
-            $invitation, $validated, $orgId, $providerId, $locationId, $existingAccount, $specialist
+            $invitation, $validated, $orgId, $providerId, $locationId, $existingAccount, $specialist, $email
         ) {
             $this->establishOrganizationContext($orgId);
 
             $account = $existingAccount;
 
             if (!$specialist) {
-                // Case B: new specialist identity + account, created under the
-                // inviting organization's context (provider_id NULL is allowed
-                // by the tenant insert policy — identity precedes its workspace).
-                $specialist = \App\Models\Specialist::create([
-                    'name' => $validated['name'],
-                    'email' => $validated['email'],
-                    'active' => true,
-                ]);
+                // Case B: brand-new global identity. The Specialist and its
+                // SpecialistAccount are created ATOMICALLY by the approved
+                // SECURITY DEFINER registration procedure — the application role
+                // holds no INSERT on specialist_accounts. The identity is created
+                // identity-scoped (no tenant); the assignment below binds it to
+                // the inviting provider under this transaction's org context.
+                $registration = app(\App\Services\SpecialistRegistrationService::class)->register(
+                    $validated['name'],
+                    $email,
+                    $validated['password']
+                );
 
-                $account = \App\Models\SpecialistAccount::create([
-                    'id' => (string) Str::uuid(),
-                    'specialist_id' => $specialist->id,
-                    'email' => $validated['email'],
-                    'password' => Hash::make($validated['password']),
-                    'is_active' => true,
-                ]);
+                $specialist = \App\Models\Specialist::on(TenantBootstrap::connectionName())
+                    ->find($registration['specialist_id']);
+
+                if (!$specialist) {
+                    throw new \RuntimeException('Specialist identity could not be created; acceptance aborted.');
+                }
+
+                $specialist->setConnection(null);
+
+                $account = \App\Models\SpecialistAccount::on(TenantBootstrap::connectionName())
+                    ->find($registration['account_id']);
+
+                if (!$account) {
+                    throw new \RuntimeException('Specialist account could not be created; acceptance aborted.');
+                }
+
+                $account->setConnection(null);
             }
 
             // Assignment to the inviting provider (location-scoped when invited so).
@@ -355,7 +385,7 @@ class InvitationController extends Controller
             // Specialist row must be visible under the inviting org context
             // (assignment-derived tenant visibility) with the accepted email.
             $verifiedSpecialist = \App\Models\Specialist::where('id', $specialist->id)->first();
-            if (!$verifiedSpecialist || $verifiedSpecialist->email !== $validated['email']) {
+            if (!$verifiedSpecialist || $verifiedSpecialist->email !== $email) {
                 throw new \RuntimeException('Specialist identity could not be verified; acceptance aborted.');
             }
 
@@ -425,8 +455,10 @@ class InvitationController extends Controller
             $targetStaff->setConnection(null);
         }
 
+        $email = IdentityLock::normalize($validated['email']);
+
         // 3. Credential verification preserved — before any write.
-        $user = User::where('email', $validated['email'])->first();
+        $user = User::whereRaw('lower(email) = ?', [$email])->first();
 
         if ($user && !Hash::check($validated['password'], $user->password)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
@@ -436,15 +468,26 @@ class InvitationController extends Controller
 
         // 4. All protected writes in one transaction under the inviting org context.
         return DB::transaction(function () use (
-            $invitation, $validated, $orgId, $providerId, $locationId, $user, $targetStaff, $role
+            $invitation, $validated, $orgId, $providerId, $locationId, $user, $targetStaff, $role, $email
         ) {
             $this->establishOrganizationContext($orgId);
 
             if (!$user) {
-                // New User - create account (staff bypass onboarding).
+                // New User - create account (staff bypass onboarding). The shared
+                // transaction-scoped identity lock is acquired in a dedicated
+                // statement before the cross-table existence check; the insert
+                // runs in the same transaction.
+                IdentityLock::acquire($email);
+
+                if (IdentityLock::exists($email)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'email' => ['This email is already registered.'],
+                    ]);
+                }
+
                 $user = User::create([
                     'name' => $validated['name'],
-                    'email' => $validated['email'],
+                    'email' => $email,
                     'password' => Hash::make($validated['password']),
                     'status' => 'active',
                 ]);
@@ -492,7 +535,7 @@ class InvitationController extends Controller
                 // Case C: link the pre-validated Staff record to this User.
                 $affected = \App\Models\Staff::whereKey($targetStaff->id)->update([
                     'user_id' => $user->id,
-                    'email'   => $validated['email'],
+                    'email'   => $email,
                     'name'    => $validated['name'],
                 ]);
 
@@ -519,7 +562,7 @@ class InvitationController extends Controller
                     $staffData,
                     [
                         'name'   => $validated['name'],
-                        'email'  => $validated['email'],
+                        'email'  => $email,
                         'active' => true,
                         'role'   => ucfirst($role),
                     ]
@@ -532,7 +575,7 @@ class InvitationController extends Controller
 
                 if (!$verifiedStaff
                     || $verifiedStaff->name !== $validated['name']
-                    || $verifiedStaff->email !== $validated['email']
+                    || $verifiedStaff->email !== $email
                 ) {
                     throw new \RuntimeException('Staff record could not be verified; acceptance aborted.');
                 }

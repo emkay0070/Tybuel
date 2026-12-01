@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Profile;
 use App\Services\ProviderTypeContext;
 use App\Services\ProviderUserAuthorityService;
+use App\Support\IdentityLock;
 use App\Support\RlsContext;
 use App\Support\TenantBootstrap;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -33,82 +35,94 @@ class AuthController extends Controller
 
         $journey = $validated['journey'] ?? 'salon';
 
-        // Cross-table email uniqueness check to prevent collision
-        $emailExists = \App\Models\User::where('email', $validated['email'])->exists() ||
-                      \App\Models\SpecialistAccount::where('email', $validated['email'])->exists() ||
-                      \App\Models\PortalAccount::where('email', $validated['email'])->exists();
-
-        if ($emailExists) {
-            throw ValidationException::withMessages([
-                'email' => ['This email is already registered on Yo.Salon.'],
-            ]);
-        }
-
+        // Legacy endpoint kept as a thin router. Specialist identities are no
+        // longer created here directly: they go through the approved
+        // registration procedure (which owns the identity lock and cross-table
+        // uniqueness). Customer / salon accounts serialize on the shared
+        // normalized-email identity lock before their existence check.
         if ($journey === 'specialist') {
-            $specialist = \App\Models\Specialist::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'active' => true,
-            ]);
-
-            $account = \App\Models\SpecialistAccount::create([
-                'id' => \Illuminate\Support\Str::uuid(),
-                'specialist_id' => $specialist->id,
-                'email' => $validated['email'],
-                'password' => Hash::make($validated['password']),
-            ]);
-
-            $token = $account->createToken('specialist-portal')->plainTextToken;
-
-            return response()->json([
-                'user' => $account,
-                'token' => $token,
-                'status' => 'registered',
-                'journey' => $journey,
-                'next_route' => '/specialist-portal/onboarding',
-            ], 201);
+            return $this->registerSpecialistJourney($validated);
         }
 
-        if ($journey === 'customer') {
-            $customer = \App\Models\Customer::create([
+        return DB::transaction(function () use ($validated, $journey) {
+            $email = IdentityLock::normalize($validated['email']);
+
+            // Shared transaction-scoped identity lock, taken in a dedicated
+            // statement BEFORE the cross-table existence check.
+            IdentityLock::acquire($email);
+
+            if (IdentityLock::exists($email)) {
+                throw ValidationException::withMessages([
+                    'email' => ['This email is already registered on Yo.Salon.'],
+                ]);
+            }
+
+            if ($journey === 'customer') {
+                $customer = \App\Models\Customer::create([
+                    'name' => $validated['name'],
+                    'email' => $email,
+                    'phone' => null,
+                ]);
+
+                $account = \App\Models\PortalAccount::create([
+                    'id' => \Illuminate\Support\Str::uuid(),
+                    'customer_id' => $customer->id,
+                    'email' => $email,
+                    'password' => Hash::make($validated['password']),
+                ]);
+
+                $token = $account->createToken('portal-account')->plainTextToken;
+
+                return response()->json([
+                    'user' => $account,
+                    'token' => $token,
+                    'status' => 'registered',
+                    'journey' => $journey,
+                    'next_route' => '/portal',
+                ], 201);
+            }
+
+            $user = \App\Models\User::create([
                 'name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => null,
-            ]);
-
-            $account = \App\Models\PortalAccount::create([
-                'id' => \Illuminate\Support\Str::uuid(),
-                'customer_id' => $customer->id,
-                'email' => $validated['email'],
+                'email' => $email,
                 'password' => Hash::make($validated['password']),
+                'status' => 'registered',
             ]);
 
-            $token = $account->createToken('portal-account')->plainTextToken;
+            $token = $user->createToken('auth-token')->plainTextToken;
 
             return response()->json([
-                'user' => $account,
+                'user' => $user,
                 'token' => $token,
-                'status' => 'registered',
+                'status' => $user->status,
                 'journey' => $journey,
-                'next_route' => '/portal',
+                'next_route' => $this->resolveNextRoute($user, $journey),
             ], 201);
-        }
+        });
+    }
 
-        $user = \App\Models\User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'status' => 'registered',
-        ]);
+    /**
+     * Specialist journey registration delegates entirely to the approved
+     * SECURITY DEFINER registration procedure (new identity only, created
+     * atomically with its account).
+     */
+    private function registerSpecialistJourney(array $validated): JsonResponse
+    {
+        $result = app(\App\Services\SpecialistRegistrationService::class)->register(
+            $validated['name'],
+            $validated['email'],
+            $validated['password']
+        );
 
-        $token = $user->createToken('auth-token')->plainTextToken;
+        $account = \App\Models\SpecialistAccount::find($result['account_id']);
+        $token = $account->createToken('specialist-portal')->plainTextToken;
 
         return response()->json([
-            'user' => $user,
+            'user' => $account,
             'token' => $token,
-            'status' => $user->status,
-            'journey' => $journey,
-            'next_route' => $this->resolveNextRoute($user, $journey),
+            'status' => 'registered',
+            'journey' => 'specialist',
+            'next_route' => '/specialist-portal/onboarding',
         ], 201);
     }
 
@@ -119,8 +133,12 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
+        // Normalized (case-insensitive) identity lookup — matches the
+        // cross-table uniqueness convention.
+        $loginEmail = IdentityLock::normalize($validated['email']);
+
         // Try SpecialistAccount authentication first
-        $specialistAccount = \App\Models\SpecialistAccount::where('email', $validated['email'])->first();
+        $specialistAccount = \App\Models\SpecialistAccount::whereRaw('lower(email) = ?', [$loginEmail])->first();
         if ($specialistAccount && Hash::check($validated['password'], $specialistAccount->password)) {
             if (!$specialistAccount->is_active) {
                 throw ValidationException::withMessages([
@@ -147,7 +165,7 @@ class AuthController extends Controller
         }
 
         // Try PortalAccount authentication (customer portal) - check before User
-        $portalAccount = \App\Models\PortalAccount::where('email', $validated['email'])->first();
+        $portalAccount = \App\Models\PortalAccount::whereRaw('lower(email) = ?', [$loginEmail])->first();
         if ($portalAccount && Hash::check($validated['password'], $portalAccount->password)) {
             $token = $portalAccount->createToken('portal-account')->plainTextToken;
             return response()->json([
@@ -160,7 +178,7 @@ class AuthController extends Controller
         }
 
         // Try User authentication (salon owners/admins)
-        $user = \App\Models\User::where('email', $validated['email'])->first();
+        $user = \App\Models\User::whereRaw('lower(email) = ?', [$loginEmail])->first();
         if ($user && Hash::check($validated['password'], $user->password)) {
             $token = $user->createToken('auth-token')->plainTextToken;
 

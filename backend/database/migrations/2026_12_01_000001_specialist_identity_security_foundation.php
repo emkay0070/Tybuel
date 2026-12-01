@@ -66,6 +66,21 @@ return new class extends Migration
      */
     protected $connection = 'pgsql_tybuel_admin';
 
+    /**
+     * Outside tests this privileged DDL must run as the superuser admin
+     * connection against the live database. The test suite provisions its own
+     * database and already connects to it as an RLS-bypassing superuser, so the
+     * identity schema must be created in the test database instead — otherwise
+     * the regression suite exercises the live database while the application
+     * tests run against a test database that never received these objects.
+     */
+    public function __construct()
+    {
+        if (app()->environment('testing')) {
+            $this->connection = DB::getDefaultConnection();
+        }
+    }
+
     private const APP_ROLE = 'tybuel_app';
     private const REGISTER_ROLE = 'tybuel_register_definer';
     private const DEPENDENCY_ROLE = 'tybuel_dependency_definer';
