@@ -225,7 +225,15 @@ class BookingService
             if (!empty($data['customer_id'])) {
                 // Existing CRM customer — look up directly
                 $customer = Customer::findOrFail($data['customer_id']);
-                if (!$customer->providers()->where('providers.id', $providerId)->exists()) {
+
+                // Cross-provider isolation: an explicitly supplied customer_id must
+                // never silently attach a customer that already belongs to OTHER
+                // providers (existence is not authorization). A customer with no
+                // provider relationship anywhere is a global identity whose first
+                // interaction legitimately establishes THIS provider relationship —
+                // resolved by the "ensure provider relationship" block below.
+                if (!$customer->providers()->where('providers.id', $providerId)->exists()
+                    && $customer->providers()->exists()) {
                     throw new \Illuminate\Auth\Access\AuthorizationException(
                         'Customer is not associated with the active Provider.'
                     );
@@ -372,13 +380,15 @@ class BookingService
 
             // Resolve or create customer (business event)
             if (!empty($data['customer_id'])) {
-                // FIND-CRIT-03: When a staff member supplies a customer_id, verify the customer
-                // is already associated with the requesting Provider. Provider A must not silently
-                // attach Provider B's exclusive customer. Existence is not authorization.
-                // Note: the portal/public booking path does NOT supply customer_id from staff;
-                // it resolves the customer from the authenticated portal account or phone lookup.
+                // FIND-CRIT-03: When a staff member supplies a customer_id, a customer
+                // that already belongs to OTHER providers must NOT be silently attached
+                // (existence is not authorization). A customer with no provider
+                // relationship anywhere is a global identity whose first interaction
+                // legitimately establishes THIS provider relationship (see the
+                // "ensure customer has provider relationship" block below).
                 $customer = Customer::findOrFail($data['customer_id']);
-                if (!$customer->providers()->where('providers.id', $providerId)->exists()) {
+                if (!$customer->providers()->where('providers.id', $providerId)->exists()
+                    && $customer->providers()->exists()) {
                     throw new \Illuminate\Auth\Access\AuthorizationException(
                         'Customer is not associated with the active Provider.'
                     );

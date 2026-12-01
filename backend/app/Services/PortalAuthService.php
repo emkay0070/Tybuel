@@ -67,7 +67,7 @@ class PortalAuthService
                 ]);
             }
 
-            // R-3: Resolve customer by phone WITHIN this Provider's scope only (never globally)
+            // R-3: Prefer a customer already associated with THIS Provider.
             $lookupPhones = PhoneNormalizer::lookupValues($phone);
             $customer = \App\Models\Customer::whereIn('phone', $lookupPhones)
                 ->whereHas('providers', function ($q) use ($providerId) {
@@ -84,8 +84,24 @@ class PortalAuthService
                     ->first();
             }
 
+            // A global customer with NO provider relationship anywhere is a first
+            // interaction: registering here legitimately establishes THIS Provider
+            // relationship. A customer already attached to OTHER providers only is
+            // never disclosed or attached (privacy boundary preserved); registration
+            // never creates customers.
+            $isNewSalonRelationship = false;
+            if (!$customer) {
+                $globalCustomer = \App\Models\Customer::whereIn('phone', $lookupPhones)->first();
+                if (!$globalCustomer && !empty($data['email'])) {
+                    $globalCustomer = \App\Models\Customer::where('email', $data['email'])->first();
+                }
+                if ($globalCustomer && !$globalCustomer->providers()->exists()) {
+                    $customer = $globalCustomer;
+                    $isNewSalonRelationship = true;
+                }
+            }
+
             // Customer must exist AND be associated with this Provider.
-            // Registration cannot create customers or attach globally-matched identities.
             if (!$customer) {
                 throw ValidationException::withMessages([
                     'phone' => ['No customer found associated with this salon. Please complete a booking or use an invitation link first.'],
@@ -99,8 +115,14 @@ class PortalAuthService
                 ]);
             }
 
-            // The customer is confirmed to be associated with this Provider (lookup was scoped).
-            // No cross-Provider attachment is performed.
+            // Establish the Provider relationship for a legitimate first interaction.
+            if ($isNewSalonRelationship) {
+                $customer->providers()->attach($providerId, [
+                    'id'        => (string) Str::uuid(),
+                    'visits'    => 0,
+                    'joined_at' => now(),
+                ]);
+            }
 
             // Cross-table normalized-email uniqueness: the shared transaction-scoped
             // identity lock is acquired in a dedicated statement BEFORE the
@@ -126,7 +148,7 @@ class PortalAuthService
                 'customer' => $customer,
                 'location' => $locationId ? \App\Models\Location::find($locationId) : null,
                 'is_new_customer' => false,
-                'is_new_provider_relationship' => false,
+                'is_new_provider_relationship' => $isNewSalonRelationship,
             ];
         });
     }

@@ -76,7 +76,14 @@ class CustomerService
      */
     public function resolveOrCreateForBusiness(array $data, string $salonId, bool $createIfNotFound = true): array
     {
-        return $this->customerResolver->resolveOrCreateForProvider($data, $salonId, $createIfNotFound);
+        $result = $this->customerResolver->resolveOrCreateForProvider($data, $salonId, $createIfNotFound);
+
+        // Preserve the documented business-workflow contract: callers expect an
+        // `is_new_salon_relationship` flag alongside the resolver's provider-relative
+        // `is_new_provider_relationship` key.
+        $result['is_new_salon_relationship'] = $result['is_new_provider_relationship'] ?? $result['is_new'];
+
+        return $result;
     }
 
     /**
