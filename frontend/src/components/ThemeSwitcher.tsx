@@ -17,11 +17,11 @@ export default function ThemeSwitcher() {
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.08] transition-colors"
+        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-edge-soft border border-edge hover:bg-edge transition-colors"
       >
-        <Palette className="w-4 h-4 text-white/60" />
-        <span className="text-sm text-white/90">{currentTheme.name}</span>
-        <ChevronDown className={`w-4 h-4 text-white/40 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <Palette className="w-4 h-4 text-ink-soft" />
+        <span className="text-sm text-ink">{currentTheme.name}</span>
+        <ChevronDown className={`w-4 h-4 text-ink-mute transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </motion.button>
 
       <AnimatePresence>
@@ -39,7 +39,7 @@ export default function ThemeSwitcher() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.95 }}
               transition={{ duration: 0.2 }}
-              className="absolute top-full right-0 mt-2 z-50 w-64 rounded-2xl bg-[#1A1A1A] border border-white/[0.1] shadow-2xl overflow-hidden"
+              className="absolute top-full right-0 mt-2 z-50 w-64 rounded-2xl bg-panel border border-edge shadow-2xl overflow-hidden"
             >
               <div className="p-2">
                 {(Object.keys(allPresets) as ThemePreset[]).map((preset) => {
@@ -57,8 +57,8 @@ export default function ThemeSwitcher() {
                       }}
                       className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${
                         isSelected
-                          ? 'bg-white/[0.08] border border-white/[0.15]'
-                          : 'hover:bg-white/[0.04] border border-transparent'
+                          ? 'bg-edge border border-edge-strong'
+                          : 'hover:bg-edge-soft border border-transparent'
                       }`}
                     >
                       <div
@@ -69,11 +69,11 @@ export default function ThemeSwitcher() {
                         }}
                       />
                       <div className="flex-1 text-left">
-                        <p className="text-sm font-medium text-white">{config.name}</p>
-                        <p className="text-xs text-white/50">{config.description}</p>
+                        <p className="text-sm font-medium text-ink">{config.name}</p>
+                        <p className="text-xs text-ink-soft">{config.description}</p>
                       </div>
                       {isSelected && (
-                        <Check className="w-4 h-4 text-[#FFD700] flex-shrink-0" />
+                        <Check className="w-4 h-4 text-brand flex-shrink-0" />
                       )}
                     </motion.button>
                   );

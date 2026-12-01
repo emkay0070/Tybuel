@@ -8,12 +8,13 @@ use App\Models\SpecialistAssignment;
 class JourneyScopeResolver
 {
     /**
-     * Resolve scope based on assignment status
-     * Only active assignments represent current workplace context
+     * Resolve scope based on assignment eligibility.
+     * Only currently-eligible assignments represent a workplace context
+     * (central predicate: case-insensitive ACTIVE + start/end dates).
      */
     public function resolve(Specialist $specialist, ?SpecialistAssignment $assignment): string
     {
-        if ($assignment && $assignment->status === 'active') {
+        if ($assignment && $assignment->isEligible()) {
             return 'WORKPLACE';
         }
         return 'SPECIALIST';
@@ -21,22 +22,22 @@ class JourneyScopeResolver
 
     /**
      * Validate access to workplace journey
-     * Ensures specialist has active assignment to provider
+     * Ensures specialist has an ELIGIBLE assignment to provider
      */
     public function validateAccess(Specialist $specialist, string $providerSlug): ?SpecialistAssignment
     {
         return $specialist->assignments()
-            ->where('status', 'active')
+            ->eligible()
             ->whereHas('provider', fn($q) => $q->where('slug', $providerSlug))
             ->first();
     }
 
     /**
-     * Check if assignment is current (active)
-     * Prevents treating old/ended assignments as current workplace
+     * Check if assignment is currently eligible
+     * Prevents treating old/ended/future assignments as current workplace
      */
     public function isCurrentAssignment(?SpecialistAssignment $assignment): bool
     {
-        return $assignment && $assignment->status === 'active';
+        return $assignment && $assignment->isEligible();
     }
 }

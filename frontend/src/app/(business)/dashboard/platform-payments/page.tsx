@@ -348,7 +348,7 @@ export default function PlatformPaymentsPage() {
             <h3 className="text-lg font-semibold text-text-primary mb-2">Security Notice</h3>
             <p className="text-text-secondary text-sm">
               All payment details are encrypted in the database. Only admin users can view and edit these details.
-              Personal mobile money numbers and bank accounts are suitable for launch but should be migrated to business-owned accounts as Yo.Salon grows.
+              Personal mobile money numbers and bank accounts are suitable for launch but should be migrated to business-owned accounts as TYBUEL grows.
             </p>
           </div>
         </div>

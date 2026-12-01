@@ -115,7 +115,7 @@ export function Avatar({
       {/* Presence / status dot */}
       {statusColor && (
         <span
-          className={`absolute -bottom-0.5 -right-0.5 ${DOT_SIZE[size]} rounded-full border-[#121212]`}
+          className={`absolute -bottom-0.5 -right-0.5 ${DOT_SIZE[size]} rounded-full border-panel`}
           style={{ background: statusColor }}
         />
       )}

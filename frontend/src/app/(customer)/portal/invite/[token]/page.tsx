@@ -2,9 +2,11 @@
 
 import { use, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Scissors, CheckCircle, ArrowRight, XCircle, Calendar, Heart, User } from 'lucide-react';
+import { CheckCircle, ArrowRight, XCircle, Heart } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { motion } from 'framer-motion';
+import TybuelLogo, { TybuelMark } from '@/components/ui/TybuelLogo';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 
 interface InvitationData {
   salon_name: string;
@@ -33,7 +35,7 @@ export default function PortalInvitePage({ params }: { params: Promise<{ token: 
         setInvitation(data);
         if (data.email) setEmail(data.email);
         setLoading(false);
-      } catch (err) {
+      } catch {
         setError('Invalid or expired invitation link.');
         setLoading(false);
       }
@@ -41,13 +43,8 @@ export default function PortalInvitePage({ params }: { params: Promise<{ token: 
     fetchInvite();
   }, [token]);
 
-  const handleAccept = () => {
-    setShowRegistration(true);
-  };
-
-  const handleDecline = () => {
-    router.push('/');
-  };
+  const handleAccept = () => setShowRegistration(true);
+  const handleDecline = () => router.push('/');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,63 +54,65 @@ export default function PortalInvitePage({ params }: { params: Promise<{ token: 
     try {
       await apiClient.acceptInvitation(token, { name, email, password });
       setShowSuccess(true);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create account');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      setError(apiErr?.response?.data?.message || 'Failed to create account');
       setSubmitting(false);
     }
   };
 
-  const handleContinue = () => {
-    router.push('/portal/login');
-  };
+  const handleContinue = () => router.push('/portal/login');
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070707]">
-        <div className="animate-pulse w-10 h-10 rounded-full bg-gold/20 border border-gold/30" />
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <div className="w-10 h-10 border-4 border-brand/25 border-t-brand rounded-full animate-spin" />
       </div>
     );
   }
 
   if (error && !invitation) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070707]">
-        <div className="bg-card border border-border-light rounded-2xl p-8 max-w-md w-full text-center">
-          <XCircle className="w-12 h-12 text-rose-400 mx-auto mb-4" />
-          <p className="text-rose-400 font-medium mb-2">This invitation is no longer available</p>
-          <p className="text-text-secondary text-sm mb-6">It may have expired, been accepted, or been cancelled.</p>
+      <div className="min-h-screen flex items-center justify-center bg-canvas p-6 relative">
+        <div className="absolute top-6 right-6"><ThemeToggleButton size="sm" /></div>
+        <div className="bg-panel border border-edge rounded-2xl p-8 max-w-md w-full text-center shadow-xl">
+          <XCircle className="w-12 h-12 text-bad mx-auto mb-4" />
+          <p className="text-bad font-medium mb-2">This invitation is no longer available</p>
+          <p className="text-ink-soft text-sm mb-6">It may have expired, been accepted, or been cancelled.</p>
           <button
             onClick={() => router.push('/')}
-            className="text-gold hover:text-gold/80 transition-colors text-sm font-medium"
+            className="text-brand hover:underline transition-colors text-sm font-semibold cursor-pointer"
           >
-            Go to Yo.Salon
+            Go to TYBUEL
           </button>
         </div>
       </div>
     );
   }
 
-  // Success Screen
   if (showSuccess) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070707]">
+      <div className="min-h-screen flex items-center justify-center bg-canvas p-6 relative">
+        <div className="absolute top-6 right-6"><ThemeToggleButton size="sm" /></div>
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.3 }}
-          className="bg-card border border-border-light rounded-2xl p-8 max-w-md w-full text-center"
+          className="bg-panel border border-edge rounded-2xl p-8 max-w-md w-full text-center shadow-xl"
         >
-          <CheckCircle className="w-16 h-16 text-gold mx-auto mb-6" />
-          <h2 className="text-2xl font-bold text-text-primary mb-2">You're in.</h2>
-          <p className="text-text-secondary text-sm mb-4">
-            Welcome to <span className="text-gold font-medium">{invitation?.salon_name}</span>.
+          <div className="flex justify-center mb-6">
+            <TybuelMark size={52} variant="badge" />
+          </div>
+          <h2 className="font-display text-2xl font-bold text-ink mb-2">You&apos;re in.</h2>
+          <p className="text-ink-soft text-sm mb-3">
+            Welcome to <span className="text-brand font-semibold">{invitation?.salon_name}</span>.
           </p>
-          <p className="text-text-secondary text-sm mb-6">
-            Your Yo.Salon account is ready and you can now manage your appointments.
+          <p className="text-ink-soft text-sm mb-6">
+            Your TYBUEL account is ready and you can now manage your appointments.
           </p>
           <button
             onClick={handleContinue}
-            className="w-full bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold rounded-xl px-4 py-3.5 hover:opacity-90 transition-all shadow-lg shadow-[#FFD700]/20"
+            className="w-full bg-brand-gradient text-on-brand font-semibold rounded-xl px-4 py-3.5 hover:brightness-110 transition-all shadow-lg shadow-brand/25 cursor-pointer"
           >
             Continue to Portal
           </button>
@@ -122,38 +121,38 @@ export default function PortalInvitePage({ params }: { params: Promise<{ token: 
     );
   }
 
-  // Registration Form
+  const fieldClass =
+    'w-full bg-field border border-field-border hover:border-field-border-hover text-ink placeholder:text-ink-mute rounded-xl px-4 py-3 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all text-sm shadow-sm';
+
   if (showRegistration) {
     return (
-      <div className="min-h-screen flex overflow-hidden bg-[#070707]">
-        <div className="hidden lg:flex lg:w-[50%] relative overflow-hidden">
+      <div className="min-h-screen flex overflow-hidden bg-canvas text-ink">
+        <div className="hidden lg:flex lg:w-[50%] relative overflow-hidden bg-[#050112]">
           <div
-            className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+            className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-55"
             style={{ backgroundImage: `url('/images/salon-barber.jpg')` }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#070707]/20 via-[#070707]/10 to-[#070707]/75" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#070707]/80 via-transparent to-[#070707]/40" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#050112]/40 via-[#0F0224]/45 to-[#050112]/85" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#050112]/90 via-transparent to-[#050112]/50" />
 
           <div className="relative z-10 flex flex-col justify-between p-10 w-full">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center shadow-xl shadow-[#FFD700]/20">
-                <Scissors className="w-5 h-5 text-black" />
-              </div>
-              <span className="text-text-primary text-xl font-bold tracking-tight">{invitation?.salon_name}</span>
+            <div className="flex items-center justify-between">
+              <TybuelLogo size="md" tone="light" animated />
+              <span className="text-[#CDB7F6] text-sm font-medium">{invitation?.salon_name}</span>
             </div>
 
             <div>
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3, duration: 0.8 }}
+                transition={{ delay: 0.25, duration: 0.7 }}
               >
-                <p className="text-gold text-xs font-semibold tracking-[0.2em] uppercase mb-4">
-                  Welcome to Yo.Salon
+                <p className="text-[#AD61F9] text-xs font-semibold tracking-[0.2em] uppercase mb-4 font-mono">
+                  Welcome to TYBUEL
                 </p>
-                <h2 className="text-4xl font-bold text-text-primary leading-tight mb-6">
-                  Let's get your<br />
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#FFD700] to-[#C9A227]">
+                <h2 className="font-display text-4xl font-bold text-[#F9F6FF] leading-tight mb-6">
+                  Let&apos;s get your<br />
+                  <span className="bg-gradient-to-r from-[#D5A2FE] via-[#AD61F9] to-[#7C1CF0] bg-clip-text text-transparent">
                     account ready
                   </span>
                 </h2>
@@ -162,56 +161,60 @@ export default function PortalInvitePage({ params }: { params: Promise<{ token: 
           </div>
         </div>
 
-        <div className="w-full lg:w-[50%] flex flex-col justify-center relative z-10">
-          <div className="max-w-[440px] w-full mx-auto px-6 sm:px-10 py-12">
-            <div className="mb-10 text-center lg:text-left">
-              <h1 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight mb-2">Create Account</h1>
-              <p className="text-text-secondary text-sm">
+        <div className="w-full lg:w-[50%] flex flex-col justify-between relative z-10 p-6 sm:p-10 bg-canvas">
+          <div className="flex items-center justify-between">
+            <div className="lg:hidden"><TybuelLogo size="sm" /></div>
+            <div className="hidden lg:block" />
+            <ThemeToggleButton size="sm" />
+          </div>
+
+          <div className="max-w-[440px] w-full mx-auto my-auto py-8">
+            <div className="mb-8 text-center lg:text-left">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight mb-2">Create Account</h1>
+              <p className="text-ink-soft text-sm">
                 Complete your profile to manage bookings and track your visits at {invitation?.salon_name}.
               </p>
             </div>
 
             {error && (
-              <div className="mb-6 p-4 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-400 text-sm">
+              <div className="mb-6 p-4 bg-bad/10 border border-bad/25 rounded-xl text-bad text-sm">
                 {error}
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="block text-xs font-medium text-text-secondary mb-2">Email</label>
-                <div className="relative">
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="jane@example.com"
-                    required
-                    className="w-full bg-[#111111] border border-[#222222] text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 focus:ring-1 focus:ring-[#FFD700]/50 transition-all text-sm"
-                  />
-                  {email && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-400 text-xs flex items-center gap-1">
-                      <CheckCircle className="w-3 h-3" />
-                      <span>This invitation was sent to this email</span>
-                    </div>
-                  )}
-                </div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft font-mono mb-2">Email</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="jane@example.com"
+                  required
+                  className={fieldClass}
+                />
+                {email && (
+                  <div className="mt-1.5 text-ok text-xs flex items-center gap-1">
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    <span>Invitation email verified</span>
+                  </div>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-text-secondary mb-2">Your name</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft font-mono mb-2">Your name</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Jane Doe"
                   required
-                  className="w-full bg-[#111111] border border-[#222222] text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 focus:ring-1 focus:ring-[#FFD700]/50 transition-all text-sm"
+                  className={fieldClass}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-text-secondary mb-2">Create a password</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft font-mono mb-2">Create a password</label>
                 <input
                   type="password"
                   value={password}
@@ -219,57 +222,58 @@ export default function PortalInvitePage({ params }: { params: Promise<{ token: 
                   placeholder="••••••••"
                   required
                   minLength={8}
-                  className="w-full bg-[#111111] border border-[#222222] text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 focus:ring-1 focus:ring-[#FFD700]/50 transition-all text-sm"
+                  className={fieldClass}
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold rounded-xl px-4 py-3.5 hover:opacity-90 transition-all shadow-lg shadow-[#FFD700]/20 flex justify-center items-center gap-2 mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-brand-gradient text-on-brand font-semibold rounded-xl px-4 py-3.5 hover:brightness-110 transition-all shadow-lg shadow-brand/25 flex justify-center items-center gap-2 mt-4 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {submitting ? 'Creating account...' : 'Create account & accept invitation'}
                 {!submitting && <ArrowRight className="w-4 h-4" />}
               </button>
             </form>
           </div>
+
+          <div className="text-center lg:text-left">
+            <p className="text-ink-mute text-xs font-mono">TYBUEL &middot; EOXY STUDIO</p>
+          </div>
         </div>
       </div>
     );
   }
 
-  // Invitation Preview Screen (Customer-specific)
   return (
-    <div className="min-h-screen flex overflow-hidden bg-[#070707]">
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
+    <div className="min-h-screen flex overflow-hidden bg-canvas text-ink">
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-[#050112]">
         <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-55"
           style={{ backgroundImage: `url('/images/salon-barber.jpg')` }}
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#070707]/30 via-[#070707]/20 to-[#070707]/90" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#070707]/90 via-transparent to-[#070707]/50" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#050112]/40 via-[#0F0224]/45 to-[#050112]/90" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050112]/90 via-transparent to-[#050112]/50" />
 
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center shadow-2xl shadow-[#FFD700]/30">
-              <Scissors className="w-7 h-7 text-black" />
-            </div>
-            <span className="text-text-primary text-2xl font-bold tracking-tight">{invitation?.salon_name}</span>
+          <div className="flex items-center justify-between">
+            <TybuelLogo size="md" tone="light" animated />
+            <span className="text-[#CDB7F6] text-base font-semibold tracking-tight">{invitation?.salon_name}</span>
           </div>
 
           <div>
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3, duration: 0.8 }}
+              transition={{ delay: 0.25, duration: 0.7 }}
             >
-              <p className="text-gold text-sm font-semibold tracking-[0.3em] uppercase mb-6">
+              <p className="text-[#AD61F9] text-xs font-semibold tracking-[0.28em] uppercase mb-5 font-mono">
                 Customer Invitation
               </p>
-              <h2 className="text-5xl font-bold text-text-primary leading-tight mb-6">
+              <h2 className="font-display text-4xl xl:text-5xl font-bold text-[#F9F6FF] leading-tight mb-5">
                 Welcome to {invitation?.salon_name}
               </h2>
-              <p className="text-text-secondary text-lg max-w-md">
+              <p className="text-[#CDB7F6] text-lg max-w-md">
                 {invitation?.invited_by ? `${invitation.invited_by} invited you to connect with` : 'Connect with'} {invitation?.salon_name} and manage your appointments with ease.
               </p>
             </motion.div>
@@ -277,67 +281,79 @@ export default function PortalInvitePage({ params }: { params: Promise<{ token: 
         </div>
       </div>
 
-      <div className="w-full lg:w-1/2 flex flex-col justify-center relative z-10 p-8 lg:p-16">
+      <div className="w-full lg:w-1/2 flex flex-col justify-between relative z-10 p-6 sm:p-8 lg:p-14 bg-canvas">
+        <div className="flex items-center justify-between">
+          <div className="lg:hidden"><TybuelLogo size="sm" /></div>
+          <div className="hidden lg:block" />
+          <ThemeToggleButton size="sm" />
+        </div>
+
         <motion.div
-          initial={{ opacity: 0, x: 30 }}
+          initial={{ opacity: 0, x: 24 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6 }}
-          className="max-w-xl mx-auto w-full"
+          transition={{ duration: 0.55 }}
+          className="max-w-xl mx-auto w-full my-auto py-8"
         >
-          <div className="lg:hidden text-center mb-10">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center shadow-xl shadow-[#FFD700]/20 mx-auto mb-6">
-              <Heart className="w-10 h-10 text-black" />
+          <div className="lg:hidden text-center mb-8">
+            <div className="w-16 h-16 rounded-2xl bg-panel border border-edge flex items-center justify-center shadow-lg mx-auto mb-4">
+              <Heart className="w-8 h-8 text-brand" />
             </div>
-            <h1 className="text-4xl font-bold text-text-primary mb-3">Welcome to <span className="text-gold">{invitation?.salon_name}</span></h1>
-            <p className="text-text-secondary text-lg">
+            <h1 className="font-display text-3xl font-bold text-ink mb-2">
+              Welcome to <span className="text-brand">{invitation?.salon_name}</span>
+            </h1>
+            <p className="text-ink-soft text-base">
               {invitation?.invited_by ? `${invitation.invited_by} invited you to connect with` : 'Connect with'} {invitation?.salon_name}
             </p>
           </div>
 
-          <div className="bg-[#111111] border border-[#222211] rounded-3xl p-8 mb-8">
-            <div className="border-t border-[#222211] pt-8">
-              <p className="text-text-secondary text-sm mb-6 uppercase tracking-wider">You'll be able to</p>
-              <ul className="grid sm:grid-cols-2 gap-4 text-base text-text-secondary">
-                <li className="flex items-center gap-3">
-                  <CheckCircle className="w-6 h-6 text-emerald-400 flex-shrink-0" />
-                  Manage your appointments
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle className="w-6 h-6 text-emerald-400 flex-shrink-0" />
-                  View your booking history
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle className="w-6 h-6 text-emerald-400 flex-shrink-0" />
-                  Receive updates
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle className="w-6 h-6 text-emerald-400 flex-shrink-0" />
-                  Manage your customer profile
-                </li>
-              </ul>
-            </div>
+          <div className="bg-panel border border-edge rounded-3xl p-7 sm:p-8 mb-8 shadow-lg">
+            <p className="text-ink-mute text-xs mb-5 uppercase tracking-wider font-mono">You&apos;ll be able to</p>
+            <ul className="grid sm:grid-cols-2 gap-3.5 text-sm text-ink-soft">
+              <li className="flex items-center gap-2.5">
+                <CheckCircle className="w-5 h-5 text-ok flex-shrink-0" />
+                <span>Manage your appointments</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <CheckCircle className="w-5 h-5 text-ok flex-shrink-0" />
+                <span>View your booking history</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <CheckCircle className="w-5 h-5 text-ok flex-shrink-0" />
+                <span>Receive updates</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <CheckCircle className="w-5 h-5 text-ok flex-shrink-0" />
+                <span>Manage your customer profile</span>
+              </li>
+            </ul>
           </div>
 
           <div className="flex gap-4">
             <button
               onClick={handleAccept}
-              className="flex-1 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-bold rounded-2xl px-6 py-5 hover:opacity-90 transition-all shadow-xl shadow-[#FFD700]/30 flex justify-center items-center gap-3 text-lg"
+              className="flex-1 bg-brand-gradient text-on-brand font-semibold rounded-2xl px-6 py-4 hover:brightness-110 transition-all shadow-lg shadow-brand/25 flex justify-center items-center gap-2.5 text-base cursor-pointer"
             >
               Accept invitation
-              <ArrowRight className="w-6 h-6" />
+              <ArrowRight className="w-5 h-5" />
             </button>
             <button
               onClick={handleDecline}
-              className="flex-1 bg-transparent border-2 border-border-light text-text-secondary font-semibold rounded-2xl px-6 py-5 hover:bg-[#111111] hover:border-gold/30 transition-all text-lg"
+              className="flex-1 bg-panel border border-edge text-ink-soft font-semibold rounded-2xl px-6 py-4 hover:bg-panel-2 hover:text-ink transition-all text-base cursor-pointer"
             >
               Decline
             </button>
           </div>
 
-          <div className="mt-10 text-center">
-            <p className="text-text-secondary text-sm">This invitation was sent to <span className="text-gold font-medium">{invitation?.email}</span></p>
+          <div className="mt-8 text-center">
+            <p className="text-ink-soft text-sm">
+              This invitation was sent to <span className="text-brand font-semibold">{invitation?.email}</span>
+            </p>
           </div>
         </motion.div>
+
+        <div className="text-center">
+          <p className="text-ink-mute text-xs font-mono">TYBUEL &middot; EOXY STUDIO</p>
+        </div>
       </div>
     </div>
   );

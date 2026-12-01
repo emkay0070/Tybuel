@@ -95,19 +95,22 @@ export function BrandProvider({ children }: { children: ReactNode }) {
     if (brand?.brand && brand?.experience) {
       const root = document.documentElement;
       
-      // Map font IDs to CSS variable names
+      // Map font IDs to CSS variable names loaded in layout.tsx
       const fontMap: Record<string, string> = {
-        sora: 'var(--font-sora)',
+        'space-grotesk': 'var(--font-space-grotesk)',
+        sora: 'var(--font-space-grotesk)',
+        outfit: 'var(--font-outfit)',
         playfair: 'var(--font-playfair)',
-        inter: 'var(--font-inter)',
-        poppins: 'var(--font-poppins)',
+        jakarta: 'var(--font-jakarta)',
+        inter: 'var(--font-jakarta)',
+        poppins: 'var(--font-jakarta)',
       };
       
       // Apply heading font
-      root.style.setProperty('--brand-font-heading', fontMap[brand.brand.font_heading] || 'var(--font-sora)');
+      root.style.setProperty('--brand-font-heading', fontMap[brand.brand.font_heading] || 'var(--font-space-grotesk)');
       
       // Apply body font
-      root.style.setProperty('--brand-font-body', fontMap[brand.brand.font_body] || 'var(--font-inter)');
+      root.style.setProperty('--brand-font-body', fontMap[brand.brand.font_body] || 'var(--font-jakarta)');
       
       // Apply brand colors as CSS variables for global use
       root.style.setProperty('--brand-primary', brand.brand.primary_color);

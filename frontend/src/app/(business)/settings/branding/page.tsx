@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 
 const EXPERIENCE_FAMILIES = [
-  { id: 'luxury_noir', name: 'Luxury Noir', description: 'Sophisticated, premium dark theme with gold accents' },
+  { id: 'luxury_noir', name: 'TYBUEL Noir', description: 'Deep violet, radiant lavender & warm mechanical gold accents' },
   { id: 'modern_glass', name: 'Modern Glass', description: 'Clean, contemporary with cool blue tones' },
   { id: 'urban_pulse', name: 'Urban Pulse', description: 'Edgy, energetic with bold colors and dynamic motion' },
   { id: 'minimal_zen', name: 'Minimal Zen', description: 'Calm, peaceful with natural tones and soft motion' },
@@ -44,9 +44,9 @@ export default function BrandingSettingsPage() {
 
   const [formData, setFormData] = useState({
     experience_family: brand?.experience_family || 'luxury_noir',
-    primary_color: brand?.primary_color || '#FF622B',
-    secondary_color: brand?.secondary_color || '#FF8C5A',
-    accent_color: brand?.accent_color || '#FFD700',
+    primary_color: brand?.primary_color || '#A855F7',
+    secondary_color: brand?.secondary_color || '#8B5CF6',
+    accent_color: brand?.accent_color || '#F59E0B',
     font_heading: brand?.font_heading || 'sora',
     font_body: brand?.font_body || 'inter',
     logo: brand?.logo || '',
@@ -74,9 +74,9 @@ export default function BrandingSettingsPage() {
   const handleReset = () => {
     setFormData({
       experience_family: brand?.experience_family || 'luxury_noir',
-      primary_color: brand?.primary_color || '#FF622B',
-      secondary_color: brand?.secondary_color || '#FF8C5A',
-      accent_color: brand?.accent_color || '#FFD700',
+      primary_color: brand?.primary_color || '#A855F7',
+      secondary_color: brand?.secondary_color || '#8B5CF6',
+      accent_color: brand?.accent_color || '#F59E0B',
       font_heading: brand?.font_heading || 'sora',
       font_body: brand?.font_body || 'inter',
       logo: brand?.logo || '',

@@ -344,7 +344,8 @@ class PortalAccountController extends Controller
                 if ($locationId) {
                     $q->where('location_id', $locationId);
                 }
-                $q->where('active', true);
+                // Central eligibility predicate (never an ad-hoc active flag)
+                $q->eligible();
             })
             ->first();
 
@@ -407,16 +408,11 @@ class PortalAccountController extends Controller
             'status' => 'pending',
         ]);
 
-        // Update specialist rating
-        $specialist = Specialist::find($validated['specialist_id']);
-        if ($specialist) {
-            $avgRating = Review::where('specialist_id', $specialist->id)->avg('rating') ?? 0;
-            $reviewCount = Review::where('specialist_id', $specialist->id)->count();
-            $specialist->update([
-                'rating' => round($avgRating, 2),
-                'review_count' => $reviewCount,
-            ]);
-        }
+        // NOTE: specialists.rating / review_count are no longer written from
+        // application code. They are locked column privileges maintained by the
+        // refresh_specialist_rating trigger (SECURITY DEFINER, D11), which also
+        // fixes the previous silent no-op: this write ran with no org context
+        // and matched zero rows under RLS (F18).
 
         return response()->json([
             'message' => 'Review created successfully',

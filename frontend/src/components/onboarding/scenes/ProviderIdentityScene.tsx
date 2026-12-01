@@ -34,12 +34,12 @@ export default function ProviderIdentityScene() {
   return (
     <SceneLayout nextDisabled={!isValid} hint="You can change this at any time from Settings.">
       <div className="text-center mb-10">
-        <p className="text-[#FFD700]/70 text-xs font-semibold tracking-widest uppercase mb-3">Your Space</p>
-        <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">
-          What's your {category?.short_name?.toLowerCase() || category?.name?.toLowerCase() || 'space'} called?
+        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3">Your Space</p>
+        <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
+          What&apos;s your {category?.short_name?.toLowerCase() || category?.name?.toLowerCase() || 'space'} called?
         </h2>
-        <p className="text-white/40 text-base">
-          This is how your clients will discover you. Make it memorable.
+        <p className="text-ink-soft text-base">
+          This is how your clients will discover you on TYBUEL. Make it memorable.
         </p>
       </div>
 
@@ -53,43 +53,43 @@ export default function ProviderIdentityScene() {
               onChange={handleLogoUpload}
               className="hidden"
             />
-            <div className="w-24 h-24 rounded-2xl bg-white/[0.04] border-2 border-dashed border-white/10 group-hover:border-[#FFD700]/30 transition-all duration-300 flex flex-col items-center justify-center">
+            <div className="w-24 h-24 rounded-2xl bg-field border-2 border-dashed border-field-border group-hover:border-brand transition-all duration-300 flex flex-col items-center justify-center shadow-sm">
               {logoPreview ? (
                 <img src={logoPreview} alt="Logo preview" className="w-full h-full object-cover rounded-2xl" />
               ) : (
                 <>
-                  <Upload className="w-6 h-6 text-white/30 group-hover:text-[#FFD700] transition-colors duration-300" />
-                  <p className="text-xs text-white/30 mt-2">Logo</p>
+                  <Upload className="w-6 h-6 text-ink-mute group-hover:text-brand transition-colors duration-300" />
+                  <p className="text-xs text-ink-mute mt-2">Logo</p>
                 </>
               )}
             </div>
           </label>
-          <p className="text-white/30 text-xs mt-3">Optional — you can skip this</p>
+          <p className="text-ink-mute text-xs mt-3">Optional — you can skip this</p>
         </div>
 
         {/* Name Input */}
         <div>
-          <label className="block text-xs font-semibold text-white/40 tracking-widest uppercase mb-3">Space Name</label>
+          <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-3 font-mono">Space Name</label>
           <input
             type="text"
             value={providerData.name}
             onChange={(e) => handleNameChange(e.target.value)}
             placeholder={`e.g. Elite ${category?.short_name || category?.name || 'Studio'}, Luxe ${category?.short_name || category?.name || 'Salon'}…`}
-            className="w-full px-5 py-4 rounded-2xl bg-white/[0.04] border border-white/[0.08] text-white placeholder-white/20 focus:outline-none focus:border-[#FFD700]/40 focus:bg-white/[0.06] transition-all duration-300"
+            className="w-full px-5 py-4 rounded-2xl bg-field border border-field-border hover:border-field-border-hover text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all duration-200 shadow-sm"
           />
         </div>
       </div>
       {providerData.name && (
         <div className="mt-2 flex items-center justify-between text-xs px-1">
-          <span className="text-white/40">
-            yosalon.com/<span className="text-white/80">{providerData.draftSlug}</span>
+          <span className="text-ink-mute">
+            tybuel.com/<span className="text-ink font-medium">{providerData.draftSlug}</span>
           </span>
           {providerData.slugAvailable === false ? (
-            <span className="text-red-400">Unavailable</span>
+            <span className="text-bad">Unavailable</span>
           ) : providerData.slugAvailable === true ? (
-            <span className="text-green-400">Available</span>
+            <span className="text-ok">Available</span>
           ) : (
-            <span className="text-white/40">Checking...</span>
+            <span className="text-ink-mute">Checking...</span>
           )}
         </div>
       )}

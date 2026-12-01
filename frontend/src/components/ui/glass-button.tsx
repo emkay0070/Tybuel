@@ -14,9 +14,9 @@ interface GlassButtonProps {
 }
 
 const variantStyles = {
-  primary: 'bg-gradient-to-r from-gold to-dark-gold text-obsidian shadow-md',
-  secondary: 'bg-surface/50 hover:bg-surface/80 border border-border-light text-text-primary shadow-sm',
-  ghost: 'bg-transparent hover:bg-white/5 text-text-primary',
+  primary: 'bg-gradient-to-r from-brand to-brand-2 text-on-brand shadow-md',
+  secondary: 'bg-panel-2/60 hover:bg-panel-2 border border-edge-soft text-ink shadow-sm',
+  ghost: 'bg-transparent hover:bg-edge-soft text-ink',
 };
 
 const sizeStyles = {

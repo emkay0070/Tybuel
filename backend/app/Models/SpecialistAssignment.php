@@ -10,6 +10,25 @@ class SpecialistAssignment extends Model
 {
     use HasFactory, HasUuids;
 
+    /**
+     * THE single assignment-eligibility predicate (Phase 2, D-corrected).
+     *
+     * Source of truth mirrors the RLS policies installed by
+     * 2026_12_01_000001_specialist_identity_security_foundation:
+     *
+     *   upper(status) = 'ACTIVE'
+     *   AND (starts_at IS NULL OR starts_at <= CURRENT_DATE)
+     *   AND (ends_at   IS NULL OR ends_at   >= CURRENT_DATE)
+     *
+     * Evaluated by PostgreSQL (CURRENT_DATE) so application checks and RLS
+     * policies can never drift apart. Status comparison is case-insensitive;
+     * future-dated and expired assignments are ineligible; eligibility never
+     * reads specialists.provider_id.
+     */
+    public const ELIGIBLE_SQL = "upper(status) = 'ACTIVE'"
+        . ' AND (starts_at IS NULL OR starts_at <= CURRENT_DATE)'
+        . ' AND (ends_at IS NULL OR ends_at >= CURRENT_DATE)';
+
     protected $guarded = [];
 
     protected $casts = [
@@ -20,6 +39,27 @@ class SpecialistAssignment extends Model
         'hourly_rate' => 'decimal:2',
         'services' => 'array',
     ];
+
+    /**
+     * Scope every eligibility-constrained query through the ONE predicate.
+     */
+    public function scopeEligible($query)
+    {
+        return $query->whereRaw(self::ELIGIBLE_SQL);
+    }
+
+    /**
+     * Instance check evaluated by PostgreSQL against this row's stored values —
+     * same single predicate, no PHP-side reimplementation.
+     */
+    public function isEligible(): bool
+    {
+        return $this->getConnection()
+            ->table($this->getTable())
+            ->where($this->getKeyName(), $this->getKey())
+            ->whereRaw(self::ELIGIBLE_SQL)
+            ->exists();
+    }
 
     public function specialist()
     {

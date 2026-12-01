@@ -162,8 +162,8 @@ class FlutterwaveProvider implements PaymentProviderInterface
             'status' => $status,
             'reference' => $data['reference'] ?? $reference,
             'provider_reference' => $data['id'] ?? $reference,
-            'amount' => $data['amount'] ?? 0,
-            'currency' => $data['currency'] ?? 'UGX',
+            'amount' => $data['amount'] ?? null,
+            'currency' => $data['currency'] ?? null,
             'payment_method' => ($data['payment_method_details']['type'] ?? null),
             'customer' => [
                 'email' => null, // v4 charge response doesn't include customer email directly

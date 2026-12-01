@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useMemo, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CreditCard, Smartphone, Plus, ArrowUpRight, ArrowDownRight,
@@ -68,6 +68,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
   const { slug } = use(params);
   const router = useRouter();
   const { providerId, user, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading } = useRole();
+  const queryClient = useQueryClient();
   const routes = providerRoutes(providerSlug);
   const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
 
@@ -94,23 +95,13 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
     deposit_min_service_amount: 0,
   });
 
-  // Get salon data from user context instead of making another API call
-  const salon = user?.salons?.[0];
-
-  // Update deposit form when salon data loads
-  useEffect(() => {
-    if (salon) {
-      setDepositFormData({
-        booking_deposit_enabled: salon.booking_deposit_enabled || false,
-        deposit_type: salon.deposit_type || 'percentage',
-        deposit_value: salon.deposit_value || 30,
-        deposit_required_for: salon.deposit_required_for || 'all',
-        deposit_min_service_amount: salon.deposit_min_service_amount || 0,
-      });
-    }
-  }, [salon]);
-
   // Queries
+  const { data: bookingConfigData } = useQuery({
+    queryKey: ['booking-config', providerId],
+    queryFn: () => apiClient.getBookingConfig(providerId!),
+    enabled: isContextReady,
+  });
+
   const { data: paymentMethods = [], isLoading: isMethodsLoading } = useQuery({
     queryKey: ['payment-methods', providerId],
     queryFn: () => apiClient.getPaymentMethods({ provider_id: providerId }),
@@ -166,9 +157,74 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
     else scrollPrev();
   }, [scrollNext, scrollPrev]);
 
+  const handleOpenDepositModal = () => {
+    const policy = bookingConfigData?.configuration?.payment_policy;
+    const deposit = policy?.deposit ?? {};
+
+    setDepositFormData({
+      booking_deposit_enabled: policy?.strategy === 'deposit',
+      deposit_type: deposit.type === 'fixed' ? 'fixed' : 'percentage',
+      deposit_value: Number(deposit.amount ?? 20),
+      deposit_required_for: deposit.required_for === 'above' ? 'above' : 'all',
+      deposit_min_service_amount: Number(deposit.min_service_amount ?? 0),
+    });
+    setIsDepositModalOpen(true);
+  };
+
   const handleSaveDepositSettings = async () => {
+    if (!providerId) {
+      alert('Provider context is not ready. Please refresh and try again.');
+      return;
+    }
+
+    const enabled = depositFormData.booking_deposit_enabled;
+
+    if (enabled) {
+      if (depositFormData.deposit_type === 'percentage' && (depositFormData.deposit_value <= 0 || depositFormData.deposit_value > 100)) {
+        alert('Deposit percentage must be greater than 0 and at most 100.');
+        return;
+      }
+      if (depositFormData.deposit_type === 'fixed' && depositFormData.deposit_value <= 0) {
+        alert('Deposit amount must be greater than 0.');
+        return;
+      }
+      if (depositFormData.deposit_required_for === 'above' && depositFormData.deposit_min_service_amount <= 0) {
+        alert('Enter the minimum service amount that requires a deposit.');
+        return;
+      }
+    }
+
+    const existingPolicy: Record<string, unknown> =
+      bookingConfigData?.configuration?.payment_policy ?? {};
+    const existingDeposit =
+      typeof existingPolicy.deposit === 'object' && existingPolicy.deposit !== null
+        ? (existingPolicy.deposit as Record<string, unknown>)
+        : {};
+    let strategy = typeof existingPolicy.strategy === 'string' ? existingPolicy.strategy : 'no_payment';
+    if (enabled) {
+      strategy = 'deposit';
+    } else if (strategy === 'deposit') {
+      strategy = 'no_payment';
+    }
+
+    const paymentPolicy = {
+      ...existingPolicy,
+      strategy,
+      deposit: {
+        refundable: true,
+        refund_deadline_hours: 24,
+        transferable: false,
+        ...existingDeposit,
+        type: depositFormData.deposit_type,
+        amount: depositFormData.deposit_value,
+        required_for: depositFormData.deposit_required_for,
+        min_service_amount: depositFormData.deposit_min_service_amount,
+      },
+    };
+
     try {
-      await apiClient.put(`/providers/${providerId}`, depositFormData);
+      await apiClient.updateBookingConfig(providerId, { payment_policy: paymentPolicy });
+      await queryClient.invalidateQueries({ queryKey: ['booking-config', providerId] });
       alert('Deposit settings saved successfully!');
       setIsDepositModalOpen(false);
     } catch (error: any) {
@@ -402,7 +458,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
 
               {/* Deposit Settings Button */}
               <button
-                onClick={() => setIsDepositModalOpen(true)}
+                onClick={handleOpenDepositModal}
                 className="flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-[#FFD700]/10 border border-[#FFD700]/30 hover:bg-[#FFD700]/20 transition-colors text-[#FFD700] font-medium text-sm w-full mt-3"
               >
                 <Settings className="w-4 h-4" />
@@ -549,9 +605,22 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
                   className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
                 >
                   <option value="all">All Services</option>
-                  <option value="high_value">High Value Services Only</option>
+                  <option value="above">Services above minimum amount</option>
                 </select>
               </div>
+
+              {depositFormData.deposit_required_for === 'above' && (
+                <div>
+                  <label className="block text-white/70 text-sm mb-2">Minimum Service Amount (UGX)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={depositFormData.deposit_min_service_amount}
+                    onChange={(e) => setDepositFormData({ ...depositFormData, deposit_min_service_amount: Number(e.target.value) })}
+                    className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex gap-3 mt-6">

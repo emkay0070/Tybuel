@@ -6,6 +6,7 @@ use App\Http\Middleware\SetOrganizationDatabaseContext;
 use App\Models\BrandExperience;
 use App\Models\Provider;
 use App\Models\ProviderType;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,6 +34,14 @@ use Tests\TestCase;
  */
 class OrganizationDbContextMiddlewareTest extends TestCase
 {
+    // Isolates the default `pgsql` connection (yo_salon_test) so the
+    // BrandExperience factory fixtures below no longer commit permanently —
+    // previously each run leaked OrganizationFactory rows and broke
+    // OrganizationModelTest::test_organization_type_scopes global counts.
+    // The middleware lifecycle tests operate on `pgsql_tybuel`, which
+    // RefreshDatabase leaves at transaction level 0 (see class docblock).
+    use RefreshDatabase;
+
     protected string $connectionName = 'pgsql_tybuel';
     protected string $orgId;
 

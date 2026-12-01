@@ -66,19 +66,19 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
     }));
 
   const quickActions = [
-    { icon: Plus, label: 'New Booking', color: 'from-[#FFD700] to-[#C9A227]' },
-    { icon: UserPlus, label: 'Walk-In', color: 'from-[#2F7A5C] to-[#1E523D]' },
-    { icon: RotateCcw, label: 'Reschedule', color: 'from-[#FF622B] to-[#CC4E22]' },
-    { icon: X, label: 'Cancel', color: 'from-[#FF4444] to-[#CC3333]' },
-    { icon: UserCheck, label: 'Assign Staff', color: 'from-[#6366F1] to-[#4F46E5]' },
+    { icon: Plus, label: 'New Booking', color: 'from-brand to-brand-2' },
+    { icon: UserPlus, label: 'Walk-In', color: 'from-ok to-ok/80' },
+    { icon: RotateCcw, label: 'Reschedule', color: 'from-warn to-accent-gold-2' },
+    { icon: X, label: 'Cancel', color: 'from-bad to-bad/80' },
+    { icon: UserCheck, label: 'Assign Staff', color: 'from-brand-2 to-brand' },
   ];
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'available': return 'bg-green-400';
-      case 'busy': return 'bg-red-400';
-      case 'lunch': return 'bg-yellow-400';
-      default: return 'bg-gray-400';
+      case 'available': return 'bg-ok';
+      case 'busy': return 'bg-bad';
+      case 'lunch': return 'bg-warn';
+      default: return 'bg-ink-mute';
     }
   };
 
@@ -100,32 +100,32 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
         className="flex items-center justify-between"
       >
         <div>
-          <h1 className="text-2xl font-bold text-text-primary">Manager Dashboard</h1>
-          <p className="text-text-secondary mt-1">{formattedDate}</p>
+          <h1 className="font-display text-2xl font-bold text-ink">Manager Dashboard</h1>
+          <p className="text-ink-soft mt-1">{formattedDate}</p>
         </div>
       </motion.div>
 
       {/* Today's Queue */}
       <div className="grid grid-cols-3 gap-4">
         {[
-          { label: 'Waiting', value: queueStats.waiting, icon: Clock, color: 'text-yellow-400', bg: 'from-[rgba(250,204,21,0.2)] to-[rgba(250,204,21,0.05)]' },
-          { label: 'In Progress', value: queueStats.inProgress, icon: AlertCircle, color: 'text-blue-400', bg: 'from-[rgba(96,165,250,0.2)] to-[rgba(96,165,250,0.05)]' },
-          { label: 'Completed', value: queueStats.completed, icon: CheckCircle, color: 'text-green-400', bg: 'from-[rgba(74,222,128,0.2)] to-[rgba(74,222,128,0.05)]' },
+          { label: 'Waiting', value: queueStats.waiting, icon: Clock, color: 'text-warn', bg: 'from-warn/20 to-warn/5' },
+          { label: 'In Progress', value: queueStats.inProgress, icon: AlertCircle, color: 'text-brand', bg: 'from-brand/20 to-brand/5' },
+          { label: 'Completed', value: queueStats.completed, icon: CheckCircle, color: 'text-ok', bg: 'from-ok/20 to-ok/5' },
         ].map((stat, index) => (
           <motion.div
             key={stat.label}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="bg-card border border-border-light rounded-2xl p-4 backdrop-blur-2xl"
+            className="bg-panel border border-edge-soft rounded-2xl p-4 backdrop-blur-2xl"
           >
             <div className="flex items-center gap-3">
               <div className={`p-2 rounded-xl bg-gradient-to-br ${stat.bg}`}>
                 <stat.icon className={`w-5 h-5 ${stat.color}`} />
               </div>
               <div>
-                <p className="text-text-secondary text-xs">{stat.label}</p>
-                <p className="text-2xl font-bold text-text-primary">{stat.value}</p>
+                <p className="text-ink-soft text-xs">{stat.label}</p>
+                <p className="font-display text-2xl font-bold text-ink">{stat.value}</p>
               </div>
             </div>
           </motion.div>
@@ -137,22 +137,22 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
         <motion.div
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4">Staff Availability</h2>
+          <h2 className="font-display text-lg font-semibold text-ink mb-4">Staff Availability</h2>
           
           <div className="space-y-3">
             {staffAvailability.map((staff: any) => (
-              <div key={staff.name} className="flex items-center justify-between p-3 rounded-xl bg-surface border border-border-medium">
+              <div key={staff.name} className="flex items-center justify-between p-3 rounded-xl bg-panel-2 border border-edge">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[rgba(255,215,0,0.2)] to-[rgba(255,215,0,0.05)] flex items-center justify-center">
-                    <Users className="w-5 h-5 text-gold" />
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand/20 to-brand-2/5 border border-brand/20 flex items-center justify-center">
+                    <Users className="w-5 h-5 text-brand" />
                   </div>
-                  <p className="text-text-primary font-medium">{staff.name}</p>
+                  <p className="text-ink font-medium">{staff.name}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className={`w-2 h-2 rounded-full ${getStatusColor(staff.status)}`} />
-                  <span className="text-text-secondary text-sm">{getStatusText(staff.status)}</span>
+                  <span className="text-ink-soft text-sm">{getStatusText(staff.status)}</span>
                 </div>
               </div>
             ))}
@@ -163,21 +163,21 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
         <motion.div
           initial={{ opacity: 0, x: 10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-gold" />
+          <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
+            <UserPlus className="w-5 h-5 text-brand" />
             Walk-ins
           </h2>
           
           <div className="grid grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl bg-surface border border-border-medium">
-              <p className="text-text-secondary text-sm">Waiting</p>
-              <p className="text-3xl font-bold text-text-primary mt-1">{walkIns.waiting}</p>
+            <div className="p-4 rounded-xl bg-panel-2 border border-edge">
+              <p className="text-ink-soft text-sm">Waiting</p>
+              <p className="font-display text-3xl font-bold text-ink mt-1">{walkIns.waiting}</p>
             </div>
-            <div className="p-4 rounded-xl bg-surface border border-border-medium">
-              <p className="text-text-secondary text-sm">Average Wait</p>
-              <p className="text-3xl font-bold text-text-primary mt-1">{walkIns.averageWait} min</p>
+            <div className="p-4 rounded-xl bg-panel-2 border border-edge">
+              <p className="text-ink-soft text-sm">Average Wait</p>
+              <p className="font-display text-3xl font-bold text-ink mt-1">{walkIns.averageWait} min</p>
             </div>
           </div>
         </motion.div>
@@ -187,24 +187,24 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+        className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
       >
-        <h2 className="text-lg font-semibold text-text-primary mb-4">Upcoming Appointments</h2>
+        <h2 className="font-display text-lg font-semibold text-ink mb-4">Upcoming Appointments</h2>
         
         <div className="space-y-3">
           {upcomingAppointments.map((appointment: any) => (
-            <div key={appointment.time} className="flex items-center gap-4 p-4 rounded-xl bg-surface border border-border-medium">
+            <div key={appointment.time} className="flex items-center gap-4 p-4 rounded-xl bg-panel-2 border border-edge">
               <div className="flex flex-col items-center min-w-[60px]">
-                <span className="text-text-primary font-semibold">{appointment.time}</span>
+                <span className="text-ink font-semibold">{appointment.time}</span>
               </div>
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center">
-                <Users className="w-5 h-5 text-obsidian" />
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center">
+                <Users className="w-5 h-5 text-on-brand" />
               </div>
               <div className="flex-1">
-                <p className="text-text-primary font-medium">{appointment.name}</p>
-                <p className="text-text-secondary text-sm">{appointment.service}</p>
+                <p className="text-ink font-medium">{appointment.name}</p>
+                <p className="text-ink-soft text-sm">{appointment.service}</p>
               </div>
-              <ArrowRight className="w-5 h-5 text-text-secondary" />
+              <ArrowRight className="w-5 h-5 text-ink-soft" />
             </div>
           ))}
         </div>
@@ -215,17 +215,17 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4">Recent Activity</h2>
+          <h2 className="font-display text-lg font-semibold text-ink mb-4">Recent Activity</h2>
           
           <div className="space-y-3">
             {recentActivity.map((activity: any, index: number) => (
-              <div key={index} className="flex items-center gap-3 p-3 rounded-xl bg-surface border border-border-medium">
-                <div className="w-2 h-2 rounded-full bg-[#FFD700]" />
+              <div key={index} className="flex items-center gap-3 p-3 rounded-xl bg-panel-2 border border-edge">
+                <div className="w-2 h-2 rounded-full bg-brand" />
                 <div className="flex-1">
-                  <p className="text-text-primary text-sm">{activity.action}</p>
-                  <p className="text-text-secondary text-xs">{activity.time}</p>
+                  <p className="text-ink text-sm">{activity.action}</p>
+                  <p className="text-ink-soft text-xs">{activity.time}</p>
                 </div>
               </div>
             ))}
@@ -236,20 +236,20 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4">Quick Actions</h2>
+          <h2 className="font-display text-lg font-semibold text-ink mb-4">Quick Actions</h2>
           
           <div className="grid grid-cols-2 gap-3">
             {quickActions.map((action) => (
               <button
                 key={action.label}
-                className="flex items-center gap-3 p-4 rounded-xl bg-gradient-to-r from-white/5 to-white/10 border border-border-light hover:border-[rgba(255,215,0,0.4)] transition-all group"
+                className="flex items-center gap-3 p-4 rounded-xl bg-panel-2 border border-edge-soft hover:border-brand/45 transition-all group cursor-pointer"
               >
                 <div className={`p-2 rounded-lg bg-gradient-to-br ${action.color}`}>
-                  <action.icon className="w-4 h-4 text-text-primary" />
+                  <action.icon className="w-4 h-4 text-on-brand" />
                 </div>
-                <span className="text-text-primary font-medium text-sm">{action.label}</span>
+                <span className="text-ink font-medium text-sm">{action.label}</span>
               </button>
             ))}
           </div>

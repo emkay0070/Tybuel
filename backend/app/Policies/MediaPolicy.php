@@ -77,9 +77,18 @@ class MediaPolicy
             }
         }
 
-        // For specialists, scope to their provider
+        // For specialists, scope to providers where they hold an ELIGIBLE
+        // assignment — specialists.provider_id is never an authorization
+        // substitute. Personal specialist media stays accessible through
+        // SpecialistAccount ownership (MediaAuthorizationService), which this
+        // provider-scoped query does not gate.
         if ($user instanceof SpecialistAccount && $user->specialist) {
-            return $query->where('provider_id', $user->specialist->provider_id);
+            return $query->whereIn('provider_id', function ($sub) use ($user) {
+                $sub->select('provider_id')
+                    ->from('specialist_assignments')
+                    ->where('specialist_id', $user->specialist->id)
+                    ->whereRaw(\App\Models\SpecialistAssignment::ELIGIBLE_SQL);
+            });
         }
 
         // For portal customers, return only public media

@@ -8,8 +8,10 @@ use App\Models\Customer;
 use App\Models\PortalAccount;
 use App\Models\User;
 use App\Models\Provider;
+use App\Support\TenantBootstrap;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -234,197 +236,376 @@ class InvitationController extends Controller
         ]);
     }
 
+    /**
+     * Accept a specialist invitation.
+     *
+     * Security model (Phase 2):
+     *  - The provider and its owning organization are resolved from the
+     *    invitation's trusted database relationships on the privileged
+     *    bootstrap connection — NEVER from submitted identifiers.
+     *  - Token validation and password-verification behaviour are preserved
+     *    and both run BEFORE any write occurs.
+     *  - Every protected write runs inside ONE transaction with the inviting
+     *    organization's context set on that transaction's connection, so RLS
+     *    authorizes each row. Any verification failure throws and rolls the
+     *    whole acceptance back — no partial state can survive.
+     */
     private function acceptSpecialist(Invitation $invitation, array $validated): JsonResponse
     {
-        // Load provider and location
-        $invitation->load(['provider', 'provider.primaryLocation', 'location']);
-        $provider = $invitation->provider;
-        
-        if (!$provider) {
+        // 1. Trusted pre-context resolution: invitation → provider → organization.
+        $context = $this->resolveTrustedProviderContext($invitation);
+        if (!$context) {
             return response()->json(['message' => 'Invalid provider'], 400);
         }
+        [$orgId, $providerId] = $context;
 
         // Use invitation location if specified, otherwise NULL for Provider-wide
         $locationId = $invitation->location_id;
 
-        // Check if SpecialistAccount already exists
+        // 2. Credential check BEFORE any write — a wrong password must never
+        //    create partial state (behaviour preserved from the original flow).
         $existingAccount = \App\Models\SpecialistAccount::where('email', $validated['email'])->first();
-        
+        $specialist = null;
+
         if ($existingAccount) {
-            // Case A: Existing SpecialistAccount - verify password
             if (!Hash::check($validated['password'], $existingAccount->password)) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'email' => ['The provided credentials are incorrect.'],
                 ]);
             }
-            
-            $specialist = $existingAccount->specialist;
-            
+
+            // Trusted FK read: a global identity may live in ANOTHER
+            // organization, so it is read pre-context on the privileged
+            // bootstrap connection where RLS org visibility cannot hide it.
+            $specialist = \App\Models\Specialist::on(TenantBootstrap::connectionName())
+                ->find($existingAccount->specialist_id);
+
             if (!$specialist) {
                 return response()->json(['message' => 'Specialist account exists but has no specialist profile'], 400);
             }
-        } else {
-            // Case B: New specialist - create Specialist + SpecialistAccount
-            $specialist = \App\Models\Specialist::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'active' => true,
-            ]);
 
-            $account = \App\Models\SpecialistAccount::create([
-                'id' => \Illuminate\Support\Str::uuid(),
+            $specialist->setConnection(null);
+        }
+
+        // 3. All protected writes in one transaction under the inviting org context.
+        return DB::transaction(function () use (
+            $invitation, $validated, $orgId, $providerId, $locationId, $existingAccount, $specialist
+        ) {
+            $this->establishOrganizationContext($orgId);
+
+            $account = $existingAccount;
+
+            if (!$specialist) {
+                // Case B: new specialist identity + account, created under the
+                // inviting organization's context (provider_id NULL is allowed
+                // by the tenant insert policy — identity precedes its workspace).
+                $specialist = \App\Models\Specialist::create([
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'active' => true,
+                ]);
+
+                $account = \App\Models\SpecialistAccount::create([
+                    'id' => (string) Str::uuid(),
+                    'specialist_id' => $specialist->id,
+                    'email' => $validated['email'],
+                    'password' => Hash::make($validated['password']),
+                    'is_active' => true,
+                ]);
+            }
+
+            // Assignment to the inviting provider (location-scoped when invited so).
+            $assignmentData = [
                 'specialist_id' => $specialist->id,
-                'email' => $validated['email'],
-                'password' => Hash::make($validated['password']),
-                'is_active' => true,
+                'provider_id' => $providerId,
+            ];
+
+            if ($locationId) {
+                $assignmentData['location_id'] = $locationId;
+            }
+
+            $assignment = \App\Models\SpecialistAssignment::firstOrCreate(
+                $assignmentData,
+                [
+                    'is_primary' => false,
+                    'status' => 'ACTIVE',
+                    'role' => 'SPECIALIST',
+                    'employment_type' => 'EMPLOYEE',
+                    'starts_at' => now(),
+                ]
+            );
+
+            // --- Verification: affected rows + resulting state (F18) ---
+            // Assignment must exist under the inviting org and point at exactly
+            // this specialist/provider (and location, when invitation-scoped).
+            $verifiedAssignment = \App\Models\SpecialistAssignment::where('specialist_id', $specialist->id)
+                ->where('provider_id', $providerId)
+                ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
+                ->first();
+
+            if (!$verifiedAssignment
+                || (string) $verifiedAssignment->id !== (string) $assignment->id
+                || (string) $verifiedAssignment->specialist_id !== (string) $specialist->id
+                || (string) $verifiedAssignment->provider_id !== (string) $providerId
+                || $verifiedAssignment->status !== 'ACTIVE'
+            ) {
+                throw new \RuntimeException('Specialist assignment could not be verified; acceptance aborted.');
+            }
+
+            // Specialist row must be visible under the inviting org context
+            // (assignment-derived tenant visibility) with the accepted email.
+            $verifiedSpecialist = \App\Models\Specialist::where('id', $specialist->id)->first();
+            if (!$verifiedSpecialist || $verifiedSpecialist->email !== $validated['email']) {
+                throw new \RuntimeException('Specialist identity could not be verified; acceptance aborted.');
+            }
+
+            // Account must link to exactly this specialist.
+            $verifiedAccount = \App\Models\SpecialistAccount::find($account->id);
+            if (!$verifiedAccount
+                || (string) $verifiedAccount->specialist_id !== (string) $specialist->id
+            ) {
+                throw new \RuntimeException('Specialist account link could not be verified; acceptance aborted.');
+            }
+
+            // Mark invitation accepted and verify the row state.
+            $invitation->update([
+                'status'           => 'accepted',
+                'accepted_at'      => now(),
+                'accepted_user_id' => $account->id,
             ]);
-        }
+            $this->assertInvitationAccepted($invitation, (string) $account->id);
 
-        // Create SpecialistAssignment to the inviting provider
-        // Only include location_id if invitation is location-scoped
-        $assignmentData = [
-            'specialist_id' => $specialist->id,
-            'provider_id' => $provider->id,
-        ];
-        
-        if ($locationId) {
-            $assignmentData['location_id'] = $locationId;
-        }
-
-        $assignment = \App\Models\SpecialistAssignment::firstOrCreate(
-            $assignmentData,
-            [
-                'is_primary' => false,
-                'status' => 'ACTIVE',
-                'role' => 'SPECIALIST',
-                'employment_type' => 'EMPLOYEE',
-                'starts_at' => now(),
-            ]
-        );
-
-        // Mark Invitation Accepted
-        $invitation->update([
-            'status'           => 'accepted',
-            'accepted_at'      => now(),
-            'accepted_user_id' => $account->id ?? $existingAccount->id, // Store specialist account ID
-        ]);
-
-        return response()->json([
-            'message' => 'Specialist invitation accepted successfully',
-            'specialist' => $specialist,
-            'assignment' => $assignment,
-        ]);
+            return response()->json([
+                'message'   => 'Specialist invitation accepted successfully',
+                'specialist' => $specialist,
+                'assignment' => $assignment,
+            ]);
+        });
     }
 
+    /**
+     * Accept a staff/manager/receptionist invitation.
+     *
+     * Same security model as acceptSpecialist: trusted pre-context provider/org
+     * resolution, credential verification before any write, and every protected
+     * write inside ONE transaction under the inviting organization's context
+     * with affected-row + resulting-state verification. Any failure rolls the
+     * whole acceptance back. Cross-org targets are invisible to the trusted
+     * pre-context read and are rejected before a single row is written.
+     */
     private function acceptStaff(Invitation $invitation, array $validated, string $role = 'staff'): JsonResponse
     {
-        $invitation->load(['provider', 'provider.primaryLocation', 'location']);
+        // 1. Trusted pre-context resolution: invitation → provider → organization.
+        $context = $this->resolveTrustedProviderContext($invitation);
+        if (!$context) {
+            return response()->json(['message' => 'Invalid provider'], 400);
+        }
+        [$orgId, $providerId] = $context;
 
         // Use invitation location if specified, otherwise NULL for Provider-wide
         $locationId = $invitation->location_id;
 
-        // Case A/B: Find or create User account
+        // 2. Case C target validated BEFORE any write so an invalid or
+        //    cross-org staff target can never leave partial state behind.
+        $targetStaff = null;
+        if ($invitation->target_id) {
+            $targetStaff = \App\Models\Staff::on(TenantBootstrap::connectionName())
+                ->find($invitation->target_id);
+
+            if (!$targetStaff) {
+                return response()->json(['message' => 'Target staff record not found'], 404);
+            }
+
+            if ($targetStaff->provider_id !== $providerId
+                || ($locationId && $targetStaff->location_id !== $locationId)
+            ) {
+                return response()->json(['message' => 'Staff record does not belong to this provider/location'], 400);
+            }
+
+            $targetStaff->setConnection(null);
+        }
+
+        // 3. Credential verification preserved — before any write.
         $user = User::where('email', $validated['email'])->first();
 
-        if (!$user) {
-            // Case A: New User - create account
-            $user = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'password' => Hash::make($validated['password']),
-                'status' => 'active', // Staff bypass onboarding
+        if ($user && !Hash::check($validated['password'], $user->password)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'email' => ['The provided credentials are incorrect.'],
             ]);
-        } else {
-            // Case B: Existing User - verify password
-            if (!Hash::check($validated['password'], $user->password)) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    'email' => ['The provided credentials are incorrect.'],
+        }
+
+        // 4. All protected writes in one transaction under the inviting org context.
+        return DB::transaction(function () use (
+            $invitation, $validated, $orgId, $providerId, $locationId, $user, $targetStaff, $role
+        ) {
+            $this->establishOrganizationContext($orgId);
+
+            if (!$user) {
+                // New User - create account (staff bypass onboarding).
+                $user = User::create([
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'password' => Hash::make($validated['password']),
+                    'status' => 'active',
                 ]);
             }
-        }
 
-        // Attach User to Provider with the specified role (idempotent)
-        // Explicitly set authority_scope to location_scoped - do NOT infer provider-wide authority from NULL location_id
-        $exists = $user->providers()->where('providers.id', $invitation->provider_id)->exists();
-        if (!$exists) {
-            $user->providers()->attach($invitation->provider_id, [
-                'id' => (string) Str::uuid(),
-                'role' => $role,
-                'authority_scope' => 'location_scoped',
-            ]);
-        } else {
-            $user->providers()->updateExistingPivot($invitation->provider_id, [
-                'role' => $role,
-                'authority_scope' => 'location_scoped',
-            ]);
-        }
+            // Attach User to Provider with the specified role (idempotent).
+            // Explicitly set authority_scope to location_scoped — do NOT infer
+            // provider-wide authority from NULL location_id.
+            $exists = $user->providers()->where('providers.id', $providerId)->exists();
+            if (!$exists) {
+                $user->providers()->attach($providerId, [
+                    'id' => (string) Str::uuid(),
+                    'role' => $role,
+                    'authority_scope' => 'location_scoped',
+                ]);
+            } else {
+                $affected = $user->providers()->updateExistingPivot($providerId, [
+                    'role' => $role,
+                    'authority_scope' => 'location_scoped',
+                ]);
 
-        // If invitation is location-scoped, create ProviderUserLocation record
-        if ($locationId) {
+                if ($affected !== 1) {
+                    throw new \RuntimeException('Staff provider membership could not be updated; acceptance aborted.');
+                }
+            }
+
+            // Verify the pivot row's resulting state (affected rows + state).
             $providerUser = \App\Models\ProviderUser::where('user_id', $user->id)
-                ->where('provider_id', $invitation->provider_id)
+                ->where('provider_id', $providerId)
                 ->first();
 
-            if ($providerUser) {
+            if (!$providerUser || $providerUser->role !== $role) {
+                throw new \RuntimeException('Staff provider membership could not be verified; acceptance aborted.');
+            }
+
+            // If invitation is location-scoped, create ProviderUserLocation record.
+            if ($locationId) {
                 \App\Models\ProviderUserLocation::firstOrCreate([
                     'provider_user_id' => $providerUser->id,
                     'location_id' => $locationId,
                 ]);
             }
-        }
 
-        // Case C: invitation has target_id pointing to existing Staff
-        if ($invitation->target_id) {
-            $staff = \App\Models\Staff::find($invitation->target_id);
-            if ($staff) {
-                // Ensure Staff belongs to the inviting provider + location
-                if ($staff->provider_id !== $invitation->provider_id || 
-                    ($locationId && $staff->location_id !== $locationId)) {
-                    return response()->json(['message' => 'Staff record does not belong to this provider/location'], 400);
-                }
-                // Link Staff to User
-                $staff->update([
+            if ($targetStaff) {
+                // Case C: link the pre-validated Staff record to this User.
+                $affected = \App\Models\Staff::whereKey($targetStaff->id)->update([
                     'user_id' => $user->id,
-                    'email' => $validated['email'],
-                    'name' => $validated['name'],
+                    'email'   => $validated['email'],
+                    'name'    => $validated['name'],
                 ]);
+
+                if ($affected !== 1) {
+                    throw new \RuntimeException('Staff record link could not be verified; acceptance aborted.');
+                }
+
+                $staff = \App\Models\Staff::find($targetStaff->id);
+                if (!$staff || (string) $staff->user_id !== (string) $user->id) {
+                    throw new \RuntimeException('Staff record state could not be verified; acceptance aborted.');
+                }
             } else {
-                return response()->json(['message' => 'Target staff record not found'], 404);
-            }
-        } else {
-            // Case D: Create or find Staff record for this provider/location/user
-            $staffData = [
-                'provider_id' => $invitation->provider_id,
-                'user_id' => $user->id,
-            ];
-            
-            // Only include location_id if invitation is location-scoped
-            if ($locationId) {
-                $staffData['location_id'] = $locationId;
+                // Case D: Create or find Staff record for this provider/location/user.
+                $staffData = [
+                    'provider_id' => $providerId,
+                    'user_id'     => $user->id,
+                ];
+
+                if ($locationId) {
+                    $staffData['location_id'] = $locationId;
+                }
+
+                $staff = \App\Models\Staff::firstOrCreate(
+                    $staffData,
+                    [
+                        'name'   => $validated['name'],
+                        'email'  => $validated['email'],
+                        'active' => true,
+                        'role'   => ucfirst($role),
+                    ]
+                );
+
+                $verifiedStaff = \App\Models\Staff::where('provider_id', $providerId)
+                    ->where('user_id', $user->id)
+                    ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
+                    ->first();
+
+                if (!$verifiedStaff
+                    || $verifiedStaff->name !== $validated['name']
+                    || $verifiedStaff->email !== $validated['email']
+                ) {
+                    throw new \RuntimeException('Staff record could not be verified; acceptance aborted.');
+                }
             }
 
-            $staff = \App\Models\Staff::firstOrCreate(
-                $staffData,
-                [
-                    'name' => $validated['name'],
-                    'email' => $validated['email'],
-                    'active' => true,
-                    'role' => ucfirst($role),
-                ]
-            );
+            // Mark invitation accepted and verify the row state.
+            $invitation->update([
+                'status'           => 'accepted',
+                'accepted_at'      => now(),
+                'accepted_user_id' => $user->id,
+            ]);
+            $this->assertInvitationAccepted($invitation, (string) $user->id);
+
+            return response()->json([
+                'message' => ucfirst($role) . ' account created successfully',
+                'user'    => $user,
+                'staff'   => $staff,
+            ]);
+        });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Trusted context helpers (Phase 2)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Resolve [organization_id, provider_id] from the invitation's trusted
+     * database relationships on the privileged bootstrap connection (the
+     * sanctioned pre-context read). Returns null when the provider is missing
+     * or unowned — acceptance fails closed before any write.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private function resolveTrustedProviderContext(Invitation $invitation): ?array
+    {
+        $provider = Provider::on(TenantBootstrap::connectionName())
+            ->find($invitation->provider_id);
+
+        if (!$provider || !$provider->organization_id) {
+            return null;
         }
 
-        // Mark Invitation Accepted
-        $invitation->update([
-            'status'           => 'accepted',
-            'accepted_at'      => now(),
-            'accepted_user_id' => $user->id,
-        ]);
+        return [(string) $provider->organization_id, (string) $provider->id];
+    }
 
-        return response()->json([
-            'message' => ucfirst($role) . ' account created successfully',
-            'user' => $user,
-            'staff' => $staff,
-        ]);
+    /**
+     * Publish the organization context transaction-locally (is_local = true) on
+     * the CURRENT default connection's open transaction. Every protected write
+     * executed afterwards is authorized by RLS against this organization; the
+     * setting is discarded automatically when the transaction ends.
+     */
+    private function establishOrganizationContext(string $organizationId): void
+    {
+        DB::connection()->statement(
+            "SELECT set_config('app.current_organization_id', ?, true)",
+            [$organizationId]
+        );
+    }
+
+    /**
+     * Verify the invitation row reached the accepted state (F18 discipline).
+     * Throws so the surrounding transaction rolls back every write.
+     */
+    private function assertInvitationAccepted(Invitation $invitation, string $accountId): void
+    {
+        $fresh = Invitation::find($invitation->id);
+
+        if (!$fresh
+            || $fresh->status !== 'accepted'
+            || !$fresh->accepted_at
+            || (string) $fresh->accepted_user_id !== $accountId
+        ) {
+            throw new \RuntimeException('Invitation acceptance could not be verified; transaction aborted.');
+        }
     }
 }

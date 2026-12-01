@@ -98,22 +98,22 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 animate-spin" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
+        <Loader2 className="w-10 h-10 animate-spin" style={{ color: 'var(--brand-primary, var(--brand))' }} />
       </div>
     );
   }
 
   if (error || !provider) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center text-text-primary">
-        <h1 className="text-3xl font-bold mb-4">Provider Not Found</h1>
-        <p className="text-text-secondary mb-4">{error || 'We couldn\'t find this provider.'}</p>
+      <div className="min-h-screen bg-canvas flex flex-col items-center justify-center text-ink">
+        <h1 className="font-display text-3xl font-bold mb-4">Provider Not Found</h1>
+        <p className="text-ink-soft mb-4">{error || 'We couldn\'t find this provider.'}</p>
         <button
           onClick={() => router.push('/portal/discover')}
-          className="px-6 py-2 text-white font-medium rounded-xl transition-colors"
+          className="px-6 py-2 text-on-brand font-medium rounded-xl transition-colors cursor-pointer"
           style={{
-            background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+            background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >
@@ -147,7 +147,7 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <div className="min-h-screen bg-canvas pb-24">
       <div className="container mx-auto px-6 max-w-5xl py-8">
         {/* Back Button */}
         <motion.div
@@ -157,7 +157,7 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
         >
           <button
             onClick={() => router.back()}
-            className="text-text-secondary hover:text-text-primary text-sm flex items-center gap-2 transition-colors"
+            className="text-ink-soft hover:text-ink text-sm flex items-center gap-2 transition-colors cursor-pointer"
           >
             <ArrowRight className="w-4 h-4 rotate-180" />
             Back
@@ -199,8 +199,8 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
             transition={{ delay: 0.1 }}
             className="mb-12"
           >
-            <h3 className="text-xl font-semibold text-text-primary mb-4">Our Story</h3>
-            <p className="text-text-secondary leading-relaxed">{provider.story}</p>
+            <h3 className="font-display text-xl font-semibold text-ink mb-4">Our Story</h3>
+            <p className="text-ink-soft leading-relaxed">{provider.story}</p>
           </motion.section>
         )}
 
@@ -212,8 +212,8 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
             transition={{ delay: 0.2 }}
             className="mb-12"
           >
-            <h3 className="text-xl font-semibold text-text-primary mb-4">Our Mission</h3>
-            <p className="text-text-secondary leading-relaxed">{provider.mission}</p>
+            <h3 className="font-display text-xl font-semibold text-ink mb-4">Our Mission</h3>
+            <p className="text-ink-soft leading-relaxed">{provider.mission}</p>
           </motion.section>
         )}
 
@@ -225,7 +225,7 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
             transition={{ delay: 0.3 }}
             className="mb-12"
           >
-            <h3 className="text-xl font-semibold text-text-primary mb-4">Our Locations</h3>
+            <h3 className="font-display text-xl font-semibold text-ink mb-4">Our Locations</h3>
             <div className="grid md:grid-cols-2 gap-4">
               {provider.locations.map((location: any) => (
                 <LocationCard
@@ -338,12 +338,12 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
             transition={{ delay: 0.8 }}
             className="mb-12"
           >
-            <h3 className="text-xl font-semibold text-text-primary mb-4">Awards & Recognition</h3>
+            <h3 className="font-display text-xl font-semibold text-ink mb-4">Awards & Recognition</h3>
             <div className="grid md:grid-cols-2 gap-4">
               {provider.awards.map((award, index) => (
-                <div key={index} className="flex items-center gap-3 bg-surface border border-border-light rounded-xl p-4">
-                  <Award className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
-                  <span className="text-text-secondary">{award}</span>
+                <div key={index} className="flex items-center gap-3 bg-panel border border-edge-soft rounded-xl p-4">
+                  <Award className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
+                  <span className="text-ink-soft">{award}</span>
                 </div>
               ))}
             </div>
@@ -357,32 +357,32 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
           transition={{ delay: 0.9 }}
           className="mb-12"
         >
-          <h3 className="text-xl font-semibold text-text-primary mb-4">Contact</h3>
+          <h3 className="font-display text-xl font-semibold text-ink mb-4">Contact</h3>
           <div className="grid md:grid-cols-2 gap-4">
             {provider.phone && (
-              <div className="flex items-center gap-3 bg-surface border border-border-light rounded-xl p-4">
-                <Phone className="w-5 h-5 text-text-secondary" />
-                <a href={`tel:${provider.phone}`} className="text-text-secondary hover:text-text-primary transition-colors">
+              <div className="flex items-center gap-3 bg-panel border border-edge-soft rounded-xl p-4">
+                <Phone className="w-5 h-5 text-ink-soft" />
+                <a href={`tel:${provider.phone}`} className="text-ink-soft hover:text-ink transition-colors">
                   {provider.phone}
                 </a>
               </div>
             )}
             {provider.email && (
-              <div className="flex items-center gap-3 bg-surface border border-border-light rounded-xl p-4">
-                <Mail className="w-5 h-5 text-text-secondary" />
-                <a href={`mailto:${provider.email}`} className="text-text-secondary hover:text-text-primary transition-colors">
+              <div className="flex items-center gap-3 bg-panel border border-edge-soft rounded-xl p-4">
+                <Mail className="w-5 h-5 text-ink-soft" />
+                <a href={`mailto:${provider.email}`} className="text-ink-soft hover:text-ink transition-colors">
                   {provider.email}
                 </a>
               </div>
             )}
             {provider.website && (
-              <div className="flex items-center gap-3 bg-surface border border-border-light rounded-xl p-4">
-                <Globe className="w-5 h-5 text-text-secondary" />
+              <div className="flex items-center gap-3 bg-panel border border-edge-soft rounded-xl p-4">
+                <Globe className="w-5 h-5 text-ink-soft" />
                 <a
                   href={provider.website}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-text-secondary hover:text-text-primary transition-colors"
+                  className="text-ink-soft hover:text-ink transition-colors"
                 >
                   Visit Website
                 </a>

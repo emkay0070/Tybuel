@@ -20,7 +20,6 @@ import {
   Shield,
   Clock
 } from 'lucide-react';
-import Link from 'next/link';
 
 const freeFeatures = [
   { icon: LayoutDashboard, name: 'Workspace', description: 'Professional dashboard' },
@@ -48,17 +47,17 @@ export default function PlansPage() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-gold/20 rounded-full"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-brand/15 rounded-full"
         >
-          <Crown className="w-4 h-4 text-gold" />
-          <span className="text-sm font-semibold text-gold">Upgrade Your Practice</span>
+          <Crown className="w-4 h-4 text-brand" />
+          <span className="text-sm font-semibold text-brand">Upgrade Your Practice</span>
         </motion.div>
         
         <motion.h1
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="text-3xl sm:text-4xl font-bold text-text-primary"
+          className="text-3xl sm:text-4xl font-bold text-ink"
         >
           Choose Your Plan
         </motion.h1>
@@ -67,7 +66,7 @@ export default function PlansPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="text-text-secondary max-w-2xl mx-auto"
+          className="text-ink-soft max-w-2xl mx-auto"
         >
           Start with our free plan and upgrade when you're ready to unlock advanced business intelligence features.
         </motion.p>
@@ -80,37 +79,36 @@ export default function PlansPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="bg-card border border-border-light rounded-2xl p-6 space-y-6"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 space-y-6"
         >
           <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-surface border border-border-light flex items-center justify-center">
-                <Crown className="w-6 h-6 text-text-secondary" />
+              <div className="w-12 h-12 rounded-full bg-panel-2 border border-edge-soft flex items-center justify-center">
+                <Crown className="w-6 h-6 text-ink-soft" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-text-primary">Free</h2>
-                <p className="text-text-secondary">Core professional tools</p>
+                <h2 className="text-2xl font-bold text-ink">Free</h2>
+                <p className="text-ink-soft">Core professional tools</p>
               </div>
             </div>
             <div className="flex items-baseline gap-1">
-              <span className="text-4xl font-bold text-text-primary">$0</span>
-              <span className="text-text-secondary">/month</span>
+              <span className="text-4xl font-bold text-ink">$0</span>
+              <span className="text-ink-soft">/month</span>
             </div>
           </div>
 
           <div className="space-y-3">
-            <h3 className="font-semibold text-text-primary">Included Features</h3>
+            <h3 className="font-semibold text-ink">Included Features</h3>
             <div className="space-y-2">
               {freeFeatures.map((feature) => {
-                const Icon = feature.icon;
                 return (
                   <div key={feature.name} className="flex items-start gap-3">
-                    <div className="w-5 h-5 rounded-full bg-gold/20 flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="w-3 h-3 text-gold" />
+                    <div className="w-5 h-5 rounded-full bg-brand/20 flex items-center justify-center shrink-0 mt-0.5">
+                      <Check className="w-3 h-3 text-brand" />
                     </div>
                     <div>
-                      <p className="font-medium text-text-primary">{feature.name}</p>
-                      <p className="text-sm text-text-secondary">{feature.description}</p>
+                      <p className="font-medium text-ink">{feature.name}</p>
+                      <p className="text-sm text-ink-soft">{feature.description}</p>
                     </div>
                   </div>
                 );
@@ -119,18 +117,17 @@ export default function PlansPage() {
           </div>
 
           <div className="space-y-3">
-            <h3 className="font-semibold text-text-primary">Pro Features</h3>
+            <h3 className="font-semibold text-ink">Pro Features</h3>
             <div className="space-y-2">
               {proFeatures.map((feature) => {
-                const Icon = feature.icon;
                 return (
                   <div key={feature.name} className="flex items-start gap-3 opacity-50">
-                    <div className="w-5 h-5 rounded-full bg-border-light flex items-center justify-center shrink-0 mt-0.5">
-                      <X className="w-3 h-3 text-text-muted" />
+                    <div className="w-5 h-5 rounded-full bg-edge-soft flex items-center justify-center shrink-0 mt-0.5">
+                      <X className="w-3 h-3 text-ink-mute" />
                     </div>
                     <div>
-                      <p className="font-medium text-text-primary">{feature.name}</p>
-                      <p className="text-sm text-text-secondary">{feature.description}</p>
+                      <p className="font-medium text-ink">{feature.name}</p>
+                      <p className="text-sm text-ink-soft">{feature.description}</p>
                     </div>
                   </div>
                 );
@@ -138,7 +135,7 @@ export default function PlansPage() {
             </div>
           </div>
 
-          <button className="w-full py-3 border border-border-light rounded-xl font-semibold text-text-primary hover:bg-surface transition-colors">
+          <button className="w-full py-3 border border-edge-soft rounded-xl font-semibold text-ink hover:bg-panel-2 transition-colors cursor-pointer">
             Current Plan
           </button>
         </motion.div>
@@ -148,41 +145,40 @@ export default function PlansPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
-          className="bg-gradient-to-br from-gold/20 to-amber-600/10 border-2 border-gold/30 rounded-2xl p-6 space-y-6 relative overflow-hidden"
+          className="bg-gradient-to-br from-brand/20 to-brand-2/10 border-2 border-brand/30 rounded-2xl p-6 space-y-6 relative overflow-hidden"
         >
-          <div className="absolute top-4 right-4 px-3 py-1 bg-gold text-black text-xs font-bold rounded-full uppercase tracking-wider">
+          <div className="absolute top-4 right-4 px-3 py-1 bg-brand text-on-brand text-xs font-bold rounded-full uppercase tracking-wider">
             Popular
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-gold/30 flex items-center justify-center">
-                <Sparkles className="w-6 h-6 text-gold" />
+              <div className="w-12 h-12 rounded-full bg-brand/25 flex items-center justify-center">
+                <Sparkles className="w-6 h-6 text-brand" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-text-primary">Pro</h2>
-                <p className="text-text-secondary">Advanced business intelligence</p>
+                <h2 className="text-2xl font-bold text-ink">Pro</h2>
+                <p className="text-ink-soft">Advanced business intelligence</p>
               </div>
             </div>
             <div className="flex items-baseline gap-1">
-              <span className="text-4xl font-bold text-text-primary">Coming Soon</span>
-              <span className="text-text-secondary">/month</span>
+              <span className="text-4xl font-bold text-ink">Coming Soon</span>
+              <span className="text-ink-soft">/month</span>
             </div>
           </div>
 
           <div className="space-y-3">
-            <h3 className="font-semibold text-text-primary">Everything in Free, plus:</h3>
+            <h3 className="font-semibold text-ink">Everything in Free, plus:</h3>
             <div className="space-y-2">
               {proFeatures.map((feature) => {
-                const Icon = feature.icon;
                 return (
                   <div key={feature.name} className="flex items-start gap-3">
-                    <div className="w-5 h-5 rounded-full bg-gold/30 flex items-center justify-center shrink-0 mt-0.5">
-                      <Sparkles className="w-3 h-3 text-gold" />
+                    <div className="w-5 h-5 rounded-full bg-brand/25 flex items-center justify-center shrink-0 mt-0.5">
+                      <Sparkles className="w-3 h-3 text-brand" />
                     </div>
                     <div>
-                      <p className="font-medium text-text-primary">{feature.name}</p>
-                      <p className="text-sm text-text-secondary">{feature.description}</p>
+                      <p className="font-medium text-ink">{feature.name}</p>
+                      <p className="text-sm text-ink-soft">{feature.description}</p>
                     </div>
                   </div>
                 );
@@ -191,18 +187,17 @@ export default function PlansPage() {
           </div>
 
           <div className="space-y-3">
-            <h3 className="font-semibold text-text-primary">All Free Features</h3>
+            <h3 className="font-semibold text-ink">All Free Features</h3>
             <div className="space-y-2">
               {freeFeatures.map((feature) => {
-                const Icon = feature.icon;
                 return (
                   <div key={feature.name} className="flex items-start gap-3">
-                    <div className="w-5 h-5 rounded-full bg-gold/20 flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="w-3 h-3 text-gold" />
+                    <div className="w-5 h-5 rounded-full bg-brand/20 flex items-center justify-center shrink-0 mt-0.5">
+                      <Check className="w-3 h-3 text-brand" />
                     </div>
                     <div>
-                      <p className="font-medium text-text-primary">{feature.name}</p>
-                      <p className="text-sm text-text-secondary">{feature.description}</p>
+                      <p className="font-medium text-ink">{feature.name}</p>
+                      <p className="text-sm text-ink-soft">{feature.description}</p>
                     </div>
                   </div>
                 );
@@ -210,7 +205,7 @@ export default function PlansPage() {
             </div>
           </div>
 
-          <button className="w-full py-3 bg-gold text-black rounded-xl font-semibold hover:bg-amber-400 transition-colors flex items-center justify-center gap-2">
+          <button className="w-full py-3 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer">
             Upgrade to Pro
             <ArrowRight className="w-4 h-4" />
           </button>
@@ -224,22 +219,22 @@ export default function PlansPage() {
         transition={{ delay: 0.5 }}
         className="max-w-3xl mx-auto space-y-4"
       >
-        <h2 className="text-xl font-bold text-text-primary text-center">Frequently Asked Questions</h2>
+        <h2 className="text-xl font-bold text-ink text-center">Frequently Asked Questions</h2>
         
         <div className="space-y-3">
-          <div className="bg-card border border-border-light rounded-xl p-4">
-            <h3 className="font-semibold text-text-primary mb-2">Can I switch plans at any time?</h3>
-            <p className="text-sm text-text-secondary">Yes, you can upgrade or downgrade your plan at any time. Changes take effect immediately.</p>
+          <div className="bg-panel border border-edge-soft rounded-xl p-4">
+            <h3 className="font-semibold text-ink mb-2">Can I switch plans at any time?</h3>
+            <p className="text-sm text-ink-soft">Yes, you can upgrade or downgrade your plan at any time. Changes take effect immediately.</p>
           </div>
           
-          <div className="bg-card border border-border-light rounded-xl p-4">
-            <h3 className="font-semibold text-text-primary mb-2">What happens if I downgrade?</h3>
-            <p className="text-sm text-text-secondary">If you downgrade to Free, you'll lose access to Pro features but retain all your data and Free features.</p>
+          <div className="bg-panel border border-edge-soft rounded-xl p-4">
+            <h3 className="font-semibold text-ink mb-2">What happens if I downgrade?</h3>
+            <p className="text-sm text-ink-soft">If you downgrade to Free, you'll lose access to Pro features but retain all your data and Free features.</p>
           </div>
           
-          <div className="bg-card border border-border-light rounded-xl p-4">
-            <h3 className="font-semibold text-text-primary mb-2">Is there a free trial for Pro?</h3>
-            <p className="text-sm text-text-secondary">Yes, Pro includes a 14-day free trial so you can experience all the advanced features risk-free.</p>
+          <div className="bg-panel border border-edge-soft rounded-xl p-4">
+            <h3 className="font-semibold text-ink mb-2">Is there a free trial for Pro?</h3>
+            <p className="text-sm text-ink-soft">Yes, Pro includes a 14-day free trial so you can experience all the advanced features risk-free.</p>
           </div>
         </div>
       </motion.div>

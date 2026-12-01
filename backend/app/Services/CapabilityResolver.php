@@ -345,7 +345,7 @@ class CapabilityResolver
     private function getStaffCount(string $providerId): int
     {
         return SpecialistAssignment::where('provider_id', $providerId)
-            ->where('status', 'ACTIVE')
+            ->eligible()
             ->count();
     }
 

@@ -87,7 +87,7 @@ const planColors: Record<string, string> = {
   'free-trial': 'from-emerald-400 to-teal-500',
   starter:      'from-slate-400 to-slate-500',
   professional: 'from-blue-400 to-indigo-500',
-  premium:      'from-[#FFD700] to-[#C9A227]',
+  premium:      'from-brand to-brand-2',
   enterprise:   'from-violet-400 to-purple-500',
 };
 
@@ -498,7 +498,7 @@ export default function MembershipPage() {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center h-64">
-          <div className="text-text-secondary">Loading membership information...</div>
+          <div className="text-ink-soft">Loading membership information...</div>
         </div>
       </DashboardLayout>
     );
@@ -508,10 +508,10 @@ export default function MembershipPage() {
     return (
       <DashboardLayout>
         <div className="max-w-7xl mx-auto">
-          <div className="bg-card border border-border-medium rounded-2xl p-8 text-center">
-            <Crown className="w-16 h-16 text-[#FFD700] mx-auto mb-4" />
-            <h2 className="text-text-primary text-2xl font-bold mb-2">Start Your Free Trial</h2>
-            <p className="text-text-secondary mb-6">Choose a plan to get started with Yo.Salon</p>
+          <div className="bg-panel border border-edge rounded-2xl p-8 text-center">
+            <Crown className="w-16 h-16 text-brand mx-auto mb-4" />
+            <h2 className="text-ink text-2xl font-bold mb-2">Start Your Free Trial</h2>
+            <p className="text-ink-soft mb-6">Choose a plan to get started with TYBUEL</p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {plans.map((plan: Plan) => (
                 <PlanCard
@@ -536,32 +536,32 @@ export default function MembershipPage() {
       <div className="max-w-7xl mx-auto space-y-8">
 
         {/* ── Hero Section ─────────────────────────────────────────────────── */}
-        <div className="bg-gradient-to-br from-[#FFD700]/10 via-[#FFD700]/5 to-transparent border border-[#FFD700]/25 rounded-2xl p-8">
+        <div className="bg-gradient-to-br from-brand/10 via-brand/5 to-transparent border border-brand/25 rounded-2xl p-8">
           <div className="flex items-start justify-between mb-6">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <Crown className="w-6 h-6 text-[#FFD700]" />
-                <h1 className="text-text-primary text-2xl font-bold">Your Workspace</h1>
+                <Crown className="w-6 h-6 text-brand" />
+                <h1 className="text-ink text-2xl font-bold">Your Workspace</h1>
               </div>
-              <p className="text-text-secondary">Everything is running smoothly</p>
+              <p className="text-ink-soft">Everything is running smoothly</p>
             </div>
             <StatusBadge status={subscription.status} />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
             <div>
-              <p className="text-text-secondary text-sm mb-1">Plan</p>
-              <p className="text-text-primary text-xl font-bold">{subscription.plan.name}</p>
+              <p className="text-ink-soft text-sm mb-1">Plan</p>
+              <p className="text-ink text-xl font-bold">{subscription.plan.name}</p>
             </div>
             <div>
-              <p className="text-text-secondary text-sm mb-1">Billing Cycle</p>
-              <p className="text-text-primary text-xl font-bold capitalize">{subscription.billing_cycle}</p>
+              <p className="text-ink-soft text-sm mb-1">Billing Cycle</p>
+              <p className="text-ink text-xl font-bold capitalize">{subscription.billing_cycle}</p>
             </div>
             <div>
-              <p className="text-text-secondary text-sm mb-1">
+              <p className="text-ink-soft text-sm mb-1">
                 {isTrial ? 'Trial ends' : 'Renews in'}
               </p>
-              <p className="text-text-primary text-xl font-bold">
+              <p className="text-ink text-xl font-bold">
                 {isTrial && subscription.trial_ends_at
                   ? `${getDaysUntil(subscription.trial_ends_at)} days`
                   : subscription.renews_at
@@ -575,18 +575,18 @@ export default function MembershipPage() {
           <div className="flex gap-3">
             <button
               onClick={() => setShowUpgradeModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
             >
               <ArrowUpRight className="w-4 h-4" />
               Upgrade Plan
             </button>
             {subscription.cancelled_at ? (
-              <button className="flex items-center gap-2 px-4 py-2 bg-surface text-text-primary rounded-xl text-sm font-medium hover:bg-card transition-colors border border-border-medium">
+              <button className="flex items-center gap-2 px-4 py-2 bg-panel-2 text-ink rounded-xl text-sm font-medium hover:bg-panel transition-colors border border-edge">
                 <ArrowDownRight className="w-4 h-4" />
                 Resume Subscription
               </button>
             ) : (
-              <button className="flex items-center gap-2 px-4 py-2 bg-surface text-text-secondary rounded-xl text-sm font-medium hover:bg-card hover:text-text-primary transition-colors border border-border-medium">
+              <button className="flex items-center gap-2 px-4 py-2 bg-panel-2 text-ink-soft rounded-xl text-sm font-medium hover:bg-panel hover:text-ink transition-colors border border-edge">
                 Cancel
               </button>
             )}
@@ -595,8 +595,8 @@ export default function MembershipPage() {
 
         {/* ── Usage Cards ───────────────────────────────────────────────────── */}
         <div>
-          <h2 className="text-text-primary text-lg font-semibold mb-4 flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-[#FFD700]" />
+          <h2 className="text-ink text-lg font-semibold mb-4 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-brand" />
             Usage Overview
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -609,26 +609,26 @@ export default function MembershipPage() {
 
         {/* ── Membership Benefits ─────────────────────────────────────────────── */}
         <div>
-          <h2 className="text-text-primary text-lg font-semibold mb-4 flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#FFD700]" />
+          <h2 className="text-ink text-lg font-semibold mb-4 flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-brand" />
             Included Features
           </h2>
-          <div className="bg-card border border-border-medium rounded-2xl p-6">
+          <div className="bg-panel border border-edge rounded-2xl p-6">
             {subscription.plan.features && subscription.plan.features.length > 0 ? (
               <FeatureList features={subscription.plan.features} />
             ) : (
-              <p className="text-text-secondary text-sm">No features listed for this plan</p>
+              <p className="text-ink-soft text-sm">No features listed for this plan</p>
             )}
           </div>
         </div>
 
         {/* ── Billing Timeline ───────────────────────────────────────────────── */}
         <div>
-          <h2 className="text-text-primary text-lg font-semibold mb-4 flex items-center gap-2">
-            <Clock className="w-5 h-5 text-[#FFD700]" />
+          <h2 className="text-ink text-lg font-semibold mb-4 flex items-center gap-2">
+            <Clock className="w-5 h-5 text-brand" />
             Account History
           </h2>
-          <div className="bg-card border border-border-medium rounded-2xl p-6">
+          <div className="bg-panel border border-edge rounded-2xl p-6">
             {timeline.length > 0 ? (
               <div className="max-h-64 overflow-y-auto">
                 {timeline.map((event: TimelineEvent) => (
@@ -636,15 +636,15 @@ export default function MembershipPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-text-secondary text-sm">No history available</p>
+              <p className="text-ink-soft text-sm">No history available</p>
             )}
           </div>
         </div>
 
         {/* ── Invoices ───────────────────────────────────────────────────────── */}
         <div>
-          <h2 className="text-text-primary text-lg font-semibold mb-4 flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-[#FFD700]" />
+          <h2 className="text-ink text-lg font-semibold mb-4 flex items-center gap-2">
+            <CreditCard className="w-5 h-5 text-brand" />
             Invoices
           </h2>
           <div className="space-y-3">
@@ -653,9 +653,9 @@ export default function MembershipPage() {
                 <InvoiceRow key={invoice.id} invoice={invoice} />
               ))
             ) : (
-              <div className="bg-card border border-border-medium rounded-2xl p-8 text-center">
-                <CreditCard className="w-12 h-12 text-text-secondary/30 mx-auto mb-3" />
-                <p className="text-text-secondary text-sm">No invoices yet</p>
+              <div className="bg-panel border border-edge rounded-2xl p-8 text-center">
+                <CreditCard className="w-12 h-12 text-ink-soft/30 mx-auto mb-3" />
+                <p className="text-ink-soft text-sm">No invoices yet</p>
               </div>
             )}
           </div>
@@ -672,22 +672,22 @@ export default function MembershipPage() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowUpgradeModal(false)}
-              className="fixed inset-0 bg-overlay backdrop-blur-sm z-40"
+              className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm z-40"
             />
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="fixed inset-4 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:max-w-6xl md:w-full bg-surface border border-border-medium rounded-2xl z-50 shadow-2xl overflow-hidden"
+              className="fixed inset-4 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:max-w-6xl md:w-full bg-panel border border-edge rounded-2xl z-50 shadow-2xl overflow-hidden"
             >
-              <div className="p-6 border-b border-border-medium flex items-center justify-between">
+              <div className="p-6 border-b border-edge flex items-center justify-between">
                 <div>
-                  <h2 className="text-text-primary text-xl font-bold">Choose Your Workspace</h2>
-                  <p className="text-text-secondary text-sm">Select the plan that fits your business</p>
+                  <h2 className="text-ink text-xl font-bold">Choose Your Workspace</h2>
+                  <p className="text-ink-soft text-sm">Select the plan that fits your business</p>
                 </div>
                 <button
                   onClick={() => setShowUpgradeModal(false)}
-                  className="p-2 hover:bg-card rounded-lg transition-colors text-text-secondary hover:text-text-primary"
+                  className="p-2 hover:bg-panel-2 rounded-lg transition-colors text-ink-soft hover:text-ink"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\BookingConfigurationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 
 class BookingConfigurationController extends Controller
 {
@@ -78,10 +79,40 @@ class BookingConfigurationController extends Controller
             'availability_policy' => 'nullable|array',
             'assignment_policy' => 'nullable|array',
             'payment_policy' => 'nullable|array',
+            'payment_policy.strategy' => 'sometimes|in:no_payment,deposit,full_payment,pay_at_salon',
+            'payment_policy.deposit.type' => 'sometimes|in:percentage,fixed',
+            'payment_policy.deposit.amount' => 'sometimes|numeric|min:0',
+            'payment_policy.deposit.required_for' => 'sometimes|in:all,above',
+            'payment_policy.deposit.min_service_amount' => 'sometimes|numeric|min:0',
             'cancellation_policy' => 'nullable|array',
             'approval_policy' => 'nullable|array',
             'booking_policy' => 'nullable|array',
         ]);
+
+        $policy = $validated['payment_policy'] ?? null;
+        if (is_array($policy) && ($policy['strategy'] ?? null) === 'deposit') {
+            $deposit = $policy['deposit'] ?? [];
+            $type = $deposit['type'] ?? 'percentage';
+            $amount = (float) ($deposit['amount'] ?? 0);
+
+            if ($amount <= 0) {
+                throw ValidationException::withMessages([
+                    'payment_policy.deposit.amount' => 'Deposit amount must be greater than 0.',
+                ]);
+            }
+
+            if ($type === 'percentage' && $amount > 100) {
+                throw ValidationException::withMessages([
+                    'payment_policy.deposit.amount' => 'Deposit percentage cannot exceed 100.',
+                ]);
+            }
+
+            if (($deposit['required_for'] ?? 'all') === 'above' && (float) ($deposit['min_service_amount'] ?? 0) <= 0) {
+                throw ValidationException::withMessages([
+                    'payment_policy.deposit.min_service_amount' => 'Minimum service amount is required when deposits apply to services above a threshold.',
+                ]);
+            }
+        }
 
         try {
             $config = $this->configService->updateProviderConfig($providerId, $validated);

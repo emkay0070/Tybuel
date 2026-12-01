@@ -162,8 +162,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/craft/taxonomy', [SpecialistPortalController::class, 'getCraftTaxonomy']);
     });
 
-    // Protected specialist portal routes (require specialist auth)
-    Route::middleware(['auth:specialist'])->group(function () {
+    // Protected specialist portal routes (require specialist auth).
+    // specialist.db_context sets transaction-local app.current_specialist_id
+    // from the authenticated SpecialistAccount (Phase 1 self policies).
+    Route::middleware(['auth:specialist', 'specialist.db_context'])->group(function () {
         Route::prefix('specialist-portal')->group(function () {
             Route::get('/context', [SpecialistPortalController::class, 'context']);
             Route::get('/dashboard/stats', [SpecialistPortalController::class, 'dashboardStats']);

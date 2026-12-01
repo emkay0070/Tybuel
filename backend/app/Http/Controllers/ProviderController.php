@@ -82,8 +82,8 @@ class ProviderController extends Controller
                 // Use ONLY the assignments relationship (canonical domain model)
                 $query->where('active', true)
                       ->whereHas('assignments', function ($assignmentQuery) {
-                          $assignmentQuery->where('status', 'active')
-                                         ->orWhere('status', 'ACTIVE');
+                          // Central eligibility predicate (case-insensitive + dates)
+                          $assignmentQuery->eligible();
                       });
             },
             'services' => function ($query) {
@@ -224,8 +224,9 @@ class ProviderController extends Controller
         // Specialists work for providers via SpecialistAssignment, not direct ownership
         $specialists = \App\Models\Specialist::where('active', true)
             ->whereHas('assignments', function ($assignmentQuery) use ($providerRecord, $locationId) {
+                // Central eligibility predicate (case-insensitive ACTIVE + dates)
                 $assignmentQuery->where('provider_id', $providerRecord->id)
-                               ->whereIn('status', ['active', 'ACTIVE']);
+                               ->eligible();
 
                 // Canonical semantics:
                 // - If location_id is specified: only match exact location_id (exclude NULL)

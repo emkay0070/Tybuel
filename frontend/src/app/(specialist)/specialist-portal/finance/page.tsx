@@ -77,8 +77,8 @@ export default function FinancePage() {
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">Finance</h1>
-        <p className="text-text-secondary">Your earnings and motivation</p>
+        <h1 className="text-2xl font-bold text-ink">Finance</h1>
+        <p className="text-ink-soft">Your earnings and motivation</p>
       </div>
 
       {!isPro() && (
@@ -92,24 +92,24 @@ export default function FinancePage() {
       {isPro() && (
         <>
       {/* Tabs */}
-      <div className="border-b border-border-light mb-6">
+      <div className="border-b border-edge-soft mb-6">
         <nav className="-mb-px flex space-x-8">
           <button
             onClick={() => setActiveTab('earnings')}
-            className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium ${
+            className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium cursor-pointer ${
               activeTab === 'earnings'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-text-secondary hover:border-border-light hover:text-text-primary'
+                ? 'border-brand text-brand'
+                : 'border-transparent text-ink-soft hover:border-edge-soft hover:text-ink'
             }`}
           >
             Earnings
           </button>
           <button
             onClick={() => setActiveTab('payment_methods')}
-            className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium ${
+            className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium cursor-pointer ${
               activeTab === 'payment_methods'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-text-secondary hover:border-border-light hover:text-text-primary'
+                ? 'border-brand text-brand'
+                : 'border-transparent text-ink-soft hover:border-edge-soft hover:text-ink'
             }`}
           >
             Payment Methods
@@ -125,10 +125,10 @@ export default function FinancePage() {
           <button
             key={p.id}
             onClick={() => setPeriod(p.id)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
               period === p.id
-                ? 'bg-gold text-black'
-                : 'bg-surface text-text-secondary hover:text-text-primary'
+                ? 'bg-brand text-on-brand'
+                : 'bg-panel-2 text-ink-soft hover:text-ink'
             }`}
           >
             {p.label}
@@ -138,25 +138,25 @@ export default function FinancePage() {
 
       {/* Main Revenue Card */}
       {loadingFinance ? (
-        <div className="bg-gradient-to-br from-green-400/20 to-emerald-600/20 border border-green-400/30 rounded-2xl p-6 animate-pulse">
-          <div className="h-12 w-32 bg-surface rounded mb-4"></div>
-          <div className="h-16 w-16 bg-surface rounded-full"></div>
+        <div className="bg-gradient-to-br from-ok/20 to-ok/5 border border-ok/30 rounded-2xl p-6 animate-pulse">
+          <div className="h-12 w-32 bg-panel-2 rounded mb-4"></div>
+          <div className="h-16 w-16 bg-panel-2 rounded-full"></div>
         </div>
       ) : (
         <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-br from-green-400/20 to-emerald-600/20 border border-green-400/30 rounded-2xl p-6"
+        className="bg-gradient-to-br from-ok/20 to-ok/5 border border-ok/30 rounded-2xl p-6"
       >
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm text-text-secondary mb-1">Total Revenue</p>
-            <p className="text-4xl font-bold text-text-primary">
+            <p className="text-sm text-ink-soft mb-1">Total Revenue</p>
+            <p className="text-4xl font-bold text-ink">
               UGX {financeData?.revenue?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
             </p>
           </div>
-          <div className="w-16 h-16 rounded-full bg-green-400/20 flex items-center justify-center">
-            <DollarSign className="w-8 h-8 text-green-400" />
+          <div className="w-16 h-16 rounded-full bg-ok/20 flex items-center justify-center">
+            <DollarSign className="w-8 h-8 text-ok" />
           </div>
         </div>
       </motion.div>
@@ -166,7 +166,7 @@ export default function FinancePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {[
           { label: 'Commission', value: financeData?.commission, icon: Wallet, color: 'text-blue-400', bg: 'bg-blue-400/20' },
-          { label: 'Average Ticket', value: financeData?.averageTicket, icon: Target, color: 'text-amber-400', bg: 'bg-amber-400/20' },
+          { label: 'Average Ticket', value: financeData?.averageTicket, icon: Target, color: 'text-warn', bg: 'bg-warn/20' },
         ].map((stat, index) => {
           const Icon = stat.icon;
           return (
@@ -175,13 +175,13 @@ export default function FinancePage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 + index * 0.1 }}
-              className="bg-card border border-border-light rounded-2xl p-4"
+              className="bg-panel border border-edge-soft rounded-2xl p-4"
             >
               <div className={`w-10 h-10 rounded-lg ${stat.bg} flex items-center justify-center mb-3`}>
                 <Icon className={`w-5 h-5 ${stat.color}`} />
               </div>
-              <p className="text-sm text-text-secondary mb-1">{stat.label}</p>
-              <p className="text-xl font-bold text-text-primary">
+              <p className="text-sm text-ink-soft mb-1">{stat.label}</p>
+              <p className="text-xl font-bold text-ink">
                 UGX {stat.value?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
               </p>
             </motion.div>
@@ -195,22 +195,22 @@ export default function FinancePage() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
-        className="bg-card border border-border-light rounded-2xl p-6"
+        className="bg-panel border border-edge-soft rounded-2xl p-6"
       >
         <div className="flex items-center gap-2 mb-4">
-          <TrendingUp className="w-5 h-5 text-gold" />
-          <h3 className="font-semibold text-text-primary">Pending Earnings</h3>
+          <TrendingUp className="w-5 h-5 text-brand" />
+          <h3 className="font-semibold text-ink">Pending Earnings</h3>
         </div>
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-3xl font-bold text-text-primary">
+            <p className="text-3xl font-bold text-ink">
               UGX {financeData?.projected?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
             </p>
-            <p className="text-sm text-text-secondary mt-2">
+            <p className="text-sm text-ink-soft mt-2">
               Based on current bookings
             </p>
           </div>
-          <div className="flex items-center gap-2 text-green-400">
+          <div className="flex items-center gap-2 text-ok">
             <ArrowUpRight className="w-5 h-5" />
             <span className="text-sm font-medium">
               {Math.round(((financeData?.projected || 0) / (financeData?.revenue || 1)) * 100 - 100)}%
@@ -230,24 +230,24 @@ export default function FinancePage() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.6 + idx * 0.1 }}
-                className="bg-card border border-border-light rounded-2xl p-6"
+                className="bg-panel border border-edge-soft rounded-2xl p-6"
               >
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-semibold text-text-primary">{goal.title}</h3>
-                  <Target className="w-5 h-5 text-gold" />
+                  <h3 className="font-semibold text-ink">{goal.title}</h3>
+                  <Target className="w-5 h-5 text-brand" />
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-text-secondary">Progress</span>
-                    <span className="text-text-primary font-medium">UGX {goal.progress.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} / {goal.target.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                    <span className="text-ink-soft">Progress</span>
+                    <span className="text-ink font-medium">UGX {goal.progress.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} / {goal.target.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
                   </div>
-                  <div className="h-2 bg-surface rounded-full overflow-hidden">
+                  <div className="h-2 bg-panel-2 rounded-full overflow-hidden">
                     <div 
-                      className="h-full bg-gradient-to-r from-gold to-amber-600 rounded-full"
+                      className="h-full bg-gradient-to-r from-brand to-brand-2 rounded-full"
                       style={{ width: `${progressPct}%` }}
                     />
                   </div>
-                  <p className="text-xs text-text-secondary text-right">{progressPct}% reached</p>
+                  <p className="text-xs text-ink-soft text-right">{progressPct}% reached</p>
                 </div>
               </motion.div>
             );
@@ -258,20 +258,20 @@ export default function FinancePage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6 }}
-          className="bg-card border border-border-light rounded-2xl p-6 flex flex-col items-center justify-center text-center space-y-4"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 flex flex-col items-center justify-center text-center space-y-4"
         >
-          <div className="w-16 h-16 rounded-full bg-surface flex items-center justify-center">
-            <Target className="w-8 h-8 text-gold" />
+          <div className="w-16 h-16 rounded-full bg-panel-2 flex items-center justify-center">
+            <Target className="w-8 h-8 text-brand" />
           </div>
           <div>
-            <h3 className="font-semibold text-text-primary text-lg">Set Your Financial Goals</h3>
-            <p className="text-sm text-text-secondary mt-1 max-w-sm mx-auto">
+            <h3 className="font-semibold text-ink text-lg">Set Your Financial Goals</h3>
+            <p className="text-sm text-ink-soft mt-1 max-w-sm mx-auto">
               Track your daily and monthly targets. Head over to the Journey tab to set your goals.
             </p>
           </div>
           <a 
             href="/specialist-portal/journey"
-            className="px-6 py-2 bg-gradient-to-r from-gold to-amber-600 text-white rounded-lg font-medium hover:opacity-90 transition-opacity"
+            className="px-6 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg font-medium hover:opacity-90 transition-opacity"
           >
             Go to Journey
           </a>
@@ -282,15 +282,15 @@ export default function FinancePage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-medium text-text-primary">Payment Methods</h2>
-              <p className="text-sm text-text-secondary">Manage where you receive your earnings</p>
+              <h2 className="text-lg font-medium text-ink">Payment Methods</h2>
+              <p className="text-sm text-ink-soft">Manage where you receive your earnings</p>
             </div>
             <button
               onClick={() => {
                 setEditingProfile(null);
                 setIsAddMethodOpen(true);
               }}
-              className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              className="flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:brightness-110 transition-all cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               Add Method
@@ -299,8 +299,8 @@ export default function FinancePage() {
 
           {loadingProfiles ? (
             <div className="space-y-3">
-              <div className="h-20 w-full animate-pulse rounded-xl bg-surface"></div>
-              <div className="h-20 w-full animate-pulse rounded-xl bg-surface"></div>
+              <div className="h-20 w-full animate-pulse rounded-xl bg-panel-2"></div>
+              <div className="h-20 w-full animate-pulse rounded-xl bg-panel-2"></div>
             </div>
           ) : profiles?.length > 0 ? (
             <div className="space-y-3">
@@ -326,12 +326,12 @@ export default function FinancePage() {
               ))}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-light bg-card p-12 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 mb-4">
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-edge-soft bg-panel p-12 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand/15 text-brand mb-4">
                 <Wallet className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-medium text-text-primary mb-1">No payment methods</h3>
-              <p className="text-sm text-text-secondary mb-6 max-w-sm">
+              <h3 className="text-lg font-medium text-ink mb-1">No payment methods</h3>
+              <p className="text-sm text-ink-soft mb-6 max-w-sm">
                 Add a mobile money number or bank account to receive your payouts automatically.
               </p>
               <button
@@ -339,7 +339,7 @@ export default function FinancePage() {
                   setEditingProfile(null);
                   setIsAddMethodOpen(true);
                 }}
-                className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                className="flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:brightness-110 transition-all cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 Add Method

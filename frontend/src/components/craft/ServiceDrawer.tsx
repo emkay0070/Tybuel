@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, DollarSign, Star, Edit, Trash2, Eye, Scissors, Building2, Award, X, Upload } from 'lucide-react';
+import { Clock, DollarSign, Star, Edit, Trash2, Scissors, Building2, Award, X } from 'lucide-react';
 import SideDrawer from '../shared/SideDrawer';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
@@ -132,7 +132,7 @@ export default function ServiceDrawer({
               <motion.div 
                 whileHover={{ scale: 1.02, y: -4 }}
                 transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                className="relative h-52 rounded-2xl overflow-hidden border border-white/10 backdrop-blur-xl shadow-2xl"
+                className="relative h-52 rounded-2xl overflow-hidden border border-edge backdrop-blur-xl shadow-2xl"
               >
                 <img
                   src={service.image_url}
@@ -145,23 +145,23 @@ export default function ServiceDrawer({
               <motion.div 
                 whileHover={{ scale: 1.02, y: -4 }}
                 transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                className="h-52 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xl flex items-center justify-center"
+                className="h-52 rounded-2xl bg-panel-2 border border-edge backdrop-blur-xl flex items-center justify-center"
               >
-                <Scissors className="w-14 h-14 text-white/30" />
+                <Scissors className="w-14 h-14 text-ink-mute" />
               </motion.div>
             )}
 
             {/* Service Name & Craft Taxonomy */}
             <div>
-              <h3 className="text-xl font-bold text-text-primary mb-2">{service.name}</h3>
+              <h3 className="text-xl font-bold text-ink mb-2">{service.name}</h3>
               {service.craft_taxonomy_name && (
-                <div className="flex items-center gap-2 text-sm text-gold">
+                <div className="flex items-center gap-2 text-sm text-brand">
                   <Award className="w-4 h-4" />
                   <span>{service.craft_taxonomy_name}</span>
                 </div>
               )}
               {service.description && (
-                <p className="text-sm text-text-secondary mt-2">{service.description}</p>
+                <p className="text-sm text-ink-soft mt-2">{service.description}</p>
               )}
             </div>
 
@@ -169,43 +169,43 @@ export default function ServiceDrawer({
             <div className="grid grid-cols-2 gap-4">
               <motion.div 
                 whileHover={{ scale: 1.05, y: -2 }}
-                className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl p-5 shadow-lg"
+                className="bg-panel-2 border border-edge backdrop-blur-xl rounded-2xl p-5 shadow-lg"
               >
-                <div className="flex items-center gap-2 text-white/50 mb-2">
+                <div className="flex items-center gap-2 text-ink-soft mb-2">
                   <DollarSign className="w-4 h-4" />
                   <span className="text-xs uppercase tracking-wider">Price</span>
                 </div>
-                <p className="text-xl font-bold text-white">
+                <p className="text-xl font-bold text-ink">
                   UGX {service.price?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                 </p>
               </motion.div>
               <motion.div 
                 whileHover={{ scale: 1.05, y: -2 }}
-                className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl p-5 shadow-lg"
+                className="bg-panel-2 border border-edge backdrop-blur-xl rounded-2xl p-5 shadow-lg"
               >
-                <div className="flex items-center gap-2 text-white/50 mb-2">
+                <div className="flex items-center gap-2 text-ink-soft mb-2">
                   <Clock className="w-4 h-4" />
                   <span className="text-xs uppercase tracking-wider">Duration</span>
                 </div>
-                <p className="text-xl font-bold text-white">
+                <p className="text-xl font-bold text-ink">
                   {service.duration} min
                 </p>
               </motion.div>
             </div>
 
             {/* Divider */}
-            <div className="border-t border-border-light" />
+            <div className="border-t border-edge-soft" />
 
             {/* Your Expertise - Spatial Pill */}
             <div>
-              <h4 className="text-sm font-medium text-white/50 mb-3">Your Expertise</h4>
+              <h4 className="text-sm font-medium text-ink-soft mb-3">Your Expertise</h4>
               <motion.div 
                 whileHover={{ scale: 1.05 }}
                 className={`inline-flex px-4 py-2 rounded-full text-sm font-medium backdrop-blur-xl border ${
-                  service.skill_level === 'expert' ? 'bg-[#FFD700]/20 border-[#FFD700]/30 text-[#FFD700]' :
+                  service.skill_level === 'expert' ? 'bg-brand/20 border-brand/30 text-brand' :
                   service.skill_level === 'advanced' ? 'bg-purple-500/20 border-purple-500/30 text-purple-400' :
                   service.skill_level === 'intermediate' ? 'bg-blue-500/20 border-blue-500/30 text-blue-400' :
-                  'bg-green-500/20 border-green-500/30 text-green-400'
+                  'bg-ok/20 border-ok/30 text-ok'
                 }`}>
                 {service.skill_level.charAt(0).toUpperCase() + service.skill_level.slice(1)}
               </motion.div>
@@ -214,17 +214,17 @@ export default function ServiceDrawer({
             {/* Customer Evidence (Reputation) */}
             {service.reputation && service.reputation.review_count > 0 && (
               <>
-                <div className="border-t border-border-light" />
+                <div className="border-t border-edge-soft" />
                 <div>
-                  <h4 className="text-sm font-medium text-text-secondary mb-3">Customer Evidence</h4>
+                  <h4 className="text-sm font-medium text-ink-soft mb-3">Customer Evidence</h4>
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-1">
-                      <Star className="w-4 h-4 text-gold fill-gold" />
-                      <span className="font-semibold text-text-primary">
+                      <Star className="w-4 h-4 text-accent-gold fill-accent-gold" />
+                      <span className="font-semibold text-ink">
                         {service.reputation.average_rating.toFixed(1)}
                       </span>
                     </div>
-                    <span className="text-text-muted">
+                    <span className="text-ink-mute">
                       · {service.reputation.review_count} reviews
                     </span>
                   </div>
@@ -233,18 +233,18 @@ export default function ServiceDrawer({
             )}
 
             {/* Divider */}
-            <div className="border-t border-border-light" />
+            <div className="border-t border-edge-soft" />
 
             {/* Provider Context */}
             <div>
-              <h4 className="text-sm font-medium text-text-secondary mb-3">Provider</h4>
+              <h4 className="text-sm font-medium text-ink-soft mb-3">Provider</h4>
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gold/10 flex items-center justify-center">
-                  <Building2 className="w-5 h-5 text-gold" />
+                <div className="w-10 h-10 rounded-full bg-brand/15 flex items-center justify-center">
+                  <Building2 className="w-5 h-5 text-brand" />
                 </div>
                 <div>
-                  <p className="font-medium text-text-primary">{service.provider_name}</p>
-                  <p className="text-xs text-text-muted capitalize">
+                  <p className="font-medium text-ink">{service.provider_name}</p>
+                  <p className="text-xs text-ink-mute capitalize">
                     {service.provider_type === 'independent_specialist' ? 'Independent' : `${service.role} · ${service.employment_type}`}
                   </p>
                 </div>
@@ -258,7 +258,7 @@ export default function ServiceDrawer({
                   whileHover={{ scale: 1.02, y: -2 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={handleEdit}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xl hover:border-[#FFD700]/50 hover:text-[#FFD700] transition-all text-white shadow-lg"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-panel-2 border border-edge backdrop-blur-xl hover:border-brand/50 hover:text-brand transition-all text-ink shadow-lg cursor-pointer"
                 >
                   <Edit className="w-4 h-4" />
                   Edit Service
@@ -273,7 +273,7 @@ export default function ServiceDrawer({
                     onRemoveFromMyServices();
                     onClose();
                   }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xl hover:border-red-500/50 hover:text-red-400 transition-all text-white shadow-lg"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-panel-2 border border-edge backdrop-blur-xl hover:border-bad/50 hover:text-bad transition-all text-ink shadow-lg cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                   Remove from My Services
@@ -290,8 +290,8 @@ export default function ServiceDrawer({
             className="p-6 space-y-5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-text-primary">Edit Service</h2>
-              <button onClick={() => setIsEditing(false)} className="text-text-secondary hover:text-text-primary">
+              <h2 className="text-lg font-bold text-ink">Edit Service</h2>
+              <button onClick={() => setIsEditing(false)} className="text-ink-soft hover:text-ink cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -301,13 +301,13 @@ export default function ServiceDrawer({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
             >
-              <label className="block text-sm font-medium text-white/50 mb-2">Service Name</label>
+              <label className="block text-sm font-medium text-ink-soft mb-2">Service Name</label>
               <motion.input
                 whileFocus={{ scale: 1.01 }}
                 type="text"
                 value={editForm.name}
                 onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FFD700]/50 transition-all placeholder-white/30"
+                className="w-full bg-panel-2 border border-edge backdrop-blur-xl rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-brand/50 transition-all placeholder:text-ink-mute"
               />
             </motion.div>
 
@@ -316,13 +316,13 @@ export default function ServiceDrawer({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
             >
-              <label className="block text-sm font-medium text-white/50 mb-2">What kind of service is this?</label>
+              <label className="block text-sm font-medium text-ink-soft mb-2">What kind of service is this?</label>
               {!showTaxonomySelector ? (
                 <motion.button
                   whileHover={{ scale: 1.02, y: -2 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => setShowTaxonomySelector(true)}
-                  className="w-full p-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-left text-white/60 hover:border-[#FFD700]/50 hover:text-white transition-all"
+                  className="w-full p-3 bg-panel-2 border border-edge backdrop-blur-xl rounded-xl text-left text-ink-soft hover:border-brand/50 hover:text-ink transition-all cursor-pointer"
                 >
                   {editForm.craft_taxonomy_id 
                     ? (() => {
@@ -340,7 +340,7 @@ export default function ServiceDrawer({
                     value={taxonomySearch}
                     onChange={(e) => setTaxonomySearch(e.target.value)}
                     placeholder="Search craft type..."
-                    className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all"
+                    className="w-full bg-panel-2 border border-edge backdrop-blur-xl rounded-xl px-4 py-3 text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand/50 transition-all"
                   />
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                     {filteredTaxonomy.slice(0, 10).map((item: any, index: any) => (
@@ -356,14 +356,14 @@ export default function ServiceDrawer({
                           setShowTaxonomySelector(false);
                           setTaxonomySearch('');
                         }}
-                        className={`w-full text-left p-3 rounded-xl text-sm transition-all backdrop-blur-xl ${
+                        className={`w-full text-left p-3 rounded-xl text-sm transition-all backdrop-blur-xl cursor-pointer ${
                           editForm.craft_taxonomy_id === item.id
-                            ? 'bg-[#FFD700]/20 border border-[#FFD700]/40 text-white shadow-lg shadow-[#FFD700]/10'
-                            : 'bg-white/5 border border-white/10 hover:border-[#FFD700]/30 text-white/60'
+                            ? 'bg-brand/20 border border-brand/40 text-ink shadow-lg shadow-brand/10'
+                            : 'bg-panel-2 border border-edge hover:border-brand/30 text-ink-soft'
                         }`}
                       >
                         <p className="font-medium">{item.name}</p>
-                        <p className="text-xs text-white/40">{item.rootName} → {item.categoryName}</p>
+                        <p className="text-xs text-ink-mute">{item.rootName} → {item.categoryName}</p>
                       </motion.button>
                     ))}
                   </div>
@@ -373,7 +373,7 @@ export default function ServiceDrawer({
                       setShowTaxonomySelector(false);
                       setEditForm({ ...editForm, craft_taxonomy_id: '' });
                     }}
-                    className="text-xs text-white/40 hover:text-white/60 transition-colors"
+                    className="text-xs text-ink-mute hover:text-ink-soft transition-colors cursor-pointer"
                   >
                     Clear selection
                   </motion.button>
@@ -388,23 +388,23 @@ export default function ServiceDrawer({
               className="grid grid-cols-2 gap-4"
             >
               <div>
-                <label className="block text-sm font-medium text-white/50 mb-2">Price (UGX)</label>
+                <label className="block text-sm font-medium text-ink-soft mb-2">Price (UGX)</label>
                 <motion.input
                   whileFocus={{ scale: 1.01 }}
                   type="number"
                   value={editForm.price}
                   onChange={(e) => setEditForm({ ...editForm, price: e.target.value })}
-                  className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FFD700]/50 transition-all placeholder-white/30"
+                  className="w-full bg-panel-2 border border-edge backdrop-blur-xl rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-brand/50 transition-all placeholder:text-ink-mute"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-white/50 mb-2">Duration (mins)</label>
+                <label className="block text-sm font-medium text-ink-soft mb-2">Duration (mins)</label>
                 <motion.input
                   whileFocus={{ scale: 1.01 }}
                   type="number"
                   value={editForm.duration}
                   onChange={(e) => setEditForm({ ...editForm, duration: e.target.value })}
-                  className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FFD700]/50 transition-all placeholder-white/30"
+                  className="w-full bg-panel-2 border border-edge backdrop-blur-xl rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-brand/50 transition-all placeholder:text-ink-mute"
                 />
               </div>
             </motion.div>
@@ -414,13 +414,13 @@ export default function ServiceDrawer({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.4 }}
             >
-              <label className="block text-sm font-medium text-white/50 mb-2">Description</label>
+              <label className="block text-sm font-medium text-ink-soft mb-2">Description</label>
               <motion.textarea
                 whileFocus={{ scale: 1.01 }}
                 value={editForm.description}
                 onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                 rows={2}
-                className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FFD700]/50 transition-all resize-none placeholder-white/30"
+                className="w-full bg-panel-2 border border-edge backdrop-blur-xl rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-brand/50 transition-all resize-none placeholder:text-ink-mute"
               />
             </motion.div>
 
@@ -429,13 +429,13 @@ export default function ServiceDrawer({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5 }}
             >
-              <label className="block text-sm font-medium text-white/50 mb-2">Menu Category (Optional)</label>
+              <label className="block text-sm font-medium text-ink-soft mb-2">Menu Category (Optional)</label>
               <motion.input
                 whileFocus={{ scale: 1.01 }}
                 type="text"
                 value={editForm.category}
                 onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
-                className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FFD700]/50 transition-all placeholder-white/30"
+                className="w-full bg-panel-2 border border-edge backdrop-blur-xl rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-brand/50 transition-all placeholder:text-ink-mute"
               />
             </motion.div>
 
@@ -447,7 +447,7 @@ export default function ServiceDrawer({
               whileTap={{ scale: 0.98 }}
               onClick={handleSaveEdit}
               disabled={isSubmitting}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold text-sm hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-[#FFD700]/20"
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-brand to-brand-2 text-on-brand font-semibold text-sm hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-brand/20 cursor-pointer"
             >
               {isSubmitting ? 'Saving...' : 'Save Changes'}
             </motion.button>

@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // Sets PostgreSQL session variable app.current_organization_id (transaction-scoped).
             // Must be listed AFTER organization.context in route middleware chains.
             'organization.db_context' => \App\Http\Middleware\SetOrganizationDatabaseContext::class,
+            // Sets PostgreSQL session variable app.current_specialist_id (transaction-scoped).
+            // Must be listed AFTER auth.specialist in route middleware chains.
+            'specialist.db_context' => \App\Http\Middleware\SetSpecialistDbContext::class,
             'provider.context' => \App\Http\Middleware\ResolveProviderContext::class,
             'location.context' => \App\Http\Middleware\ResolveLocationContext::class,
             'portal.context' => \App\Http\Middleware\ResolvePortalContext::class,

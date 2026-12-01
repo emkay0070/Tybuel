@@ -135,18 +135,15 @@ class SpecialistBreakService
     }
 
     /**
-     * Whether a specialist is linked to the given provider, either directly
-     * (provider_id) or through an active assignment.
+     * Whether a specialist is linked to the given provider through an
+     * ELIGIBLE assignment (central predicate). The legacy specialists.provider_id
+     * shortcut is intentionally NOT an authorization substitute.
      */
     private function specialistBelongsToProvider(Specialist $specialist, string $providerId): bool
     {
-        if ($specialist->provider_id === $providerId) {
-            return true;
-        }
-
         return \App\Models\SpecialistAssignment::where('specialist_id', $specialist->id)
             ->where('provider_id', $providerId)
-            ->where('status', 'ACTIVE')
+            ->eligible()
             ->exists();
     }
 }

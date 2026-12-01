@@ -8,12 +8,15 @@ use App\Models\Location;
 use App\Models\Organization;
 use App\Models\OrganizationMembership;
 use App\Models\PaymentMethod;
+use App\Models\PaymentRequest;
 use App\Models\Provider;
 use App\Models\ProviderType;
 use App\Models\Service;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Services\OrganizationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -44,6 +47,13 @@ class CustomerPaymentControllerTest extends TestCase
         parent::setUp();
 
         $this->organizationService = app(OrganizationService::class);
+
+        // Flutterwave only accepts public HTTPS callback URLs. Pin a stable
+        // test value so the suite never depends on the developer's .env or a
+        // running tunnel.
+        config([
+            'services.flutterwave.redirect_url' => 'https://app.example.com',
+        ]);
 
         ProviderType::firstOrCreate(
             ['key' => 'salon'],
@@ -179,6 +189,94 @@ class CustomerPaymentControllerTest extends TestCase
     }
 
     #[Test]
+    public function configured_public_redirect_url_overrides_localhost_callback(): void
+    {
+        Http::fake([
+            'https://idp.flutterwave.com/*' => Http::response([
+                'access_token' => 'mock-token',
+                'expires_in' => 3600,
+            ], 200),
+            '*/customers*' => Http::response([
+                'data' => [
+                    ['id' => 'flw_cust_123', 'email' => 'customer@example.com'],
+                ],
+            ], 200),
+            '*/payment-methods' => Http::response([
+                'data' => [
+                    'id' => 'flw_pm_123',
+                ],
+            ], 200),
+            '*/charges' => Http::response([
+                'data' => [
+                    'id' => 'flw_chg_123',
+                    'next_action' => [
+                        'redirect_url' => [
+                            'url' => 'https://checkout.flutterwave.com/pay/mock123',
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $fixtures = $this->createOwnerAndProvider('Gamma Salon', 'Gamma Provider');
+        $paymentMethod = $this->createFlutterwavePaymentMethod($fixtures['provider']);
+        $booking = $this->createBooking($fixtures['provider'], $fixtures['location'], $fixtures['customer']);
+
+        $response = $this->postJson('/api/payments/customer/initialize', [
+            'booking_id'       => $booking->id,
+            'payment_method_id' => $paymentMethod->id,
+            'email'            => 'customer@example.com',
+            'customer_name'    => 'Test Customer',
+            'customer_phone'   => '+256700000000',
+            'redirect_url'     => 'http://localhost:3000/payment/flutterwave/callback?booking_id=' . $booking->id,
+        ]);
+
+        $response->assertStatus(201);
+
+        Http::assertSent(function ($request) use ($booking) {
+            if (!str_ends_with($request->url(), '/charges')) {
+                return false;
+            }
+
+            return $request['redirect_url'] ===
+                'https://app.example.com/payment/flutterwave/callback?booking_id=' . $booking->id;
+        });
+    }
+
+    #[Test]
+    public function flutterwave_rejects_localhost_callback_when_no_public_url_is_configured(): void
+    {
+        config(['services.flutterwave.redirect_url' => null]);
+
+        Http::fake([
+            'https://idp.flutterwave.com/*' => Http::response([
+                'access_token' => 'mock-token',
+                'expires_in' => 3600,
+            ], 200),
+        ]);
+
+        $fixtures = $this->createOwnerAndProvider('Delta Salon', 'Delta Provider');
+        $paymentMethod = $this->createFlutterwavePaymentMethod($fixtures['provider']);
+        $booking = $this->createBooking($fixtures['provider'], $fixtures['location'], $fixtures['customer']);
+
+        $response = $this->postJson('/api/payments/customer/initialize', [
+            'booking_id'       => $booking->id,
+            'payment_method_id' => $paymentMethod->id,
+            'email'            => 'customer@example.com',
+            'customer_name'    => 'Test Customer',
+            'customer_phone'   => '+256700000000',
+            'redirect_url'     => 'http://localhost:3000/payment/flutterwave/callback?booking_id=' . $booking->id,
+        ]);
+
+        $response->assertStatus(500)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath(
+                'message',
+                'Failed to initialize payment: Flutterwave requires a public HTTPS redirect URL. Set FLUTTERWAVE_REDIRECT_URL to your public app URL (use a tunnel for local development).'
+            );
+    }
+
+    #[Test]
     public function non_flutterwave_payment_method_is_rejected(): void
     {
         $fixtures = $this->createOwnerAndProvider('Beta Salon', 'Beta Provider');
@@ -290,5 +388,658 @@ class CustomerPaymentControllerTest extends TestCase
         $response = $this->getJson('/api/payments/customer/status?booking_id=' . Str::uuid());
 
         $response->assertStatus(404);
+    }
+
+    protected function createSentPaymentRequest(
+        Provider $provider,
+        Location $location,
+        Customer $customer,
+        Booking $booking,
+        PaymentMethod $paymentMethod,
+        string $reference = 'flw_chg_verify_1',
+        array $overrides = []
+    ): PaymentRequest {
+        return PaymentRequest::create(array_merge([
+            'provider_id'        => $provider->id,
+            'location_id'        => $location->id,
+            'booking_id'         => $booking->id,
+            'customer_id'        => $customer->id,
+            'payment_method_id'  => $paymentMethod->id,
+            'amount'             => 50000,
+            'status'             => 'sent',
+            'provider_reference' => $reference,
+            'requested_at'       => now(),
+            'expires_at'         => now()->addMinutes(15),
+        ], $overrides));
+    }
+
+    protected function fakeFlutterwaveVerify(array $chargeData, int $httpStatus = 200): void
+    {
+        Config::set('services.flutterwave.client_id', 'test_client_id');
+        Config::set('services.flutterwave.client_secret', 'test_client_secret');
+        Config::set('services.flutterwave.webhook_secret', 'test_webhook_secret');
+        Config::set('services.flutterwave.base_url', 'https://developersandbox-api.flutterwave.com');
+
+        Http::fake(function ($request) use ($chargeData, $httpStatus) {
+            $url = $request->url();
+
+            if (str_contains($url, 'idp.flutterwave.com')) {
+                return Http::response([
+                    'access_token' => 'mock-oauth-token',
+                    'expires_in'   => 600,
+                ], 200);
+            }
+
+            if (str_contains($url, '/charges/')) {
+                return Http::response([
+                    'status' => $httpStatus === 200 ? 'success' : 'error',
+                    'data'   => $chargeData,
+                    'error'  => $httpStatus === 200 ? null : ['message' => 'Provider error'],
+                ], $httpStatus);
+            }
+
+            return Http::response(['status' => 'error', 'message' => 'Unexpected request'], 404);
+        });
+    }
+
+    #[Test]
+    public function status_endpoint_verifies_successful_payment_server_side_and_ignores_client_params(): void
+    {
+        $fixtures = $this->createOwnerAndProvider('Verify Success Salon', 'Verify Success Provider');
+        $provider = $fixtures['provider'];
+        $location = $fixtures['location'];
+        $customer = $fixtures['customer'];
+
+        $paymentMethod = $this->createFlutterwavePaymentMethod($provider);
+        $booking = $this->createBooking($provider, $location, $customer);
+        $paymentRequest = $this->createSentPaymentRequest(
+            $provider,
+            $location,
+            $customer,
+            $booking,
+            $paymentMethod,
+            'flw_chg_success_1'
+        );
+
+        $observedOrgId = null;
+
+        Config::set('services.flutterwave.client_id', 'test_client_id');
+        Config::set('services.flutterwave.client_secret', 'test_client_secret');
+        Config::set('services.flutterwave.webhook_secret', 'test_webhook_secret');
+        Config::set('services.flutterwave.base_url', 'https://developersandbox-api.flutterwave.com');
+
+        Http::fake(function ($request) use ($booking, &$observedOrgId) {
+            $url = $request->url();
+
+            if (str_contains($url, 'idp.flutterwave.com')) {
+                return Http::response([
+                    'access_token' => 'mock-oauth-token',
+                    'expires_in'   => 600,
+                ], 200);
+            }
+
+            if (str_contains($url, '/charges/flw_chg_success_1')) {
+                $observedOrgId = \Illuminate\Support\Facades\DB::selectOne(
+                    "SELECT current_setting('app.current_organization_id', true) AS org_id"
+                )->org_id ?? '';
+
+                return Http::response([
+                    'status' => 'success',
+                    'data'   => [
+                        'id'       => 'flw_chg_success_1',
+                        'amount'   => 50000,
+                        'currency' => 'UGX',
+                        'status'   => 'successful',
+                        'metadata' => ['booking_id' => $booking->id],
+                    ],
+                ], 200);
+            }
+
+            return Http::response(['status' => 'error', 'message' => 'Unexpected request'], 404);
+        });
+
+        // Even if client passes untrusted query params, server uses stored reference
+        $response = $this->getJson(
+            '/api/payments/customer/status?booking_id=' . $booking->id
+            . '&status=failed&transaction_id=forged_ref&provider_reference=forged_ref'
+        );
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('booking_id', $booking->id)
+            ->assertJsonPath('payment_status', 'paid')
+            ->assertJsonPath('verification_retryable', false)
+            ->assertJsonPath('payment_request.status', 'paid');
+
+        $this->assertSame((string) $fixtures['org']->id, (string) $observedOrgId);
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/charges/flw_chg_success_1'));
+
+        $this->assertDatabaseHas('payment_requests', [
+            'id'     => $paymentRequest->id,
+            'status' => 'paid',
+        ]);
+        $this->assertDatabaseHas('bookings', [
+            'id'             => $booking->id,
+            'payment_status' => 'paid',
+        ]);
+        $this->assertSame(1, Transaction::where('booking_id', $booking->id)->count());
+        $this->assertDatabaseHas('transactions', [
+            'booking_id'         => $booking->id,
+            'provider_reference' => 'flw_chg_success_1',
+            'gross_amount'       => 50000,
+            'currency'           => 'UGX',
+            'status'             => 'completed',
+        ]);
+    }
+
+    #[Test]
+    public function status_endpoint_keeps_booking_pending_when_provider_reports_pending(): void
+    {
+        $fixtures = $this->createOwnerAndProvider('Pending Salon', 'Pending Provider');
+        $provider = $fixtures['provider'];
+        $location = $fixtures['location'];
+        $customer = $fixtures['customer'];
+
+        $paymentMethod = $this->createFlutterwavePaymentMethod($provider);
+        $booking = $this->createBooking($provider, $location, $customer);
+        $paymentRequest = $this->createSentPaymentRequest(
+            $provider,
+            $location,
+            $customer,
+            $booking,
+            $paymentMethod,
+            'flw_chg_pending_1'
+        );
+
+        $this->fakeFlutterwaveVerify([
+            'id'       => 'flw_chg_pending_1',
+            'amount'   => 50000,
+            'currency' => 'UGX',
+            'status'   => 'pending',
+        ]);
+
+        $response = $this->getJson('/api/payments/customer/status?booking_id=' . $booking->id);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('payment_status', 'pending')
+            ->assertJsonPath('payment_request.status', 'sent');
+
+        $this->assertDatabaseHas('payment_requests', [
+            'id'     => $paymentRequest->id,
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseHas('bookings', [
+            'id'             => $booking->id,
+            'payment_status' => 'pending',
+            'status'         => 'pending_payment',
+        ]);
+        $this->assertSame(0, Transaction::where('booking_id', $booking->id)->count());
+    }
+
+    #[Test]
+    public function status_endpoint_marks_failed_provider_transaction_without_confirming_booking(): void
+    {
+        $fixtures = $this->createOwnerAndProvider('Failed Salon', 'Failed Provider');
+        $provider = $fixtures['provider'];
+        $location = $fixtures['location'];
+        $customer = $fixtures['customer'];
+
+        $paymentMethod = $this->createFlutterwavePaymentMethod($provider);
+        $booking = $this->createBooking($provider, $location, $customer);
+        $paymentRequest = $this->createSentPaymentRequest(
+            $provider,
+            $location,
+            $customer,
+            $booking,
+            $paymentMethod,
+            'flw_chg_failed_1'
+        );
+
+        $this->fakeFlutterwaveVerify([
+            'id'       => 'flw_chg_failed_1',
+            'amount'   => 50000,
+            'currency' => 'UGX',
+            'status'   => 'failed',
+        ]);
+
+        $response = $this->getJson('/api/payments/customer/status?booking_id=' . $booking->id);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('payment_status', 'pending')
+            ->assertJsonPath('payment_request.status', 'failed');
+
+        $this->assertDatabaseHas('bookings', [
+            'id'             => $booking->id,
+            'payment_status' => 'pending',
+            'status'         => 'pending_payment',
+        ]);
+        $this->assertSame(0, Transaction::where('booking_id', $booking->id)->count());
+    }
+
+    #[Test]
+    public function status_endpoint_never_marks_expired_payment_as_paid(): void
+    {
+        $fixtures = $this->createOwnerAndProvider('Expired Salon', 'Expired Provider');
+        $provider = $fixtures['provider'];
+        $location = $fixtures['location'];
+        $customer = $fixtures['customer'];
+
+        $paymentMethod = $this->createFlutterwavePaymentMethod($provider);
+        $booking = $this->createBooking($provider, $location, $customer);
+        $paymentRequest = $this->createSentPaymentRequest(
+            $provider,
+            $location,
+            $customer,
+            $booking,
+            $paymentMethod,
+            'flw_chg_expired_1',
+            ['expires_at' => now()->subMinutes(5)]
+        );
+
+        $this->fakeFlutterwaveVerify([
+            'id'       => 'flw_chg_expired_1',
+            'amount'   => 50000,
+            'currency' => 'UGX',
+            'status'   => 'successful',
+        ]);
+
+        $response = $this->getJson('/api/payments/customer/status?booking_id=' . $booking->id);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('payment_status', 'pending')
+            ->assertJsonPath('payment_request.status', 'expired');
+
+        $this->assertDatabaseHas('bookings', [
+            'id'             => $booking->id,
+            'payment_status' => 'pending',
+        ]);
+        $this->assertSame(0, Transaction::where('booking_id', $booking->id)->count());
+    }
+
+    #[Test]
+    public function status_endpoint_rejects_amount_mismatch_and_never_marks_paid(): void
+    {
+        $fixtures = $this->createOwnerAndProvider('Amount Mismatch Salon', 'Amount Mismatch Provider');
+        $provider = $fixtures['provider'];
+        $location = $fixtures['location'];
+        $customer = $fixtures['customer'];
+
+        $paymentMethod = $this->createFlutterwavePaymentMethod($provider);
+        $booking = $this->createBooking($provider, $location, $customer);
+        $paymentRequest = $this->createSentPaymentRequest(
+            $provider,
+            $location,
+            $customer,
+            $booking,
+            $paymentMethod,
+            'flw_chg_amount_mismatch'
+        );
+
+        $this->fakeFlutterwaveVerify([
+            'id'       => 'flw_chg_amount_mismatch',
+            'amount'   => 1000, // Underpaid vs 50000
+            'currency' => 'UGX',
+            'status'   => 'successful',
+        ]);
+
+        $response = $this->getJson('/api/payments/customer/status?booking_id=' . $booking->id);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('payment_status', 'pending')
+            ->assertJsonPath('payment_request.status', 'sent');
+
+        $this->assertDatabaseHas('payment_requests', [
+            'id'     => $paymentRequest->id,
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseHas('bookings', [
+            'id'             => $booking->id,
+            'payment_status' => 'pending',
+        ]);
+        $this->assertSame(0, Transaction::where('booking_id', $booking->id)->count());
+    }
+
+    #[Test]
+    public function status_endpoint_rejects_currency_mismatch_and_never_marks_paid(): void
+    {
+        $fixtures = $this->createOwnerAndProvider('Currency Mismatch Salon', 'Currency Mismatch Provider');
+        $provider = $fixtures['provider'];
+        $location = $fixtures['location'];
+        $customer = $fixtures['customer'];
+
+        $paymentMethod = $this->createFlutterwavePaymentMethod($provider);
+        $booking = $this->createBooking($provider, $location, $customer);
+        $paymentRequest = $this->createSentPaymentRequest(
+            $provider,
+            $location,
+            $customer,
+            $booking,
+            $paymentMethod,
+            'flw_chg_currency_mismatch'
+        );
+
+        $this->fakeFlutterwaveVerify([
+            'id'       => 'flw_chg_currency_mismatch',
+            'amount'   => 50000,
+            'currency' => 'USD', // Expected UGX
+            'status'   => 'successful',
+        ]);
+
+        $response = $this->getJson('/api/payments/customer/status?booking_id=' . $booking->id);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('payment_status', 'pending')
+            ->assertJsonPath('payment_request.status', 'sent');
+
+        $this->assertDatabaseHas('payment_requests', [
+            'id'     => $paymentRequest->id,
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseHas('bookings', [
+            'id'             => $booking->id,
+            'payment_status' => 'pending',
+        ]);
+        $this->assertSame(0, Transaction::where('booking_id', $booking->id)->count());
+    }
+
+    #[Test]
+    public function status_endpoint_rejects_reference_and_booking_association_mismatch(): void
+    {
+        $fixturesA = $this->createOwnerAndProvider('Assoc Salon A', 'Assoc Provider A');
+        $fixturesB = $this->createOwnerAndProvider('Assoc Salon B', 'Assoc Provider B');
+
+        $paymentMethodA = $this->createFlutterwavePaymentMethod($fixturesA['provider']);
+        $bookingA = $this->createBooking($fixturesA['provider'], $fixturesA['location'], $fixturesA['customer']);
+        $this->createSentPaymentRequest(
+            $fixturesA['provider'],
+            $fixturesA['location'],
+            $fixturesA['customer'],
+            $bookingA,
+            $paymentMethodA,
+            'flw_chg_assoc_a'
+        );
+
+        $bookingB = $this->createBooking($fixturesB['provider'], $fixturesB['location'], $fixturesB['customer']);
+
+        // Flutterwave payload claims metadata belongs to bookingB or a different charge ID
+        $this->fakeFlutterwaveVerify([
+            'id'       => 'flw_chg_other_b',
+            'amount'   => 50000,
+            'currency' => 'UGX',
+            'status'   => 'successful',
+            'metadata' => ['booking_id' => $bookingB->id],
+        ]);
+
+        $response = $this->getJson('/api/payments/customer/status?booking_id=' . $bookingA->id);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('payment_status', 'pending')
+            ->assertJsonPath('payment_request.status', 'sent');
+
+        $this->assertDatabaseHas('bookings', [
+            'id'             => $bookingA->id,
+            'payment_status' => 'pending',
+        ]);
+        $this->assertSame(0, Transaction::where('booking_id', $bookingA->id)->count());
+    }
+
+    #[Test]
+    public function status_endpoint_does_not_disclose_pii_or_cross_booking_payments(): void
+    {
+        $fixturesA = $this->createOwnerAndProvider('Isolation Salon A', 'Isolation Provider A');
+        $fixturesB = $this->createOwnerAndProvider('Isolation Salon B', 'Isolation Provider B');
+
+        $pmA = $this->createFlutterwavePaymentMethod($fixturesA['provider']);
+        $bookingA = $this->createBooking($fixturesA['provider'], $fixturesA['location'], $fixturesA['customer']);
+        $this->createSentPaymentRequest(
+            $fixturesA['provider'],
+            $fixturesA['location'],
+            $fixturesA['customer'],
+            $bookingA,
+            $pmA,
+            'flw_chg_iso_a'
+        );
+
+        $pmB = $this->createFlutterwavePaymentMethod($fixturesB['provider']);
+        $bookingB = $this->createBooking($fixturesB['provider'], $fixturesB['location'], $fixturesB['customer']);
+        $this->createSentPaymentRequest(
+            $fixturesB['provider'],
+            $fixturesB['location'],
+            $fixturesB['customer'],
+            $bookingB,
+            $pmB,
+            'flw_chg_iso_b',
+            ['status' => 'paid', 'completed_at' => now()]
+        );
+
+        $this->fakeFlutterwaveVerify([
+            'id'       => 'flw_chg_iso_a',
+            'amount'   => 50000,
+            'currency' => 'UGX',
+            'status'   => 'pending',
+        ]);
+
+        // Caller tries to verify Booking A using Booking B's paid reference in query params
+        $response = $this->getJson(
+            '/api/payments/customer/status?booking_id=' . $bookingA->id
+            . '&provider_reference=flw_chg_iso_b&reference=flw_chg_iso_b'
+        );
+
+        $response->assertStatus(200)
+            ->assertJsonPath('booking_id', $bookingA->id)
+            ->assertJsonPath('payment_status', 'pending')
+            ->assertJsonPath('payment_request.provider_reference', 'flw_chg_iso_a')
+            ->assertJsonMissingPath('customer')
+            ->assertJsonMissingPath('email')
+            ->assertJsonMissingPath('phone');
+
+        // Malformed booking_id is cleanly rejected with 422 instead of 500
+        $this->getJson('/api/payments/customer/status?booking_id=not-a-uuid')
+            ->assertStatus(422);
+    }
+
+    #[Test]
+    public function repeated_polling_is_idempotent_and_creates_single_transaction(): void
+    {
+        $fixtures = $this->createOwnerAndProvider('Polling Salon', 'Polling Provider');
+        $provider = $fixtures['provider'];
+        $location = $fixtures['location'];
+        $customer = $fixtures['customer'];
+
+        $paymentMethod = $this->createFlutterwavePaymentMethod($provider);
+        $booking = $this->createBooking($provider, $location, $customer);
+        $this->createSentPaymentRequest(
+            $provider,
+            $location,
+            $customer,
+            $booking,
+            $paymentMethod,
+            'flw_chg_poll_1'
+        );
+
+        $this->fakeFlutterwaveVerify([
+            'id'       => 'flw_chg_poll_1',
+            'amount'   => 50000,
+            'currency' => 'UGX',
+            'status'   => 'successful',
+        ]);
+
+        $first = $this->getJson('/api/payments/customer/status?booking_id=' . $booking->id);
+        $second = $this->getJson('/api/payments/customer/status?booking_id=' . $booking->id);
+        $third = $this->getJson('/api/payments/customer/status?booking_id=' . $booking->id);
+
+        $first->assertStatus(200)->assertJsonPath('payment_status', 'paid');
+        $second->assertStatus(200)->assertJsonPath('payment_status', 'paid');
+        $third->assertStatus(200)->assertJsonPath('payment_status', 'paid');
+
+        $this->assertSame(1, Transaction::where('booking_id', $booking->id)->count());
+
+        // Provider verify endpoint was called only once before status became paid
+        $chargeCalls = collect(Http::recorded())
+            ->filter(fn ($pair) => str_contains($pair[0]->url(), '/charges/flw_chg_poll_1'))
+            ->count();
+        $this->assertSame(1, $chargeCalls);
+    }
+
+    #[Test]
+    public function webhook_and_status_endpoint_race_is_idempotent_in_both_orders(): void
+    {
+        // Case 1: Status endpoint verifies first, then webhook arrives
+        $fixtures1 = $this->createOwnerAndProvider('Race Salon 1', 'Race Provider 1');
+        $pm1 = $this->createFlutterwavePaymentMethod($fixtures1['provider']);
+        $booking1 = $this->createBooking($fixtures1['provider'], $fixtures1['location'], $fixtures1['customer']);
+        $this->createSentPaymentRequest(
+            $fixtures1['provider'],
+            $fixtures1['location'],
+            $fixtures1['customer'],
+            $booking1,
+            $pm1,
+            'flw_chg_race_1'
+        );
+
+        Config::set('services.flutterwave.client_id', 'test_client_id');
+        Config::set('services.flutterwave.client_secret', 'test_client_secret');
+        Config::set('services.flutterwave.webhook_secret', 'test_webhook_secret');
+        Config::set('services.flutterwave.base_url', 'https://developersandbox-api.flutterwave.com');
+
+        Http::fake(function ($request) {
+            $url = $request->url();
+
+            if (str_contains($url, 'idp.flutterwave.com')) {
+                return Http::response([
+                    'access_token' => 'mock-oauth-token',
+                    'expires_in'   => 600,
+                ], 200);
+            }
+
+            if (str_ends_with($url, '/charges/flw_chg_race_1')) {
+                return Http::response([
+                    'status' => 'success',
+                    'data'   => [
+                        'id'       => 'flw_chg_race_1',
+                        'amount'   => 50000,
+                        'currency' => 'UGX',
+                        'status'   => 'successful',
+                    ],
+                ], 200);
+            }
+
+            if (str_ends_with($url, '/charges/flw_chg_race_2')) {
+                return Http::response([
+                    'status' => 'success',
+                    'data'   => [
+                        'id'       => 'flw_chg_race_2',
+                        'amount'   => 50000,
+                        'currency' => 'UGX',
+                        'status'   => 'successful',
+                    ],
+                ], 200);
+            }
+
+            return Http::response(['status' => 'error', 'message' => 'Unexpected request'], 404);
+        });
+
+        $this->getJson('/api/payments/customer/status?booking_id=' . $booking1->id)
+            ->assertStatus(200)
+            ->assertJsonPath('payment_status', 'paid');
+
+        $webhookPayload1 = [
+            'event' => 'charge.completed',
+            'data'  => [
+                'id'       => 'flw_chg_race_1',
+                'status'   => 'successful',
+                'metadata' => ['type' => 'booking_payment'],
+            ],
+        ];
+        $sig1 = hash_hmac('sha256', json_encode($webhookPayload1), 'test_webhook_secret');
+
+        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload1, ['verif-hash' => $sig1])
+            ->assertStatus(200);
+
+        $this->assertSame(1, Transaction::where('booking_id', $booking1->id)->count());
+
+        // Case 2: Webhook arrives first, then status endpoint is called
+        $fixtures2 = $this->createOwnerAndProvider('Race Salon 2', 'Race Provider 2');
+        $pm2 = $this->createFlutterwavePaymentMethod($fixtures2['provider']);
+        $booking2 = $this->createBooking($fixtures2['provider'], $fixtures2['location'], $fixtures2['customer']);
+        $this->createSentPaymentRequest(
+            $fixtures2['provider'],
+            $fixtures2['location'],
+            $fixtures2['customer'],
+            $booking2,
+            $pm2,
+            'flw_chg_race_2'
+        );
+
+        $webhookPayload2 = [
+            'event' => 'charge.completed',
+            'data'  => [
+                'id'       => 'flw_chg_race_2',
+                'status'   => 'successful',
+                'metadata' => ['type' => 'booking_payment'],
+            ],
+        ];
+        $sig2 = hash_hmac('sha256', json_encode($webhookPayload2), 'test_webhook_secret');
+
+        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload2, ['verif-hash' => $sig2])
+            ->assertStatus(200);
+
+        // Duplicate webhook delivery
+        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload2, ['verif-hash' => $sig2])
+            ->assertStatus(200);
+
+        // Followed by customer status poll
+        $this->getJson('/api/payments/customer/status?booking_id=' . $booking2->id)
+            ->assertStatus(200)
+            ->assertJsonPath('payment_status', 'paid');
+
+        $this->assertSame(1, Transaction::where('booking_id', $booking2->id)->count());
+
+        // Missing/invalid webhook signature is rejected with 401
+        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload2)
+            ->assertStatus(401);
+        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload2, ['verif-hash' => 'forged-signature'])
+            ->assertStatus(401);
+    }
+
+    #[Test]
+    public function status_endpoint_leaves_payment_pending_and_retryable_on_provider_api_failure(): void
+    {
+        $fixtures = $this->createOwnerAndProvider('Outage Salon', 'Outage Provider');
+        $provider = $fixtures['provider'];
+        $location = $fixtures['location'];
+        $customer = $fixtures['customer'];
+
+        $paymentMethod = $this->createFlutterwavePaymentMethod($provider);
+        $booking = $this->createBooking($provider, $location, $customer);
+        $paymentRequest = $this->createSentPaymentRequest(
+            $provider,
+            $location,
+            $customer,
+            $booking,
+            $paymentMethod,
+            'flw_chg_outage_1'
+        );
+
+        $this->fakeFlutterwaveVerify([], 503);
+
+        $response = $this->getJson('/api/payments/customer/status?booking_id=' . $booking->id);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('payment_status', 'pending')
+            ->assertJsonPath('verification_retryable', true)
+            ->assertJsonPath('payment_request.status', 'sent');
+
+        $this->assertDatabaseHas('payment_requests', [
+            'id'     => $paymentRequest->id,
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseHas('bookings', [
+            'id'             => $booking->id,
+            'payment_status' => 'pending',
+        ]);
+        $this->assertSame(0, Transaction::where('booking_id', $booking->id)->count());
     }
 }

@@ -83,10 +83,10 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
 
   const getAlertColor = (type: string) => {
     switch (type) {
-      case 'warning': return 'text-yellow-400 bg-yellow-500/20';
-      case 'info': return 'text-blue-400 bg-blue-500/20';
-      case 'success': return 'text-green-400 bg-green-500/20';
-      default: return 'text-gray-400 bg-gray-500/20';
+      case 'warning': return 'text-warn bg-warn/20';
+      case 'info': return 'text-brand bg-brand/20';
+      case 'success': return 'text-ok bg-ok/20';
+      default: return 'text-ink-mute bg-panel-2';
     }
   };
 
@@ -109,38 +109,38 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
         className="flex items-center justify-between"
       >
         <div>
-          <h1 className="text-2xl font-bold text-text-primary">Platform Admin Dashboard</h1>
-          <p className="text-text-secondary mt-1">{formattedDate}</p>
+          <h1 className="font-display text-2xl font-bold text-ink">Platform Admin Dashboard</h1>
+          <p className="text-ink-soft mt-1">{formattedDate}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Zap className="w-5 h-5 text-gold" />
-          <span className="text-gold font-medium">System Healthy</span>
+          <Zap className="w-5 h-5 text-ok" />
+          <span className="text-ok font-medium">System Healthy</span>
         </div>
       </motion.div>
 
       {/* Platform Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
-          { label: 'Total Salons', value: stats.totalSalons, icon: Building2, color: 'text-gold', bg: 'from-[rgba(255,215,0,0.2)] to-[rgba(255,215,0,0.05)]' },
-          { label: 'Active Salons', value: stats.activeSalons, icon: CheckCircle, color: 'text-green-400', bg: 'from-[rgba(74,222,128,0.2)] to-[rgba(74,222,128,0.05)]' },
-          { label: 'Subscriptions', value: stats.activeSubscriptions, icon: CreditCard, color: 'text-blue-400', bg: 'from-[rgba(96,165,250,0.2)] to-[rgba(96,165,250,0.05)]' },
-          { label: 'Total Users', value: stats.totalUsers, icon: Users, color: 'text-purple-400', bg: 'from-[rgba(168,85,247,0.2)] to-[rgba(168,85,247,0.05)]' },
-          { label: 'New Signups', value: `+${stats.newSignups}`, icon: TrendingUp, color: 'text-obsidian', bg: 'from-[rgba(47,122,92,0.2)] to-[rgba(47,122,92,0.05)]' },
+          { label: 'Total Providers', value: stats.totalSalons, icon: Building2, color: 'text-brand', bg: 'from-brand/20 to-brand/5' },
+          { label: 'Active Providers', value: stats.activeSalons, icon: CheckCircle, color: 'text-ok', bg: 'from-ok/20 to-ok/5' },
+          { label: 'Subscriptions', value: stats.activeSubscriptions, icon: CreditCard, color: 'text-brand-2', bg: 'from-brand-2/20 to-brand-2/5' },
+          { label: 'Total Users', value: stats.totalUsers, icon: Users, color: 'text-brand', bg: 'from-brand/20 to-brand/5' },
+          { label: 'New Signups', value: `+${stats.newSignups}`, icon: TrendingUp, color: 'text-accent-gold', bg: 'from-accent-gold/20 to-accent-gold/5' },
         ].map((stat, index) => (
           <motion.div
             key={stat.label}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="bg-card border border-border-light rounded-2xl p-4 backdrop-blur-2xl"
+            className="bg-panel border border-edge-soft rounded-2xl p-4 backdrop-blur-2xl"
           >
             <div className="flex items-center gap-3">
               <div className={`p-2 rounded-xl bg-gradient-to-br ${stat.bg}`}>
                 <stat.icon className={`w-5 h-5 ${stat.color}`} />
               </div>
               <div>
-                <p className="text-text-secondary text-xs">{stat.label}</p>
-                <p className="text-xl font-bold text-text-primary">{stat.value}</p>
+                <p className="text-ink-soft text-xs">{stat.label}</p>
+                <p className="font-display text-xl font-bold text-ink">{stat.value}</p>
               </div>
             </div>
           </motion.div>
@@ -152,22 +152,22 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
         <motion.div
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-            <Activity className="w-5 h-5 text-gold" />
+          <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
+            <Activity className="w-5 h-5 text-brand" />
             Platform Health
           </h2>
           
           <div className="space-y-4">
             {[
-              { label: 'Uptime', value: health.uptime, color: 'text-green-400' },
-              { label: 'Avg Response Time', value: health.avgResponseTime, color: 'text-blue-400' },
-              { label: 'Error Rate', value: health.errorRate, color: 'text-green-400' },
-              { label: 'Active Connections', value: health.activeConnections, color: 'text-purple-400' },
+              { label: 'Uptime', value: health.uptime, color: 'text-ok' },
+              { label: 'Avg Response Time', value: health.avgResponseTime, color: 'text-brand' },
+              { label: 'Error Rate', value: health.errorRate, color: 'text-ok' },
+              { label: 'Active Connections', value: health.activeConnections, color: 'text-brand-2' },
             ].map((metric) => (
-              <div key={metric.label} className="flex items-center justify-between p-3 rounded-xl bg-surface border border-border-medium">
-                <p className="text-text-secondary text-sm">{metric.label}</p>
+              <div key={metric.label} className="flex items-center justify-between p-3 rounded-xl bg-panel-2 border border-edge">
+                <p className="text-ink-soft text-sm">{metric.label}</p>
                 <p className={`font-semibold ${metric.color}`}>{metric.value}</p>
               </div>
             ))}
@@ -178,28 +178,28 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-            <DollarSign className="w-5 h-5 text-gold" />
+          <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
+            <DollarSign className="w-5 h-5 text-accent-gold" />
             Revenue Overview
           </h2>
           
           <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-gradient-to-br from-[rgba(255,215,0,0.1)] to-[rgba(255,215,0,0.05)] border border-[rgba(255,215,0,0.2)]">
-              <p className="text-text-secondary text-sm">Monthly Revenue</p>
-              <p className="text-2xl font-bold text-text-primary mt-1">UGX {revenue.monthlyRevenue.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
-              <p className="text-green-400 text-sm mt-1">{revenue.growth} from last month</p>
+            <div className="p-4 rounded-xl bg-gradient-to-br from-brand/15 to-brand-2/5 border border-brand/25">
+              <p className="text-ink-soft text-sm">Monthly Revenue</p>
+              <p className="font-display text-2xl font-bold text-ink mt-1">UGX {revenue.monthlyRevenue.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
+              <p className="text-ok text-sm mt-1">{revenue.growth} from last month</p>
             </div>
             
             <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl bg-surface border border-border-medium">
-                <p className="text-text-secondary text-xs">Pending</p>
-                <p className="text-lg font-bold text-text-primary">{revenue.pendingPayments}</p>
+              <div className="p-3 rounded-xl bg-panel-2 border border-edge">
+                <p className="text-ink-soft text-xs">Pending</p>
+                <p className="font-display text-lg font-bold text-ink">{revenue.pendingPayments}</p>
               </div>
-              <div className="p-3 rounded-xl bg-surface border border-border-medium">
-                <p className="text-text-secondary text-xs">Overdue</p>
-                <p className="text-lg font-bold text-red-400">{revenue.overduePayments}</p>
+              <div className="p-3 rounded-xl bg-panel-2 border border-edge">
+                <p className="text-ink-soft text-xs">Overdue</p>
+                <p className="font-display text-lg font-bold text-bad">{revenue.overduePayments}</p>
               </div>
             </div>
           </div>
@@ -209,22 +209,22 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
         <motion.div
           initial={{ opacity: 0, x: 10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-gold" />
+          <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
+            <MessageSquare className="w-5 h-5 text-brand" />
             Support Tickets
           </h2>
           
           <div className="space-y-4">
             {[
-              { label: 'Open Tickets', value: tickets.open, color: 'text-yellow-400' },
-              { label: 'High Priority', value: tickets.highPriority, color: 'text-red-400' },
-              { label: 'Avg Response', value: tickets.avgResponseTime, color: 'text-blue-400' },
-              { label: 'Resolved Today', value: tickets.resolvedToday, color: 'text-green-400' },
+              { label: 'Open Tickets', value: tickets.open, color: 'text-warn' },
+              { label: 'High Priority', value: tickets.highPriority, color: 'text-bad' },
+              { label: 'Avg Response', value: tickets.avgResponseTime, color: 'text-brand' },
+              { label: 'Resolved Today', value: tickets.resolvedToday, color: 'text-ok' },
             ].map((ticket) => (
-              <div key={ticket.label} className="flex items-center justify-between p-3 rounded-xl bg-surface border border-border-medium">
-                <p className="text-text-secondary text-sm">{ticket.label}</p>
+              <div key={ticket.label} className="flex items-center justify-between p-3 rounded-xl bg-panel-2 border border-edge">
+                <p className="text-ink-soft text-sm">{ticket.label}</p>
                 <p className={`font-semibold ${ticket.color}`}>{ticket.value}</p>
               </div>
             ))}
@@ -237,21 +237,21 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4">Recent Activity</h2>
+          <h2 className="font-display text-lg font-semibold text-ink mb-4">Recent Activity</h2>
           
           <div className="space-y-3">
             {activity.map((activity: any, index: number) => {
               const Icon = getActivityIcon(activity.type);
               return (
-                <div key={index} className="flex items-center gap-4 p-3 rounded-xl bg-surface border border-border-medium">
-                  <div className="p-2 rounded-lg bg-white/10">
-                    <Icon className="w-4 h-4 text-gold" />
+                <div key={index} className="flex items-center gap-4 p-3 rounded-xl bg-panel-2 border border-edge">
+                  <div className="p-2 rounded-lg bg-brand/15">
+                    <Icon className="w-4 h-4 text-brand" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-text-primary text-sm">{activity.action}</p>
-                    <p className="text-text-secondary text-xs">{activity.time}</p>
+                    <p className="text-ink text-sm">{activity.action}</p>
+                    <p className="text-ink-soft text-xs">{activity.time}</p>
                   </div>
                 </div>
               );
@@ -263,20 +263,20 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-gold" />
+          <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-warn" />
             System Alerts
           </h2>
           
           <div className="space-y-3">
             {alerts.map((alert: any, index: number) => (
-              <div key={index} className="flex items-center gap-3 p-3 rounded-xl bg-surface border border-border-medium">
+              <div key={index} className="flex items-center gap-3 p-3 rounded-xl bg-panel-2 border border-edge">
                 <div className={`p-2 rounded-lg ${getAlertColor(alert.type)}`}>
                   <AlertTriangle className="w-4 h-4" />
                 </div>
-                <p className="text-text-primary text-sm">{alert.message}</p>
+                <p className="text-ink text-sm">{alert.message}</p>
               </div>
             ))}
           </div>

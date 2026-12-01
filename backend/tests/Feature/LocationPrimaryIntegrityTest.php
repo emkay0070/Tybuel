@@ -312,6 +312,16 @@ class LocationPrimaryIntegrityTest extends TestCase
             'email' => 'workspace-'.Str::lower(Str::random(10)).'@example.com',
         ]);
 
+        // Phase 2: the provisioner never creates credentials — the principal
+        // account must already exist.
+        \App\Models\SpecialistAccount::create([
+            'id'            => (string) Str::uuid(),
+            'specialist_id' => $specialist->id,
+            'email'         => $specialist->email,
+            'password'      => bcrypt('secret123'),
+            'is_active'     => true,
+        ]);
+
         $provisioner = app(IndependentWorkspaceProvisioner::class);
         $provisioner->ensureIndependentWorkspace($specialist);
 

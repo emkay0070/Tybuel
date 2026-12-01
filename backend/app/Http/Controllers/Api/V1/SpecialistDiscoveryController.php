@@ -122,8 +122,8 @@ class SpecialistDiscoveryController extends Controller
         ->withCount(['bookings as total_bookings'])
         ->findOrFail($specialistId);
 
-        // Calculate employment status
-        $currentEmployments = $specialist->assignments()->where('status', 'active')->get();
+        // Calculate employment status (central eligibility predicate)
+        $currentEmployments = $specialist->assignments()->eligible()->get();
         $hasCurrentEmployment = $currentEmployments->isNotEmpty();
         $isAvailableForHire = !$hasCurrentEmployment ||
                               $currentEmployments->contains(function ($assignment) {
@@ -194,10 +194,10 @@ class SpecialistDiscoveryController extends Controller
         $query = Specialist::where('is_active', true)
             ->where(function ($q) {
                 $q->whereDoesntHave('assignments', function ($sq) {
-                    $sq->where('status', 'active');
+                    $sq->eligible();
                 })
                 ->orWhereHas('assignments', function ($sq) {
-                    $sq->where('status', 'active')
+                    $sq->eligible()
                        ->whereIn('employment_type', ['freelance', 'contract']);
                 });
             })
@@ -238,10 +238,10 @@ class SpecialistDiscoveryController extends Controller
             'message' => 'nullable|string',
         ]);
 
-        // Check if provider already has this specialist
+        // Check if provider already has this specialist (eligibility predicate)
         $existing = SpecialistAssignment::where('specialist_id', $specialistId)
             ->where('provider_id', $validated['provider_id'])
-            ->where('status', 'ACTIVE')
+            ->eligible()
             ->first();
 
         if ($existing) {

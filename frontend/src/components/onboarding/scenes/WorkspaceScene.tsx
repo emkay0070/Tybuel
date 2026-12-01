@@ -33,10 +33,10 @@ export default function WorkspaceScene() {
   const { workspaceData, setWorkspaceData } = useOnboarding();
 
   const toggleDay = (id: string) => {
-    const days = workspaceData.workingDays.includes(id)
+    const updatedDays = workspaceData.workingDays.includes(id)
       ? workspaceData.workingDays.filter((d) => d !== id)
       : [...workspaceData.workingDays, id];
-    setWorkspaceData({ ...workspaceData, workingDays: days });
+    setWorkspaceData({ ...workspaceData, workingDays: updatedDays });
   };
 
   const togglePayment = (id: string) => {
@@ -57,24 +57,24 @@ export default function WorkspaceScene() {
   };
 
   const selectClass =
-    'px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white/70 text-sm focus:outline-none focus:border-[#FFD700]/30 transition-all cursor-pointer appearance-none';
+    'px-3 py-2 rounded-xl bg-field border border-field-border hover:border-field-border-hover text-ink text-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all cursor-pointer appearance-none shadow-sm';
 
   return (
     <SceneLayout nextDisabled={workspaceData.workingDays.length === 0 || workspaceData.paymentMethods.length === 0}>
       <div className="text-center mb-8">
-        <p className="text-[#FFD700]/70 text-xs font-semibold tracking-widest uppercase mb-3">Workspace</p>
-        <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">
+        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3 font-mono">Workspace</p>
+        <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
           Set your schedule
         </h2>
-        <p className="text-white/40 text-base">
-          We'll use this to manage bookings. You can adjust anytime.
+        <p className="text-ink-soft text-base">
+          We&apos;ll use this to manage bookings. You can adjust anytime.
         </p>
       </div>
 
       <div className="space-y-6">
         {/* Working Days */}
         <div>
-          <label className="block text-xs font-semibold text-white/40 tracking-widest uppercase mb-3">
+          <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-3 font-mono">
             Working Days
           </label>
           <div className="flex gap-2 flex-wrap">
@@ -83,11 +83,12 @@ export default function WorkspaceScene() {
               return (
                 <button
                   key={d.id}
+                  type="button"
                   onClick={() => toggleDay(d.id)}
-                  className={`w-12 h-12 rounded-xl text-xs font-semibold transition-all duration-200 ${
+                  className={`w-12 h-12 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
                     active
-                      ? 'bg-[#FFD700] text-black shadow-lg shadow-[#FFD700]/10'
-                      : 'bg-white/[0.04] border border-white/[0.08] text-white/40 hover:border-white/20'
+                      ? 'bg-brand-gradient text-on-brand shadow-lg shadow-brand/20'
+                      : 'bg-field border border-field-border text-ink-soft hover:border-brand/50 hover:text-ink shadow-sm'
                   }`}
                 >
                   {d.label}
@@ -100,31 +101,43 @@ export default function WorkspaceScene() {
         {/* Opening hours for active days */}
         {workspaceData.workingDays.length > 0 && (
           <div>
-            <label className="block text-xs font-semibold text-white/40 tracking-widest uppercase mb-3">
+            <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-3 font-mono">
               Opening Hours
             </label>
             <div className="space-y-2">
               {workspaceData.workingDays.map((dayId) => {
-                const d = days.find((d) => d.id === dayId);
+                const d = days.find((day) => day.id === dayId);
                 const hours = workspaceData.openingHours[dayId];
                 return (
                   <motion.div
                     key={dayId}
                     initial={{ opacity: 0, x: -8 }}
                     animate={{ opacity: 1, x: 0 }}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/[0.04]"
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-panel border border-edge shadow-sm"
                   >
-                    <span className="text-sm text-white/60 w-10">{d?.label}</span>
+                    <span className="text-sm font-medium text-ink w-10">{d?.label}</span>
                     <div className="flex items-center gap-2 flex-1">
-                      <select value={hours?.open || '09:00'} onChange={(e) => updateHours(dayId, 'open', e.target.value)} className={selectClass}>
+                      <select
+                        value={hours?.open || '09:00'}
+                        onChange={(e) => updateHours(dayId, 'open', e.target.value)}
+                        className={selectClass}
+                      >
                         {Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`).map((t) => (
-                          <option key={t} value={t} className="bg-[#0e0e12]">{t}</option>
+                          <option key={t} value={t} className="bg-panel text-ink">
+                            {t}
+                          </option>
                         ))}
                       </select>
-                      <span className="text-white/20 text-sm">—</span>
-                      <select value={hours?.close || '18:00'} onChange={(e) => updateHours(dayId, 'close', e.target.value)} className={selectClass}>
+                      <span className="text-ink-mute text-sm">—</span>
+                      <select
+                        value={hours?.close || '18:00'}
+                        onChange={(e) => updateHours(dayId, 'close', e.target.value)}
+                        className={selectClass}
+                      >
                         {Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`).map((t) => (
-                          <option key={t} value={t} className="bg-[#0e0e12]">{t}</option>
+                          <option key={t} value={t} className="bg-panel text-ink">
+                            {t}
+                          </option>
                         ))}
                       </select>
                     </div>
@@ -137,18 +150,19 @@ export default function WorkspaceScene() {
 
         {/* Slot Duration */}
         <div>
-          <label className="block text-xs font-semibold text-white/40 tracking-widest uppercase mb-3">
+          <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-3 font-mono">
             Default Appointment Slot
           </label>
           <div className="flex gap-2">
             {durations.map((d) => (
               <button
                 key={d.value}
+                type="button"
                 onClick={() => setWorkspaceData({ ...workspaceData, appointmentDuration: d.value })}
-                className={`flex-1 py-3 rounded-xl text-sm font-semibold transition-all duration-200 ${
+                className={`flex-1 py-3 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer ${
                   workspaceData.appointmentDuration === d.value
-                    ? 'bg-[#FFD700] text-black shadow-lg shadow-[#FFD700]/10'
-                    : 'bg-white/[0.04] border border-white/[0.08] text-white/40 hover:border-white/20'
+                    ? 'bg-brand-gradient text-on-brand shadow-lg shadow-brand/20'
+                    : 'bg-field border border-field-border text-ink-soft hover:border-brand/50 hover:text-ink shadow-sm'
                 }`}
               >
                 {d.label}
@@ -159,7 +173,7 @@ export default function WorkspaceScene() {
 
         {/* Payment Methods */}
         <div>
-          <label className="block text-xs font-semibold text-white/40 tracking-widest uppercase mb-3">
+          <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-3 font-mono">
             Payment Methods
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -168,17 +182,20 @@ export default function WorkspaceScene() {
               return (
                 <button
                   key={p.id}
+                  type="button"
                   onClick={() => togglePayment(p.id)}
-                  className={`flex items-center gap-2 px-4 py-3 rounded-xl text-sm transition-all duration-200 ${
+                  className={`flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer ${
                     active
-                      ? 'border-2 border-[#FFD700]/60 bg-[#FFD700]/[0.07] text-white'
-                      : 'border border-white/[0.08] bg-white/[0.02] text-white/40 hover:border-white/20'
+                      ? 'border-2 border-brand bg-brand/10 text-ink shadow-sm'
+                      : 'border border-field-border bg-field text-ink-soft hover:border-brand/45 hover:text-ink shadow-sm'
                   }`}
                 >
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
-                    active ? 'bg-[#FFD700] border-[#FFD700]' : 'border-white/20'
-                  }`}>
-                    {active && <Check className="w-2.5 h-2.5 text-black" />}
+                  <div
+                    className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
+                      active ? 'bg-brand border-brand' : 'border-field-border bg-panel'
+                    }`}
+                  >
+                    {active && <Check className="w-2.5 h-2.5 text-on-brand" />}
                   </div>
                   {p.name}
                 </button>

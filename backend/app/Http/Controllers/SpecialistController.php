@@ -53,14 +53,14 @@ class SpecialistController extends Controller
         if ($request->has('provider_id')) {
             $query->whereHas('assignments', function ($q) use ($request) {
                 $q->where('provider_id', $request->query('provider_id'))
-                  ->where('status', 'ACTIVE');
+                  ->eligible();
             });
         }
 
         if ($request->has('location_id')) {
             $query->whereHas('assignments', function ($q) use ($request) {
                 $q->where('location_id', $request->query('location_id'))
-                  ->where('status', 'ACTIVE');
+                  ->eligible();
             });
         }
 
@@ -68,7 +68,7 @@ class SpecialistController extends Controller
         if ($request->has('role') && ($request->has('provider_id') || $request->has('location_id'))) {
             $query->whereHas('assignments', function ($q) use ($request) {
                 $q->where('role', $request->query('role'))
-                  ->where('status', 'ACTIVE');
+                  ->eligible();
                 if ($request->has('provider_id')) {
                     $q->where('provider_id', $request->query('provider_id'));
                 }
@@ -98,7 +98,7 @@ class SpecialistController extends Controller
         $perPage = min($perPage, 100); // Max 100 per page
 
         $specialists = $query->with(['assignments' => function ($q) {
-            $q->where('status', 'ACTIVE')->with('provider', 'location');
+            $q->eligible()->with('provider', 'location');
         }, 'provider'])->paginate($perPage);
 
         return response()->json($specialists);
@@ -111,7 +111,7 @@ class SpecialistController extends Controller
                 $q->where('id', $idOrHandle)->orWhere('handle', $idOrHandle);
             })
             ->with(['provider.providerType', 'assignments' => function ($q) {
-                $q->where('status', 'ACTIVE')->with('provider.providerType', 'location');
+                $q->eligible()->with('provider.providerType', 'location');
             }])
             ->first();
 
@@ -479,7 +479,7 @@ class SpecialistController extends Controller
 
         return $specialist->assignments()
             ->where('provider_id', $current->id)
-            ->whereIn('status', ['ACTIVE', 'active'])
+            ->eligible()
             ->exists();
     }
 }

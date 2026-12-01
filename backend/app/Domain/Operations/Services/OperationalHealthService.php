@@ -187,7 +187,7 @@ class OperationalHealthService
         $staffOk = $this->safeCheck('staff', function () use ($location) {
             return SpecialistAssignment::where('provider_id', $location->provider_id)
                 ->where('location_id', $location->id)
-                ->where('status', 'ACTIVE')
+                ->eligible()
                 ->exists();
         });
 

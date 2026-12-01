@@ -27,32 +27,37 @@ const currencies = [
 ];
 
 const inputClass =
-  'w-full px-5 py-4 rounded-2xl bg-white/[0.04] border border-white/[0.08] text-white placeholder-white/20 focus:outline-none focus:border-[#FFD700]/40 focus:bg-white/[0.06] transition-all duration-300';
+  'w-full px-5 py-4 rounded-2xl bg-field border border-field-border hover:border-field-border-hover text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all duration-200 shadow-sm';
 
-const iconClass = 'absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/25 pointer-events-none';
+const iconClass = 'absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute pointer-events-none';
 
 export default function ProviderContactScene() {
   const { providerData, setProviderData } = useOnboarding();
   const { terminology } = useCategory();
 
-  const update = (field: string, value: any) => {
+  const update = (field: string, value: string | number) => {
     setProviderData({ ...providerData, [field]: value });
   };
 
-  const handleLocationChange = useCallback((lat: number, lng: number) => {
-    setProviderData({ ...providerData, lat, lng });
-  }, [providerData, setProviderData]);
+  const handleLocationChange = useCallback(
+    (lat: number, lng: number) => {
+      setProviderData({ ...providerData, lat, lng });
+    },
+    [providerData, setProviderData],
+  );
 
   const isValid = providerData.email && providerData.lat && providerData.lng;
 
   return (
     <SceneLayout nextDisabled={!isValid}>
       <div className="text-center mb-10">
-        <p className="text-[#FFD700]/70 text-xs font-semibold tracking-widest uppercase mb-3">Your {terminology.business}</p>
-        <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">
+        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3 font-mono">
+          Your {terminology.business}
+        </p>
+        <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
           Where is your {terminology.business.toLowerCase()} located?
         </h2>
-        <p className="text-white/40 text-base">
+        <p className="text-ink-soft text-base">
           Contact details and location — shown to clients when they book.
         </p>
       </div>
@@ -60,7 +65,9 @@ export default function ProviderContactScene() {
       <div className="space-y-4">
         {/* Phone */}
         <div>
-          <label className="block text-xs font-semibold text-white/40 tracking-widest uppercase mb-2">Phone</label>
+          <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-2 font-mono">
+            Phone
+          </label>
           <div className="relative">
             <Phone className={iconClass} />
             <input
@@ -75,7 +82,9 @@ export default function ProviderContactScene() {
 
         {/* Email */}
         <div>
-          <label className="block text-xs font-semibold text-white/40 tracking-widest uppercase mb-2">Email</label>
+          <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-2 font-mono">
+            Email
+          </label>
           <div className="relative">
             <Mail className={iconClass} />
             <input
@@ -96,9 +105,11 @@ export default function ProviderContactScene() {
         />
 
         {/* Timezone + Currency row */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-white/40 tracking-widest uppercase mb-2">Timezone</label>
+            <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-2 font-mono">
+              Timezone
+            </label>
             <div className="relative">
               <Clock className={iconClass} />
               <select
@@ -107,14 +118,18 @@ export default function ProviderContactScene() {
                 className={`${inputClass} pl-11 appearance-none cursor-pointer`}
               >
                 {timezones.map((tz) => (
-                  <option key={tz} value={tz} className="bg-[#0e0e12]">{tz}</option>
+                  <option key={tz} value={tz} className="bg-panel text-ink">
+                    {tz}
+                  </option>
                 ))}
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-white/40 tracking-widest uppercase mb-2">Currency</label>
+            <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-2 font-mono">
+              Currency
+            </label>
             <div className="relative">
               <DollarSign className={iconClass} />
               <select
@@ -123,7 +138,9 @@ export default function ProviderContactScene() {
                 className={`${inputClass} pl-11 appearance-none cursor-pointer`}
               >
                 {currencies.map((c) => (
-                  <option key={c.code} value={c.code} className="bg-[#0e0e12]">{c.code} — {c.name}</option>
+                  <option key={c.code} value={c.code} className="bg-panel text-ink">
+                    {c.code} — {c.name}
+                  </option>
                 ))}
               </select>
             </div>

@@ -94,7 +94,7 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
     {
       id: 'welcome',
       role: 'assistant',
-      text: "Hi! I'm your **Yo Salon AI Copilot**. I can answer questions about your revenue, customers, churn risks, bookings, and staff performance. What would you like to know?",
+      text: "Hi! I'm your **TYBUEL AI Copilot**. I can answer questions about your revenue, customers, churn risks, bookings, and staff performance. What would you like to know?",
       timestamp: new Date(),
     },
   ]);

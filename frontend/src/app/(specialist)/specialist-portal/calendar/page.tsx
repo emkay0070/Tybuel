@@ -137,49 +137,49 @@ export default function CalendarPage() {
       {/* ── Header ── */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-text-primary">Calendar</h1>
-          <p className="text-text-secondary">Your weekly schedule at a glance</p>
+          <h1 className="text-2xl font-bold text-ink">Calendar</h1>
+          <p className="text-ink-soft">Your weekly schedule at a glance</p>
         </div>
 
-        <div className="flex items-center gap-1 bg-card border border-border-light rounded-xl p-1">
+        <div className="flex items-center gap-1 bg-panel border border-edge-soft rounded-xl p-1">
           <button
             id="cal-prev-week"
             onClick={goBack}
-            className="p-2 rounded-lg hover:bg-surface text-text-secondary transition-colors"
+            className="p-2 rounded-lg hover:bg-panel-2 text-ink-soft transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             id="cal-today"
             onClick={goToday}
-            className="px-3 py-1.5 rounded-lg text-sm font-medium text-text-secondary hover:text-text-primary hover:bg-surface transition-colors"
+            className="px-3 py-1.5 rounded-lg text-sm font-medium text-ink-soft hover:text-ink hover:bg-panel-2 transition-colors cursor-pointer"
           >
             Today
           </button>
           <button
             id="cal-next-week"
             onClick={goForward}
-            className="p-2 rounded-lg hover:bg-surface text-text-secondary transition-colors"
+            className="p-2 rounded-lg hover:bg-panel-2 text-ink-soft transition-colors cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      <p className="text-sm font-medium text-text-secondary -mt-2">{formatMonthLabel(monday)}</p>
+      <p className="text-sm font-medium text-ink-soft -mt-2">{formatMonthLabel(monday)}</p>
 
       {/* Loading */}
       {isLoading && (
         <div className="flex items-center justify-center py-24">
-          <Loader2 className="w-8 h-8 text-gold animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand animate-spin" />
         </div>
       )}
 
       {/* Error */}
       {isError && (
-        <div className="bg-card border border-border-light rounded-2xl p-12 text-center">
-          <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
-          <p className="text-text-secondary">Failed to load calendar. Please try again.</p>
+        <div className="bg-panel border border-edge-soft rounded-2xl p-12 text-center">
+          <AlertCircle className="w-12 h-12 text-bad mx-auto mb-4" />
+          <p className="text-ink-soft">Failed to load calendar. Please try again.</p>
         </div>
       )}
 
@@ -211,16 +211,16 @@ export default function CalendarPage() {
                 transition={{ delay: i * 0.04 }}
                 className={`rounded-2xl border flex flex-col min-h-[190px] transition-colors ${
                   isToday
-                    ? 'border-gold/60 bg-card shadow-lg shadow-gold/10'
-                    : 'border-border-light bg-card'
+                    ? 'border-brand/60 bg-panel shadow-lg shadow-brand/10'
+                    : 'border-edge-soft bg-panel'
                 } ${day.is_closed && !day.has_time_off ? 'opacity-40' : ''}`}
               >
                 {/* Day header */}
-                <div className={`flex items-center justify-between px-3 pt-3 pb-1.5 ${isToday ? 'bg-gold/10 rounded-t-2xl' : ''}`}>
-                  <span className="text-xs font-semibold text-text-secondary uppercase tracking-widest">
+                <div className={`flex items-center justify-between px-3 pt-3 pb-1.5 ${isToday ? 'bg-brand/10 rounded-t-2xl' : ''}`}>
+                  <span className="text-xs font-semibold text-ink-soft uppercase tracking-widest">
                     {DAY_SHORT[i]}
                   </span>
-                  <span className={`text-xl font-bold leading-none ${isToday ? 'text-gold' : 'text-text-primary'}`}>
+                  <span className={`text-xl font-bold leading-none ${isToday ? 'text-brand' : 'text-ink'}`}>
                     {dayNum}
                   </span>
                 </div>
@@ -228,18 +228,18 @@ export default function CalendarPage() {
                 {/* Resolved working hours (from Scheduling Domain) */}
                 {day.is_working && day.open_time && (
                   <div className="px-3 pb-1 space-y-0.5">
-                    <span className="flex items-center gap-1 text-xs text-text-secondary">
+                    <span className="flex items-center gap-1 text-xs text-ink-soft">
                       <Clock className="w-3 h-3 flex-shrink-0" />
                       {formatTime(day.open_time)} – {formatTime(day.close_time)}
                     </span>
                     {day.break_start && (
-                      <span className="flex items-center gap-1 text-xs text-amber-400/70">
+                      <span className="flex items-center gap-1 text-xs text-warn">
                         <Coffee className="w-3 h-3 flex-shrink-0" />
                         {formatTime(day.break_start)} – {formatTime(day.break_end)}
                       </span>
                     )}
                     {day.has_override && (
-                      <span className="text-[10px] text-purple-400/80 font-medium">Modified</span>
+                      <span className="text-[10px] text-purple-400 font-medium">Modified</span>
                     )}
                   </div>
                 )}
@@ -247,7 +247,7 @@ export default function CalendarPage() {
                 {/* Closed (off day) */}
                 {day.is_closed && !day.has_time_off && (
                   <div className="flex-1 flex items-center justify-center">
-                    <span className="text-xs text-text-secondary/50">Off</span>
+                    <span className="text-xs text-ink-mute">Off</span>
                   </div>
                 )}
 
@@ -255,7 +255,7 @@ export default function CalendarPage() {
                 {day.time_off.length > 0 && (
                   <div className="px-3 pb-1 space-y-1">
                     {day.time_off.map(t => (
-                      <div key={t.id} className="flex items-center gap-1 text-xs bg-blue-400/10 text-blue-300 rounded-md px-2 py-1">
+                      <div key={t.id} className="flex items-center gap-1 text-xs bg-blue-400/10 text-blue-400 rounded-md px-2 py-1">
                         <Plane className="w-3 h-3 flex-shrink-0" />
                         <span className="truncate">{t.reason ?? 'Time Off'}</span>
                       </div>
@@ -294,7 +294,7 @@ export default function CalendarPage() {
 
                   {day.is_working && bookings.length === 0 && !day.has_time_off && (
                     <div className="flex-1 flex items-end pb-1">
-                      <span className="text-[10px] text-text-secondary/40 pl-1">No bookings</span>
+                      <span className="text-[10px] text-ink-mute pl-1">No bookings</span>
                     </div>
                   )}
                 </div>
@@ -306,10 +306,10 @@ export default function CalendarPage() {
 
       {/* ── No Assignment State ── */}
       {!isLoading && !isError && data && data.days.length === 0 && (
-        <div className="bg-card border border-border-light rounded-2xl p-10 text-center">
-          <Clock className="w-10 h-10 text-text-secondary mx-auto mb-3" />
-          <p className="text-text-secondary font-medium">No schedule configured yet</p>
-          <p className="text-sm text-text-secondary mt-1">
+        <div className="bg-panel border border-edge-soft rounded-2xl p-10 text-center">
+          <Clock className="w-10 h-10 text-ink-soft mx-auto mb-3" />
+          <p className="text-ink-soft font-medium">No schedule configured yet</p>
+          <p className="text-sm text-ink-soft mt-1">
             Complete your availability setup in onboarding to see your weekly schedule here.
           </p>
         </div>

@@ -182,11 +182,13 @@ class BookingRulesValidator
             return "Specialist not found.";
         }
 
-        // Check specialist is assigned to this provider (location-aware)
+        // Check specialist is assigned to this provider (location-aware),
+        // using the central eligibility predicate (case-insensitive ACTIVE +
+        // start/end dates) — never a raw status comparison.
         $assignmentQuery = \DB::table('specialist_assignments')
             ->where('specialist_id', $specialistId)
             ->where('provider_id', $providerId)
-            ->where('status', 'ACTIVE');
+            ->whereRaw(\App\Models\SpecialistAssignment::ELIGIBLE_SQL);
 
         if ($locationId) {
             $assignmentQuery->where(function ($q) use ($locationId) {

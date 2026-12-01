@@ -69,14 +69,14 @@ export default function BringingProviderToLife({ onComplete }: { onComplete: () 
   }, [currentStep, onComplete]);
 
   return (
-    <div className="fixed inset-0 bg-[#070707] flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-canvas flex items-center justify-center z-50">
       {/* Background gradient */}
-      <div className="absolute inset-0 bg-gradient-to-br from-[#FFD700]/5 via-transparent to-[#C9A227]/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-brand/10 via-transparent to-brand-2/10" />
 
       {/* Content */}
-      <div className="relative z-10 text-center">
+      <div className="relative z-10 text-center px-6">
         {/* Icon Assembly */}
-        <div className="flex items-center justify-center gap-6 mb-12">
+        <div className="flex items-center justify-center gap-4 sm:gap-6 mb-12">
           {steps.map((step, index) => {
             const Icon = step.icon;
             const isCompleted = completedSteps.has(step.id);
@@ -95,20 +95,20 @@ export default function BringingProviderToLife({ onComplete }: { onComplete: () 
                 className="relative"
               >
                 <div
-                  className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-500 ${
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center transition-all duration-500 ${
                     isCompleted
-                      ? 'bg-gradient-to-br from-[#FFD700] to-[#C9A227] shadow-lg shadow-[#FFD700]/30'
+                      ? 'bg-gradient-to-br from-brand to-brand-2 shadow-lg shadow-brand/30'
                       : isCurrent
-                      ? 'bg-surface border-2 border-[#FFD700]/50'
-                      : 'bg-surface/30 border-2 border-transparent'
+                      ? 'bg-panel border-2 border-brand/60'
+                      : 'bg-panel/40 border-2 border-transparent'
                   }`}
                 >
                   {isCompleted ? (
-                    <Check className="w-8 h-8 text-black" />
+                    <Check className="w-7 h-7 sm:w-8 sm:h-8 text-on-brand" />
                   ) : (
                     <Icon
-                      className={`w-8 h-8 transition-colors ${
-                        isCurrent ? 'text-[#FFD700]' : 'text-text-secondary/50'
+                      className={`w-7 h-7 sm:w-8 sm:h-8 transition-colors ${
+                        isCurrent ? 'text-brand' : 'text-ink-mute'
                       }`}
                     />
                   )}
@@ -117,7 +117,7 @@ export default function BringingProviderToLife({ onComplete }: { onComplete: () 
                 {/* Glow effect for current step */}
                 {isCurrent && (
                   <motion.div
-                    className="absolute inset-0 rounded-2xl bg-[#FFD700]/20 blur-xl -z-10"
+                    className="absolute inset-0 rounded-2xl bg-brand/25 blur-xl -z-10"
                     animate={{
                       scale: [1, 1.2, 1],
                       opacity: [0.5, 0.8, 0.5],
@@ -143,10 +143,10 @@ export default function BringingProviderToLife({ onComplete }: { onComplete: () 
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
           >
-            <h2 className="text-2xl font-bold text-white mb-2">
+            <h2 className="font-display text-2xl font-bold text-ink mb-2">
               {steps[currentStep]?.label}
             </h2>
-            <p className="text-white/60">
+            <p className="text-ink-soft">
               {steps[currentStep]?.description}
             </p>
           </motion.div>
@@ -165,10 +165,10 @@ export default function BringingProviderToLife({ onComplete }: { onComplete: () 
               transition={{ duration: 0.3 }}
               className={`w-2 h-2 rounded-full transition-colors ${
                 completedSteps.has(step.id)
-                  ? 'bg-[#FFD700]'
+                  ? 'bg-brand'
                   : index === currentStep
-                  ? 'bg-[#FFD700]/50'
-                  : 'bg-white/30'
+                  ? 'bg-brand/50'
+                  : 'bg-edge-strong'
               }`}
             />
           ))}

@@ -1,73 +1,309 @@
 @import "tailwindcss";
 @config "../../tailwind.config.ts";
+@import "tw-animate-css";
 @import "mapbox-gl/dist/mapbox-gl.css";
 
-:root {
-  --font-inter: var(--font-inter);
-  
-  /* Luxury Noir Color System */
-  --color-obsidian: #0A0A0A;
-  --color-noir: #0A0A0A;
-  --color-dark-surface: #1A1A1A;
-  --color-gold: #FFD700;
-  --color-dark-gold: #C9A227;
-  --color-champagne: #C8A96A;
-  --color-emerald: #2F7A5C;
-  --color-amber: #D89B2D;
-  --color-terracotta: #C55A4A;
-  
-  --color-text-primary: #FFFFFF;
-  --color-text-secondary: #A0A0A0;
-  --color-text-muted: #606060;
-  
-  --color-border-light: rgba(255,255,255,0.06);
-  --color-border-medium: rgba(255,255,255,0.12);
+/* ============================================================================
+   SEMANTIC THEME TOKENS — TYBUEL OFFICIAL BRAND SYSTEM
+   ----------------------------------------------------------------------------
+   Aligned with the official TYBUEL Brand Board:
+     - Brand Purples: #3A0299 (Deep Royal) · #7C1CF0 (Electric Violet)
+                      #AD61F9 (Radiant Orchid) · #D5A2FE (Soft Lilac)
+     - Dark Obsidian-Violet Surfaces: #050112 · #0F0224 · #1A073D
+     - Daylight Violet Surfaces: #FAF8FF · #FFFFFF · #F2EBFD
 
-  /* Shadcn UI Default Variables for Dark Theme */
-  --background: 0 0% 4%;      /* Maps to #0A0A0A */
-  --foreground: 0 0% 100%;    /* Maps to #FFFFFF */
-  --card: 0 0% 10%;           /* Maps to #1A1A1A */
-  --card-foreground: 0 0% 100%;
-  --popover: 0 0% 4%;
-  --popover-foreground: 0 0% 100%;
-  --primary: 51 100% 50%;     /* Maps to #FFD700 (Gold) */
-  --primary-foreground: 0 0% 4%; /* Obsidian text on gold */
-  --secondary: 0 0% 15%;
-  --secondary-foreground: 0 0% 100%;
-  --muted: 0 0% 15%;
-  --muted-foreground: 0 0% 63%;
-  --accent: 51 100% 50%;
-  --accent-foreground: 0 0% 4%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 0 0% 15%;
-  --input: 0 0% 15%;
-  --ring: 51 100% 50%;
-  --radius: 0.75rem;
-  
-  /* Shadows */
-  --shadow-sm: 0 4px 12px rgba(0,0,0,0.3);
-  --shadow-md: 0 8px 20px rgba(0,0,0,0.4);
-  --shadow-lg: 0 12px 30px rgba(0,0,0,0.5);
-  --shadow-xl: 0 16px 40px rgba(0,0,0,0.6);
+   Every reusable component derives colors from these semantic tokens (via
+   Tailwind utilities like bg-canvas, bg-panel, bg-field, border-field-border,
+   text-ink, border-edge, bg-brand, or via var(--...)).
+   ========================================================================== */
+
+:root,
+[data-theme="noir"] {
+  color-scheme: dark;
+
+  /* Official Logo-Board Purples */
+  --brand-deep: #3A0299;
+  --brand-vivid: #7C1CF0;
+  --brand-orchid: #AD61F9;
+  --brand-lilac: #D5A2FE;
+
+  /* Surfaces — deep obsidian-violet from the TYBUEL logo board */
+  --canvas: #050112;
+  --panel: #0F0224;
+  --panel-2: #1A073D;
+
+  /* Form Fields — clearly delineated in both dark and light modes */
+  --field: #14052E;
+  --field-border: rgba(173, 97, 249, 0.28);
+  --field-border-hover: rgba(213, 162, 254, 0.45);
+
+  /* Text — crisp luminous white & soft board lilac */
+  --ink: #F9F6FF;
+  --ink-soft: #CDB7F6;
+  --ink-mute: #8D74BD;
+
+  /* Borders — luminous orchid glass edges */
+  --edge: rgba(173, 97, 249, 0.22);
+  --edge-soft: rgba(173, 97, 249, 0.12);
+  --edge-strong: rgba(213, 162, 254, 0.36);
+
+  /* Brand / accent — balanced for AA contrast on dark & white on-brand */
+  --brand: #9644F7;
+  --brand-2: #7C1CF0;
+  --on-brand: #FFFFFF;
+  --focus: #AD61F9;
+  --brand-gradient: linear-gradient(135deg, #AD61F9 0%, #7C1CF0 55%, #3A0299 100%);
+  --brand-text-gradient: linear-gradient(90deg, #D5A2FE 0%, #AD61F9 52%, #7C1CF0 100%);
+
+  /* Secondary warm indicator (ratings/warnings) */
+  --accent-gold: #F59E0B;
+  --accent-gold-2: #D97706;
+
+  /* Status */
+  --ok: #10B981;
+  --warn: #F59E0B;
+  --bad: #EF4444;
+
+  /* Overlay */
+  --overlay: rgba(5, 1, 18, 0.78);
+
+  /* ── Legacy tokens (mapped to TYBUEL palette) ── */
+  --color-obsidian: #040210;
+  --color-noir: var(--canvas);
+  --color-dark-surface: var(--panel);
+  --color-gold: #F59E0B;
+  --color-dark-gold: #D97706;
+  --color-champagne: #D5A2FE;
+  --color-emerald: var(--ok);
+  --color-amber: var(--warn);
+  --color-terracotta: var(--bad);
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--ink-soft);
+  --color-text-muted: var(--ink-mute);
+  --color-border-light: var(--edge-soft);
+  --color-border-medium: var(--edge-strong);
+  --color-card: var(--panel);
+
+  /* Shadows — atmospheric violet glow shadows */
+  --shadow-sm: 0 4px 14px rgba(4, 2, 16, 0.45);
+  --shadow-md: 0 8px 24px rgba(4, 2, 16, 0.6), 0 0 1px rgba(173, 97, 249, 0.14);
+  --shadow-lg: 0 14px 36px rgba(4, 2, 16, 0.72), 0 0 28px rgba(124, 28, 240, 0.14);
+  --shadow-xl: 0 20px 48px rgba(4, 2, 16, 0.82), 0 0 44px rgba(124, 28, 240, 0.18);
+}
+
+/* ── Light preset (TYBUEL Daylight Violet) ────────────────────────────────── */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --brand-deep: #3A0299;
+  --brand-vivid: #7C1CF0;
+  --brand-orchid: #AD61F9;
+  --brand-lilac: #D5A2FE;
+
+  --canvas: #FAF8FF;
+  --panel: #FFFFFF;
+  --panel-2: #F2EBFD;
+
+  /* Crisp high-contrast field surfaces in light mode */
+  --field: #FFFFFF;
+  --field-border: rgba(58, 2, 153, 0.24);
+  --field-border-hover: rgba(124, 28, 240, 0.50);
+
+  --ink: #12062B;
+  --ink-soft: #46336E;
+  --ink-mute: #6F5D99;
+
+  --edge: rgba(58, 2, 153, 0.18);
+  --edge-soft: rgba(58, 2, 153, 0.12);
+  --edge-strong: rgba(58, 2, 153, 0.34);
+
+  --brand: #7C1CF0;
+  --brand-2: #3A0299;
+  --on-brand: #FFFFFF;
+  --focus: #7C1CF0;
+  --brand-gradient: linear-gradient(135deg, #7C1CF0 0%, #3A0299 100%);
+  --brand-text-gradient: linear-gradient(90deg, #3A0299 0%, #7C1CF0 55%, #AD61F9 100%);
+
+  --accent-gold: #B45309;
+  --accent-gold-2: #92400E;
+  --color-gold: var(--accent-gold);
+  --color-dark-gold: var(--accent-gold-2);
+
+  --ok: #059669;
+  --warn: #B45309;
+  --bad: #DC2626;
+
+  --overlay: rgba(18, 6, 43, 0.45);
+
+  --shadow-sm: 0 2px 8px rgba(58, 2, 153, 0.06);
+  --shadow-md: 0 8px 20px rgba(58, 2, 153, 0.08);
+  --shadow-lg: 0 12px 30px rgba(58, 2, 153, 0.10);
+  --shadow-xl: 0 16px 40px rgba(58, 2, 153, 0.13);
+}
+
+/* ── Apple Store preset ───────────────────────────────────────────────────── */
+[data-theme="apple-store"] {
+  color-scheme: light;
+
+  --brand-deep: #0051a8;
+  --brand-vivid: #0071e3;
+  --brand-orchid: #3b99fc;
+  --brand-lilac: #bfdcff;
+
+  --canvas: #f5f5f7;
+  --panel: #ffffff;
+  --panel-2: #ffffff;
+
+  --field: #ffffff;
+  --field-border: rgba(0, 0, 0, 0.16);
+  --field-border-hover: rgba(0, 113, 227, 0.45);
+
+  --ink: #1d1d1f;
+  --ink-soft: rgba(0, 0, 0, 0.6);
+  --ink-mute: rgba(0, 0, 0, 0.45);
+
+  --edge: rgba(0, 0, 0, 0.12);
+  --edge-soft: rgba(0, 0, 0, 0.07);
+  --edge-strong: rgba(0, 0, 0, 0.22);
+
+  --brand: #0071e3;
+  --brand-2: #0060c2;
+  --on-brand: #ffffff;
+  --focus: #0071e3;
+
+  --accent-gold: #b45309;
+  --accent-gold-2: #92400e;
+  --color-gold: var(--brand);
+  --color-dark-gold: var(--brand-2);
+
+  --ok: #34c759;
+  --warn: #ff9f0a;
+  --bad: #ff3b30;
+
+  --overlay: rgba(0, 0, 0, 0.35);
+
+  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 24px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 12px 30px rgba(0, 0, 0, 0.08);
+  --shadow-xl: 0 16px 40px rgba(0, 0, 0, 0.1);
+}
+
+/* ── Vision Pro preset ────────────────────────────────────────────────────── */
+[data-theme="vision-pro"] {
+  color-scheme: dark;
+
+  --brand-deep: #0047ab;
+  --brand-vivid: #0a84ff;
+  --brand-orchid: #5ac8fa;
+  --brand-lilac: #b3e5ff;
+
+  --canvas: #000000;
+  --panel: rgba(255, 255, 255, 0.08);
+  --panel-2: rgba(255, 255, 255, 0.05);
+
+  --field: rgba(255, 255, 255, 0.06);
+  --field-border: rgba(255, 255, 255, 0.18);
+  --field-border-hover: rgba(255, 255, 255, 0.32);
+
+  --ink: #ffffff;
+  --ink-soft: rgba(255, 255, 255, 0.68);
+  --ink-mute: rgba(255, 255, 255, 0.45);
+
+  --edge: rgba(255, 255, 255, 0.16);
+  --edge-soft: rgba(255, 255, 255, 0.09);
+  --edge-strong: rgba(255, 255, 255, 0.26);
+
+  --brand: #0a84ff;
+  --brand-2: #0060df;
+  --on-brand: #ffffff;
+  --focus: #0a84ff;
+
+  --accent-gold: #f59e0b;
+  --accent-gold-2: #d97706;
+  --color-gold: var(--brand);
+  --color-dark-gold: var(--brand-2);
+
+  --ok: #30d158;
+  --warn: #ffd60a;
+  --bad: #ff453a;
+
+  --overlay: rgba(0, 0, 0, 0.6);
+
+  --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.4);
+  --shadow-xl: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+/* ── Modern Glass preset ──────────────────────────────────────────────────── */
+[data-theme="modern-glass"] {
+  color-scheme: dark;
+
+  --brand-deep: #0284c7;
+  --brand-vivid: #0ea5e9;
+  --brand-orchid: #38bdf8;
+  --brand-lilac: #bae6fd;
+
+  --canvas: #0f172a;
+  --panel: rgba(51, 65, 85, 0.6);
+  --panel-2: rgba(30, 41, 59, 0.8);
+
+  --field: rgba(15, 23, 42, 0.65);
+  --field-border: rgba(148, 163, 184, 0.24);
+  --field-border-hover: rgba(56, 189, 248, 0.45);
+
+  --ink: #f1f5f9;
+  --ink-soft: rgba(148, 163, 184, 0.85);
+  --ink-mute: rgba(148, 163, 184, 0.6);
+
+  --edge: rgba(148, 163, 184, 0.18);
+  --edge-soft: rgba(148, 163, 184, 0.1);
+  --edge-strong: rgba(148, 163, 184, 0.3);
+
+  --brand: #38bdf8;
+  --brand-2: #0ea5e9;
+  --on-brand: #0f172a;
+  --focus: #38bdf8;
+
+  --accent-gold: #f59e0b;
+  --accent-gold-2: #d97706;
+  --color-gold: var(--brand);
+  --color-dark-gold: var(--brand-2);
+
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+
+  --overlay: rgba(2, 6, 23, 0.6);
+
+  --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.3);
+  --shadow-xl: 0 24px 60px rgba(0, 0, 0, 0.4);
 }
 
 @layer base {
   html, body {
     font-family: var(--font-jakarta), system-ui, sans-serif;
-    background-color: #0A0A0A !important;
-    color: #FFFFFF !important;
+    background-color: var(--canvas);
+    color: var(--ink);
     margin: 0;
     padding: 0;
     min-height: 100vh;
   }
-  
+
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-outfit), system-ui, sans-serif;
+    font-family: var(--font-space-grotesk), var(--font-outfit), system-ui, sans-serif;
     font-weight: 700;
-    color: #FFFFFF;
+    color: var(--ink);
   }
-  
+
+  /* Visible, theme-aware keyboard focus */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
   .text-number {
     font-weight: 600;
   }
@@ -76,115 +312,118 @@
 @layer components {
   /* Card styles */
   .card {
-    background-color: var(--color-dark-surface);
+    background-color: var(--panel);
     border-radius: 16px;
     box-shadow: var(--shadow-md);
     transition: transform 0.4s ease-in-out, box-shadow 0.4s ease-in-out;
   }
-  
+
   .card:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-lg);
   }
-  
+
   /* Button styles */
   .btn-primary {
-    background: linear-gradient(135deg, #FFD700 0%, #C9A227 100%);
-    color: var(--color-obsidian);
+    background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+    color: var(--on-brand);
     border-radius: 12px;
     font-weight: 600;
-    transition: all 0.4s ease-in-out;
+    transition: all 0.3s ease-in-out;
   }
-  
+
   .btn-primary:hover {
+    transform: scale(1.02);
+    filter: brightness(1.08);
+  }
+
+  .btn-secondary {
+    background-color: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    font-weight: 600;
+    transition: all 0.3s ease-in-out;
+  }
+
+  .btn-secondary:hover {
+    transform: scale(1.02);
+    border-color: var(--edge-strong);
+    background-color: var(--panel-2);
+  }
+
+  .btn-ghost {
+    background-color: transparent;
+    color: var(--ink);
+    border-radius: 12px;
+    font-weight: 600;
+    transition: all 0.3s ease-in-out;
+  }
+
+  .btn-ghost:hover {
+    background-color: var(--edge-soft);
+  }
+
+  .btn-danger {
+    background-color: var(--bad);
+    color: #FFFFFF;
+    border-radius: 12px;
+    font-weight: 600;
+    transition: all 0.3s ease-in-out;
+  }
+
+  .btn-danger:hover {
     transform: scale(1.02);
     filter: brightness(1.1);
   }
-  
-  .btn-secondary {
-    background-color: rgba(255,255,255,0.06);
-    color: var(--color-text-primary);
-    border: 1px solid var(--color-border-light);
-    border-radius: 12px;
-    font-weight: 600;
-    transition: all 0.4s ease-in-out;
-  }
-  
-  .btn-secondary:hover {
-    transform: scale(1.02);
-    border-color: var(--color-border-medium);
-    background-color: rgba(255,255,255,0.08);
-  }
-  
-  .btn-ghost {
-    background-color: transparent;
-    color: var(--color-text-primary);
-    border-radius: 12px;
-    font-weight: 600;
-    transition: all 0.4s ease-in-out;
-  }
-  
-  .btn-ghost:hover {
-    background-color: rgba(255,255,255,0.06);
-  }
-  
-  .btn-danger {
-    background-color: var(--color-terracotta);
-    color: var(--color-text-primary);
-    border-radius: 12px;
-    font-weight: 600;
-    transition: all 0.4s ease-in-out;
-  }
-  
-  .btn-danger:hover {
-    transform: scale(1.02);
-    background-color: #D66A5A;
-  }
-  
-  /* Input styles */
+
+  /* Input styles — crisp visibility in both dark and light modes */
   .input {
-    background-color: rgba(255,255,255,0.06);
-    border: 1px solid var(--color-border-light);
+    background-color: var(--field);
+    border: 1px solid var(--field-border);
     border-radius: 12px;
     padding: 12px 16px;
-    color: var(--color-text-primary);
-    transition: all 0.4s ease-in-out;
+    color: var(--ink);
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
   }
-  
+
+  .input:hover {
+    border-color: var(--field-border-hover);
+  }
+
   .input::placeholder {
-    color: var(--color-text-muted);
+    color: var(--ink-mute);
   }
-  
+
   .input:focus {
     outline: none;
-    border-color: var(--color-gold);
-    box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.1);
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 20%, transparent);
   }
-  
-  /* Success badge */
+
+  /* Badges */
   .badge-success {
-    background-color: rgba(47, 122, 92, 0.15);
-    color: var(--color-emerald);
+    background-color: color-mix(in oklab, var(--ok) 15%, transparent);
+    color: var(--ok);
     border-radius: 8px;
     padding: 4px 12px;
     font-weight: 600;
     font-size: 14px;
   }
-  
-  /* Warning badge */
+
   .badge-warning {
-    background-color: rgba(216, 155, 45, 0.15);
-    color: var(--color-amber);
+    background-color: color-mix(in oklab, var(--warn) 15%, transparent);
+    color: var(--warn);
     border-radius: 8px;
     padding: 4px 12px;
     font-weight: 600;
     font-size: 14px;
   }
-  
-  /* Error badge */
+
   .badge-error {
-    background-color: rgba(197, 90, 74, 0.15);
-    color: var(--color-terracotta);
+    background-color: color-mix(in oklab, var(--bad) 15%, transparent);
+    color: var(--bad);
     border-radius: 8px;
     padding: 4px 12px;
     font-weight: 600;
@@ -197,30 +436,27 @@
   }
 
   .custom-scrollbar::-webkit-scrollbar-track {
-    background: hsl(var(--muted) / 0.3);
+    background: color-mix(in oklab, var(--panel-2) 50%, transparent);
     border-radius: 10px;
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: hsl(var(--primary) / 0.4);
+    background: color-mix(in oklab, var(--brand) 40%, transparent);
     border-radius: 10px;
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--primary) / 0.6);
+    background: color-mix(in oklab, var(--brand) 60%, transparent);
   }
 
-  @media (prefers-color-scheme: light) {
-    .custom-scrollbar::-webkit-scrollbar-track {
-      background: rgba(0, 0, 0, 0.05);
-    }
+  .text-brand-gradient {
+    background-image: var(--brand-text-gradient, linear-gradient(90deg, var(--brand), var(--brand-2)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-      background: rgba(0, 0, 0, 0.2);
-    }
-
-    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-      background: rgba(0, 0, 0, 0.3);
-    }
+  .bg-brand-gradient {
+    background-image: var(--brand-gradient, linear-gradient(135deg, var(--brand), var(--brand-2)));
   }
 }

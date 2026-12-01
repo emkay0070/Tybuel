@@ -93,12 +93,12 @@ export default function SettingsPage() {
   const SettingRow = ({ label, value, onClick }: { label: string, value?: string, onClick?: () => void }) => (
     <div 
       onClick={onClick}
-      className={`flex items-center justify-between py-4 border-b border-white/[0.04] last:border-0 group ${onClick ? 'cursor-pointer hover:bg-white/[0.02] -mx-4 px-4 transition-colors' : ''}`}
+      className={`flex items-center justify-between py-4 border-b border-edge-soft last:border-0 group ${onClick ? 'cursor-pointer hover:bg-panel-2/40 -mx-4 px-4 transition-colors' : ''}`}
     >
-      <span className="text-sm font-medium text-text-primary/90">{label}</span>
+      <span className="text-sm font-medium text-ink/90">{label}</span>
       <div className="flex items-center gap-3">
-        {value && <span className="text-sm text-text-secondary">{value}</span>}
-        {onClick && <ChevronRight className="w-4 h-4 text-text-secondary/50 group-hover:text-text-primary/70 transition-colors" />}
+        {value && <span className="text-sm text-ink-soft">{value}</span>}
+        {onClick && <ChevronRight className="w-4 h-4 text-ink-soft/50 group-hover:text-ink/70 transition-colors" />}
       </div>
     </div>
   );
@@ -107,7 +107,7 @@ export default function SettingsPage() {
     <DashboardLayout>
       <div className="max-w-[1000px] mx-auto overflow-x-hidden font-sans">
         <div className="mb-6">
-          <h1 className="text-3xl font-semibold text-text-primary tracking-tight mb-6">Settings</h1>
+          <h1 className="text-3xl font-semibold text-ink tracking-tight mb-6">Settings</h1>
           <ScheduleMigrationBanner />
           <OnboardingChecklist variant="full" />
         </div>
@@ -122,11 +122,11 @@ export default function SettingsPage() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-sm ${
                     activeTab === tab.id
-                      ? 'bg-white/[0.06] text-text-primary font-medium'
-                      : 'text-text-secondary hover:bg-white/[0.02] hover:text-text-primary'
+                      ? 'bg-panel-2 text-ink font-medium'
+                      : 'text-ink-soft hover:bg-panel-2/40 hover:text-ink'
                   }`}
                 >
-                  <tab.icon className={`w-4 h-4 shrink-0 ${activeTab === tab.id ? 'text-[#FFD700]' : 'text-text-secondary/70'}`} />
+                  <tab.icon className={`w-4 h-4 shrink-0 ${activeTab === tab.id ? 'text-brand' : 'text-ink-soft/70'}`} />
                   <span>{tab.label}</span>
                 </button>
               ))}
@@ -142,10 +142,10 @@ export default function SettingsPage() {
                 className="space-y-8"
               >
                 <div>
-                  <h2 className="text-lg font-medium text-text-primary mb-1">Your Profile</h2>
-                  <p className="text-sm text-text-secondary mb-6">Manage your personal information and identity.</p>
+                  <h2 className="text-lg font-medium text-ink mb-1">Your Profile</h2>
+                  <p className="text-sm text-ink-soft mb-6">Manage your personal information and identity.</p>
                   
-                  <div className="flex items-center gap-6 py-6 border-b border-white/[0.04]">
+                  <div className="flex items-center gap-6 py-6 border-b border-edge-soft">
                     <Avatar 
                       name={user?.name || 'User'} 
                       size="2xl" 
@@ -153,10 +153,10 @@ export default function SettingsPage() {
                     />
                     <div>
                       <div className="flex gap-3 mt-1">
-                        <button className="px-4 py-2 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium text-text-primary transition-colors">
+                        <button className="px-4 py-2 bg-panel-2/60 hover:bg-panel-2 border border-edge rounded-lg text-sm font-medium text-ink transition-colors">
                           Upload new picture
                         </button>
-                        <button className="px-4 py-2 text-text-secondary hover:text-red-400 text-sm font-medium transition-colors">
+                        <button className="px-4 py-2 text-ink-soft hover:text-bad text-sm font-medium transition-colors">
                           Remove
                         </button>
                       </div>
@@ -179,7 +179,7 @@ export default function SettingsPage() {
                 animate={{ opacity: 1, x: 0 }}
                 className="space-y-6"
               >
-                <h2 className="text-xl font-semibold text-text-primary mb-6">Notification Settings</h2>
+                <h2 className="text-xl font-semibold text-ink mb-6">Notification Settings</h2>
                 
                 {[
                   { label: 'Email notifications for new bookings', key: 'emailBookings' },
@@ -187,17 +187,17 @@ export default function SettingsPage() {
                   { label: 'Push notifications for updates', key: 'pushUpdates' },
                   { label: 'Weekly summary reports', key: 'weeklyReports' },
                 ].map((item) => (
-                  <div key={item.key} className="flex items-center justify-between py-3 border-b border-border-light">
-                    <span className="text-text-primary">{item.label}</span>
+                  <div key={item.key} className="flex items-center justify-between py-3 border-b border-edge-soft">
+                    <span className="text-ink">{item.label}</span>
                     <button
                       onClick={() => handlePrefChange(item.key, !notificationSettings[item.key as keyof typeof notificationSettings])}
                       className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                        notificationSettings[item.key as keyof typeof notificationSettings] ? 'bg-[#FFD700]' : 'bg-[#1a1a1a] border border-white/10'
+                        notificationSettings[item.key as keyof typeof notificationSettings] ? 'bg-brand' : 'bg-panel-2 border border-edge'
                       }`}
                     >
                         <div
-                          className={`w-5 h-5 rounded-full bg-[#0A0A0A] transition-transform ${
-                            notificationSettings[item.key as keyof typeof notificationSettings] ? 'translate-x-6' : 'translate-x-0.5'
+                          className={`w-5 h-5 rounded-full transition-transform shadow-sm ${
+                            notificationSettings[item.key as keyof typeof notificationSettings] ? 'translate-x-6 bg-on-brand' : 'translate-x-0.5 bg-ink-soft'
                           }`}
                         />
                       </button>
@@ -212,29 +212,29 @@ export default function SettingsPage() {
                   animate={{ opacity: 1, x: 0 }}
                   className="space-y-6"
                 >
-                  <h2 className="text-xl font-semibold text-text-primary mb-6">Security Settings</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-6">Security Settings</h2>
                   
                   <div>
-                    <label className="block text-text-primary/70 font-medium mb-2">Current Password</label>
+                    <label className="block text-ink/70 font-medium mb-2">Current Password</label>
                     <input
                       type="password"
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary focus:outline-none focus:border-[rgba(255,215,0,0.4)] transition-colors"
+                      className="w-full px-4 py-3 bg-panel border border-edge-soft rounded-xl text-ink focus:outline-none focus:border-brand/40 transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-text-primary/70 font-medium mb-2">New Password</label>
+                    <label className="block text-ink/70 font-medium mb-2">New Password</label>
                     <input
                       type="password"
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary focus:outline-none focus:border-[rgba(255,215,0,0.4)] transition-colors"
+                      className="w-full px-4 py-3 bg-panel border border-edge-soft rounded-xl text-ink focus:outline-none focus:border-brand/40 transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-text-primary/70 font-medium mb-2">Confirm New Password</label>
+                    <label className="block text-ink/70 font-medium mb-2">Confirm New Password</label>
                     <input
                       type="password"
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary focus:outline-none focus:border-[rgba(255,215,0,0.4)] transition-colors"
+                      className="w-full px-4 py-3 bg-panel border border-edge-soft rounded-xl text-ink focus:outline-none focus:border-brand/40 transition-colors"
                     />
                   </div>
 
@@ -243,7 +243,7 @@ export default function SettingsPage() {
                       setSaveSuccess(true);
                       setTimeout(() => setSaveSuccess(false), 2000);
                     }}
-                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-obsidian rounded-xl font-medium hover:opacity-90 transition-opacity"
+                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-medium hover:opacity-90 transition-opacity"
                   >
                     <Save className="w-5 h-5" />
                     Update Password
@@ -257,15 +257,15 @@ export default function SettingsPage() {
                   animate={{ opacity: 1, x: 0 }}
                   className="space-y-6"
                 >
-                  <h2 className="text-xl font-semibold text-text-primary mb-6">Appearance Settings</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-6">Appearance Settings</h2>
 
                   <div>
-                    <label className="block text-text-secondary font-medium mb-3">Theme Preset</label>
+                    <label className="block text-ink-soft font-medium mb-3">Theme Preset</label>
                     <ThemeSwitcher />
                   </div>
 
                   <div>
-                    <label className="block text-text-primary/70 font-medium mb-3">Accent Color</label>
+                    <label className="block text-ink/70 font-medium mb-3">Accent Color</label>
                     <div className="flex gap-4">
                       {['#FFD700', '#FF622B', '#2F7A5C', '#6366F1'].map((color) => (
                         <button
@@ -274,7 +274,7 @@ export default function SettingsPage() {
                           className="w-10 h-10 rounded-full border-2 transition-all hover:scale-110"
                           style={{
                             backgroundColor: color,
-                            borderColor: accentColor === color ? 'white' : 'transparent',
+                            borderColor: accentColor === color ? 'var(--ink)' : 'transparent',
                           }}
                         />
                       ))}
@@ -289,19 +289,19 @@ export default function SettingsPage() {
                   animate={{ opacity: 1, x: 0 }}
                   className="space-y-6"
                 >
-                  <h2 className="text-xl font-semibold text-text-primary mb-6">Salon Branding</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-6">Salon Branding</h2>
 
-                  <div className="bg-gradient-to-br from-[#FF622B]/10 via-[#FF622B]/5 to-transparent border border-[#FF622B]/25 rounded-xl p-6">
+                  <div className="bg-gradient-to-br from-brand/10 via-brand/5 to-transparent border border-brand/25 rounded-xl p-6">
                     <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#FF622B] to-[#FF8C5A] flex items-center justify-center flex-shrink-0">
-                        <Globe className="w-6 h-6 text-white" />
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center flex-shrink-0">
+                        <Globe className="w-6 h-6 text-on-brand" />
                       </div>
                       <div className="flex-1">
-                        <h3 className="text-text-primary font-semibold mb-1">Brand Experience</h3>
-                        <p className="text-text-secondary text-sm mb-4">Customize your salon's visual identity with colors, fonts, and experience families.</p>
+                        <h3 className="text-ink font-semibold mb-1">Brand Experience</h3>
+                        <p className="text-ink-soft text-sm mb-4">Customize your salon's visual identity with colors, fonts, and experience families.</p>
                         <Link
                           href="/settings/branding"
-                          className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FF622B] to-[#FF8C5A] text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                          className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                         >
                           Customize Branding
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -313,52 +313,52 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between py-3 border-b border-border-light">
+                    <div className="flex items-center justify-between py-3 border-b border-edge-soft">
                       <div>
-                        <p className="text-text-primary font-medium">Experience Family</p>
-                        <p className="text-text-secondary text-xs">Choose your design language</p>
+                        <p className="text-ink font-medium">Experience Family</p>
+                        <p className="text-ink-soft text-xs">Choose your design language</p>
                       </div>
-                      <Link href="/settings/branding" className="text-[#FF622B] text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
 
-                    <div className="flex items-center justify-between py-3 border-b border-border-light">
+                    <div className="flex items-center justify-between py-3 border-b border-edge-soft">
                       <div>
-                        <p className="text-text-primary font-medium">Brand Colors</p>
-                        <p className="text-text-secondary text-xs">Primary, secondary, and accent colors</p>
+                        <p className="text-ink font-medium">Brand Colors</p>
+                        <p className="text-ink-soft text-xs">Primary, secondary, and accent colors</p>
                       </div>
-                      <Link href="/settings/branding" className="text-[#FF622B] text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
 
-                    <div className="flex items-center justify-between py-3 border-b border-border-light">
+                    <div className="flex items-center justify-between py-3 border-b border-edge-soft">
                       <div>
-                        <p className="text-text-primary font-medium">Typography</p>
-                        <p className="text-text-secondary text-xs">Heading and body fonts</p>
+                        <p className="text-ink font-medium">Typography</p>
+                        <p className="text-ink-soft text-xs">Heading and body fonts</p>
                       </div>
-                      <Link href="/settings/branding" className="text-[#FF622B] text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
 
-                    <div className="flex items-center justify-between py-3 border-b border-border-light">
+                    <div className="flex items-center justify-between py-3 border-b border-edge-soft">
                       <div>
-                        <p className="text-text-primary font-medium">Logo & Images</p>
-                        <p className="text-text-secondary text-xs">Upload your salon logo and background</p>
+                        <p className="text-ink font-medium">Logo & Images</p>
+                        <p className="text-ink-soft text-xs">Upload your salon logo and background</p>
                       </div>
-                      <Link href="/settings/branding" className="text-[#FF622B] text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
 
                     <div className="flex items-center justify-between py-3">
                       <div>
-                        <p className="text-text-primary font-medium">White Label</p>
-                        <p className="text-text-secondary text-xs">Custom domain and white-label mode</p>
+                        <p className="text-ink font-medium">White Label</p>
+                        <p className="text-ink-soft text-xs">Custom domain and white-label mode</p>
                       </div>
-                      <Link href="/settings/branding" className="text-[#FF622B] text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
@@ -372,19 +372,19 @@ export default function SettingsPage() {
                   animate={{ opacity: 1, x: 0 }}
                   className="space-y-6"
                 >
-                  <h2 className="text-xl font-semibold text-text-primary mb-6">Membership & Billing</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-6">Membership & Billing</h2>
 
-                  <div className="bg-gradient-to-br from-[#FFD700]/10 via-[#FFD700]/5 to-transparent border border-[#FFD700]/25 rounded-xl p-6">
+                  <div className="bg-gradient-to-br from-brand/10 via-brand/5 to-transparent border border-brand/25 rounded-xl p-6">
                     <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center flex-shrink-0">
-                        <Crown className="w-6 h-6 text-black" />
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center flex-shrink-0">
+                        <Crown className="w-6 h-6 text-on-brand" />
                       </div>
                       <div className="flex-1">
-                        <h3 className="text-text-primary font-semibold mb-1">Your Workspace</h3>
-                        <p className="text-text-secondary text-sm mb-4">Manage your subscription, view usage, and upgrade your plan.</p>
+                        <h3 className="text-ink font-semibold mb-1">Your Workspace</h3>
+                        <p className="text-ink-soft text-sm mb-4">Manage your subscription, view usage, and upgrade your plan.</p>
                         <Link
                           href="/settings/membership"
-                          className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                          className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                         >
                           Manage Membership
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -396,42 +396,42 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between py-3 border-b border-border-light">
+                    <div className="flex items-center justify-between py-3 border-b border-edge-soft">
                       <div>
-                        <p className="text-text-primary font-medium">Current Plan</p>
-                        <p className="text-text-secondary text-xs">View your current subscription details</p>
+                        <p className="text-ink font-medium">Current Plan</p>
+                        <p className="text-ink-soft text-xs">View your current subscription details</p>
                       </div>
-                      <Link href="/settings/membership" className="text-[#FFD700] text-sm font-medium hover:underline">
+                      <Link href="/settings/membership" className="text-brand text-sm font-medium hover:underline">
                         View →
                       </Link>
                     </div>
 
-                    <div className="flex items-center justify-between py-3 border-b border-border-light">
+                    <div className="flex items-center justify-between py-3 border-b border-edge-soft">
                       <div>
-                        <p className="text-text-primary font-medium">Usage & Limits</p>
-                        <p className="text-text-secondary text-xs">Monitor your resource usage</p>
+                        <p className="text-ink font-medium">Usage & Limits</p>
+                        <p className="text-ink-soft text-xs">Monitor your resource usage</p>
                       </div>
-                      <Link href="/settings/membership" className="text-[#FFD700] text-sm font-medium hover:underline">
+                      <Link href="/settings/membership" className="text-brand text-sm font-medium hover:underline">
                         View →
                       </Link>
                     </div>
 
-                    <div className="flex items-center justify-between py-3 border-b border-border-light">
+                    <div className="flex items-center justify-between py-3 border-b border-edge-soft">
                       <div>
-                        <p className="text-text-primary font-medium">Billing History</p>
-                        <p className="text-text-secondary text-xs">View past invoices and payments</p>
+                        <p className="text-ink font-medium">Billing History</p>
+                        <p className="text-ink-soft text-xs">View past invoices and payments</p>
                       </div>
-                      <Link href="/settings/membership" className="text-[#FFD700] text-sm font-medium hover:underline">
+                      <Link href="/settings/membership" className="text-brand text-sm font-medium hover:underline">
                         View →
                       </Link>
                     </div>
 
                     <div className="flex items-center justify-between py-3">
                       <div>
-                        <p className="text-text-primary font-medium">Payment Methods</p>
-                        <p className="text-text-secondary text-xs">Manage your payment options</p>
+                        <p className="text-ink font-medium">Payment Methods</p>
+                        <p className="text-ink-soft text-xs">Manage your payment options</p>
                       </div>
-                      <Link href="/settings/membership" className="text-[#FFD700] text-sm font-medium hover:underline">
+                      <Link href="/settings/membership" className="text-brand text-sm font-medium hover:underline">
                         View →
                       </Link>
                     </div>
@@ -503,10 +503,10 @@ export default function SettingsPage() {
             initial={{ opacity: 0, y: 50 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 50 }}
-            className="fixed bottom-8 right-8 bg-green-500/20 border border-green-500/30 rounded-xl p-4 flex items-center gap-3"
+            className="fixed bottom-8 right-8 bg-ok/20 border border-ok/30 rounded-xl p-4 flex items-center gap-3"
           >
-            <CheckCircle className="w-5 h-5 text-green-400" />
-            <span className="text-green-400 font-medium">Settings saved successfully!</span>
+            <CheckCircle className="w-5 h-5 text-ok" />
+            <span className="text-ok font-medium">Settings saved successfully!</span>
           </motion.div>
         )}
       </AnimatePresence>

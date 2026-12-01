@@ -28,6 +28,7 @@ import { useProviderBranding } from '@/hooks/useProviderBranding';
 import OnboardingChecklist from '@/components/dashboard/OnboardingChecklist';
 import { useRole } from '@/contexts/RoleContext';
 import { useCategory } from '@/contexts/CategoryContext';
+import { TybuelMark } from '@/components/ui/TybuelLogo';
 import { providerRoutes, type ProviderRoutes } from '@/lib/routes';
 
 interface DashboardLayoutProps {
@@ -164,7 +165,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         animate={{ 
           width: sidebarOpen ? 260 : 80,
         }}
-        className={`hidden lg:flex fixed z-50 flex-col p-4 transition-all duration-300 h-screen overflow-hidden bg-surface/85 backdrop-blur-xl border-r border-border-light`}
+        className={`hidden lg:flex fixed z-50 flex-col p-4 transition-all duration-300 h-screen overflow-hidden bg-panel/85 backdrop-blur-xl border-r border-edge-soft`}
         style={{
           WebkitBackdropFilter: 'blur(24px)',
         }}
@@ -178,25 +179,20 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 className="w-10 h-10 rounded-xl object-cover flex-shrink-0 shadow-lg"
               />
             ) : (
-              <div 
-                className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg"
-                style={{ 
-                  background: `linear-gradient(135deg, ${colors?.primary || '#FF622B'}, ${colors?.accent || '#FFD700'})` 
-                }}
-              >
-                <Scissors className="w-6 h-6 text-white" />
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg bg-panel-2 border border-edge">
+                <TybuelMark size={24} />
               </div>
             )}
             <div className={`min-w-0 transition-opacity duration-300 ${!sidebarOpen ? 'hidden' : ''}`}>
-              <span className="text-xl font-bold text-text-primary tracking-tight whitespace-nowrap block truncate">
-                {isWhiteLabel ? provider?.name : provider?.name}
+              <span className="font-display text-lg font-bold text-ink tracking-tight whitespace-nowrap block truncate">
+                {provider?.name || 'TYBUEL Space'}
               </span>
             </div>
           </div>
           
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className={`hidden lg:flex w-10 h-10 rounded-lg hover:bg-surface text-text-secondary shrink-0 transition-opacity items-center justify-center ${
+            className={`hidden lg:flex w-10 h-10 rounded-lg hover:bg-panel-2 text-ink-soft shrink-0 transition-opacity items-center justify-center cursor-pointer ${
               !sidebarOpen ? 'opacity-0 group-hover:opacity-100 absolute -right-2' : 'opacity-100 ml-auto'
             }`}
             title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
@@ -214,20 +210,19 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group"
-                style={{
-                  backgroundColor: isActive ? 'rgba(255,255,255,0.08)' : 'transparent',
-                }}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
+                  isActive
+                    ? 'bg-brand/15 text-ink border border-brand/25 shadow-sm'
+                    : 'text-ink-soft hover:text-ink hover:bg-panel-2 border border-transparent'
+                }`}
               >
                 <item.icon
-                  className="w-5 h-5 flex-shrink-0 transition-colors duration-200"
-                  style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
+                  className={`w-5 h-5 flex-shrink-0 transition-colors duration-200 ${
+                    isActive ? 'text-brand' : 'text-ink-mute group-hover:text-ink'
+                  }`}
                 />
                 {sidebarOpen && (
-                  <span 
-                    className="text-sm font-normal whitespace-nowrap transition-colors duration-200"
-                    style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
-                  >
+                  <span className={`text-sm whitespace-nowrap transition-colors duration-200 ${isActive ? 'font-semibold text-ink' : 'font-normal'}`}>
                     {item.label}
                   </span>
                 )}
@@ -236,10 +231,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           })}
         </nav>
 
-        <div className="mt-auto space-y-2 pt-4 border-t border-border-light">
-          <button onClick={handleLogout} className="w-full flex items-center gap-3 p-3 rounded-2xl hover:bg-terracotta/10 hover:text-terracotta transition-all duration-300 group">
-            <LogOut className="w-6 h-6 text-text-secondary group-hover:text-terracotta flex-shrink-0" />
-            {sidebarOpen && <span className="font-medium text-text-secondary group-hover:text-terracotta whitespace-nowrap">Logout</span>}
+        <div className="mt-auto space-y-2 pt-4 border-t border-edge-soft">
+          <button onClick={handleLogout} className="w-full flex items-center gap-3 p-3 rounded-2xl hover:bg-bad/10 hover:text-bad transition-all duration-300 group cursor-pointer">
+            <LogOut className="w-6 h-6 text-ink-soft group-hover:text-bad flex-shrink-0" />
+            {sidebarOpen && <span className="font-medium text-ink-soft group-hover:text-bad whitespace-nowrap">Logout</span>}
           </button>
         </div>
       </motion.aside>
@@ -268,7 +263,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface/80 backdrop-blur-xl border-t border-border-light px-2 pb-[env(safe-area-inset-bottom)]">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-panel/90 backdrop-blur-xl border-t border-edge-soft px-2 pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-between h-16">
           {currentMobileNavItems.map((item) => {
             const isActive = pathname.startsWith(item.href);
@@ -279,13 +274,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none"
               >
                 <motion.div whileTap={{ scale: 0.9 }} className="flex flex-col items-center gap-1">
-                  <item.icon 
-                    className="w-5 h-5" 
-                    style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
+                  <item.icon
+                    className={`w-5 h-5 ${isActive ? 'text-brand' : 'text-ink-mute'}`}
                   />
-                  <span 
-                    className="text-[10px] font-normal"
-                    style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
+                  <span
+                    className={`text-[10px] ${isActive ? 'font-semibold text-ink' : 'font-normal text-ink-mute'}`}
                   >
                     {item.label}
                   </span>
@@ -295,11 +288,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           })}
           <button
             onClick={() => setMobileMenuOpen(true)}
-            className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none"
+            className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none text-ink-mute"
           >
             <motion.div whileTap={{ scale: 0.9 }} className="flex flex-col items-center gap-1">
-              <MoreHorizontal className="w-5 h-5" style={{ color: '#9CA3AF' }} />
-              <span className="text-[10px] font-normal" style={{ color: '#9CA3AF' }}>
+              <MoreHorizontal className="w-5 h-5" />
+              <span className="text-[10px] font-normal">
                 More
               </span>
             </motion.div>
@@ -316,17 +309,17 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-obsidian/60 backdrop-blur-sm z-50 lg:hidden"
+              className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm z-50 lg:hidden"
             />
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-border-light rounded-t-[32px] p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]"
+              className="fixed bottom-0 left-0 right-0 z-50 bg-panel border-t border-edge rounded-t-[32px] p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]"
             >
               <div className="flex justify-center mb-6">
-                <div className="w-12 h-1.5 bg-border-medium rounded-full" />
+                <div className="w-12 h-1.5 bg-edge-strong rounded-full" />
               </div>
               
               <div className="mb-6">
@@ -345,19 +338,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     >
                       <motion.div 
                         whileTap={{ scale: 0.9 }}
-                        className="w-14 h-14 rounded-xl flex items-center justify-center transition-colors"
-                        style={{
-                          backgroundColor: isActive ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.02)',
-                        }}
+                        className={`w-14 h-14 rounded-xl flex items-center justify-center transition-colors border ${
+                          isActive ? 'bg-brand/15 border-brand/30 text-brand' : 'bg-panel-2 border-edge-soft text-ink-mute'
+                        }`}
                       >
-                        <item.icon 
-                          className="w-5 h-5" 
-                          style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
-                        />
+                        <item.icon className="w-5 h-5" />
                       </motion.div>
-                      <span 
-                        className="text-[11px] font-normal text-center"
-                        style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
+                      <span
+                        className={`text-[11px] text-center ${
+                          isActive ? 'font-semibold text-ink' : 'font-normal text-ink-soft'
+                        }`}
                       >
                         {item.label}
                       </span>
@@ -366,10 +356,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 })}
               </div>
 
-              <div className="mt-8 pt-6 border-t border-border-light">
+              <div className="mt-8 pt-6 border-t border-edge-soft">
                 <button 
                   onClick={handleLogout}
-                  className="w-full flex items-center justify-center gap-2 p-4 rounded-xl bg-terracotta/10 text-terracotta font-medium select-none"
+                  className="w-full flex items-center justify-center gap-2 p-4 rounded-xl bg-bad/10 text-bad font-medium select-none cursor-pointer"
                 >
                   <LogOut className="w-5 h-5" />
                   Logout

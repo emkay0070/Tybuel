@@ -49,7 +49,7 @@ class CustomerPaymentController extends Controller
     public function initialize(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'booking_id'       => 'required',
+            'booking_id'       => 'required|uuid',
             'payment_method_id' => 'required',
             'email'            => 'required|email',
             'customer_name'    => 'required|string|max:255',
@@ -150,7 +150,7 @@ class CustomerPaymentController extends Controller
     public function status(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'booking_id' => 'required',
+            'booking_id' => 'required|uuid',
         ]);
 
         return $this->runInBookingOrganization(
@@ -172,12 +172,39 @@ class CustomerPaymentController extends Controller
                     ], 404);
                 }
 
-                $paymentRequest = PaymentRequest::where('booking_id', $booking->id)->first();
+                $paymentRequest = PaymentRequest::where('booking_id', $booking->id)
+                    ->latest('created_at')
+                    ->first();
+
+                $verificationRetryable = false;
+
+                // Active verification fallback: if the webhook hasn't arrived yet
+                // (e.g. local dev without a backend webhook tunnel, or webhook race
+                // on redirect), query the provider directly so status updates immediately.
+                if (
+                    $paymentRequest
+                    && in_array($paymentRequest->status, ['sent', 'pending'], true)
+                    && !empty($paymentRequest->provider_reference)
+                ) {
+                    try {
+                        $this->bookingPaymentService->verifyBookingPayment($paymentRequest->provider_reference);
+                        $booking->refresh();
+                        $paymentRequest->refresh();
+                    } catch (\Throwable $e) {
+                        $verificationRetryable = true;
+                        Log::warning('Active customer payment verification check failed', [
+                            'booking_id' => $booking->id,
+                            'provider_reference' => $paymentRequest->provider_reference,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                }
 
                 return response()->json([
                     'success' => true,
                     'booking_id' => $booking->id,
                     'payment_status' => $booking->payment_status,
+                    'verification_retryable' => $verificationRetryable,
                     'payment_request' => $paymentRequest ? [
                         'id' => $paymentRequest->id,
                         'status' => $paymentRequest->status,

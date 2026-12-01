@@ -19,11 +19,11 @@ import {
   TrendingUp,
   MoreHorizontal,
   Building2,
-  Sparkles
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import WorkplaceSwitcher from './WorkplaceSwitcher';
+import { TybuelMark } from '@/components/ui/TybuelLogo';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 
@@ -95,43 +95,43 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
 
   if (isLoading || !specialist || (specialistAccount && !specialistAccount.onboarding_completed_at)) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="w-10 h-10 border-4 border-gold border-t-transparent rounded-full animate-spin"></div>
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <div className="w-10 h-10 border-4 border-brand border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex font-sans overflow-x-hidden relative">
+    <div className="min-h-screen bg-canvas flex font-sans overflow-x-hidden relative">
       {/* Mobile sidebar backdrop (no longer used since we use bottom nav, but keeping logic just in case) */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-[var(--overlay)] z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 z-50 h-full bg-card border-r border-border-light transition-all duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 left-0 z-50 h-full bg-panel border-r border-edge-soft transition-all duration-300 ease-in-out lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         } ${sidebarCollapsed ? 'w-16' : 'w-64'}`}
       >
         <div className="flex flex-col h-full">
           {/* Logo */}
-          <div className="group relative flex items-center px-4 h-16 border-b border-border-light">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-gold to-amber-600 flex items-center justify-center shrink-0 mx-auto lg:mx-0">
-              <Scissors className="w-5 h-5 text-black" />
+          <div className="group relative flex items-center px-4 h-16 border-b border-edge-soft">
+            <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge flex items-center justify-center shrink-0 mx-auto lg:mx-0">
+              <TybuelMark size={24} />
             </div>
             <div className={`min-w-0 ml-3 ${sidebarCollapsed ? 'hidden' : ''}`}>
-              <h1 className="font-bold text-lg text-text-primary truncate">yo.salon</h1>
-              <p className="text-xs text-text-secondary truncate">Specialist OS</p>
+              <h1 className="font-display font-bold text-lg text-ink truncate">TYBUEL</h1>
+              <p className="text-xs text-ink-soft truncate">Specialist Space</p>
             </div>
             {/* Toggle button - hidden when collapsed, shows on logo hover */}
             <button
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className={`hidden lg:flex w-10 h-10 rounded-lg hover:bg-surface text-text-secondary shrink-0 transition-opacity items-center justify-center ${
-                sidebarCollapsed ? 'opacity-0 group-hover:opacity-100 absolute right-2' : 'opacity-100'
+              className={`hidden lg:flex w-10 h-10 rounded-lg hover:bg-panel-2 text-ink-soft shrink-0 transition-opacity items-center justify-center cursor-pointer ${
+                sidebarCollapsed ? 'opacity-0 group-hover:opacity-100 absolute right-2' : 'opacity-100 ml-auto'
               }`}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
@@ -139,7 +139,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
             </button>
             <button
               onClick={() => setSidebarOpen(false)}
-              className="lg:hidden ml-auto p-2 rounded-lg hover:bg-surface text-text-secondary shrink-0"
+              className="lg:hidden ml-auto p-2 rounded-lg hover:bg-panel-2 text-ink-soft shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -151,21 +151,26 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
               const Icon = item.icon;
               const isProFeature = proFeatures.includes(item.name);
               const hasProAccess = capabilities?.plan?.slug === 'specialist-pro';
+              const isActive = pathname === item.href || (item.href !== `/${providerSlug}/specialist` && item.href !== '/specialist-portal/workspace' && pathname.startsWith(item.href));
               
               return (
                 <Link
                   key={item.name}
                   href={item.href}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors text-text-secondary hover:text-text-primary hover:bg-surface justify-center lg:justify-start"
+                  className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors justify-center lg:justify-start border ${
+                    isActive
+                      ? 'bg-brand/15 text-ink border-brand/25'
+                      : 'text-ink-soft hover:text-ink hover:bg-panel-2 border-transparent'
+                  }`}
                   onClick={() => setSidebarOpen(false)}
                   title={sidebarCollapsed ? item.name : undefined}
                 >
-                  <Icon className="w-5 h-5 shrink-0" />
+                  <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-brand' : ''}`} />
                   {!sidebarCollapsed && (
                     <div className="flex items-center gap-2 flex-1">
                       <span>{item.name}</span>
                       {isProFeature && !hasProAccess && (
-                        <span className="px-1.5 py-0.5 bg-gold/20 text-gold text-[10px] font-bold rounded-full uppercase tracking-wider">
+                        <span className="px-1.5 py-0.5 bg-brand/15 text-brand text-[10px] font-bold rounded-full uppercase tracking-wider">
                           Pro
                         </span>
                       )}
@@ -177,10 +182,10 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
           </nav>
 
           {/* Logout */}
-          <div className="p-4 border-t border-border-light">
+          <div className="p-4 border-t border-edge-soft">
             <button
               onClick={logout}
-              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors text-text-secondary hover:text-text-primary hover:bg-surface w-full justify-center lg:justify-start"
+              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors text-ink-soft hover:text-bad hover:bg-bad/10 w-full justify-center lg:justify-start cursor-pointer"
               title={sidebarCollapsed ? 'Logout' : undefined}
             >
               <LogOut className="w-5 h-5 shrink-0" />
@@ -193,7 +198,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
       {/* Main content */}
       <main className={`relative z-10 flex-1 min-w-0 overflow-x-hidden transition-all duration-300 pb-20 lg:pb-0 ${sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'}`}>
         {/* Top bar */}
-        <header className="sticky top-0 z-30 bg-card/80 backdrop-blur-lg border-b border-border-light">
+        <header className="sticky top-0 z-30 bg-panel/80 backdrop-blur-lg border-b border-edge-soft">
           <div className="flex items-center justify-between px-4 sm:px-6 lg:px-8 h-16">
             <div className="flex items-center gap-4">
               {providerSlug && currentWorkplace ? (
@@ -205,41 +210,41 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
                       className="w-8 h-8 rounded-lg object-cover"
                     />
                   ) : (
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-gold to-amber-600 flex items-center justify-center">
-                      <Building2 className="w-4 h-4 text-black" />
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center">
+                      <Building2 className="w-4 h-4 text-on-brand" />
                     </div>
                   )}
                   <div>
-                    <h2 className="text-lg font-semibold text-text-primary">{currentWorkplace.provider_name}</h2>
-                    <p className="text-xs text-text-muted capitalize">{currentWorkplace.role}</p>
+                    <h2 className="text-lg font-semibold text-ink">{currentWorkplace.provider_name}</h2>
+                    <p className="text-xs text-ink-mute capitalize">{currentWorkplace.role}</p>
                   </div>
                   {workplaces.length > 1 && <WorkplaceSwitcher />}
                 </>
               ) : (
                 <>
-                  <h2 className="text-lg font-semibold text-text-primary">Workspace</h2>
+                  <h2 className="text-lg font-semibold text-ink">Workspace</h2>
                   {workplaces.length > 1 && <WorkplaceSwitcher />}
                 </>
               )}
             </div>
             <div className="flex items-center gap-4">
-              <button className="p-2 rounded-lg hover:bg-surface text-text-secondary relative">
+              <button className="p-2 rounded-lg hover:bg-panel-2 text-ink-soft relative cursor-pointer">
                 <div className="w-5 h-5" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-gold rounded-full"></span>
+                <span className="absolute top-1 right-1 w-2 h-2 bg-brand rounded-full"></span>
               </button>
               <div className="flex items-center gap-3">
                 <div className="hidden sm:block text-right">
-                  <p className="text-sm font-medium text-text-primary">{specialist.name}</p>
-                  <p className="text-xs text-text-secondary">Specialist</p>
+                  <p className="text-sm font-medium text-ink">{specialist.name}</p>
+                  <p className="text-xs text-ink-soft">Specialist</p>
                 </div>
                 {specialist.photo_url ? (
                   <img 
                     src={specialist.photo_url} 
                     alt={specialist.name} 
-                    className="w-10 h-10 rounded-full object-cover border-2 border-gold"
+                    className="w-10 h-10 rounded-full object-cover border-2 border-brand"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-gold to-amber-600 flex items-center justify-center text-white font-bold">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center text-on-brand font-bold">
                     {specialist.name.charAt(0)}
                   </div>
                 )}
@@ -253,7 +258,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface/80 backdrop-blur-xl border-t border-border-light px-2 pb-[env(safe-area-inset-bottom)]">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-panel/90 backdrop-blur-xl border-t border-edge-soft px-2 pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-between h-16">
           {mobileNavItems.map((item) => {
             const isActive = pathname.startsWith(item.href);
@@ -265,12 +270,10 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
               >
                 <motion.div whileTap={{ scale: 0.9 }} className="flex flex-col items-center gap-1">
                   <item.icon 
-                    className="w-5 h-5" 
-                    style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
+                    className={`w-5 h-5 ${isActive ? 'text-brand' : 'text-ink-mute'}`}
                   />
                   <span 
-                    className="text-[10px] font-normal"
-                    style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
+                    className={`text-[10px] ${isActive ? 'font-semibold text-ink' : 'font-normal text-ink-mute'}`}
                   >
                     {item.label}
                   </span>
@@ -280,11 +283,11 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
           })}
           <button
             onClick={() => setMobileMenuOpen(true)}
-            className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none"
+            className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none text-ink-mute cursor-pointer"
           >
             <motion.div whileTap={{ scale: 0.9 }} className="flex flex-col items-center gap-1">
-              <MoreHorizontal className="w-5 h-5" style={{ color: '#9CA3AF' }} />
-              <span className="text-[10px] font-normal" style={{ color: '#9CA3AF' }}>
+              <MoreHorizontal className="w-5 h-5" />
+              <span className="text-[10px] font-normal">
                 More
               </span>
             </motion.div>
@@ -301,17 +304,17 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-obsidian/60 backdrop-blur-sm z-50 lg:hidden"
+              className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm z-50 lg:hidden"
             />
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-border-light rounded-t-[32px] p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]"
+              className="fixed bottom-0 left-0 right-0 z-50 bg-panel border-t border-edge rounded-t-[32px] p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]"
             >
               <div className="flex justify-center mb-6">
-                <div className="w-12 h-1.5 bg-border-medium rounded-full" />
+                <div className="w-12 h-1.5 bg-edge-strong rounded-full" />
               </div>
 
               <div className="grid grid-cols-4 gap-y-6 gap-x-2">
@@ -329,24 +332,19 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
                     >
                       <motion.div 
                         whileTap={{ scale: 0.9 }}
-                        className="w-14 h-14 rounded-xl flex items-center justify-center transition-colors relative"
-                        style={{
-                          backgroundColor: isActive ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.02)',
-                        }}
+                        className={`w-14 h-14 rounded-xl flex items-center justify-center transition-colors relative border ${
+                          isActive ? 'bg-brand/15 border-brand/30 text-brand' : 'bg-panel-2 border-edge-soft text-ink-mute'
+                        }`}
                       >
-                        <item.icon 
-                          className="w-5 h-5" 
-                          style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
-                        />
+                        <item.icon className="w-5 h-5" />
                         {isProFeature && !hasProAccess && (
-                          <span className="absolute -top-1 -right-1 px-1.5 py-0.5 bg-gold/20 text-gold text-[8px] font-bold rounded-full uppercase tracking-wider">
+                          <span className="absolute -top-1 -right-1 px-1.5 py-0.5 bg-brand/20 text-brand text-[8px] font-bold rounded-full uppercase tracking-wider">
                             Pro
                           </span>
                         )}
                       </motion.div>
                       <span 
-                        className="text-[11px] font-normal text-center"
-                        style={{ color: isActive ? '#FFFFFF' : '#9CA3AF' }}
+                        className={`text-[11px] text-center ${isActive ? 'font-semibold text-ink' : 'font-normal text-ink-soft'}`}
                       >
                         {item.name}
                       </span>
@@ -355,10 +353,10 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
                 })}
               </div>
 
-              <div className="mt-8 pt-6 border-t border-border-light">
+              <div className="mt-8 pt-6 border-t border-edge-soft">
                 <button 
                   onClick={logout}
-                  className="w-full flex items-center justify-center gap-2 p-4 rounded-xl bg-terracotta/10 text-terracotta font-medium select-none"
+                  className="w-full flex items-center justify-center gap-2 p-4 rounded-xl bg-bad/10 text-bad font-medium select-none cursor-pointer"
                 >
                   <LogOut className="w-5 h-5" />
                   Logout

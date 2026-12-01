@@ -114,7 +114,7 @@ class BookingService
         if ($provider && $provider->hasProviderType(\App\Models\Provider::TYPE_SPECIALIST) && !$specialistId) {
             $primaryAssignment = \App\Models\SpecialistAssignment::where('provider_id', $providerId)
                 ->where('is_primary', true)
-                ->whereIn('status', ['ACTIVE', 'active'])
+                ->eligible()
                 ->first();
             
             if ($primaryAssignment) {

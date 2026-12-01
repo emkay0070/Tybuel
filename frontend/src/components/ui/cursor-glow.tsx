@@ -9,7 +9,7 @@ interface CursorGlowProps {
 }
 
 export function CursorGlow({ 
-  color = '#FFD700', 
+  color = 'var(--brand)', 
   intensity = 0.3, 
   radius = 250 
 }: CursorGlowProps) {
@@ -43,7 +43,7 @@ export function CursorGlow({
         top: position.y - radius / 2,
         width: radius,
         height: radius,
-        background: `radial-gradient(circle, ${color}44 0%, transparent 70%)`,
+        background: `radial-gradient(circle, color-mix(in oklab, ${color} 27%, transparent) 0%, transparent 70%)`,
         opacity: isVisible ? intensity : 0,
         filter: 'blur(50px)',
       }}

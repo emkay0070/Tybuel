@@ -66,7 +66,7 @@ class TeamController extends Controller
         // Both belong on the Team Payments screen as they both earn from the provider.
         $assignments = SpecialistAssignment::where('provider_id', $provider->id)
             ->when($provider->location_id, fn($q) => $q->where('location_id', $provider->location_id))
-            ->where('status', 'active')
+            ->eligible()
             ->with('specialist')
             ->get();
 

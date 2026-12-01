@@ -35,23 +35,23 @@ export default function BookingSummary({
   const totalPrice = service?.price || 0;
 
   return (
-    <div className="bg-card border border-border-light rounded-2xl p-3 lg:p-6 backdrop-blur-2xl">
-      <h3 className="text-sm lg:text-lg font-semibold text-text-primary mb-3 lg:mb-6">Booking Summary</h3>
+    <div className="bg-panel border border-edge-soft rounded-2xl p-3 lg:p-6 backdrop-blur-2xl">
+      <h3 className="text-sm lg:text-lg font-display font-semibold text-ink mb-3 lg:mb-6">Booking Summary</h3>
       
       <div className="space-y-2.5 lg:space-y-4">
         {/* Service */}
         {service && (
           <div className="flex items-start gap-2.5 lg:gap-4">
-            <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[rgba(255,215,0,0.2)] to-[rgba(255,215,0,0.05)] flex items-center justify-center flex-shrink-0">
-              <Clock className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-gold" />
+            <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center flex-shrink-0">
+              <Clock className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-text-secondary text-[10px] lg:text-sm">Service</p>
-              <p className="text-text-primary font-semibold mt-0.5 lg:mt-1 text-xs lg:text-base truncate">{service.name}</p>
+              <p className="text-ink-soft text-[10px] lg:text-sm">Service</p>
+              <p className="text-ink font-semibold mt-0.5 lg:mt-1 text-xs lg:text-base truncate">{service.name}</p>
               <div className="flex items-center gap-1.5 lg:gap-3 mt-0.5 lg:mt-1">
-                <span className="text-gold text-xs lg:text-sm font-medium">UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
-                <span className="text-text-secondary text-[10px] lg:text-sm">•</span>
-                <span className="text-text-secondary text-[10px] lg:text-sm">{service.duration} min</span>
+                <span className="text-brand text-xs lg:text-sm font-medium">UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                <span className="text-ink-mute text-[10px] lg:text-sm">•</span>
+                <span className="text-ink-soft text-[10px] lg:text-sm">{service.duration} min</span>
               </div>
             </div>
           </div>
@@ -60,12 +60,12 @@ export default function BookingSummary({
         {/* Stylist */}
         {stylist && (
           <div className="flex items-start gap-2.5 lg:gap-4">
-            <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[rgba(255,215,0,0.2)] to-[rgba(255,215,0,0.05)] flex items-center justify-center flex-shrink-0">
-              <User className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-gold" />
+            <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center flex-shrink-0">
+              <User className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-text-secondary text-[10px] lg:text-sm">Stylist</p>
-              <p className="text-text-primary font-semibold mt-0.5 lg:mt-1 text-xs lg:text-base truncate">{stylist.name}</p>
+              <p className="text-ink-soft text-[10px] lg:text-sm">Specialist</p>
+              <p className="text-ink font-semibold mt-0.5 lg:mt-1 text-xs lg:text-base truncate">{stylist.name}</p>
             </div>
           </div>
         )}
@@ -73,12 +73,12 @@ export default function BookingSummary({
         {/* Date */}
         {date && (
           <div className="flex items-start gap-2.5 lg:gap-4">
-            <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[rgba(255,215,0,0.2)] to-[rgba(255,215,0,0.05)] flex items-center justify-center flex-shrink-0">
-              <Calendar className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-gold" />
+            <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center flex-shrink-0">
+              <Calendar className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-text-secondary text-[10px] lg:text-sm">Date</p>
-              <p className="text-text-primary font-semibold mt-0.5 lg:mt-1 text-xs lg:text-base truncate">{formatDate(date)}</p>
+              <p className="text-ink-soft text-[10px] lg:text-sm">Date</p>
+              <p className="text-ink font-semibold mt-0.5 lg:mt-1 text-xs lg:text-base truncate">{formatDate(date)}</p>
             </div>
           </div>
         )}
@@ -86,12 +86,12 @@ export default function BookingSummary({
         {/* Time */}
         {time && (
           <div className="flex items-start gap-2.5 lg:gap-4">
-            <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-[rgba(255,215,0,0.2)] to-[rgba(255,215,0,0.05)] flex items-center justify-center flex-shrink-0">
-              <Clock className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-gold" />
+            <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center flex-shrink-0">
+              <Clock className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-text-secondary text-[10px] lg:text-sm">Time</p>
-              <p className="text-text-primary font-semibold mt-0.5 lg:mt-1 text-xs lg:text-base">{formatTime(time)}</p>
+              <p className="text-ink-soft text-[10px] lg:text-sm">Time</p>
+              <p className="text-ink font-semibold mt-0.5 lg:mt-1 text-xs lg:text-base">{formatTime(time)}</p>
             </div>
           </div>
         )}
@@ -99,13 +99,13 @@ export default function BookingSummary({
 
       {/* Total */}
       {service && (
-        <div className="mt-3 lg:mt-6 pt-3 lg:pt-6 border-t border-border-light">
+        <div className="mt-3 lg:mt-6 pt-3 lg:pt-6 border-t border-edge-soft">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 lg:gap-2">
-              <span className="text-gold font-bold text-xs lg:text-sm">UGX</span>
-              <span className="text-text-primary font-semibold text-xs lg:text-base">Total</span>
+              <span className="text-brand font-bold text-xs lg:text-sm">UGX</span>
+              <span className="text-ink font-semibold text-xs lg:text-base">Total</span>
             </div>
-            <span className="text-lg lg:text-2xl font-bold text-gold">UGX {totalPrice.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+            <span className="text-lg lg:text-2xl font-display font-bold text-brand">UGX {totalPrice.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
           </div>
         </div>
       )}

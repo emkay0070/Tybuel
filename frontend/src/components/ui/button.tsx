@@ -18,10 +18,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const baseStyles = 'font-semibold transition-colors disabled:opacity-50 flex items-center justify-center';
     
     const variantStyles: Record<ButtonVariant, string> = {
-      primary: 'bg-gradient-to-br from-gold to-dark-gold text-obsidian shadow-md hover:brightness-110',
-      secondary: 'bg-surface border border-border-light text-text-primary hover:bg-white/5 shadow-sm',
-      ghost: 'bg-transparent text-text-primary hover:bg-white/5',
-      danger: 'bg-terracotta text-text-primary shadow-md hover:brightness-110',
+      primary: 'bg-gradient-to-br from-brand to-brand-2 text-on-brand shadow-md hover:brightness-110',
+      secondary: 'bg-panel border border-edge-soft text-ink hover:bg-edge-soft shadow-sm',
+      ghost: 'bg-transparent text-ink hover:bg-edge-soft',
+      danger: 'bg-bad text-ink shadow-md hover:brightness-110',
     };
     
     const sizeStyles: Record<ButtonSize, string> = {

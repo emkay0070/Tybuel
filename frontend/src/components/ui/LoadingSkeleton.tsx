@@ -2,13 +2,13 @@
 
 export function LoadingSkeleton({ className }: { className?: string }) {
   return (
-    <div className={`animate-pulse bg-gray-200 rounded ${className}`} />
+    <div className={`animate-pulse bg-panel-2 rounded ${className}`} />
   );
 }
 
 export function CardSkeleton() {
   return (
-    <div className="bg-surface border border-border-light p-6 rounded-xl">
+    <div className="bg-panel border border-edge-soft p-6 rounded-xl">
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-4">
           <LoadingSkeleton className="w-12 h-12 rounded-xl" />
@@ -30,7 +30,7 @@ export function CardSkeleton() {
 
 export function ServiceCardSkeleton() {
   return (
-    <div className="bg-surface border border-border-light p-4 rounded-xl">
+    <div className="bg-panel border border-edge-soft p-4 rounded-xl">
       <LoadingSkeleton className="w-full h-24 rounded-xl mb-3" />
       <LoadingSkeleton className="h-4 w-24 mb-1" />
       <LoadingSkeleton className="h-3 w-16" />
@@ -40,7 +40,7 @@ export function ServiceCardSkeleton() {
 
 export function QuickActionSkeleton() {
   return (
-    <div className="bg-surface border border-border-light p-4 rounded-xl">
+    <div className="bg-panel border border-edge-soft p-4 rounded-xl">
       <LoadingSkeleton className="w-12 h-12 rounded-xl mb-3" />
       <LoadingSkeleton className="h-4 w-20" />
     </div>
@@ -49,7 +49,7 @@ export function QuickActionSkeleton() {
 
 export function StatCardSkeleton() {
   return (
-    <div className="bg-surface border border-border-light p-4 rounded-xl">
+    <div className="bg-panel border border-edge-soft p-4 rounded-xl">
       <LoadingSkeleton className="h-4 w-16 mb-2" />
       <LoadingSkeleton className="h-8 w-20" />
     </div>

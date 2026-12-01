@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, CheckCircle, Smartphone, Landmark, AlertCircle } from 'lucide-react';
 import { PaymentProfile } from './PaymentProfileCard';
 import { apiClient } from '@/lib/api-client';
@@ -54,56 +54,56 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
 
   const renderStep1 = () => (
     <div className="space-y-4">
-      <h3 className="text-lg font-medium text-text-primary">Select Payout Method</h3>
-      <p className="text-sm text-text-secondary">How would you like to receive your earnings?</p>
+      <h3 className="text-lg font-medium text-ink">Select Payout Method</h3>
+      <p className="text-sm text-ink-soft">How would you like to receive your earnings?</p>
       
       <div className="grid grid-cols-1 gap-3">
         <div
           onClick={() => setMethod('mtn')}
           className={`cursor-pointer rounded-lg border p-4 flex items-center gap-3 transition-colors ${
-            method === 'mtn' ? 'border-indigo-600 bg-indigo-50/50' : 'border-border-light hover:border-border-hover'
+            method === 'mtn' ? 'border-brand bg-brand/10' : 'border-edge-soft hover:border-edge-strong'
           }`}
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-yellow-400 text-black">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-gold/20 text-accent-gold">
             <Smartphone className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-medium text-text-primary">MTN Mobile Money</p>
-            <p className="text-xs text-text-secondary">Fastest • Instant transfer</p>
+            <p className="font-medium text-ink">MTN Mobile Money</p>
+            <p className="text-xs text-ink-soft">Fastest • Instant transfer</p>
           </div>
-          {method === 'mtn' && <CheckCircle className="ml-auto h-5 w-5 text-indigo-600" />}
+          {method === 'mtn' && <CheckCircle className="ml-auto h-5 w-5 text-brand" />}
         </div>
 
         <div
           onClick={() => setMethod('airtel')}
           className={`cursor-pointer rounded-lg border p-4 flex items-center gap-3 transition-colors ${
-            method === 'airtel' ? 'border-indigo-600 bg-indigo-50/50' : 'border-border-light hover:border-border-hover'
+            method === 'airtel' ? 'border-brand bg-brand/10' : 'border-edge-soft hover:border-edge-strong'
           }`}
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-500 text-white">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-bad/20 text-bad">
             <Smartphone className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-medium text-text-primary">Airtel Money</p>
-            <p className="text-xs text-text-secondary">Fastest • Instant transfer</p>
+            <p className="font-medium text-ink">Airtel Money</p>
+            <p className="text-xs text-ink-soft">Fastest • Instant transfer</p>
           </div>
-          {method === 'airtel' && <CheckCircle className="ml-auto h-5 w-5 text-indigo-600" />}
+          {method === 'airtel' && <CheckCircle className="ml-auto h-5 w-5 text-brand" />}
         </div>
 
         <div
           onClick={() => setMethod('bank')}
           className={`cursor-pointer rounded-lg border p-4 flex items-center gap-3 transition-colors ${
-            method === 'bank' ? 'border-indigo-600 bg-indigo-50/50' : 'border-border-light hover:border-border-hover'
+            method === 'bank' ? 'border-brand bg-brand/10' : 'border-edge-soft hover:border-edge-strong'
           }`}
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand/15 text-brand">
             <Landmark className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-medium text-text-primary">Bank Account</p>
-            <p className="text-xs text-text-secondary">Takes 1-2 business days</p>
+            <p className="font-medium text-ink">Bank Account</p>
+            <p className="text-xs text-ink-soft">Takes 1-2 business days</p>
           </div>
-          {method === 'bank' && <CheckCircle className="ml-auto h-5 w-5 text-indigo-600" />}
+          {method === 'bank' && <CheckCircle className="ml-auto h-5 w-5 text-brand" />}
         </div>
       </div>
 
@@ -111,14 +111,14 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface"
+          className="rounded-lg px-4 py-2 text-sm font-medium text-ink-soft hover:bg-panel-2 transition-colors cursor-pointer"
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={handleNext}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:brightness-110 transition-all cursor-pointer"
         >
           Continue
         </button>
@@ -132,24 +132,24 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
         <button 
           type="button"
           onClick={() => !existingProfile && setStep(1)}
-          className={`text-sm ${!existingProfile ? 'text-indigo-600 hover:underline' : 'text-text-secondary cursor-default'}`}
+          className={`text-sm ${!existingProfile ? 'text-brand hover:underline cursor-pointer' : 'text-ink-soft cursor-default'}`}
         >
           {method === 'mtn' ? 'MTN MoMo' : method === 'airtel' ? 'Airtel Money' : 'Bank Account'}
         </button>
-        <span className="text-text-secondary">/</span>
-        <span className="text-sm font-medium text-text-primary">Details</span>
+        <span className="text-ink-soft">/</span>
+        <span className="text-sm font-medium text-ink">Details</span>
       </div>
 
       {error && (
-        <div className="rounded-md bg-red-50 p-3 flex gap-2 items-start">
-          <AlertCircle className="h-5 w-5 text-red-600 shrink-0" />
-          <p className="text-sm text-red-700">{error}</p>
+        <div className="rounded-md bg-bad/10 border border-bad/20 p-3 flex gap-2 items-start">
+          <AlertCircle className="h-5 w-5 text-bad shrink-0" />
+          <p className="text-sm text-bad">{error}</p>
         </div>
       )}
 
       {(method === 'mtn' || method === 'airtel') ? (
         <div>
-          <label className="block text-sm font-medium text-text-primary mb-1">
+          <label className="block text-sm font-medium text-ink mb-1">
             Phone Number
           </label>
           <input
@@ -158,16 +158,16 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
             placeholder="e.g. 0771234567"
             value={formData.phone_number}
             onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
-            className="w-full rounded-lg border-border-light bg-surface px-4 py-2 text-text-primary focus:border-indigo-500 focus:ring-indigo-500"
+            className="w-full rounded-lg border border-edge bg-panel-2 px-4 py-2 text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand"
           />
-          <p className="text-xs text-text-secondary mt-1">
+          <p className="text-xs text-ink-soft mt-1">
             This number must be registered for mobile money in your name.
           </p>
         </div>
       ) : (
         <>
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1">
+            <label className="block text-sm font-medium text-ink mb-1">
               Bank Name
             </label>
             <input
@@ -176,11 +176,11 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
               placeholder="e.g. Centenary Bank"
               value={formData.bank_name}
               onChange={(e) => setFormData({ ...formData, bank_name: e.target.value })}
-              className="w-full rounded-lg border-border-light bg-surface px-4 py-2 text-text-primary focus:border-indigo-500 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-edge bg-panel-2 px-4 py-2 text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1">
+            <label className="block text-sm font-medium text-ink mb-1">
               Account Name
             </label>
             <input
@@ -189,11 +189,11 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
               placeholder="Your full name as it appears on the account"
               value={formData.account_name}
               onChange={(e) => setFormData({ ...formData, account_name: e.target.value })}
-              className="w-full rounded-lg border-border-light bg-surface px-4 py-2 text-text-primary focus:border-indigo-500 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-edge bg-panel-2 px-4 py-2 text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1">
+            <label className="block text-sm font-medium text-ink mb-1">
               Account Number
             </label>
             <input
@@ -201,14 +201,14 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
               required
               value={formData.account_number}
               onChange={(e) => setFormData({ ...formData, account_number: e.target.value })}
-              className="w-full rounded-lg border-border-light bg-surface px-4 py-2 text-text-primary focus:border-indigo-500 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-edge bg-panel-2 px-4 py-2 text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand"
             />
           </div>
         </>
       )}
 
       <div>
-        <label className="block text-sm font-medium text-text-primary mb-1">
+        <label className="block text-sm font-medium text-ink mb-1">
           Label (Optional)
         </label>
         <input
@@ -216,7 +216,7 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
           placeholder="e.g. Personal Phone, Business Acct"
           value={formData.label}
           onChange={(e) => setFormData({ ...formData, label: e.target.value })}
-          className="w-full rounded-lg border-border-light bg-surface px-4 py-2 text-text-primary focus:border-indigo-500 focus:ring-indigo-500"
+          className="w-full rounded-lg border border-edge bg-panel-2 px-4 py-2 text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand"
         />
       </div>
 
@@ -226,27 +226,27 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
           id="is_default"
           checked={formData.is_default}
           onChange={(e) => setFormData({ ...formData, is_default: e.target.checked })}
-          className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600"
+          className="h-4 w-4 rounded border-edge text-brand focus:ring-brand accent-brand"
         />
-        <label htmlFor="is_default" className="text-sm text-text-primary">
+        <label htmlFor="is_default" className="text-sm text-ink">
           Set as default payment method
         </label>
       </div>
 
-      <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-border-light">
+      <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-edge-soft">
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface"
+          className="rounded-lg px-4 py-2 text-sm font-medium text-ink-soft hover:bg-panel-2 transition-colors cursor-pointer"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={loading}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-2"
+          className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:brightness-110 disabled:opacity-50 flex items-center gap-2 transition-all cursor-pointer"
         >
-          {loading && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
+          {loading && <div className="h-4 w-4 animate-spin rounded-full border-2 border-on-brand border-t-transparent" />}
           {existingProfile ? 'Update Method' : 'Add Method'}
         </button>
       </div>
@@ -256,16 +256,16 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
-        <div className="fixed inset-0 bg-black/60 transition-opacity" onClick={onClose} />
+        <div className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm transition-opacity" onClick={onClose} />
         
-        <div className="relative transform overflow-hidden rounded-xl bg-card text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
-          <div className="flex items-center justify-between border-b border-border-light px-6 py-4">
-            <h2 className="text-lg font-semibold text-text-primary">
+        <div className="relative transform overflow-hidden rounded-xl bg-panel border border-edge text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+          <div className="flex items-center justify-between border-b border-edge-soft px-6 py-4">
+            <h2 className="text-lg font-semibold text-ink">
               {existingProfile ? 'Edit Payment Method' : 'Add Payment Method'}
             </h2>
             <button
               onClick={onClose}
-              className="rounded-lg p-2 text-text-secondary hover:bg-surface"
+              className="rounded-lg p-2 text-ink-soft hover:bg-panel-2 hover:text-ink transition-colors cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>

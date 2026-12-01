@@ -34,10 +34,10 @@ class CustomerWorkspaceInvitationService
             throw new \InvalidArgumentException('Target provider not found');
         }
 
-        // Verify specialist has active assignment to target provider
+        // Verify specialist has an ELIGIBLE assignment to target provider
         $assignment = SpecialistAssignment::where('specialist_id', $specialistId)
             ->where('provider_id', $targetProviderId)
-            ->where('status', 'active')
+            ->eligible()
             ->first();
 
         if (!$assignment) {

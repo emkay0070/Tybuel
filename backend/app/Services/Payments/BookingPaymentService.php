@@ -129,6 +129,14 @@ class BookingPaymentService
 
         $reference = 'BOOKING-' . strtoupper(Str::random(12));
 
+        $redirectUrl = $this->resolvePaymentRedirectUrl($redirectUrl, $booking, $paymentMethod->provider);
+
+        if ($paymentMethod->provider === 'flutterwave' && !$this->isPublicHttpsUrl($redirectUrl)) {
+            throw new \Exception(
+                'Flutterwave requires a public HTTPS redirect URL. Set FLUTTERWAVE_REDIRECT_URL to your public app URL (use a tunnel for local development).'
+            );
+        }
+
         $paymentData = [
             'reference' => $reference,
             'amount' => $fees['gross_amount'],
@@ -150,7 +158,7 @@ class BookingPaymentService
                 'tax_amount' => $fees['tax_amount'],
                 'net_amount' => $fees['net_amount'],
             ],
-            'redirect_url' => $redirectUrl ?: config('app.url') . "/location/{$booking->location_id}/payment/callback",
+            'redirect_url' => $redirectUrl,
         ];
 
         // Customize payment options based on payment method type
@@ -307,28 +315,114 @@ class BookingPaymentService
             $provider = $this->getProvider($paymentMethod);
             $verificationResult = $provider->verifyPayment($reference);
 
-            if (!$verificationResult['success']) {
-                return [
-                    'success' => false,
-                    'status' => $verificationResult['status'],
-                    'message' => 'Payment verification failed',
-                ];
-            }
-
-            // A successful provider API call is not the same as a completed
-            // payment: MTN returns HTTP 200 with status PENDING/FAILED. Only a
-            // terminal successful status may create a transaction.
             $verifiedStatus = strtolower((string) ($verificationResult['status'] ?? ''));
-            if (!in_array($verifiedStatus, ['successful', 'completed', 'paid', 'succeeded'], true)) {
+
+            if (!($verificationResult['success'] ?? false) || !in_array($verifiedStatus, ['successful', 'completed', 'paid', 'succeeded'], true)) {
+                if (in_array($verifiedStatus, ['failed', 'cancelled'], true)) {
+                    DB::transaction(function () use ($reference) {
+                        $lockedRequest = PaymentRequest::where('provider_reference', $reference)
+                            ->lockForUpdate()
+                            ->first();
+
+                        if ($lockedRequest && in_array($lockedRequest->status, ['sent', 'pending'], true)) {
+                            $lockedRequest->update([
+                                'status' => 'failed',
+                                'completed_at' => now(),
+                            ]);
+                        }
+                    });
+                }
+
                 return [
                     'success' => false,
                     'status' => $verifiedStatus ?: 'pending',
-                    'message' => 'Payment has not completed successfully',
+                    'message' => ($verificationResult['success'] ?? false)
+                        ? 'Payment has not completed successfully'
+                        : 'Payment verification failed',
                 ];
             }
         }
 
-        $result = DB::transaction(function () use ($verificationResult, $reference) {
+        // Validate provider reference, booking association, exact amount, and currency
+        if (
+            $paymentMethod->provider === 'flutterwave'
+            && array_key_exists('provider_reference', $verificationResult)
+            && (!is_string($verificationResult['provider_reference']) || $verificationResult['provider_reference'] !== $paymentRequest->provider_reference)
+        ) {
+            Log::warning('Payment verification rejected due to reference mismatch', [
+                'payment_request_id' => $paymentRequest->id,
+                'expected_reference' => $paymentRequest->provider_reference,
+                'verified_reference' => $verificationResult['provider_reference'],
+            ]);
+
+            return [
+                'success' => false,
+                'status' => 'reference_mismatch',
+                'message' => 'Verified transaction reference does not match payment request',
+            ];
+        }
+
+        $verifiedBookingId = $verificationResult['data']['metadata']['booking_id']
+            ?? $verificationResult['data']['meta']['booking_id']
+            ?? null;
+
+        if ($verifiedBookingId !== null && (string) $verifiedBookingId !== (string) $paymentRequest->booking_id) {
+            Log::warning('Payment verification rejected due to booking metadata mismatch', [
+                'payment_request_id' => $paymentRequest->id,
+                'expected_booking_id' => $paymentRequest->booking_id,
+                'verified_booking_id' => $verifiedBookingId,
+            ]);
+
+            return [
+                'success' => false,
+                'status' => 'booking_mismatch',
+                'message' => 'Verified transaction booking does not match payment request',
+            ];
+        }
+
+        if (array_key_exists('amount', $verificationResult)) {
+            $verifiedAmount = $verificationResult['amount'];
+
+            if (
+                !is_numeric($verifiedAmount)
+                || (float) $verifiedAmount <= 0
+                || round((float) $verifiedAmount, 2) !== round((float) $paymentRequest->amount, 2)
+            ) {
+                Log::warning('Payment verification rejected due to amount mismatch', [
+                    'payment_request_id' => $paymentRequest->id,
+                    'expected_amount' => (float) $paymentRequest->amount,
+                    'verified_amount' => $verifiedAmount,
+                ]);
+
+                return [
+                    'success' => false,
+                    'status' => 'amount_mismatch',
+                    'message' => 'Verified payment amount does not match expected amount',
+                ];
+            }
+        }
+
+        $expectedCurrency = strtoupper((string) ($paymentMethod->currency ?: 'UGX'));
+
+        if (array_key_exists('currency', $verificationResult)) {
+            $verifiedCurrency = $verificationResult['currency'];
+
+            if (!is_string($verifiedCurrency) || strtoupper(trim($verifiedCurrency)) !== $expectedCurrency) {
+                Log::warning('Payment verification rejected due to currency mismatch', [
+                    'payment_request_id' => $paymentRequest->id,
+                    'expected_currency' => $expectedCurrency,
+                    'verified_currency' => $verifiedCurrency,
+                ]);
+
+                return [
+                    'success' => false,
+                    'status' => 'currency_mismatch',
+                    'message' => 'Verified payment currency does not match expected currency',
+                ];
+            }
+        }
+
+        $result = DB::transaction(function () use ($verificationResult, $reference, $expectedCurrency) {
             // Find payment request by provider reference. Lock the row so two
             // concurrent webhook/verification calls cannot both create a
             // completed transaction for the same payment.
@@ -349,6 +443,25 @@ class BookingPaymentService
                 ];
             }
 
+            $existingTransaction = Transaction::where('provider_reference', $paymentRequest->provider_reference)
+                ->where('type', 'payment')
+                ->where('status', 'completed')
+                ->first();
+
+            if ($existingTransaction) {
+                $paymentRequest->update([
+                    'status' => 'paid',
+                    'completed_at' => $paymentRequest->completed_at ?? now(),
+                ]);
+
+                return [
+                    'success' => true,
+                    'status' => 'already_paid',
+                    'message' => 'Payment already processed',
+                    'transaction' => $existingTransaction,
+                ];
+            }
+
             // Reject payment if payment request has expired
             if ($paymentRequest->status === 'expired') {
                 return $this->handleLatePayment($paymentRequest, $verificationResult, 'expired');
@@ -366,11 +479,17 @@ class BookingPaymentService
                 return $this->handleLatePayment($paymentRequest, $verificationResult, 'expired');
             }
 
-            // Reject payment if associated booking has been cancelled
+            // Reject payment if associated booking is missing, mismatched, cancelled, or already paid
             if ($paymentRequest->booking_id) {
                 $booking = Booking::find($paymentRequest->booking_id);
-                if ($booking && $booking->status === 'cancelled') {
+                if (!$booking || (string) $booking->provider_id !== (string) $paymentRequest->provider_id) {
+                    return $this->handleLatePayment($paymentRequest, $verificationResult, 'booking_mismatch');
+                }
+                if ($booking->status === 'cancelled') {
                     return $this->handleLatePayment($paymentRequest, $verificationResult, 'booking_cancelled');
+                }
+                if ($booking->payment_status === 'paid') {
+                    return $this->handleLatePayment($paymentRequest, $verificationResult, 'already_paid');
                 }
             }
 
@@ -404,9 +523,9 @@ class BookingPaymentService
                 'platform_fee' => $fees['platform_fee'],
                 'tax_amount' => $fees['tax_amount'],
                 'net_amount' => $fees['net_amount'],
-                'currency' => 'UGX',
+                'currency' => $expectedCurrency,
                 'internal_reference' => 'TXN-' . strtoupper(Str::random(10)),
-                'provider_reference' => $verificationResult['provider_reference'],
+                'provider_reference' => $verificationResult['provider_reference'] ?? $paymentRequest->provider_reference,
                 'paid_at' => now(),
             ]);
 
@@ -814,6 +933,63 @@ class BookingPaymentService
             'status' => $rejectionReason,
             'message' => "Payment received late: {$rejectionReason}",
         ];
+    }
+
+    /**
+     * Build the callback URL used by payment providers.
+     *
+     * A configured FLUTTERWAVE_REDIRECT_URL always wins so the server controls
+     * the destination and local development can use a public HTTPS tunnel.
+     */
+    private function resolvePaymentRedirectUrl(?string $clientRedirectUrl, Booking $booking, string $provider): string
+    {
+        if ($provider === 'flutterwave') {
+            $configuredBase = config('services.flutterwave.redirect_url');
+
+            if (is_string($configuredBase) && trim($configuredBase) !== '') {
+                return rtrim($configuredBase, '/')
+                    . '/payment/flutterwave/callback?booking_id=' . urlencode($booking->id);
+            }
+        }
+
+        if ($clientRedirectUrl) {
+            return $clientRedirectUrl;
+        }
+
+        return rtrim((string) config('app.url'), '/')
+            . "/location/{$booking->location_id}/payment/callback";
+    }
+
+    /**
+     * Determine whether a URL is a publicly reachable HTTPS callback.
+     */
+    private function isPublicHttpsUrl(string $url): bool
+    {
+        if (!filter_var($url, FILTER_VALIDATE_URL)) {
+            return false;
+        }
+
+        $parts = parse_url($url);
+        $scheme = strtolower($parts['scheme'] ?? '');
+        $host = strtolower($parts['host'] ?? '');
+
+        if ($scheme !== 'https' || $host === '') {
+            return false;
+        }
+
+        if (in_array($host, ['localhost', '127.0.0.1', '::1'], true) || str_ends_with($host, '.local')) {
+            return false;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return (bool) filter_var(
+                $host,
+                FILTER_VALIDATE_IP,
+                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            );
+        }
+
+        return true;
     }
 
     /**

@@ -1,10 +1,13 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
 import { useRouter } from 'next/navigation';
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
+import TybuelLogo from '@/components/ui/TybuelLogo';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -22,7 +25,6 @@ export default function LoginPage() {
     try {
       const response = await apiClient.login(email, password);
 
-      // Store token based on account type
       if (response.account_type === 'specialist') {
         localStorage.setItem('specialist_auth_token', response.token);
       } else if (response.account_type === 'portal') {
@@ -31,58 +33,53 @@ export default function LoginPage() {
         localStorage.setItem('auth_token', response.token);
       }
 
-      // Redirect based on account type and next_route
       const nextRoute = response.next_route || '/dashboard';
       router.push(nextRoute);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      setError(apiErr?.response?.data?.message || 'Login failed');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="h-screen flex relative overflow-hidden">
-      {/* Left side - Editorial brand experience */}
-      <div className="hidden lg:flex lg:w-1/2 relative h-full">
-        {/* Cinematic image treatment */}
+    <div className="min-h-screen flex relative overflow-hidden bg-canvas text-ink">
+      {/* Left side - Editorial brand experience (always dark atmospheric panel over photo) */}
+      <div className="hidden lg:flex lg:w-1/2 relative min-h-screen overflow-hidden bg-[#050112]">
         <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-55"
           style={{ backgroundImage: `url('/images/salon-dark.jpg')` }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#060608]/98 via-[#060608]/70 to-[#060608]/40" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(0,0,0,0.3)_100%)]" />
-        <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")` }} />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050112]/95 via-[#0F0224]/75 to-[#1A073D]/55" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_25%,rgba(124,28,240,0.28)_0%,rgba(5,1,18,0.65)_70%)]" />
 
         <motion.div
-          className="relative z-10 flex flex-col justify-between p-16 h-full"
-          initial={{ opacity: 0, scale: 1.04 }}
+          className="relative z-10 flex flex-col justify-between p-14 xl:p-16 h-full w-full"
+          initial={{ opacity: 0, scale: 1.03 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1.2, ease: [0.25, 0.1, 0.25, 1] }}
+          transition={{ duration: 1.0, ease: [0.25, 0.1, 0.25, 1] }}
         >
           {/* Logo treatment */}
           <div>
-            <h1 className="text-2xl font-bold text-white tracking-[0.3em] mb-2">
-              YO.<span className="text-[#FFD700]">SALON</span>
-            </h1>
-            <p className="text-xs tracking-[0.4em] text-white/40 uppercase">
-              The peak of grooming
-            </p>
+            <TybuelLogo size="lg" showTagline showTrademark animated tone="light" />
           </div>
 
           {/* Editorial content */}
-          <div className="space-y-12">
+          <div className="space-y-8">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.3 }}
+              transition={{ duration: 0.8, delay: 0.25 }}
             >
-              <h2 className="text-4xl md:text-5xl font-bold text-white leading-tight mb-6">
-                YOUR BUSINESS.<br />
-                <span className="text-[#FFD700]">IN YOUR HANDS.</span>
+              <h2 className="font-display text-4xl xl:text-5xl font-bold text-[#F9F6FF] leading-tight mb-5">
+                BEAUTY &amp; WELLNESS,<br />
+                <span className="bg-gradient-to-r from-[#D5A2FE] via-[#AD61F9] to-[#7C1CF0] bg-clip-text text-transparent">
+                  CONNECTED.
+                </span>
               </h2>
-              <p className="text-lg text-white/60 leading-relaxed max-w-md font-light">
-                Everything your salon needs to operate beautifully.
+              <p className="text-lg text-[#CDB7F6] leading-relaxed max-w-md font-light">
+                Everything your business needs to operate beautifully in the TYBUEL ecosystem.
               </p>
             </motion.div>
           </div>
@@ -91,37 +88,46 @@ export default function LoginPage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.7 }}
-            className="pt-8"
+            transition={{ duration: 0.8, delay: 0.55 }}
+            className="pt-8 border-t border-white/10"
           >
             <div className="flex items-center gap-1 mb-3">
               {[...Array(5)].map((_, i) => (
-                <span key={i} className="text-[#FFD700] text-sm">★</span>
+                <span key={i} className="text-[#F59E0B] text-sm">★</span>
               ))}
             </div>
-            <p className="text-white/50 text-sm italic font-light leading-relaxed max-w-sm">
-              "Beautifully simple. Remarkably powerful."
+            <p className="text-[#CDB7F6] text-sm italic font-light leading-relaxed max-w-sm">
+              &ldquo;Cinematic, refined and remarkably powerful. An entire ecosystem in our hands.&rdquo;
             </p>
-            <p className="text-white/30 text-xs mt-2 tracking-wide">
-              — Yo.Salon
+            <p className="text-[#8D74BD] text-xs mt-2 tracking-wide font-mono uppercase">
+              — TYBUEL by EOXY STUDIO
             </p>
           </motion.div>
         </motion.div>
       </div>
 
-      {/* Right side - Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-[#0A0A0A] h-full">
+      {/* Right side - Form (Theme-aware Noir & Light) */}
+      <div className="w-full lg:w-1/2 flex flex-col justify-between p-6 sm:p-8 lg:p-12 bg-canvas min-h-screen relative">
+        {/* Top bar */}
+        <div className="flex items-center justify-between">
+          <div className="lg:hidden">
+            <TybuelLogo size="sm" animated />
+          </div>
+          <div className="hidden lg:block" />
+          <ThemeToggleButton size="sm" />
+        </div>
+
         <motion.div
-          className="w-full max-w-[400px]"
+          className="w-full max-w-[400px] mx-auto my-auto py-8"
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8, delay: 0.4 }}
+          transition={{ duration: 0.7, delay: 0.2 }}
         >
-          <div className="mb-12">
-            <h1 className="text-2xl font-semibold text-white mb-3 tracking-tight">
+          <div className="mb-10">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink mb-2 tracking-tight">
               Welcome back.
             </h1>
-            <p className="text-white/50 text-sm font-light">
+            <p className="text-ink-soft text-sm">
               Continue where you left off.
             </p>
           </div>
@@ -130,15 +136,15 @@ export default function LoginPage() {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-[rgba(255,215,0,0.08)] border border-[rgba(255,215,0,0.15)] rounded-lg p-3 mb-8"
+              className="bg-bad/10 border border-bad/25 rounded-xl p-3.5 mb-6"
             >
-              <p className="text-[#FFD700] text-xs font-light">{error}</p>
+              <p className="text-bad text-xs font-medium">{error}</p>
             </motion.div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block mb-2 text-xs tracking-widest uppercase text-white/40 font-light">
+              <label className="block mb-2 text-xs tracking-widest uppercase text-ink-soft font-semibold font-mono">
                 Email
               </label>
               <div className="relative">
@@ -146,27 +152,15 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-3 rounded-lg text-white placeholder-white/20 focus:outline-none transition-all duration-300"
+                  className="w-full px-4 py-3 rounded-xl bg-field border border-field-border hover:border-field-border-hover text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all duration-200 shadow-sm"
                   placeholder="you@example.com"
                   required
-                  style={{
-                    backgroundColor: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                  }}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = 'rgba(255,215,0,0.3)';
-                    e.target.style.boxShadow = '0 0 30px rgba(255,215,0,0.08)';
-                  }}
-                  onBlur={(e) => {
-                    e.target.style.borderColor = 'rgba(255,255,255,0.08)';
-                    e.target.style.boxShadow = 'none';
-                  }}
                 />
               </div>
             </div>
 
             <div>
-              <label className="block mb-2 text-xs tracking-widest uppercase text-white/40 font-light">
+              <label className="block mb-2 text-xs tracking-widest uppercase text-ink-soft font-semibold font-mono">
                 Password
               </label>
               <div className="relative">
@@ -174,26 +168,15 @@ export default function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 rounded-lg text-white placeholder-white/20 focus:outline-none transition-all duration-300"
+                  className="w-full pl-4 pr-11 py-3 rounded-xl bg-field border border-field-border hover:border-field-border-hover text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all duration-200 shadow-sm"
                   placeholder="••••••••"
                   required
-                  style={{
-                    backgroundColor: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                  }}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = 'rgba(255,215,0,0.3)';
-                    e.target.style.boxShadow = '0 0 30px rgba(255,215,0,0.08)';
-                  }}
-                  onBlur={(e) => {
-                    e.target.style.borderColor = 'rgba(255,255,255,0.08)';
-                    e.target.style.boxShadow = 'none';
-                  }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-[#FFD700] transition-colors duration-300"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand transition-colors duration-200 cursor-pointer"
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -204,12 +187,9 @@ export default function LoginPage() {
               <motion.button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-lg font-medium text-[#0A0A0A] transition-all duration-300"
-                style={{
-                  background: 'linear-gradient(135deg, #FFD700 0%, #C9A227 100%)'
-                }}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
+                className="w-full py-3.5 rounded-xl font-semibold text-on-brand transition-all duration-300 bg-brand-gradient shadow-lg shadow-brand/25 hover:brightness-110 cursor-pointer disabled:opacity-50"
+                whileHover={{ scale: 1.015 }}
+                whileTap={{ scale: 0.985 }}
               >
                 {loading ? 'Signing in...' : 'Sign in →'}
               </motion.button>
@@ -218,45 +198,43 @@ export default function LoginPage() {
 
           <div className="mt-8 space-y-4">
             <div className="text-center">
-              <a
+              <Link
                 href="/forgot-password"
-                className="text-white/40 text-sm hover:text-[#FFD700] transition-colors duration-300"
+                className="text-ink-soft text-sm hover:text-brand transition-colors duration-200"
               >
                 Forgot password?
-              </a>
+              </Link>
             </div>
-            <div className="pt-4 border-t border-white/5">
-              <p className="text-white/40 text-sm font-light text-center">
-                New to Yo.Salon?{' '}
-                <a
+            <div className="pt-4 border-t border-edge-soft">
+              <p className="text-ink-soft text-sm text-center">
+                New to TYBUEL?{' '}
+                <Link
                   href="/register"
-                  className="text-[#FFD700] hover:text-[#FFE55C] font-medium transition-colors duration-300"
+                  className="text-brand hover:underline font-semibold transition-colors duration-200"
                 >
                   Create your space →
-                </a>
+                </Link>
               </p>
             </div>
-            <div className="pt-2 border-t border-white/5 text-center">
-              <p className="text-white/30 text-xs">
+            <div className="pt-3 border-t border-edge-soft text-center">
+              <p className="text-ink-mute text-xs">
                 Customer or specialist?{' '}
-                <a
+                <Link
                   href="/portal/login"
-                  className="text-white/50 hover:text-[#FFD700] transition-colors duration-300"
+                  className="text-ink-soft hover:text-brand font-medium transition-colors duration-200"
                 >
                   Sign in here →
-                </a>
+                </Link>
               </p>
             </div>
           </div>
-
-
-          {/* Memorable brand detail */}
-          <div className="mt-12 text-center">
-            <p className="text-white/20 text-xs tracking-[0.3em] uppercase">
-              Peak of grooming
-            </p>
-          </div>
         </motion.div>
+
+        <div className="text-center">
+          <p className="text-ink-mute text-xs tracking-[0.26em] uppercase font-mono">
+            EOXY STUDIO &middot; YO.EXPERIENCE
+          </p>
+        </div>
       </div>
     </div>
   );

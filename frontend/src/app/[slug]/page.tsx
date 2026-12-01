@@ -70,15 +70,15 @@ export default function PublicSalonPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070707]">
-        <Loader2 className="w-10 h-10 text-[#FFD700] animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <Loader2 className="w-10 h-10 text-brand animate-spin" />
       </div>
     );
   }
 
   if (error || !experience) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070707] text-white">
+      <div className="min-h-screen flex items-center justify-center bg-canvas text-ink">
         <p className="text-xl">{error || 'Salon not found'}</p>
       </div>
     );

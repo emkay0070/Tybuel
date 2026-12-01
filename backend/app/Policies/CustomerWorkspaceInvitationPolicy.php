@@ -24,7 +24,7 @@ class CustomerWorkspaceInvitationPolicy
             }
             return SpecialistAssignment::where('specialist_id', $user->id)
                 ->where('provider_id', $providerId)
-                ->where('status', 'ACTIVE')
+                ->eligible()
                 ->exists();
         }
 
@@ -88,7 +88,7 @@ class CustomerWorkspaceInvitationPolicy
         if ($user instanceof Specialist) {
             return SpecialistAssignment::where('specialist_id', $user->id)
                 ->where('provider_id', $targetProviderId)
-                ->where('status', 'active')
+                ->eligible()
                 ->exists();
         }
 

@@ -203,10 +203,10 @@ export default function AppointmentsPage() {
   const getStatusColor = (status: string) => {
     const s = status?.toLowerCase();
     if (s === 'confirmed' || s === 'pending') return 'text-blue-400 bg-blue-400/10';
-    if (s === 'completed' || s === 'in-progress') return 'text-green-400 bg-green-400/10';
-    if (s === 'cancelled') return 'text-red-400 bg-red-400/10';
+    if (s === 'completed' || s === 'in-progress') return 'text-ok bg-ok/10';
+    if (s === 'cancelled') return 'text-bad bg-bad/10';
     if (s === 'no_show' || s === 'no-show') return 'text-orange-400 bg-orange-400/10';
-    return 'text-text-secondary bg-surface';
+    return 'text-ink-soft bg-panel-2';
   };
 
   const getStatusLabel = (status: string) => {
@@ -248,8 +248,8 @@ export default function AppointmentsPage() {
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">Appointments</h1>
-        <p className="text-text-secondary">Manage your daily work</p>
+        <h1 className="text-2xl font-bold text-ink">Appointments</h1>
+        <p className="text-ink-soft">Manage your daily work</p>
       </div>
 
       {/* Tabs */}
@@ -260,10 +260,10 @@ export default function AppointmentsPage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === tab.id
-                  ? 'bg-gold text-black'
-                  : 'bg-surface text-text-secondary hover:text-text-primary'
+                  ? 'bg-brand text-on-brand'
+                  : 'bg-panel-2 text-ink-soft hover:text-ink'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -274,17 +274,17 @@ export default function AppointmentsPage() {
       </div>
 
       {/* Appointments List */}
-      <div className="bg-card border border-border-light rounded-2xl p-6">
+      <div className="bg-panel border border-edge-soft rounded-2xl p-6">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="font-semibold text-text-primary">
+          <h3 className="font-semibold text-ink">
             {tabs.find(t => t.id === activeTab)?.label} Appointments
             {!isLoading && (
-              <span className="ml-2 text-sm font-normal text-text-secondary">
+              <span className="ml-2 text-sm font-normal text-ink-soft">
                 ({appointments.length})
               </span>
             )}
           </h3>
-          <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-surface border border-border-light text-sm text-text-secondary hover:text-text-primary transition-colors">
+          <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-panel-2 border border-edge-soft text-sm text-ink-soft hover:text-ink transition-colors cursor-pointer">
             <Filter className="w-4 h-4" />
             Filter
           </button>
@@ -293,15 +293,15 @@ export default function AppointmentsPage() {
         {/* Loading */}
         {isLoading && (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="w-8 h-8 text-gold animate-spin" />
+            <Loader2 className="w-8 h-8 text-brand animate-spin" />
           </div>
         )}
 
         {/* Error */}
         {isError && (
           <div className="text-center py-12">
-            <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-3" />
-            <p className="text-text-secondary">Failed to load appointments. Please try again.</p>
+            <AlertCircle className="w-12 h-12 text-bad mx-auto mb-3" />
+            <p className="text-ink-soft">Failed to load appointments. Please try again.</p>
           </div>
         )}
 
@@ -318,19 +318,19 @@ export default function AppointmentsPage() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.04 }}
-                  className="p-4 bg-surface rounded-xl border border-border-light hover:border-gold/30 transition-colors cursor-pointer"
+                  className="p-4 bg-panel-2 rounded-xl border border-edge-soft hover:border-brand/30 transition-colors cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-4 flex-1">
                       {/* Avatar */}
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gold to-amber-600 flex items-center justify-center text-white font-bold flex-shrink-0 text-lg">
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center text-on-brand font-bold flex-shrink-0 text-lg">
                         {customerName.charAt(0).toUpperCase()}
                       </div>
 
                       {/* Details */}
                       <div className="flex-1 min-w-0">
-                        <p className="font-medium text-text-primary mb-1">{customerName}</p>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-secondary">
+                        <p className="font-medium text-ink mb-1">{customerName}</p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
                           <span className="flex items-center gap-1">
                             <Scissors className="w-3.5 h-3.5" />
                             {serviceName}
@@ -340,7 +340,7 @@ export default function AppointmentsPage() {
                             {formatTime(booking.time)}
                           </span>
                         </div>
-                        <p className="text-xs text-text-secondary mt-1">
+                        <p className="text-xs text-ink-soft mt-1">
                           {formatDate(booking.date)}
                         </p>
                       </div>
@@ -364,7 +364,7 @@ export default function AppointmentsPage() {
                                 startedAt: booking.sessionStartedAt,
                               });
                             }}
-                            className="px-3 py-1 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium transition-colors">
+                            className="px-3 py-1 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium transition-colors cursor-pointer">
                             View Session
                           </button>
                           <button 
@@ -373,7 +373,7 @@ export default function AppointmentsPage() {
                               cancelSession.mutate(booking.bookingServiceId);
                             }}
                             disabled={cancelSession.isPending}
-                            className="px-3 py-1 rounded-lg bg-red-400/20 hover:bg-red-400/30 text-red-400 text-xs font-medium transition-colors disabled:opacity-50">
+                            className="px-3 py-1 rounded-lg bg-bad/15 hover:bg-bad/25 text-bad text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer">
                             Cancel
                           </button>
                         </div>
@@ -386,10 +386,10 @@ export default function AppointmentsPage() {
                               handleStartSessionClick(booking);
                             }}
                             disabled={startSession.isPending || !isAppointmentTimeDue(booking.date, booking.time)}
-                            className={`px-3 py-1 rounded-lg text-black text-xs font-medium transition-colors ${
+                            className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
                               isAppointmentTimeDue(booking.date, booking.time)
-                                ? 'bg-gold hover:bg-amber-500'
-                                : 'bg-gray-600 cursor-not-allowed opacity-50'
+                                ? 'bg-brand text-on-brand hover:brightness-110 cursor-pointer'
+                                : 'bg-panel text-ink-mute border border-edge-soft cursor-not-allowed opacity-50'
                             } disabled:opacity-50`}>
                             Start Session
                           </button>
@@ -402,7 +402,7 @@ export default function AppointmentsPage() {
                             updateStatus.mutate({ bookingId: booking.id, status: 'cancelled' });
                           }}
                           disabled={updateStatus.isPending}
-                          className="px-3 py-1 rounded-lg bg-red-400/20 text-red-400 text-xs font-medium hover:bg-red-400/30 transition-colors disabled:opacity-50">
+                          className="px-3 py-1 rounded-lg bg-bad/15 text-bad text-xs font-medium hover:bg-bad/25 transition-colors disabled:opacity-50 cursor-pointer">
                           Cancel
                         </button>
                       )}
@@ -414,8 +414,8 @@ export default function AppointmentsPage() {
 
             {appointments.length === 0 && (
               <div className="text-center py-12">
-                <CalendarClock className="w-12 h-12 text-text-secondary mx-auto mb-4" />
-                <p className="text-text-secondary">No {activeTab} appointments</p>
+                <CalendarClock className="w-12 h-12 text-ink-soft mx-auto mb-4" />
+                <p className="text-ink-soft">No {activeTab} appointments</p>
               </div>
             )}
           </div>
@@ -428,41 +428,41 @@ export default function AppointmentsPage() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm flex items-center justify-center z-50 p-4"
           onClick={() => setSessionModal({ isOpen: false, bookingServiceId: null, customerName: '', serviceName: '', startedAt: null })}
         >
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-card border border-border-light rounded-2xl p-6 max-w-md w-full"
+            className="bg-panel border border-edge-soft rounded-2xl p-6 max-w-md w-full"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="text-center mb-6">
-              <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-gold to-amber-600 flex items-center justify-center text-white font-bold text-2xl mb-4">
+              <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center text-on-brand font-bold text-2xl mb-4">
                 {sessionModal.customerName.charAt(0)}
               </div>
-              <h2 className="text-xl font-bold text-text-primary mb-1">{sessionModal.customerName}</h2>
-              <p className="text-text-secondary">{sessionModal.serviceName}</p>
+              <h2 className="text-xl font-bold text-ink mb-1">{sessionModal.customerName}</h2>
+              <p className="text-ink-soft">{sessionModal.serviceName}</p>
             </div>
 
-            <div className="bg-surface rounded-xl p-6 text-center mb-6">
-              <p className="text-sm text-text-secondary mb-2">Session Duration</p>
-              <p className="text-4xl font-bold text-gold font-mono">{sessionDuration}</p>
-              <p className="text-xs text-text-secondary mt-1">minutes</p>
+            <div className="bg-panel-2 rounded-xl p-6 text-center mb-6">
+              <p className="text-sm text-ink-soft mb-2">Session Duration</p>
+              <p className="text-4xl font-bold text-brand font-mono">{sessionDuration}</p>
+              <p className="text-xs text-ink-soft mt-1">minutes</p>
             </div>
 
             <div className="flex gap-3">
               <button
                 onClick={() => setSessionModal({ isOpen: false, bookingServiceId: null, customerName: '', serviceName: '', startedAt: null })}
-                className="flex-1 px-4 py-3 bg-surface border border-border-light rounded-xl text-text-primary font-medium hover:bg-surface/80 transition-colors"
+                className="flex-1 px-4 py-3 bg-panel-2 border border-edge-soft rounded-xl text-ink font-medium hover:bg-panel-2/80 transition-colors cursor-pointer"
               >
                 Close
               </button>
               <button
                 onClick={handleCompleteSessionClick}
                 disabled={completeSession.isPending}
-                className="flex-1 px-4 py-3 bg-blue-500 hover:bg-blue-600 text-white font-medium rounded-xl transition-colors disabled:opacity-50"
+                className="flex-1 px-4 py-3 bg-blue-500 hover:bg-blue-600 text-white font-medium rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {completeSession.isPending ? 'Completing...' : 'Complete Session'}
               </button>

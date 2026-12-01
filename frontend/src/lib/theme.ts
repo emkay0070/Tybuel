@@ -1,44 +1,41 @@
 export const theme = {
-  // Primary Colors - Luxury Noir Theme
+  // Primary Colors - TYBUEL Official Brand Board Palette
   colors: {
-    // Navigation, headers
-    obsidian: '#0A0A0A',
-    
-    // Background - deep black
-    noir: '#0A0A0A',
-    
-    // Surface - cards
-    darkSurface: '#1A1A1A',
-    
-    // Accent - signature gold color
-    champagne: '#C8A96A',
-    gold: '#FFD700',
-    darkGold: '#C9A227',
-    
-    // Secondary accent
-    emerald: '#2F7A5C',
-    
-    // Warning
-    amber: '#D89B2D',
-    
-    // Error - instead of bright red
-    terracotta: '#C55A4A',
-    
-    // Text colors
+    obsidian: '#040210',
+    noir: '#050112',
+    darkSurface: '#0F0224',
+    elevatedSurface: '#1A073D',
+
+    // Brand purple spectrum (exact board palette)
+    deepPurple: '#3A0299',
+    electricViolet: '#7C1CF0',
+    lavender: '#AD61F9',
+    violet: '#7C1CF0',
+    focusLavender: '#AD61F9',
+    champagne: '#D5A2FE',
+    gold: '#F59E0B',
+    darkGold: '#D97706',
+
+    // Semantic status
+    emerald: '#10B981',
+    amber: '#F59E0B',
+    terracotta: '#EF4444',
+
+    // Text hierarchy
     text: {
-      primary: '#FFFFFF',
-      secondary: '#A0A0A0',
-      muted: '#606060',
+      primary: '#F9F6FF',
+      secondary: '#CDB7F6',
+      muted: '#8D74BD',
     },
-    
-    // Border colors
+
+    // Border tokens
     border: {
-      light: 'rgba(255,255,255,0.06)',
-      medium: 'rgba(255,255,255,0.12)',
+      light: 'rgba(173, 97, 249, 0.12)',
+      medium: 'rgba(173, 97, 249, 0.22)',
+      strong: 'rgba(213, 162, 254, 0.36)',
     },
   },
-  
-  // Spacing
+
   spacing: {
     xs: '4px',
     sm: '8px',
@@ -47,8 +44,7 @@ export const theme = {
     xl: '32px',
     '2xl': '48px',
   },
-  
-  // Border radius
+
   radius: {
     sm: '8px',
     md: '12px',
@@ -56,21 +52,19 @@ export const theme = {
     xl: '20px',
     '2xl': '24px',
   },
-  
-  // Shadows - soft, not floating
+
   shadow: {
-    sm: '0 4px 12px rgba(0,0,0,0.3)',
-    md: '0 8px 20px rgba(0,0,0,0.4)',
-    lg: '0 12px 30px rgba(0,0,0,0.5)',
-    xl: '0 16px 40px rgba(0,0,0,0.6)',
+    sm: '0 4px 14px rgba(7, 3, 16, 0.4)',
+    md: '0 8px 24px rgba(7, 3, 16, 0.55)',
+    lg: '0 14px 36px rgba(7, 3, 16, 0.7)',
+    xl: '0 20px 48px rgba(7, 3, 16, 0.8)',
   },
-  
-  // Typography
+
   typography: {
     fontFamily: {
-      heading: 'var(--font-inter)',
-      body: 'var(--font-inter)',
-      number: 'var(--font-inter)',
+      heading: 'var(--font-space-grotesk)',
+      body: 'var(--font-jakarta)',
+      number: 'var(--font-space-grotesk)',
     },
     fontWeight: {
       heading: '700',
@@ -78,23 +72,23 @@ export const theme = {
       number: '600',
     },
   },
-  
-  // Animation
+
   animation: {
     hover: 'scale(1.02)',
     cardHover: 'translateY(-2px)',
-    transition: 'all 0.4s ease-in-out',
+    transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
   },
 };
 
-// Future theme presets for salon customization
 export const themePresets = {
-  luxuryNoir: {
-    primary: '#0A0A0A',
-    accent: '#FFD700',
-    darkAccent: '#C9A227',
-    background: '#0A0A0A',
-    surface: '#1A1A1A',
+  tybuelNoir: {
+    primary: '#050112',
+    accent: '#7C1CF0',
+    darkAccent: '#3A0299',
+    orchidAccent: '#AD61F9',
+    lilacAccent: '#D5A2FE',
+    background: '#050112',
+    surface: '#0F0224',
   },
   modernSpa: {
     primary: '#2D5A4A',

@@ -1,25 +1,25 @@
-/* Custom styles for react-big-calendar to match Yo.Salon theme */
+/* Custom styles for react-big-calendar to match TYBUEL semantic theme tokens */
 
 .rbc-calendar {
   background: transparent;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
 }
 
 /* Override default calendar colors */
 .rbc-header {
-  background: rgba(255, 255, 255, 0.02);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.7);
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--edge);
+  color: var(--ink-soft);
   padding: 12px 8px;
   font-weight: 500;
 }
 
 .rbc-today {
-  background: rgba(199, 162, 39, 0.1) !important;
+  background: color-mix(in oklab, var(--brand) 10%, transparent) !important;
 }
 
 .rbc-off-range-bg {
-  background: rgba(255, 255, 255, 0.01);
+  background: color-mix(in oklab, var(--panel-2) 40%, transparent);
 }
 
 .rbc-month-view, .rbc-time-view, .rbc-agenda-view {
@@ -31,67 +31,67 @@
 }
 
 .rbc-day-bg + .rbc-day-bg {
-  border-left: 1px solid rgba(255, 255, 255, 0.05);
+  border-left: 1px solid var(--edge-soft);
 }
 
 .rbc-header + .rbc-header {
-  border-left: 1px solid rgba(255, 255, 255, 0.05);
+  border-left: 1px solid var(--edge-soft);
 }
 
 /* Events */
 .rbc-event {
-  background: linear-gradient(135deg, #FFD700 0%, #C9A227 100%);
-  border: 1px solid rgba(255, 215, 0, 0.3);
+  background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+  border: 1px solid color-mix(in oklab, var(--brand) 40%, transparent);
   border-radius: 6px;
   padding: 4px 8px;
-  color: #000;
+  color: var(--on-brand);
   font-size: 12px;
   font-weight: 500;
-  box-shadow: 0 2px 8px rgba(255, 215, 0, 0.2);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--brand) 25%, transparent);
 }
 
 .rbc-event:hover {
-  background: linear-gradient(135deg, #FFE44D 0%, #D4B028 100%);
+  filter: brightness(1.08);
   transform: scale(1.02);
   transition: all 0.2s ease;
 }
 
 .rbc-event-label {
-  color: #000;
+  color: var(--on-brand);
   font-weight: 600;
   padding: 0;
 }
 
 .rbc-event-content {
-  color: #000;
+  color: var(--on-brand);
 }
 
 /* Time slots */
 .rbc-time-slot {
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid var(--edge-soft);
 }
 
 .rbc-time-content {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--edge);
 }
 
 .rbc-time-content > * + * > * {
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid var(--edge-soft);
 }
 
 .rbc-day-column {
-  border-left: 1px solid rgba(255, 255, 255, 0.05);
+  border-left: 1px solid var(--edge-soft);
 }
 
 /* Current time indicator */
 .rbc-current-time-indicator {
-  background: #FFD700;
+  background: var(--brand);
   height: 2px;
 }
 
 .rbc-current-time-indicator::before {
-  background: #FFD700;
-  border: 2px solid #FFD700;
+  background: var(--brand);
+  border: 2px solid var(--brand);
 }
 
 /* Month view */
@@ -100,17 +100,17 @@
 }
 
 .rbc-button-link {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--ink-soft);
   text-decoration: none;
 }
 
 .rbc-button-link:hover {
-  color: #FFD700;
+  color: var(--brand);
 }
 
 .rbc-show-more {
-  color: #FFD700;
-  background: rgba(255, 215, 0, 0.1);
+  color: var(--brand);
+  background: color-mix(in oklab, var(--brand) 12%, transparent);
   border-radius: 4px;
   padding: 2px 6px;
   font-size: 11px;
@@ -118,11 +118,11 @@
 
 /* Week/Day view time headers */
 .rbc-time-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--edge);
 }
 
 .rbc-time-header-cell {
-  border-left: 1px solid rgba(255, 255, 255, 0.05);
+  border-left: 1px solid var(--edge-soft);
 }
 
 /* Scrollbar styling */
@@ -135,15 +135,15 @@
 }
 
 .rbc-month-view::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--panel-2);
   border-radius: 4px;
 }
 
 .rbc-month-view::-webkit-scrollbar-thumb {
-  background: rgba(255, 215, 0, 0.3);
+  background: color-mix(in oklab, var(--brand) 35%, transparent);
   border-radius: 4px;
 }
 
 .rbc-month-view::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 215, 0, 0.5);
+  background: color-mix(in oklab, var(--brand) 55%, transparent);
 }

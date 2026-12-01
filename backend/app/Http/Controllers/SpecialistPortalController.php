@@ -52,7 +52,7 @@ class SpecialistPortalController extends Controller
         }
 
         $assignment = SpecialistAssignment::where('specialist_id', $specialist->id)
-            ->whereIn('status', ['ACTIVE', 'active'])
+            ->eligible()
             ->whereHas('provider', fn ($q) => $q->where('slug', $providerSlug))
             ->with('provider')
             ->first();
@@ -120,7 +120,7 @@ class SpecialistPortalController extends Controller
         // Each assignment carries employment_type at the Provider level.
         // Business authority is determined by ProviderUser, not SpecialistAssignment.role
         $workplaces = $specialist->assignments()
-            ->whereIn('status', ['ACTIVE', 'active'])
+            ->eligible()
             ->with(['provider.providerType', 'location'])
             ->get()
             ->map(function ($assignment) {
@@ -310,7 +310,7 @@ class SpecialistPortalController extends Controller
         if ($providerSlug) {
             // Get ALL active assignments for this specialist at this provider
             $assignments = \App\Models\SpecialistAssignment::where('specialist_id', $specialist->id)
-                ->whereIn('status', ['ACTIVE', 'active'])
+                ->eligible()
                 ->whereHas('provider', fn($q) => $q->where('slug', $providerSlug))
                 ->with(['provider', 'location'])
                 ->get();
@@ -408,7 +408,7 @@ class SpecialistPortalController extends Controller
         return response()->json([
             'message' => 'provider_slug is required for workspace-specific customer access',
             'available_workspaces' => $specialist->assignments()
-                ->whereIn('status', ['ACTIVE', 'active'])
+                ->eligible()
                 ->with('provider.providerType')
                 ->get()
                 ->map(fn($a) => [
@@ -778,7 +778,7 @@ class SpecialistPortalController extends Controller
         // Workspace mode: resolve the specific assignment for this provider.
         // Global mode (no slug): fall back to the primary assignment for backwards compat.
         $assignment = $this->resolveAssignment($specialist, $request->query('provider_slug'))
-            ?? $specialist->assignments()->where('is_primary', true)->first();
+            ?? $specialist->assignments()->eligible()->where('is_primary', true)->first();
 
         if (!$assignment) {
             return response()->json(['message' => 'No assignment found'], 404);
@@ -831,7 +831,7 @@ class SpecialistPortalController extends Controller
         // Updating availability without knowing which workspace is ambiguous and dangerous.
         // We resolve from the verified assignment — not raw from provider_slug.
         $assignment = $this->resolveAssignment($specialist, $request->query('provider_slug'))
-            ?? $specialist->assignments()->where('is_primary', true)->first();
+            ?? $specialist->assignments()->eligible()->where('is_primary', true)->first();
 
         if (!$assignment) {
             return response()->json(['message' => 'No assignment found'], 404);
@@ -925,7 +925,7 @@ class SpecialistPortalController extends Controller
         // Guard: Specialist must have an ACTIVE assignment with this Provider.
         $hasAssignment = $specialist->assignments()
             ->where('provider_id', $validated['provider_id'])
-            ->whereIn('status', ['ACTIVE', 'active'])
+            ->eligible()
             ->exists();
 
         if (!$hasAssignment) {
@@ -977,7 +977,7 @@ class SpecialistPortalController extends Controller
         // Guard: Specialist must be OWNER or MANAGER of this Provider, or it must be their independent practice.
         $assignment = $specialist->assignments()
             ->where('provider_id', $validated['provider_id'])
-            ->whereIn('status', ['ACTIVE', 'active'])
+            ->eligible()
             ->first();
 
         $provider = \App\Models\Provider::with('providerType')->find($validated['provider_id']);
@@ -1048,7 +1048,7 @@ class SpecialistPortalController extends Controller
         // Guard: Specialist must be OWNER or MANAGER of this Provider
         $assignment = $specialist->assignments()
             ->where('provider_id', $service->provider_id)
-            ->whereIn('status', ['ACTIVE', 'active'])
+            ->eligible()
             ->first();
 
         $provider = \App\Models\Provider::with('providerType')->find($service->provider_id);
@@ -1400,7 +1400,7 @@ class SpecialistPortalController extends Controller
             return response()->json(['message' => 'Unauthorized to update this booking'], 403);
         }
 
-        // Authorization: Specialist must have an active assignment at this branch
+        // Authorization: Specialist must have an ELIGIBLE assignment at this branch
         $assignment = \App\Models\SpecialistAssignment::where('specialist_id', $specialist->id)
             ->where('provider_id', $booking->provider_id);
             
@@ -1408,7 +1408,7 @@ class SpecialistPortalController extends Controller
             $assignment->where('location_id', $booking->location_id);
         }
         
-        $assignment = $assignment->first();
+        $assignment = $assignment->eligible()->first();
 
         if (!$assignment) {
             return response()->json(['message' => 'Unauthorized: No active assignment at this branch'], 403);

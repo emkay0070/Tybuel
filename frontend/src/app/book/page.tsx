@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useCallback, useSyncExternalStore, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -11,6 +11,8 @@ import { apiClient } from '@/lib/api-client';
 import { CursorGlow } from '@/components/ui/cursor-glow';
 import { ProviderDiscoveryMap } from '@/components/discovery/ProviderDiscoveryMap';
 import FindMyDetails from '@/components/booking/FindMyDetails';
+import TybuelLogo, { TybuelMark } from '@/components/ui/TybuelLogo';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 
 interface Service {
   id: string;
@@ -40,12 +42,28 @@ interface Provider {
   primary_location_id?: string | null; // Server-resolved primary branch for this provider
 }
 
+interface PaymentMethod {
+  id: string | number;
+  provider: string;
+  display_name?: string;
+  name?: string;
+}
+
+interface PaymentInstruction {
+  customerAction?: string;
+  amountDueNow?: number;
+  amountRemaining?: number;
+  currency?: string;
+  message?: string;
+  eligibleMethods?: PaymentMethod[];
+}
+
 interface TimeSlot {
   time: string;
   end: string;
   duration: number;
   available: boolean;
-  availableSpecialists?: any[];
+  availableSpecialists?: Specialist[];
 }
 
 interface BookingPageContentProps {
@@ -66,7 +84,18 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
   const isSlugRoute = typeof window !== 'undefined' && window.location.pathname.match(/^\/[^/]+\/book$/);
   const slugFromPath = isSlugRoute ? window.location.pathname.split('/')[1] : null;
 
-  const [step, setStep] = useState<'provider' | 'service' | 'staff' | 'time' | 'details' | 'payment' | 'confirm' | 'success'>('provider');
+  const [step, setStep] = useState<'provider' | 'service' | 'staff' | 'time' | 'details' | 'payment' | 'confirm' | 'success'>(() => {
+    if (contextProviderId || contextProviderSlug) {
+      if (contextServiceId) {
+        if (preloadedProvider?.provider_type === 'independent_specialist') {
+          return 'time';
+        }
+        return contextSpecialistId ? 'time' : 'staff';
+      }
+      return 'service';
+    }
+    return 'provider';
+  });
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
   const [selectedServices, setSelectedServices] = useState<Service[]>([]);
   const [selectedSpecialist, setSelectedSpecialist] = useState<Specialist | null>(null);
@@ -86,7 +115,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [paymentInstruction, setPaymentInstruction] = useState<any>(null);
+  const [paymentInstruction, setPaymentInstruction] = useState<PaymentInstruction | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<{ id: string; provider: string } | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [specialists, setSpecialists] = useState<Specialist[]>([]);
@@ -97,7 +126,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     message?: string | null;
     reason?: string | null;
   } | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [showInfoPopover, setShowInfoPopover] = useState(false);
@@ -105,32 +134,58 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
   const [showFindDetails, setShowFindDetails] = useState(false);
   const [foundCustomer, setFoundCustomer] = useState<{ id: string; name: string; phone: string; email: string } | null>(null);
 
-  useEffect(() => {
-    setMounted(true);
+  // ── Helper data-loaders (defined before the useEffect that calls them) ──
 
-    // Determine initial step based on context
-    if (contextProviderId || contextProviderSlug) {
-      setStep('service');
-      if (contextServiceId) {
-        // Skip staff step for independent_specialist providers
-        const providerType = selectedProvider?.provider_type;
-        if (providerType === 'independent_specialist') {
-          setStep('time');
-        } else {
-          setStep('staff');
-          if (contextSpecialistId) {
-            setStep('time');
-          }
-        }
-      }
-    } else if (contextProviderId) {
-      setStep('provider');
-    } else if (contextServiceId) {
-      setStep('provider');
-    } else if (contextSpecialistId) {
-      setStep('provider');
+  const loadAllProviders = useCallback(async () => {
+    try {
+      const response = await apiClient.get('/v1/salons');
+      setProviders(Array.isArray(response) ? response : (response?.data || []));
+    } catch (err) {
+      console.error('Failed to load providers:', err);
     }
-  }, [contextServiceId, contextSpecialistId, contextProviderId, contextProviderSlug, selectedProvider?.provider_type]);
+  }, []);
+
+  const loadProviderData = useCallback(async (providerId: string, providerSlug?: string) => {
+    if (!providerId) {
+      console.warn('loadProviderData called with empty providerId — skipping');
+      return;
+    }
+    try {
+      const [servicesData, specialistsData] = await Promise.all([
+        apiClient.getProviderServices(providerSlug || providerId),
+        apiClient.getAssignableSpecialists(providerSlug || providerId),
+      ]);
+      setServices(servicesData);
+      setSpecialists(specialistsData);
+    } catch (err) {
+      console.error('Failed to load salon data:', err);
+    }
+  }, []);
+
+  const loadServiceData = useCallback(async (serviceId: string) => {
+    try {
+      const service = await apiClient.get(`/services/${serviceId}`);
+      if (service.providers) {
+        setProviders(service.providers);
+      }
+    } catch (err) {
+      console.error('Failed to load service data:', err);
+    }
+  }, []);
+
+  const loadSpecialistData = useCallback(async (specialistId: string) => {
+    try {
+      const specialist = await apiClient.get(`/specialists/${specialistId}`);
+      if (specialist.services) {
+        setServices(specialist.services);
+      }
+      if (specialist.provider) {
+        setSelectedProvider(specialist.provider);
+      }
+    } catch (err) {
+      console.error('Failed to load specialist data:', err);
+    }
+  }, []);
 
   // Load data based on context
   useEffect(() => {
@@ -201,51 +256,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     }
     
     loadData();
-  }, [contextServiceId, contextSpecialistId, contextProviderSlug, contextProviderId, preloadedProvider, slugFromPath]);
-
-  const loadProviderData = async (providerId: string, providerSlug?: string) => {
-    if (!providerId) {
-      console.warn('loadProviderData called with empty providerId — skipping');
-      return;
-    }
-    try {
-      // Use slug-based public endpoints to avoid authentication requirement
-      const slug = providerSlug || selectedProvider?.slug;
-      const [servicesData, specialistsData] = await Promise.all([
-        apiClient.getProviderServices(slug || providerId),
-        apiClient.getAssignableSpecialists(slug || providerId), // Use assignableSpecialists to filter out dangling specialists
-      ]);
-      setServices(servicesData);
-      setSpecialists(specialistsData);
-    } catch (err) {
-      console.error('Failed to load salon data:', err);
-    }
-  };
-
-  const loadServiceData = async (serviceId: string) => {
-    try {
-      const service = await apiClient.get(`/services/${serviceId}`);
-      if (service.providers) {
-        setProviders(service.providers);
-      }
-    } catch (err) {
-      console.error('Failed to load service data:', err);
-    }
-  };
-
-  const loadSpecialistData = async (specialistId: string) => {
-    try {
-      const specialist = await apiClient.get(`/specialists/${specialistId}`);
-      if (specialist.services) {
-        setServices(specialist.services);
-      }
-      if (specialist.provider) {
-        setSelectedProvider(specialist.provider);
-      }
-    } catch (err) {
-      console.error('Failed to load specialist data:', err);
-    }
-  };
+  }, [contextServiceId, contextSpecialistId, contextProviderSlug, contextProviderId, preloadedProvider, slugFromPath, loadProviderData, loadServiceData, loadSpecialistData, loadAllProviders]);
 
   // Fetch availability when time step is active and date changes
   useEffect(() => {
@@ -274,8 +285,9 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
           console.log('Availability response:', availability);
           
           if (availability && availability.slots) {
-            const normalized: TimeSlot[] = (availability.slots as any[]).map((s) => ({
-              time: s.start ?? s.time,
+            type RawSlot = { start?: string; time?: string; end: string; duration: number; available?: boolean; availableSpecialists?: Specialist[]; available_specialists?: Specialist[] };
+            const normalized: TimeSlot[] = (availability.slots as RawSlot[]).map((s) => ({
+              time: s.start ?? s.time ?? '',
               end: s.end,
               duration: s.duration,
               available: s.available !== false,
@@ -287,10 +299,10 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
             const lowerStatus = rawStatus.toLowerCase();
 
             const validPublicStatuses = ['available', 'closed', 'configuration_required', 'unavailable'] as const;
-            const normalizedStatus: (typeof validPublicStatuses)[number]
-              = validPublicStatuses.includes(lowerStatus as any)
-                ? (lowerStatus as any)
-                : 'unavailable';
+            type ValidStatus = typeof validPublicStatuses[number];
+            const normalizedStatus: ValidStatus = (validPublicStatuses as readonly string[]).includes(lowerStatus)
+              ? (lowerStatus as ValidStatus)
+              : 'unavailable';
 
             const publicStatus: NonNullable<typeof availabilityStatus> = {
               status: normalizedStatus,
@@ -316,16 +328,6 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     
     fetchAvailability();
   }, [step, selectedProvider, selectedDate, selectedServices, selectedSpecialist]);
-
-  const loadAllProviders = async () => {
-    try {
-      const response = await apiClient.get('/v1/salons');
-      // Handle paginated response - extract data array
-      setProviders(Array.isArray(response) ? response : (response?.data || []));
-    } catch (err) {
-      console.error('Failed to load providers:', err);
-    }
-  };
 
   const handleServiceSelect = (service: Service) => {
     const isSelected = selectedServices.some(s => s.id === service.id);
@@ -387,52 +389,50 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
   };
 
   const stepColors = {
-    provider: '#FFD700',
-    service: '#a855f7',
-    staff: '#3b82f6',
-    time: '#10b981',
-    details: '#f59e0b',
-    payment: '#ef4444',
-    confirm: '#10b981',
-    success: '#10b981',
+    provider: 'var(--brand)',
+    service: 'var(--brand-2)',
+    staff: 'var(--focus)',
+    time: 'var(--ok)',
+    details: 'var(--accent-gold)',
+    payment: 'var(--brand)',
+    confirm: 'var(--ok)',
+    success: 'var(--ok)',
   };
 
   if (!mounted) {
     return (
-      <div className="min-h-screen bg-[#070707] flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-[#FFD700] animate-spin" />
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
+        <Loader2 className="w-10 h-10 text-brand animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#070707] text-white overflow-x-hidden font-poppins relative selection:bg-gold/30 selection:text-white pb-16">
+    <div className="min-h-screen bg-canvas text-ink overflow-x-hidden font-sans relative selection:bg-brand/30 selection:text-ink pb-16 transition-colors duration-300">
       {/* Dynamic Cursor Glow */}
-      <CursorGlow color={stepColors[step] || '#FFD700'} intensity={0.35} radius={350} />
+      <CursorGlow color={stepColors[step] || 'var(--brand)'} intensity={0.32} radius={350} />
 
       {/* Premium Header */}
-      <div className="backdrop-blur-xl bg-black/40 border-b border-white/5 sticky top-0 z-50">
+      <div className="backdrop-blur-xl bg-panel/85 border-b border-edge-soft sticky top-0 z-50">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => router.push('/')}>
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-gold to-[#C9A227] flex items-center justify-center shadow-md shadow-gold/10">
-              <Crown className="w-4.5 h-4.5 text-black" />
-            </div>
-            <span className="font-sora font-bold text-base tracking-wider bg-gradient-to-r from-white via-white to-gold bg-clip-text text-transparent">
-              Yo.Salon
-            </span>
+          <div className="flex items-center cursor-pointer" onClick={() => router.push('/')}>
+            <TybuelLogo size="sm" animated />
           </div>
-          <button
-            onClick={() => router.push('/portal/login')}
-            className="text-white/60 hover:text-gold text-xs transition-colors duration-300 font-medium font-mono"
-          >
-            Portal Sign In
-          </button>
+          <div className="flex items-center gap-3">
+            <ThemeToggleButton size="sm" />
+            <button
+              onClick={() => router.push('/portal/login')}
+              className="text-ink-soft hover:text-brand text-xs transition-colors duration-300 font-medium font-mono cursor-pointer"
+            >
+              Portal Sign In
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Progress Steps */}
       <div className="max-w-4xl mx-auto px-4 py-8 relative z-10">
-        <div className="flex items-center justify-between mb-12 bg-white/[0.02] border border-white/5 rounded-2xl p-4 backdrop-blur-md">
+        <div className="flex items-center justify-between mb-12 bg-panel/75 border border-edge-soft rounded-2xl p-4 backdrop-blur-md">
           {['provider', 'service', 'staff', 'time', 'details'].filter(s => {
             // Hide provider step if already selected
             if (s === 'provider' && selectedProvider) return false;
@@ -450,17 +450,17 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
             const isCompleted = stepIndex > currentIndex || step === 'confirm' || step === 'success';
             const isActive = step === s;
             const stepNames = {
-              salon: 'Location',
+              provider: 'Destination',
               service: 'Treatment',
-              staff: 'Stylist',
+              staff: 'Specialist',
               time: 'Reserve Slot',
-              details: 'Profile Details',
+              details: 'Your Info',
               payment: 'Payment',
             };
             const stepSummaries = {
-              provider: selectedProvider ? selectedProvider.display_name : 'Select Location',
+              provider: selectedProvider ? selectedProvider.display_name : 'Select Venue',
               service: selectedServices.length > 0 ? selectedServices.map(s => s.name).join(', ') : 'Select Treatment',
-              staff: selectedSpecialist ? selectedSpecialist.name : 'Preferred Stylist',
+              staff: selectedSpecialist ? selectedSpecialist.name : 'Preferred Specialist',
               time: selectedTime ? `${selectedDate} @ ${selectedTime}` : 'Choose Time',
               details: customerDetails.name ? customerDetails.name : 'Your Info',
               payment: paymentInstruction?.customerAction === 'pay_now' ? 'Payment' : '',
@@ -472,10 +472,10 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                   <div
                     className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-semibold font-mono transition-all duration-500 border ${
                       isActive
-                        ? 'bg-gradient-to-br from-gold to-dark-gold text-black border-gold shadow-md shadow-gold/10'
+                        ? 'bg-gradient-to-br from-brand to-brand-2 text-on-brand border-brand shadow-md shadow-brand/15'
                         : isCompleted
-                        ? 'bg-gold/10 text-gold border-gold/30'
-                        : 'bg-white/5 text-white/30 border-white/5'
+                        ? 'bg-brand/15 text-brand border-brand/30'
+                        : 'bg-panel-2 text-ink-mute border-edge-soft'
                     }`}
                   >
                     {isCompleted ? (
@@ -485,10 +485,10 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                     )}
                   </div>
                   <div className="hidden sm:flex flex-col text-left">
-                    <span className={`text-[10px] font-semibold tracking-wider font-mono uppercase ${isActive ? 'text-gold' : 'text-white/40'}`}>
+                    <span className={`text-[10px] font-semibold tracking-wider font-mono uppercase ${isActive ? 'text-brand' : 'text-ink-mute'}`}>
                       {stepNames[s as keyof typeof stepNames]}
                     </span>
-                    <span className="text-[11px] text-white/70 max-w-[120px] truncate font-medium">
+                    <span className="text-[11px] text-ink-soft max-w-[120px] truncate font-medium">
                       {stepSummaries[s as keyof typeof stepSummaries]}
                     </span>
                   </div>
@@ -497,8 +497,8 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                   <div
                     className={`flex-grow h-px mx-4 transition-all duration-700 ${
                       isCompleted
-                        ? 'bg-gradient-to-r from-gold/40 to-white/10'
-                        : 'bg-white/5'
+                        ? 'bg-gradient-to-r from-brand/50 to-edge'
+                        : 'bg-edge-soft'
                     }`}
                   />
                 )}
@@ -518,18 +518,18 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Discover Salons</h2>
-                <p className="text-white/50 text-sm">Find the perfect place for your appointment</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Discover Destinations</h2>
+                <p className="text-ink-soft text-sm">Find your ideal salon, spa, or wellness studio on TYBUEL</p>
               </div>
 
               {/* View mode toggle */}
               <div className="flex items-center gap-2 mb-6">
                 <button
                   onClick={() => setViewMode('list')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                     viewMode === 'list'
-                      ? 'bg-gold text-black'
-                      : 'bg-white/5 text-white/70 hover:bg-white/10'
+                      ? 'bg-brand text-on-brand shadow-md shadow-brand/15'
+                      : 'bg-panel-2 text-ink-soft hover:text-ink border border-edge-soft'
                   }`}
                 >
                   <Search className="w-4 h-4" />
@@ -537,10 +537,10 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                 </button>
                 <button
                   onClick={() => setViewMode('map')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                     viewMode === 'map'
-                      ? 'bg-gold text-black'
-                      : 'bg-white/5 text-white/70 hover:bg-white/10'
+                      ? 'bg-brand text-on-brand shadow-md shadow-brand/15'
+                      : 'bg-panel-2 text-ink-soft hover:text-ink border border-edge-soft'
                   }`}
                 >
                   <MapIcon className="w-4 h-4" />
@@ -552,13 +552,13 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                 <>
                   {/* Search bar */}
                   <div className="relative mb-6">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-mute" />
                     <input
                       type="text"
-                      placeholder="Search salons by name or location..."
+                      placeholder="Search destinations by name or location..."
                       value={searchQuery || ''}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full pl-12 pr-4 py-4 bg-white/[0.02] border border-white/10 rounded-2xl text-white placeholder:text-white/30 focus:outline-none focus:border-gold/50 transition-all"
+                      className="w-full pl-12 pr-4 py-4 bg-field border border-field-border hover:border-field-border-hover rounded-2xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all shadow-sm"
                     />
                   </div>
 
@@ -570,41 +570,41 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                         return (
                         <motion.button
                           key={provider.id}
-                          whileHover={!closed ? { scale: 1.02, borderColor: 'rgba(255, 215, 0, 0.4)' } : {}}
+                          whileHover={!closed ? { scale: 1.02 } : {}}
                           whileTap={!closed ? { scale: 0.98 } : {}}
                           onClick={() => handleProviderSelect(provider)}
-                          className={`p-6 rounded-2xl border border-white/5 text-left transition-all cursor-pointer group relative ${
+                          className={`p-6 rounded-2xl border border-edge-soft text-left transition-all cursor-pointer group relative ${
                             closed
-                              ? 'bg-white/[0.01] opacity-60'
-                              : 'bg-white/[0.02] hover:bg-white/[0.04]'
+                              ? 'bg-panel/40 opacity-60'
+                              : 'bg-panel/80 hover:bg-panel-2 hover:border-brand/45'
                           }`}
                         >
                           {closed && (
-                            <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-0.5 bg-red-500/20 border border-red-500/30 rounded-full">
-                              <Ban className="w-2.5 h-2.5 text-red-400" />
-                              <span className="text-[9px] font-mono font-bold text-red-400 uppercase tracking-wider">Closed</span>
+                            <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-0.5 bg-bad/15 border border-bad/30 rounded-full">
+                              <Ban className="w-2.5 h-2.5 text-bad" />
+                              <span className="text-[9px] font-mono font-bold text-bad uppercase tracking-wider">Closed</span>
                             </div>
                           )}
                           <div className="flex items-start gap-4">
-                            <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-gold/20 to-amber-500/10 border border-gold/20 flex items-center justify-center text-white text-xl font-bold flex-shrink-0 group-hover:from-gold/30 group-hover:to-amber-500/20 transition-all">
+                            <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-brand/25 to-brand-2/10 border border-brand/25 flex items-center justify-center text-ink text-xl font-display font-bold flex-shrink-0 group-hover:from-brand/35 group-hover:to-brand-2/20 transition-all">
                               {(provider.display_name || provider.name || 'P').charAt(0)}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <h3 className="text-white font-sora font-semibold text-lg mb-1 truncate">{provider.display_name}</h3>
-                              <div className="flex items-center gap-2 text-xs text-white/50 mb-2">
-                                <MapPin className="w-3 h-3" />
+                              <h3 className="text-ink font-display font-semibold text-lg mb-1 truncate">{provider.display_name}</h3>
+                              <div className="flex items-center gap-2 text-xs text-ink-soft mb-2">
+                                <MapPin className="w-3 h-3 text-brand" />
                                 <span className="truncate">{provider.city || 'Kampala'}</span>
                               </div>
                               <div className="flex items-center gap-3">
                                 {provider.rating && typeof provider.rating === 'number' && (
                                   <div className="flex items-center gap-1">
-                                    <Star className="w-3 h-3 text-gold fill-gold" />
-                                    <span className="text-xs text-white/70">{provider.rating.toFixed(1)}</span>
+                                    <Star className="w-3 h-3 text-accent-gold fill-accent-gold" />
+                                    <span className="text-xs text-ink-soft">{provider.rating.toFixed(1)}</span>
                                   </div>
                                 )}
-                                <span className="text-xs text-white/40">•</span>
-                                <span className={`text-xs ${closed ? 'text-red-400/70' : 'text-white/50'}`}>
-                                  {closed ? 'Not accepting bookings' : 'Book now'}
+                                <span className="text-xs text-ink-mute">•</span>
+                                <span className={`text-xs ${closed ? 'text-bad/80' : 'text-brand font-medium'}`}>
+                                  {closed ? 'Not accepting bookings' : 'Reserve visit'}
                                 </span>
                               </div>
                             </div>
@@ -617,12 +617,12 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
 
                   {providers.length === 0 && (
                     <div className="text-center py-12">
-                      <p className="text-white/50">No salons found</p>
+                      <p className="text-ink-soft">No destinations found</p>
                     </div>
                   )}
                 </>
               ) : (
-                <div className="h-[500px] rounded-2xl overflow-hidden border border-white/10">
+                <div className="h-[500px] rounded-2xl overflow-hidden border border-edge">
                   <ProviderDiscoveryMap onProviderSelect={handleProviderSelect} />
                 </div>
               )}
@@ -638,46 +638,46 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Choose Treatment</h2>
-                <p className="text-white/50 text-sm">Select the experience you'd like to reserve</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Choose Treatment</h2>
+                <p className="text-ink-soft text-sm">Select the experience you&apos;d like to reserve</p>
               </div>
 
               {/* ── Provider Closed Banner ── */}
               {isProviderClosed(selectedProvider) ? (
-                <div className="text-center py-16 px-8">
-                  <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center">
-                    <Ban className="w-10 h-10 text-red-400" />
+                <div className="text-center py-16 px-8 rounded-2xl bg-panel/60 border border-edge-soft">
+                  <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-bad/10 border border-bad/25 flex items-center justify-center">
+                    <Ban className="w-10 h-10 text-bad" />
                   </div>
-                  <h3 className="text-white font-sora font-semibold text-xl mb-3">
+                  <h3 className="text-ink font-display font-semibold text-xl mb-3">
                     {selectedProvider?.display_name || 'This provider'} is not accepting bookings
                   </h3>
-                  <p className="text-white/50 text-sm max-w-md mx-auto mb-2">
+                  <p className="text-ink-soft text-sm max-w-md mx-auto mb-2">
                     This location is currently closed or temporarily unavailable for online booking.
                   </p>
-                  <p className="text-white/30 text-xs max-w-sm mx-auto mb-8">
+                  <p className="text-ink-mute text-xs max-w-sm mx-auto mb-8">
                     Please contact {selectedProvider?.display_name || 'the provider'} directly, or check back later.
                   </p>
                   <button
                     onClick={() => setStep('provider')}
-                    className="px-6 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white text-xs font-mono font-semibold transition-all"
+                    className="px-6 py-2.5 bg-panel-2 hover:bg-panel border border-edge rounded-xl text-ink text-xs font-mono font-semibold transition-all cursor-pointer"
                   >
-                    ← Browse Other Salons
+                    ← Browse Other Destinations
                   </button>
                 </div>
               ) : services.length === 0 ? (
-                <div className="text-center py-16 px-8">
-                  <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
-                    <Info className="w-10 h-10 text-gold" />
+                <div className="text-center py-16 px-8 rounded-2xl bg-panel/60 border border-edge-soft">
+                  <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-panel-2 border border-edge flex items-center justify-center">
+                    <Info className="w-10 h-10 text-brand" />
                   </div>
-                  <h3 className="text-white font-sora font-semibold text-xl mb-3">No Services Available</h3>
-                  <p className="text-white/50 text-sm max-w-md mx-auto mb-6">
-                    {selectedProvider?.display_name || 'This salon'} hasn't added any services yet. Please check back later or contact them directly.
+                  <h3 className="text-ink font-display font-semibold text-xl mb-3">No Services Available</h3>
+                  <p className="text-ink-soft text-sm max-w-md mx-auto mb-6">
+                    {selectedProvider?.display_name || 'This provider'} hasn&apos;t added any services yet. Please check back later or contact them directly.
                   </p>
                   <button
                     onClick={() => setStep('provider')}
-                    className="px-6 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white text-xs font-mono font-semibold transition-all"
+                    className="px-6 py-2.5 bg-panel-2 hover:bg-panel border border-edge rounded-xl text-ink text-xs font-mono font-semibold transition-all cursor-pointer"
                   >
-                    ← Browse Other Salons
+                    ← Browse Other Destinations
                   </button>
                 </div>
               ) : (
@@ -693,18 +693,18 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                           onClick={() => handleServiceSelect(service)}
                           className={`p-6 rounded-2xl border text-left transition-all cursor-pointer ${
                             isSelected
-                              ? 'border-gold bg-gold/10 shadow-lg'
-                              : 'border-white/5 bg-white/[0.02] hover:bg-white/[0.04]'
+                              ? 'border-brand bg-brand/12 shadow-lg shadow-brand/10'
+                              : 'border-edge-soft bg-panel/80 hover:bg-panel-2 hover:border-edge'
                           }`}
                         >
                           <div className="flex justify-between items-start gap-4 mb-2">
-                            <h3 className="text-white font-sora font-semibold text-base">{service.name}</h3>
-                            <span className="text-gold font-sora font-bold text-sm">
+                            <h3 className="text-ink font-display font-semibold text-base">{service.name}</h3>
+                            <span className="text-brand font-display font-bold text-sm whitespace-nowrap">
                               {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-white/50 text-xs mt-2">
-                            <Clock className="w-3.5 h-3.5 text-gold" />
+                          <div className="flex items-center gap-1.5 text-ink-soft text-xs mt-2">
+                            <Clock className="w-3.5 h-3.5 text-brand" />
                             <span>{service.duration || 0} min</span>
                           </div>
                         </motion.button>
@@ -716,7 +716,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                     <div className="flex justify-end mt-6">
                       <button
                         onClick={handleServiceContinue}
-                        className="px-8 py-3 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 transition-all text-black font-semibold rounded-xl text-sm shadow-lg shadow-gold/10 flex items-center justify-center gap-2"
+                        className="px-8 py-3 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 transition-all text-on-brand font-semibold rounded-xl text-sm shadow-lg shadow-brand/20 flex items-center justify-center gap-2 cursor-pointer"
                       >
                         Continue
                         <ArrowRight className="w-4 h-4" />
@@ -737,27 +737,27 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Choose Stylist</h2>
-                <p className="text-white/50 text-sm">Select your preferred stylist or skip to assign automatically</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Choose Specialist</h2>
+                <p className="text-ink-soft text-sm">Select your preferred specialist or skip to assign automatically</p>
               </div>
 
               {/* ── Guard: provider closed → no staff shown ── */}
               {isProviderClosed(selectedProvider) ? (
-                <div className="text-center py-12 px-8">
-                  <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center">
-                    <Ban className="w-8 h-8 text-red-400" />
+                <div className="text-center py-12 px-8 rounded-2xl bg-panel/60 border border-edge-soft">
+                  <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-bad/10 border border-bad/25 flex items-center justify-center">
+                    <Ban className="w-8 h-8 text-bad" />
                   </div>
-                  <h3 className="text-white font-sora font-semibold text-lg mb-2">
+                  <h3 className="text-ink font-display font-semibold text-lg mb-2">
                     {selectedProvider?.display_name || 'This provider'} is currently closed
                   </h3>
-                  <p className="text-white/50 text-sm max-w-sm mx-auto mb-6">
-                    This location is not accepting bookings at the moment. Stylists are listed here but cannot be booked.
+                  <p className="text-ink-soft text-sm max-w-sm mx-auto mb-6">
+                    This location is not accepting bookings at the moment. Specialists are listed here but cannot be booked.
                   </p>
                   <button
                     onClick={() => setStep('provider')}
-                    className="px-6 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white text-xs font-mono font-semibold transition-all"
+                    className="px-6 py-2.5 bg-panel-2 hover:bg-panel border border-edge rounded-xl text-ink text-xs font-mono font-semibold transition-all cursor-pointer"
                   >
-                    ← Browse Other Salons
+                    ← Browse Other Destinations
                   </button>
                 </div>
               ) : (
@@ -771,15 +771,15 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                         onClick={() => handleStaffSelect(specialist)}
                         className={`p-6 rounded-2xl border text-center transition-all cursor-pointer ${
                           selectedSpecialist?.id === specialist.id
-                            ? 'border-gold bg-gold/10 shadow-lg'
-                            : 'border-white/5 bg-white/[0.02] hover:bg-white/[0.04]'
+                            ? 'border-brand bg-brand/12 shadow-lg shadow-brand/10'
+                            : 'border-edge-soft bg-panel/80 hover:bg-panel-2 hover:border-edge'
                         }`}
                       >
-                        <div className="w-14 h-14 mx-auto rounded-full bg-gradient-to-tr from-gold/20 to-amber-500/10 border border-gold/20 flex items-center justify-center text-sm font-bold mb-3">
+                        <div className="w-14 h-14 mx-auto rounded-full bg-gradient-to-tr from-brand/25 to-brand-2/15 border border-brand/30 text-brand flex items-center justify-center text-sm font-display font-bold mb-3">
                           {specialist.name.split(' ').map(n => n[0]).join('')}
                         </div>
-                        <h3 className="text-white font-sora font-semibold text-base mb-1">{specialist.name}</h3>
-                        <span className="text-white/45 text-xs font-mono uppercase tracking-wider">{specialist.role || 'Specialist'}</span>
+                        <h3 className="text-ink font-display font-semibold text-base mb-1">{specialist.name}</h3>
+                        <span className="text-ink-mute text-xs font-mono uppercase tracking-wider">{specialist.role || 'Specialist'}</span>
                       </motion.button>
                     ))}
                   </div>
@@ -787,15 +787,15 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                   <div className="flex justify-between items-center mt-6">
                     <button
                       onClick={() => setStep('service')}
-                      className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors"
+                      className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer"
                     >
                       ← Back to treatments
                     </button>
                     <button
                       onClick={() => handleStaffSelect(null)}
-                      className="px-5 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white text-xs font-mono font-semibold transition-all"
+                      className="px-5 py-2.5 bg-panel-2 hover:bg-panel border border-edge rounded-xl text-ink text-xs font-mono font-semibold transition-all cursor-pointer"
                     >
-                      Skip stylist selection →
+                      Skip specialist selection →
                     </button>
                   </div>
                 </>
@@ -812,28 +812,28 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Reserve Slot</h2>
-                <p className="text-white/50 text-sm">Select your preferred appointment date and time</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Reserve Slot</h2>
+                <p className="text-ink-soft text-sm">Select your preferred appointment date and time</p>
               </div>
 
               <div className="flex flex-col md:flex-row gap-6 mb-8">
-                <div className="flex flex-col text-left p-5 bg-white/[0.02] border border-white/5 rounded-2xl backdrop-blur-md w-full md:w-1/3">
-                  <span className="text-[9px] font-bold tracking-wider font-mono text-white/30 uppercase mb-3">SELECT DATE</span>
+                <div className="flex flex-col text-left p-5 bg-panel/80 border border-edge-soft rounded-2xl backdrop-blur-md w-full md:w-1/3">
+                  <span className="text-[9px] font-bold tracking-wider font-mono text-ink-mute uppercase mb-3">SELECT DATE</span>
                   <input
                     type="date"
                     value={selectedDate}
                     onChange={(e) => setSelectedDate(e.target.value)}
-                    className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white font-mono text-sm focus:outline-none focus:border-gold transition-colors cursor-pointer"
+                    className="w-full px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink font-mono text-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors cursor-pointer shadow-sm"
                     min={new Date().toISOString().split('T')[0]}
                   />
                 </div>
 
-                <div className="flex-1 text-left p-5 bg-white/[0.02] border border-white/5 rounded-2xl backdrop-blur-md">
+                <div className="flex-1 text-left p-5 bg-panel/80 border border-edge-soft rounded-2xl backdrop-blur-md">
                   <div className="flex items-center gap-2 mb-4">
-                    <span className="text-[9px] font-bold tracking-wider font-mono text-white/30 uppercase">AVAILABLE TIMESLOTS</span>
+                    <span className="text-[9px] font-bold tracking-wider font-mono text-ink-mute uppercase">AVAILABLE TIMESLOTS</span>
                     <button
                       onClick={() => setShowInfoPopover(!showInfoPopover)}
-                      className="text-white/30 hover:text-gold transition-colors"
+                      className="text-ink-mute hover:text-brand transition-colors cursor-pointer"
                     >
                       <Info className="w-3.5 h-3.5" />
                     </button>
@@ -846,33 +846,33 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                         initial={{ opacity: 0, y: -10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -10 }}
-                        className="mb-4 p-4 bg-white/[0.03] border border-white/10 rounded-xl"
+                        className="mb-4 p-4 bg-panel-2 border border-edge rounded-xl"
                       >
                         <div className="flex justify-between items-start mb-3">
-                          <h4 className="text-white/90 font-semibold text-sm">Booking information</h4>
+                          <h4 className="text-ink font-display font-semibold text-sm">Booking information</h4>
                           <button
                             onClick={() => setShowInfoPopover(false)}
-                            className="text-white/40 hover:text-white transition-colors"
+                            className="text-ink-mute hover:text-ink transition-colors cursor-pointer"
                           >
                             <X className="w-4 h-4" />
                           </button>
                         </div>
-                        <ul className="space-y-2 text-xs text-white/60">
+                        <ul className="space-y-2 text-xs text-ink-soft">
                           {selectedServices.length > 0 && selectedServices[0].duration && (
                             <li className="flex items-start gap-2">
-                              <span className="text-gold">•</span>
+                              <span className="text-brand">•</span>
                               <span>This service takes <strong>{selectedServices[0].duration} minutes</strong>.</span>
                             </li>
                           )}
                           {selectedServices.length > 0 && (selectedServices[0].min_booking_notice || 0) > 0 && (
                             <li className="flex items-start gap-2">
-                              <span className="text-gold">•</span>
-                              <span>Appointments require <strong>{selectedServices[0].min_booking_notice} hours' notice</strong>.</span>
+                              <span className="text-brand">•</span>
+                              <span>Appointments require <strong>{selectedServices[0].min_booking_notice} hours&apos; notice</strong>.</span>
                             </li>
                           )}
                           <li className="flex items-start gap-2">
-                            <span className="text-gold">•</span>
-                            <span>Available times depend on the specialist's working hours and existing appointments.</span>
+                            <span className="text-brand">•</span>
+                            <span>Available times depend on the specialist&apos;s working hours and existing appointments.</span>
                           </li>
                         </ul>
                       </motion.div>
@@ -882,7 +882,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                   <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
                     {isLoading ? (
                       <div className="col-span-full py-8 flex justify-center">
-                        <Loader2 className="w-6 h-6 text-gold animate-spin" />
+                        <Loader2 className="w-6 h-6 text-brand animate-spin" />
                       </div>
                     ) : timeSlots.length > 0 ? (
                       timeSlots.map((slot) => (
@@ -894,19 +894,19 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                           disabled={!slot.available}
                           className={`p-3.5 rounded-xl border font-mono text-xs transition-all flex flex-col items-center justify-center gap-1 ${
                             selectedTime === slot.time
-                              ? 'border-gold bg-gold/10 text-gold shadow-md shadow-gold/5 cursor-pointer'
+                              ? 'border-brand bg-brand/15 text-brand shadow-md shadow-brand/10 cursor-pointer'
                               : slot.available
-                              ? 'border-white/5 bg-black/30 hover:border-white/20 text-white cursor-pointer'
-                              : 'border-white/5 bg-white/5 text-white/20 cursor-not-allowed opacity-50'
+                              ? 'border-edge-soft bg-panel-2 hover:border-brand/40 text-ink cursor-pointer'
+                              : 'border-edge-soft bg-panel-2/40 text-ink-mute cursor-not-allowed opacity-50'
                           }`}
                         >
                           <span className="font-medium">{slot.time}</span>
                           {slot.available ? (
-                            <LockOpen className="w-3 h-3 text-green-400" />
+                            <LockOpen className="w-3 h-3 text-ok" />
                           ) : (
-                            <Lock className="w-3 h-3 text-red-400" />
+                            <Lock className="w-3 h-3 text-bad" />
                           )}
-                          <span className="text-[9px] opacity-70">
+                          <span className="text-[9px] opacity-75">
                             {slot.available ? 'Available' : 'Unavailable'}
                           </span>
                         </motion.button>
@@ -918,41 +918,41 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                             {/* Could be PROVIDER_DISABLED or setup missing */}
                             {availabilityStatus.reason === 'provider_disabled' ? (
                               <>
-                                <Ban className="w-8 h-8 text-red-400/70 mb-3" />
-                                <p className="text-white/80 font-medium text-sm max-w-sm">
+                                <Ban className="w-8 h-8 text-bad/75 mb-3" />
+                                <p className="text-ink font-medium text-sm max-w-sm">
                                   <strong>{selectedProvider?.display_name || 'This provider'}</strong> is not currently accepting bookings.
                                 </p>
-                                <p className="text-white/40 text-xs mt-2">
+                                <p className="text-ink-mute text-xs mt-2">
                                   Please contact them directly or check back later.
                                 </p>
                               </>
                             ) : (
                               <>
-                                <Info className="w-8 h-8 text-yellow-500/70 mb-3" />
-                                <p className="text-white/80 font-medium text-sm max-w-sm">
+                                <Info className="w-8 h-8 text-warn/80 mb-3" />
+                                <p className="text-ink font-medium text-sm max-w-sm">
                                   {availabilityStatus.message || "Online booking isn't currently set up for this provider."}
                                 </p>
-                                <p className="text-white/40 text-xs mt-2">Please contact {selectedProvider?.display_name || 'the provider'} directly or try again later.</p>
+                                <p className="text-ink-mute text-xs mt-2">Please contact {selectedProvider?.display_name || 'the provider'} directly or try again later.</p>
                               </>
                             )}
                           </>
                         ) : availabilityStatus?.status === 'closed' ? (
                           <>
-                            <Info className="w-8 h-8 text-white/30 mb-3" />
-                            <p className="text-white/80 font-medium text-sm">
+                            <Info className="w-8 h-8 text-ink-mute mb-3" />
+                            <p className="text-ink font-medium text-sm">
                               {selectedProvider?.display_name
                                 ? <><strong>{selectedProvider.display_name}</strong> is closed on this day.</>
                                 : availabilityStatus.message || 'No appointments available on this date.'}
                             </p>
-                            <p className="text-white/40 text-xs mt-2">Please select another date.</p>
+                            <p className="text-ink-mute text-xs mt-2">Please select another date.</p>
                           </>
                         ) : (
                           <>
-                            <Info className="w-8 h-8 text-white/30 mb-3" />
-                            <p className="text-white/80 font-medium text-sm max-w-sm">
+                            <Info className="w-8 h-8 text-ink-mute mb-3" />
+                            <p className="text-ink font-medium text-sm max-w-sm">
                               {getNoAvailabilityMessage()}
                             </p>
-                            <p className="text-white/40 text-xs mt-2">Try another date.</p>
+                            <p className="text-ink-mute text-xs mt-2">Try another date.</p>
                           </>
                         )}
                       </div>
@@ -965,9 +965,9 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               <div className="flex justify-between items-center">
                 <button
                   onClick={() => selectedProvider?.provider_type === 'independent_specialist' ? setStep('service') : setStep('staff')}
-                  className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors"
+                  className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer"
                 >
-                  ← Back to {selectedProvider?.provider_type === 'independent_specialist' ? 'treatments' : 'stylist'}
+                  ← Back to {selectedProvider?.provider_type === 'independent_specialist' ? 'treatments' : 'specialist'}
                 </button>
               </div>
             </motion.div>
@@ -982,25 +982,25 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Your Details</h2>
-                <p className="text-white/50 text-sm">Provide your contact information</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Your Details</h2>
+                <p className="text-ink-soft text-sm">Provide your contact information</p>
               </div>
 
               {!showFindDetails && !foundCustomer && (
-                <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-4 mb-6">
-                  <p className="text-white/70 text-sm mb-3">Have you visited us before?</p>
+                <div className="bg-panel/80 border border-edge-soft rounded-2xl p-4 mb-6">
+                  <p className="text-ink-soft text-sm mb-3">Have you visited us before?</p>
                   <div className="flex gap-3">
                     <button
                       onClick={() => setShowFindDetails(true)}
-                      className="flex-1 py-2.5 rounded-lg bg-gold/10 text-gold font-medium hover:bg-gold/20 transition-colors text-sm"
+                      className="flex-1 py-2.5 rounded-lg bg-brand/15 text-brand font-medium hover:bg-brand/25 transition-colors text-sm cursor-pointer"
                     >
                       Find my details
                     </button>
                     <button
                       onClick={() => setShowFindDetails(false)}
-                      className="flex-1 py-2.5 rounded-lg bg-white/10 text-white/70 font-medium hover:bg-white/20 transition-colors text-sm"
+                      className="flex-1 py-2.5 rounded-lg bg-panel-2 text-ink-soft font-medium hover:text-ink border border-edge-soft transition-colors text-sm cursor-pointer"
                     >
-                      I'm new here
+                      I&apos;m new here
                     </button>
                   </div>
                 </div>
@@ -1023,14 +1023,14 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               )}
 
               {foundCustomer && (
-                <div className="bg-green-500/10 border border-green-500/30 rounded-2xl p-4 mb-6">
+                <div className="bg-ok/10 border border-ok/30 rounded-2xl p-4 mb-6">
                   <div className="flex items-center gap-3 mb-3">
-                    <div className="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0">
-                      <span className="text-green-400 text-lg">👋</span>
+                    <div className="w-8 h-8 rounded-full bg-ok/20 flex items-center justify-center flex-shrink-0">
+                      <span className="text-ok text-lg">👋</span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-green-400 font-semibold text-sm">Welcome back, {foundCustomer.name.split(' ')[0]}!</p>
-                      <p className="text-white/60 text-xs">
+                      <p className="text-ok font-semibold text-sm">Welcome back, {foundCustomer.name.split(' ')[0]}!</p>
+                      <p className="text-ink-soft text-xs">
                         We found your details from a previous visit.
                       </p>
                     </div>
@@ -1040,7 +1040,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                       setFoundCustomer(null);
                       setCustomerDetails({ name: '', phone: '', email: '' });
                     }}
-                    className="w-full py-2 rounded-lg bg-white/10 text-white/60 font-medium hover:bg-white/20 transition-colors text-sm"
+                    className="w-full py-2 rounded-lg bg-panel-2 text-ink-soft font-medium hover:text-ink transition-colors text-sm cursor-pointer"
                   >
                     Not you? Find again
                   </button>
@@ -1049,33 +1049,33 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
 
               <div className="space-y-4 max-w-md">
                 <div>
-                  <label className="block text-sm font-medium text-white/70 mb-2">Full Name *</label>
+                  <label className="block text-sm font-medium text-ink-soft mb-2">Full Name *</label>
                   <input
                     type="text"
                     value={customerDetails.name}
                     onChange={(e) => setCustomerDetails({ ...customerDetails, name: e.target.value })}
                     placeholder="Enter your name"
-                    className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white focus:outline-none focus:border-gold transition-colors"
+                    className="w-full px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors shadow-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-white/70 mb-2">Phone Number *</label>
+                  <label className="block text-sm font-medium text-ink-soft mb-2">Phone Number *</label>
                   <input
                     type="tel"
                     value={customerDetails.phone}
                     onChange={(e) => setCustomerDetails({ ...customerDetails, phone: e.target.value })}
                     placeholder="Enter your phone"
-                    className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white focus:outline-none focus:border-gold transition-colors"
+                    className="w-full px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors shadow-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-white/70 mb-2">Email (optional)</label>
+                  <label className="block text-sm font-medium text-ink-soft mb-2">Email (optional)</label>
                   <input
                     type="email"
                     value={customerDetails.email}
                     onChange={(e) => setCustomerDetails({ ...customerDetails, email: e.target.value })}
                     placeholder="Enter your email"
-                    className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white focus:outline-none focus:border-gold transition-colors"
+                    className="w-full px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors shadow-sm"
                   />
                 </div>
               </div>
@@ -1083,7 +1083,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               <div className="flex justify-between items-center mt-8">
                 <button
                   onClick={() => setStep('time')}
-                  className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors"
+                  className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer"
                 >
                   ← Back to time
                 </button>
@@ -1103,15 +1103,20 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                       } else {
                         setStep('confirm');
                       }
-                    } catch (err: any) {
+                    } catch (err: unknown) {
                       console.error('Failed to get payment instructions:', err);
-                      setError('Failed to fetch payment details. Please try again.');
+                      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+                      setError(
+                        message
+                          ? `Failed to fetch payment details: ${message}`
+                          : 'Failed to fetch payment details. Please try again.'
+                      );
                     } finally {
                       setIsLoading(false);
                     }
                   }}
                   disabled={isLoading}
-                  className="px-8 py-3 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 transition-all text-black font-semibold rounded-xl text-sm shadow-lg shadow-gold/10 flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="px-8 py-3 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 transition-all text-on-brand font-semibold rounded-xl text-sm shadow-lg shadow-brand/20 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Continue'}
                   {!isLoading && <ArrowRight className="w-4 h-4" />}
@@ -1129,32 +1134,32 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Payment</h2>
-                <p className="text-white/50 text-sm">Complete payment to secure your booking</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Payment</h2>
+                <p className="text-ink-soft text-sm">Complete payment to secure your booking</p>
               </div>
 
               {paymentInstruction && (
-                <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 mb-8">
+                <div className="bg-panel/80 border border-edge-soft rounded-2xl p-6 mb-8">
                   <div className="flex justify-between items-center mb-4">
-                    <span className="text-white/70 font-medium">Amount Due Now</span>
-                    <span className="text-gold font-bold text-xl">{paymentInstruction.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>
+                    <span className="text-ink-soft font-medium">Amount Due Now</span>
+                    <span className="text-brand font-display font-bold text-xl">{paymentInstruction.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>
                   </div>
-                  <p className="text-white/60 text-sm mb-6">{paymentInstruction.message}</p>
+                  <p className="text-ink-soft text-sm mb-6">{paymentInstruction.message}</p>
                   
                   <div className="space-y-3">
-                    <span className="text-[10px] font-bold tracking-wider font-mono text-white/40 uppercase block mb-2">Select Payment Method</span>
-                    {paymentInstruction.eligibleMethods?.map((method: any) => (
+                    <span className="text-[10px] font-bold tracking-wider font-mono text-ink-mute uppercase block mb-2">Select Payment Method</span>
+                    {paymentInstruction.eligibleMethods?.map((method: PaymentMethod) => (
                       <button
                         key={method.id}
                         onClick={() => setSelectedPaymentMethod({ id: method.id.toString(), provider: method.provider })}
-                        className={`w-full p-4 rounded-xl border flex items-center justify-between transition-all ${
-                          selectedPaymentMethod === method.id.toString()
-                            ? 'border-gold bg-gold/10 text-white'
-                            : 'border-white/10 bg-black/40 hover:bg-white/5 text-white/70'
+                        className={`w-full p-4 rounded-xl border flex items-center justify-between transition-all cursor-pointer ${
+                          selectedPaymentMethod?.id === method.id.toString()
+                            ? 'border-brand bg-brand/12 text-ink'
+                            : 'border-edge bg-panel-2 hover:border-edge-strong text-ink-soft'
                         }`}
                       >
-                        <span className="font-medium">{method.name}</span>
-                        {selectedPaymentMethod === method.id.toString() && <CheckCircle2 className="w-5 h-5 text-gold" />}
+                        <span className="font-medium">{method.display_name || method.name || method.provider}</span>
+                        {selectedPaymentMethod?.id === method.id.toString() && <CheckCircle2 className="w-5 h-5 text-brand" />}
                       </button>
                     ))}
                   </div>
@@ -1164,14 +1169,14 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               <div className="flex justify-between items-center mt-8">
                 <button
                   onClick={() => setStep('details')}
-                  className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors"
+                  className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer"
                 >
                   ← Back to details
                 </button>
                 <button
                   onClick={() => setStep('confirm')}
                   disabled={!selectedPaymentMethod}
-                  className="px-8 py-3 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 transition-all text-black font-semibold rounded-xl text-sm shadow-lg shadow-gold/10 flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="px-8 py-3 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 transition-all text-on-brand font-semibold rounded-xl text-sm shadow-lg shadow-brand/20 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   Continue to Confirm
                   <ArrowRight className="w-4 h-4" />
@@ -1189,48 +1194,48 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Confirm Booking</h2>
-                <p className="text-white/50 text-sm">Review your appointment details</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Confirm Booking</h2>
+                <p className="text-ink-soft text-sm">Review your appointment details</p>
               </div>
 
-              <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 space-y-4">
+              <div className="bg-panel/80 border border-edge-soft rounded-2xl p-6 space-y-4">
                 {selectedProvider && (
                   <div>
-                    <span className="text-white/50 text-xs font-mono uppercase">Location</span>
-                    <p className="text-white font-semibold">{selectedProvider.display_name}</p>
+                    <span className="text-ink-mute text-xs font-mono uppercase">Location</span>
+                    <p className="text-ink font-semibold">{selectedProvider.display_name}</p>
                   </div>
                 )}
                 {selectedServices.length > 0 && (
                   <div>
-                    <span className="text-white/50 text-xs font-mono uppercase">Services</span>
-                    <p className="text-white font-semibold">{selectedServices.map(s => s.name).join(', ')}</p>
+                    <span className="text-ink-mute text-xs font-mono uppercase">Services</span>
+                    <p className="text-ink font-semibold">{selectedServices.map(s => s.name).join(', ')}</p>
                   </div>
                 )}
                 {selectedSpecialist && (
                   <div>
-                    <span className="text-white/50 text-xs font-mono uppercase">Stylist</span>
-                    <p className="text-white font-semibold">{selectedSpecialist.name}</p>
+                    <span className="text-ink-mute text-xs font-mono uppercase">Specialist</span>
+                    <p className="text-ink font-semibold">{selectedSpecialist.name}</p>
                   </div>
                 )}
                 <div>
-                  <span className="text-white/50 text-xs font-mono uppercase">Date & Time</span>
-                  <p className="text-white font-semibold">{selectedDate} @ {selectedTime}</p>
+                  <span className="text-ink-mute text-xs font-mono uppercase">Date & Time</span>
+                  <p className="text-ink font-semibold">{selectedDate} @ {selectedTime}</p>
                 </div>
                 <div>
-                  <span className="text-white/50 text-xs font-mono uppercase">Contact</span>
-                  <p className="text-white font-semibold">{customerDetails.name} - {customerDetails.phone}</p>
+                  <span className="text-ink-mute text-xs font-mono uppercase">Contact</span>
+                  <p className="text-ink font-semibold">{customerDetails.name} - {customerDetails.phone}</p>
                 </div>
                 {paymentInstruction && (
-                  <div className="pt-4 mt-4 border-t border-white/5">
-                    <span className="text-white/50 text-xs font-mono uppercase">Payment Summary</span>
+                  <div className="pt-4 mt-4 border-t border-edge-soft">
+                    <span className="text-ink-mute text-xs font-mono uppercase">Payment Summary</span>
                     <div className="flex justify-between mt-2">
-                      <span className="text-white/70">Amount Due Now</span>
-                      <span className="text-white font-bold">{paymentInstruction.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>
+                      <span className="text-ink-soft">Amount Due Now</span>
+                      <span className="text-ink font-bold">{paymentInstruction.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>
                     </div>
                     {paymentInstruction.amountRemaining > 0 && (
                       <div className="flex justify-between mt-1">
-                        <span className="text-white/70">Pay at Salon</span>
-                        <span className="text-white font-medium">{paymentInstruction.amountRemaining?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>
+                        <span className="text-ink-soft">Pay at Venue</span>
+                        <span className="text-ink font-medium">{paymentInstruction.amountRemaining?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>
                       </div>
                     )}
                   </div>
@@ -1238,7 +1243,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               </div>
 
               {error && (
-                <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                <div className="mt-4 px-4 py-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-sm">
                   {error}
                 </div>
               )}
@@ -1246,7 +1251,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               <div className="flex justify-between items-center mt-8">
                 <button
                   onClick={() => setStep(paymentInstruction?.customerAction === 'pay_now' ? 'payment' : 'details')}
-                  className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors"
+                  className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer"
                 >
                   ← Back
                 </button>
@@ -1290,15 +1295,16 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                       } else {
                         setStep('success');
                       }
-                    } catch (err: any) {
+                    } catch (err: unknown) {
+                      const bookingErr = err as { response?: { data?: { message?: string } } };
                       console.error('Booking failed:', err);
-                      setError(err.response?.data?.message || 'Failed to create booking. Please try again.');
+                      setError(bookingErr.response?.data?.message || 'Failed to create booking. Please try again.');
                     } finally {
                       setIsLoading(false);
                     }
                   }}
                   disabled={isLoading}
-                  className="px-8 py-3 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 transition-all text-black font-semibold rounded-xl text-sm shadow-lg shadow-gold/10 flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="px-8 py-3 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 transition-all text-on-brand font-semibold rounded-xl text-sm shadow-lg shadow-brand/20 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Confirm Booking'}
                   {!isLoading && <CheckCircle2 className="w-4 h-4" />}
@@ -1316,24 +1322,24 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
               className="text-center py-12"
             >
-              <div className={`w-20 h-20 mx-auto rounded-full bg-gradient-to-br ${bookingStatus === 'pending' ? 'from-yellow-500/20 to-amber-500/10 border border-yellow-500/30' : 'from-green-500/20 to-emerald-500/10 border border-green-500/30'} flex items-center justify-center mb-6`}>
+              <div className={`w-20 h-20 mx-auto rounded-full bg-gradient-to-br ${bookingStatus === 'pending' ? 'from-warn/20 to-accent-gold/10 border border-warn/30' : 'from-ok/20 to-ok/10 border border-ok/30'} flex items-center justify-center mb-6`}>
                 {bookingStatus === 'pending' ? (
-                  <Clock className="w-10 h-10 text-yellow-500" />
+                  <Clock className="w-10 h-10 text-warn" />
                 ) : (
-                  <CheckCircle2 className="w-10 h-10 text-green-500" />
+                  <CheckCircle2 className="w-10 h-10 text-ok" />
                 )}
               </div>
-              <h2 className="font-sora text-3xl font-extrabold tracking-tight text-white mb-4">
+              <h2 className="font-display text-3xl font-extrabold tracking-tight text-ink mb-4">
                 {bookingStatus === 'pending' ? 'Booking Submitted!' : 'Booking Confirmed!'}
               </h2>
-              <p className="text-white/50 text-sm mb-8">
+              <p className="text-ink-soft text-sm mb-8">
                 {bookingStatus === 'pending' 
                   ? 'Your appointment request has been submitted and is awaiting approval. You will be notified once it is confirmed.'
                   : 'Your appointment has been successfully booked. You will receive a confirmation shortly.'}
               </p>
               <button
                 onClick={() => router.push('/')}
-                className="px-8 py-3 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 transition-all text-black font-semibold rounded-xl text-sm shadow-lg shadow-gold/10"
+                className="px-8 py-3 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 transition-all text-on-brand font-semibold rounded-xl text-sm shadow-lg shadow-brand/20 cursor-pointer"
               >
                 Return Home
               </button>
@@ -1347,7 +1353,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
 
 export default function BookingPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-gold" /></div>}>
+    <Suspense fallback={<div className="min-h-screen bg-canvas flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-brand" /></div>}>
       <BookingPageContent />
     </Suspense>
   );

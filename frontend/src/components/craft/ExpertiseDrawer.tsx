@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Star, Edit, Trash2, Award, X, TrendingUp } from 'lucide-react';
+import { Star, Edit, Trash2, Award, X } from 'lucide-react';
 import SideDrawer from '../shared/SideDrawer';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
@@ -133,29 +133,29 @@ export default function ExpertiseDrawer({
             {/* Expertise Header - Spatial Card */}
             <motion.div 
               whileHover={{ scale: 1.02, y: -2 }}
-              className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl shadow-lg"
+              className="flex items-center gap-4 p-4 bg-panel-2 border border-edge backdrop-blur-xl rounded-2xl shadow-lg"
             >
-              <div className="w-14 h-14 rounded-full bg-[#FFD700]/10 border border-[#FFD700]/20 flex items-center justify-center">
-                <Award className="w-7 h-7 text-[#FFD700]" />
+              <div className="w-14 h-14 rounded-full bg-brand/15 border border-brand/25 flex items-center justify-center">
+                <Award className="w-7 h-7 text-brand" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">{expertise.name}</h3>
+                <h3 className="text-xl font-bold text-ink">{expertise.name}</h3>
                 {expertise.craft_taxonomy_name && (
-                  <p className="text-sm text-[#FFD700]">{expertise.craft_taxonomy_name}</p>
+                  <p className="text-sm text-brand">{expertise.craft_taxonomy_name}</p>
                 )}
               </div>
             </motion.div>
 
             {/* Skill Level - Spatial Pill */}
             <div>
-              <h4 className="text-sm font-medium text-white/50 mb-3">Your Level</h4>
+              <h4 className="text-sm font-medium text-ink-soft mb-3">Your Level</h4>
               <motion.div 
                 whileHover={{ scale: 1.05 }}
                 className={`inline-flex px-5 py-2.5 rounded-full text-sm font-medium backdrop-blur-xl border ${
-                  expertise.skill_level === 'expert' ? 'bg-[#FFD700]/20 border-[#FFD700]/30 text-[#FFD700]' :
+                  expertise.skill_level === 'expert' ? 'bg-brand/20 border-brand/30 text-brand' :
                   expertise.skill_level === 'advanced' ? 'bg-purple-500/20 border-purple-500/30 text-purple-400' :
                   expertise.skill_level === 'intermediate' ? 'bg-blue-500/20 border-blue-500/30 text-blue-400' :
-                  'bg-green-500/20 border-green-500/30 text-green-400'
+                  'bg-ok/20 border-ok/30 text-ok'
                 }`}>
                 {expertise.skill_level ? expertise.skill_level.charAt(0).toUpperCase() + expertise.skill_level.slice(1) : 'Unknown'}
               </motion.div>
@@ -164,17 +164,17 @@ export default function ExpertiseDrawer({
             {/* Customer Evidence (Reputation) */}
             {expertise.reputation && expertise.reputation.review_count > 0 && (
               <>
-                <div className="border-t border-border-light" />
+                <div className="border-t border-edge-soft" />
                 <div>
-                  <h4 className="text-sm font-medium text-text-secondary mb-3">Customer Evidence</h4>
+                  <h4 className="text-sm font-medium text-ink-soft mb-3">Customer Evidence</h4>
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-1">
-                      <Star className="w-4 h-4 text-gold fill-gold" />
-                      <span className="font-semibold text-text-primary">
+                      <Star className="w-4 h-4 text-accent-gold fill-accent-gold" />
+                      <span className="font-semibold text-ink">
                         {expertise.reputation.average_rating.toFixed(1)}
                       </span>
                     </div>
-                    <span className="text-text-muted">
+                    <span className="text-ink-mute">
                       · {expertise.reputation.review_count} reviews
                     </span>
                   </div>
@@ -185,9 +185,9 @@ export default function ExpertiseDrawer({
             {/* Related Services - Spatial Cards */}
             {expertise.related_services && expertise.related_services.length > 0 && (
               <>
-                <div className="border-t border-white/10" />
+                <div className="border-t border-edge" />
                 <div>
-                  <h4 className="text-sm font-medium text-white/50 mb-3">Related Services</h4>
+                  <h4 className="text-sm font-medium text-ink-soft mb-3">Related Services</h4>
                   <div className="space-y-2">
                     {expertise.related_services.map((service, index: any) => (
                       <motion.div 
@@ -196,10 +196,10 @@ export default function ExpertiseDrawer({
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: index * 0.1 }}
                         whileHover={{ scale: 1.02, x: 4 }}
-                        className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl p-4 cursor-pointer"
+                        className="bg-panel-2 border border-edge backdrop-blur-xl rounded-xl p-4 cursor-pointer"
                       >
-                        <p className="font-medium text-white text-sm">{service.name}</p>
-                        <p className="text-xs text-white/40">{service.provider_name}</p>
+                        <p className="font-medium text-ink text-sm">{service.name}</p>
+                        <p className="text-xs text-ink-mute">{service.provider_name}</p>
                       </motion.div>
                     ))}
                   </div>
@@ -208,12 +208,12 @@ export default function ExpertiseDrawer({
             )}
 
             {/* Actions - Spatial Buttons */}
-            <div className="space-y-3 pt-4 border-t border-white/10">
+            <div className="space-y-3 pt-4 border-t border-edge">
               <motion.button
                 whileHover={{ scale: 1.02, y: -2 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleEdit}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xl hover:border-[#FFD700]/50 hover:text-[#FFD700] transition-all text-white shadow-lg"
+                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-panel-2 border border-edge backdrop-blur-xl hover:border-brand/50 hover:text-brand transition-all text-ink shadow-lg cursor-pointer"
               >
                 <Edit className="w-4 h-4" />
                 Edit Expertise
@@ -222,7 +222,7 @@ export default function ExpertiseDrawer({
                 whileHover={{ scale: 1.02, y: -2 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleDelete}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xl hover:border-red-500/50 hover:text-red-400 transition-all text-white shadow-lg"
+                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-panel-2 border border-edge backdrop-blur-xl hover:border-bad/50 hover:text-bad transition-all text-ink shadow-lg cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
                 Remove Expertise
@@ -238,8 +238,8 @@ export default function ExpertiseDrawer({
             className="p-6 space-y-5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-text-primary">Edit Expertise</h2>
-              <button onClick={() => setIsEditing(false)} className="text-text-secondary hover:text-text-primary">
+              <h2 className="text-lg font-bold text-ink">Edit Expertise</h2>
+              <button onClick={() => setIsEditing(false)} className="text-ink-soft hover:text-ink cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -249,13 +249,13 @@ export default function ExpertiseDrawer({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
             >
-              <label className="block text-sm font-medium text-white/50 mb-2">Expertise Name</label>
+              <label className="block text-sm font-medium text-ink-soft mb-2">Expertise Name</label>
               {!isCustom ? (
                 <motion.button
                   whileHover={{ scale: 1.02, y: -2 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => setIsCustom(true)}
-                  className="w-full p-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-left text-white/60 hover:border-[#FFD700]/50 hover:text-white transition-all"
+                  className="w-full p-3 bg-panel-2 border border-edge backdrop-blur-xl rounded-xl text-left text-ink-soft hover:border-brand/50 hover:text-ink transition-all cursor-pointer"
                 >
                   + Create custom expertise
                 </motion.button>
@@ -266,7 +266,7 @@ export default function ExpertiseDrawer({
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   placeholder="e.g. Bohemian Knotless Braiding"
-                  className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FFD700]/50 transition-all placeholder-white/30"
+                  className="w-full bg-panel-2 border border-edge backdrop-blur-xl rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-brand/50 transition-all placeholder:text-ink-mute"
                 />
               )}
             </motion.div>
@@ -277,13 +277,13 @@ export default function ExpertiseDrawer({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 }}
               >
-                <label className="block text-sm font-medium text-white/50 mb-2">Select from Craft Taxonomy</label>
+                <label className="block text-sm font-medium text-ink-soft mb-2">Select from Craft Taxonomy</label>
                 {!showTaxonomySelector ? (
                   <motion.button
                     whileHover={{ scale: 1.02, y: -2 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => setShowTaxonomySelector(true)}
-                    className="w-full p-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-left text-white/60 hover:border-[#FFD700]/50 hover:text-white transition-all"
+                    className="w-full p-3 bg-panel-2 border border-edge backdrop-blur-xl rounded-xl text-left text-ink-soft hover:border-brand/50 hover:text-ink transition-all cursor-pointer"
                   >
                     {editForm.craft_taxonomy_id 
                       ? (() => {
@@ -301,7 +301,7 @@ export default function ExpertiseDrawer({
                       value={taxonomySearch}
                       onChange={(e) => setTaxonomySearch(e.target.value)}
                       placeholder="Search expertise..."
-                      className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all"
+                      className="w-full bg-panel-2 border border-edge backdrop-blur-xl rounded-xl px-4 py-3 text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand/50 transition-all"
                     />
                     <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                       {filteredTaxonomy.slice(0, 10).map((item: any, index: any) => (
@@ -317,14 +317,14 @@ export default function ExpertiseDrawer({
                             setShowTaxonomySelector(false);
                             setTaxonomySearch('');
                           }}
-                          className={`w-full text-left p-3 rounded-xl text-sm transition-all backdrop-blur-xl ${
+                          className={`w-full text-left p-3 rounded-xl text-sm transition-all backdrop-blur-xl cursor-pointer ${
                             editForm.craft_taxonomy_id === item.id
-                              ? 'bg-[#FFD700]/20 border border-[#FFD700]/40 text-white shadow-lg shadow-[#FFD700]/10'
-                              : 'bg-white/5 border border-white/10 hover:border-[#FFD700]/30 text-white/60'
+                              ? 'bg-brand/20 border border-brand/40 text-ink shadow-lg shadow-brand/10'
+                              : 'bg-panel-2 border border-edge hover:border-brand/30 text-ink-soft'
                           }`}
                         >
                           <p className="font-medium">{item.name}</p>
-                          <p className="text-xs text-white/40">{item.rootName} → {item.categoryName}</p>
+                          <p className="text-xs text-ink-mute">{item.rootName} → {item.categoryName}</p>
                         </motion.button>
                       ))}
                     </div>
@@ -334,7 +334,7 @@ export default function ExpertiseDrawer({
                         setShowTaxonomySelector(false);
                         setEditForm({ ...editForm, craft_taxonomy_id: '' });
                       }}
-                      className="text-xs text-white/40 hover:text-white/60 transition-colors"
+                      className="text-xs text-ink-mute hover:text-ink-soft transition-colors cursor-pointer"
                     >
                       Clear selection
                     </motion.button>
@@ -348,7 +348,7 @@ export default function ExpertiseDrawer({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 }}
             >
-              <label className="block text-sm font-medium text-white/50 mb-2">Skill Level</label>
+              <label className="block text-sm font-medium text-ink-soft mb-2">Skill Level</label>
               <div className="grid grid-cols-2 gap-2">
                 {skillLevels.map((level, index: any) => (
                   <motion.button
@@ -359,10 +359,10 @@ export default function ExpertiseDrawer({
                     whileHover={{ scale: 1.05, y: -2 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={() => setEditForm({ ...editForm, skill_level: level.value })}
-                    className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-all backdrop-blur-xl border ${
+                    className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-all backdrop-blur-xl border cursor-pointer ${
                       editForm.skill_level === level.value
-                        ? 'bg-[#FFD700] border-[#FFD700] text-black shadow-lg shadow-[#FFD700]/20'
-                        : 'bg-white/5 border-white/10 text-white/60 hover:border-[#FFD700]/30 hover:text-white'
+                        ? 'bg-brand border-brand text-on-brand shadow-lg shadow-brand/20'
+                        : 'bg-panel-2 border-edge text-ink-soft hover:border-brand/30 hover:text-ink'
                     }`}
                   >
                     {level.label}
@@ -379,7 +379,7 @@ export default function ExpertiseDrawer({
               whileTap={{ scale: 0.98 }}
               onClick={handleSaveEdit}
               disabled={isSubmitting || !editForm.name.trim()}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold text-sm hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-[#FFD700]/20"
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-brand to-brand-2 text-on-brand font-semibold text-sm hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-brand/20 cursor-pointer"
             >
               {isSubmitting ? 'Saving...' : 'Save Changes'}
             </motion.button>

@@ -489,7 +489,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
           <div className="bg-card border border-border-medium rounded-2xl p-8 text-center">
             <Crown className="w-16 h-16 text-[#FFD700] mx-auto mb-4" />
             <h2 className="text-text-primary text-2xl font-bold mb-2">Start Your Free Trial</h2>
-            <p className="text-text-secondary mb-6">Choose a plan to get started with Yo.Salon</p>
+            <p className="text-text-secondary mb-6">Choose a plan to get started with TYBUEL</p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {plans.map((plan: Plan) => (
                 <PlanCard

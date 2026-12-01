@@ -35,7 +35,7 @@ class LocationSpecialistController extends Controller
             $query->where('location_id', $locationId);
         }
         $query = $query
-            ->where('status', 'ACTIVE')
+            ->eligible()
             ->with('specialist');
 
         // Filter by role
@@ -138,7 +138,7 @@ class LocationSpecialistController extends Controller
         $assignment = SpecialistAssignment::where('specialist_id', $specialistId)
             ->where('provider_id', $providerId)
             ->when($locationId, fn($q) => $q->where('location_id', $locationId))
-            ->where('status', 'ACTIVE')
+            ->eligible()
             ->with('specialist')
             ->first();
 

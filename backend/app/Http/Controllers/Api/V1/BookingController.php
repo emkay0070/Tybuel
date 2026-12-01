@@ -218,7 +218,7 @@ class BookingController extends Controller
         if (!empty($validated['specialist_id'])) {
             $specialistAssigned = \App\Models\SpecialistAssignment::where('specialist_id', $validated['specialist_id'])
                 ->where('provider_id', $validated['provider_id'])
-                ->whereIn('status', ['ACTIVE', 'active'])
+                ->eligible()
                 ->exists();
 
             if (!$specialistAssigned) {
@@ -331,7 +331,7 @@ class BookingController extends Controller
         if (!empty($validated['specialist_id'])) {
             $specialistAssigned = SpecialistAssignment::where('specialist_id', $validated['specialist_id'])
                 ->where('provider_id', $booking->provider_id)
-                ->whereIn('status', ['ACTIVE', 'active'])
+                ->eligible()
                 ->exists();
 
             if (!$specialistAssigned) {

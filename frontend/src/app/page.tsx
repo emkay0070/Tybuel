@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api-client';
 import WelcomePage from './welcome/page';
+import { TybuelMark } from '@/components/ui/TybuelLogo';
 
 /**
- * Root page — Yo.Salon platform home.
+ * Root page — TYBUEL platform home.
  *
  * Visitors with no session see the landing page.
  * Authenticated users are redirected to wherever the backend tells them to go
@@ -45,10 +46,15 @@ export default function RootPage() {
   // Show a brief spinner while we check the backend for an active session
   if (isCheckingAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070707]">
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-2 border-[#FFD700]/30 border-t-[#FFD700] rounded-full animate-spin" />
-          <p className="text-white/30 text-sm">Authenticating…</p>
+          <div className="relative flex items-center justify-center">
+            <div className="w-14 h-14 border-2 border-brand/20 border-t-brand rounded-full animate-spin" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <TybuelMark size={24} />
+            </div>
+          </div>
+          <p className="text-ink-soft text-sm font-sans tracking-wide">Connecting to TYBUEL…</p>
         </div>
       </div>
     );

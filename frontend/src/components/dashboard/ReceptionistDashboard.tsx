@@ -41,14 +41,14 @@ export default function ReceptionistDashboard({ userName }: ReceptionistDashboar
   };
 
   const quickActions = [
-    { icon: Calendar, label: "Today's Calendar", color: 'from-[#FFD700] to-[#C9A227]' },
-    { icon: Search, label: 'Search Customer', color: 'from-[#6366F1] to-[#4F46E5]' },
-    { icon: Plus, label: 'New Booking', color: 'from-[#2F7A5C] to-[#1E523D]' },
-    { icon: UserCheck, label: 'Walk-in', color: 'from-[#FF622B] to-[#CC4E22]' },
-    { icon: Clock, label: 'Check-in', color: 'from-[#8B5CF6] to-[#7C3AED]' },
-    { icon: DollarSign, label: 'Payments', color: 'from-[#EC4899] to-[#DB2777]' },
-    { icon: RotateCcw, label: 'Reschedule', color: 'from-[#F59E0B] to-[#D97706]' },
-    { icon: X, label: 'Cancel', color: 'from-[#EF4444] to-[#DC2626]' },
+    { icon: Calendar, label: "Today's Calendar", color: 'from-brand to-brand-2' },
+    { icon: Search, label: 'Search Customer', color: 'from-brand-2 to-brand' },
+    { icon: Plus, label: 'New Booking', color: 'from-ok to-ok/80' },
+    { icon: UserCheck, label: 'Walk-in', color: 'from-accent-gold to-accent-gold-2' },
+    { icon: Clock, label: 'Check-in', color: 'from-brand to-brand-2' },
+    { icon: DollarSign, label: 'Payments', color: 'from-ok to-brand' },
+    { icon: RotateCcw, label: 'Reschedule', color: 'from-warn to-accent-gold-2' },
+    { icon: X, label: 'Cancel', color: 'from-bad to-bad/80' },
   ];
 
   // Transform bookings to upcoming format
@@ -75,10 +75,10 @@ export default function ReceptionistDashboard({ userName }: ReceptionistDashboar
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'checked_in': return 'bg-green-400';
-      case 'pending': return 'bg-yellow-400';
-      case 'completed': return 'bg-blue-400';
-      default: return 'bg-gray-400';
+      case 'checked_in': return 'bg-ok';
+      case 'pending': return 'bg-warn';
+      case 'completed': return 'bg-brand';
+      default: return 'bg-ink-mute';
     }
   };
 
@@ -100,33 +100,33 @@ export default function ReceptionistDashboard({ userName }: ReceptionistDashboar
         className="flex items-center justify-between"
       >
         <div>
-          <h1 className="text-2xl font-bold text-text-primary">Receptionist Dashboard</h1>
-          <p className="text-text-secondary mt-1">{formattedDate}</p>
+          <h1 className="font-display text-2xl font-bold text-ink">Receptionist Dashboard</h1>
+          <p className="text-ink-soft mt-1">{formattedDate}</p>
         </div>
       </motion.div>
 
       {/* Today's Stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Total Bookings', value: todayStats.totalBookings, icon: Calendar, color: 'text-gold', bg: 'from-[rgba(255,215,0,0.2)] to-[rgba(255,215,0,0.05)]' },
-          { label: 'Checked In', value: todayStats.checkedIn, icon: UserCheck, color: 'text-green-400', bg: 'from-[rgba(74,222,128,0.2)] to-[rgba(74,222,128,0.05)]' },
-          { label: 'Pending', value: todayStats.pending, icon: Clock, color: 'text-yellow-400', bg: 'from-[rgba(250,204,21,0.2)] to-[rgba(250,204,21,0.05)]' },
-          { label: 'Completed', value: todayStats.completed, icon: Users, color: 'text-blue-400', bg: 'from-[rgba(96,165,250,0.2)] to-[rgba(96,165,250,0.05)]' },
+          { label: 'Total Bookings', value: todayStats.totalBookings, icon: Calendar, color: 'text-brand', bg: 'from-brand/20 to-brand/5' },
+          { label: 'Checked In', value: todayStats.checkedIn, icon: UserCheck, color: 'text-ok', bg: 'from-ok/20 to-ok/5' },
+          { label: 'Pending', value: todayStats.pending, icon: Clock, color: 'text-warn', bg: 'from-warn/20 to-warn/5' },
+          { label: 'Completed', value: todayStats.completed, icon: Users, color: 'text-brand-2', bg: 'from-brand-2/20 to-brand-2/5' },
         ].map((stat, index) => (
           <motion.div
             key={stat.label}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="bg-card border border-border-light rounded-2xl p-4 backdrop-blur-2xl"
+            className="bg-panel border border-edge-soft rounded-2xl p-4 backdrop-blur-2xl"
           >
             <div className="flex items-center gap-3">
               <div className={`p-2 rounded-xl bg-gradient-to-br ${stat.bg}`}>
                 <stat.icon className={`w-5 h-5 ${stat.color}`} />
               </div>
               <div>
-                <p className="text-text-secondary text-xs">{stat.label}</p>
-                <p className="text-xl font-bold text-text-primary">{stat.value}</p>
+                <p className="text-ink-soft text-xs">{stat.label}</p>
+                <p className="font-display text-xl font-bold text-ink">{stat.value}</p>
               </div>
             </div>
           </motion.div>
@@ -137,20 +137,20 @@ export default function ReceptionistDashboard({ userName }: ReceptionistDashboar
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+        className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
       >
-        <h2 className="text-lg font-semibold text-text-primary mb-4">Quick Actions</h2>
+        <h2 className="font-display text-lg font-semibold text-ink mb-4">Quick Actions</h2>
         
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {quickActions.map((action) => (
             <button
               key={action.label}
-              className="flex flex-col items-center gap-3 p-4 rounded-xl bg-gradient-to-r from-white/5 to-white/10 border border-border-light hover:border-[rgba(255,215,0,0.4)] transition-all group"
+              className="flex flex-col items-center gap-3 p-4 rounded-xl bg-panel-2 border border-edge-soft hover:border-brand/45 transition-all group cursor-pointer"
             >
               <div className={`p-3 rounded-xl bg-gradient-to-br ${action.color}`}>
-                <action.icon className="w-5 h-5 text-text-primary" />
+                <action.icon className="w-5 h-5 text-on-brand" />
               </div>
-              <span className="text-text-primary font-medium text-sm text-center">{action.label}</span>
+              <span className="text-ink font-medium text-sm text-center">{action.label}</span>
             </button>
           ))}
         </div>
@@ -161,26 +161,26 @@ export default function ReceptionistDashboard({ userName }: ReceptionistDashboar
         <motion.div
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4">Upcoming Bookings</h2>
+          <h2 className="font-display text-lg font-semibold text-ink mb-4">Upcoming Bookings</h2>
           
           <div className="space-y-3">
             {upcomingBookings.map((booking: any) => (
-              <div key={booking.time} className="flex items-center gap-4 p-4 rounded-xl bg-surface border border-border-medium">
+              <div key={booking.time} className="flex items-center gap-4 p-4 rounded-xl bg-panel-2 border border-edge">
                 <div className="flex flex-col items-center min-w-[60px]">
-                  <span className="text-text-primary font-semibold">{booking.time}</span>
+                  <span className="text-ink font-semibold">{booking.time}</span>
                   <div className={`w-2 h-2 rounded-full mt-1 ${getStatusColor(booking.status)}`} />
                 </div>
                 <div className="flex-1">
-                  <p className="text-text-primary font-medium">{booking.name}</p>
-                  <p className="text-text-secondary text-sm">{booking.service}</p>
-                  <p className="text-text-secondary text-xs mt-1">{booking.phone}</p>
+                  <p className="text-ink font-medium">{booking.name}</p>
+                  <p className="text-ink-soft text-sm">{booking.service}</p>
+                  <p className="text-ink-mute text-xs mt-1">{booking.phone}</p>
                 </div>
                 <div className="text-right">
                   <span className={`text-xs px-2 py-1 rounded-full ${
-                    booking.status === 'checked_in' ? 'bg-green-500/20 text-green-400' :
-                    'bg-yellow-500/20 text-yellow-400'
+                    booking.status === 'checked_in' ? 'bg-ok/20 text-ok' :
+                    'bg-warn/20 text-warn'
                   }`}>
                     {getStatusText(booking.status)}
                   </span>
@@ -194,25 +194,25 @@ export default function ReceptionistDashboard({ userName }: ReceptionistDashboar
         <motion.div
           initial={{ opacity: 0, x: 10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
-          <h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-            <UserCheck className="w-5 h-5 text-gold" />
+          <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
+            <UserCheck className="w-5 h-5 text-brand" />
             Recent Check-ins
           </h2>
           
           <div className="space-y-3">
             {recentCheckIns.map((checkIn: any, index: number) => (
-              <div key={index} className="flex items-center gap-4 p-4 rounded-xl bg-surface border border-border-medium">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center">
-                  <Users className="w-5 h-5 text-obsidian" />
+              <div key={index} className="flex items-center gap-4 p-4 rounded-xl bg-panel-2 border border-edge">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center">
+                  <Users className="w-5 h-5 text-on-brand" />
                 </div>
                 <div className="flex-1">
-                  <p className="text-text-primary font-medium">{checkIn.name}</p>
-                  <p className="text-text-secondary text-sm">{checkIn.service}</p>
+                  <p className="text-ink font-medium">{checkIn.name}</p>
+                  <p className="text-ink-soft text-sm">{checkIn.service}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-text-secondary text-sm">{checkIn.time}</p>
+                  <p className="text-ink-soft text-sm">{checkIn.time}</p>
                 </div>
               </div>
             ))}
@@ -224,16 +224,16 @@ export default function ReceptionistDashboard({ userName }: ReceptionistDashboar
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl"
+        className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
       >
-        <h2 className="text-lg font-semibold text-text-primary mb-4">Search Customer</h2>
+        <h2 className="font-display text-lg font-semibold text-ink mb-4">Search Customer</h2>
         
         <div className="relative">
-          <Search className="w-5 h-5 text-text-secondary absolute left-4 top-1/2 -translate-y-1/2" />
+          <Search className="w-5 h-5 text-ink-mute absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search by name or phone number..."
-            className="w-full pl-12 pr-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-[rgba(255,215,0,0.4)] transition-colors"
+            className="w-full pl-12 pr-4 py-3 bg-panel-2 border border-edge rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand transition-colors"
           />
         </div>
       </motion.div>

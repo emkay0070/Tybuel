@@ -203,15 +203,15 @@ export default function AvailabilityCalendar({
   return (
     <div className="space-y-6">
       {/* Date Selector */}
-      <div className="bg-card border border-border-light rounded-xl p-4">
+      <div className="bg-panel border border-edge-soft rounded-xl p-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <CalendarIcon className="w-5 h-5 text-gold" />
-            <h3 className="font-semibold text-text-primary">Select Date</h3>
+            <CalendarIcon className="w-5 h-5 text-brand" />
+            <h3 className="font-display font-semibold text-ink">Select Date</h3>
           </div>
           <button
             onClick={goToToday}
-            className="text-sm text-text-secondary hover:text-text-primary transition-colors"
+            className="text-sm text-ink-soft hover:text-ink transition-colors cursor-pointer"
           >
             Today
           </button>
@@ -228,14 +228,14 @@ export default function AvailabilityCalendar({
                 key={index}
                 onClick={() => selectDate(date)}
                 disabled={isClosed}
-                className={`flex-shrink-0 w-14 h-16 rounded-xl flex flex-col items-center justify-center transition-all ${
+                className={`flex-shrink-0 w-14 h-16 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer ${
                   isSelected(date)
-                    ? 'bg-gradient-to-br from-gold to-amber-600 text-black'
+                    ? 'bg-gradient-to-br from-brand to-brand-2 text-on-brand shadow-md shadow-brand/20'
                     : isClosed
-                    ? 'bg-surface text-text-secondary opacity-50 cursor-not-allowed'
+                    ? 'bg-panel-2 text-ink-mute opacity-50 cursor-not-allowed'
                     : hasSlots
-                    ? 'bg-card border border-border-light hover:border-gold/50 text-text-primary'
-                    : 'bg-card border border-border-light text-text-secondary opacity-60'
+                    ? 'bg-panel-2 border border-edge hover:border-brand/50 text-ink'
+                    : 'bg-panel-2 border border-edge-soft text-ink-soft opacity-60'
                 }`}
               >
                 <span className="text-xs font-medium">{getDayName(date)}</span>
@@ -250,24 +250,24 @@ export default function AvailabilityCalendar({
       </div>
 
       {/* Time Slots */}
-      <div className="bg-card border border-border-light rounded-xl p-4">
+      <div className="bg-panel border border-edge-soft rounded-xl p-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Clock className="w-5 h-5 text-gold" />
-            <h3 className="font-semibold text-text-primary">
+            <Clock className="w-5 h-5 text-brand" />
+            <h3 className="font-display font-semibold text-ink">
               {selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
             </h3>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={goToPreviousDay}
-              className="p-2 rounded-lg bg-surface hover:bg-card transition-colors text-text-secondary"
+              className="p-2 rounded-lg bg-panel-2 hover:bg-panel border border-edge-soft transition-colors text-ink-soft cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={goToNextDay}
-              className="p-2 rounded-lg bg-surface hover:bg-card transition-colors text-text-secondary"
+              className="p-2 rounded-lg bg-panel-2 hover:bg-panel border border-edge-soft transition-colors text-ink-soft cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -276,11 +276,11 @@ export default function AvailabilityCalendar({
 
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-6 h-6 text-gold animate-spin" />
+            <Loader2 className="w-6 h-6 text-brand animate-spin" />
           </div>
         ) : availability?.is_closed ? (
           <div className="text-center py-8">
-            <p className="text-text-secondary">Salon is closed on this day</p>
+            <p className="text-ink-soft">Provider is closed on this day</p>
           </div>
         ) : availability?.slots && availability.slots.length > 0 ? (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
@@ -292,10 +292,10 @@ export default function AvailabilityCalendar({
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: index * 0.05 }}
                   onClick={() => onSlotSelect?.(slot)}
-                  className={`p-3 rounded-xl text-center transition-all ${
+                  className={`p-3 rounded-xl text-center transition-all cursor-pointer ${
                     selectedSlot?.start === slot.start
-                      ? 'bg-gradient-to-br from-gold to-amber-600 text-black font-semibold'
-                      : 'bg-surface border border-border-light hover:border-gold/50 text-text-primary'
+                      ? 'bg-gradient-to-br from-brand to-brand-2 text-on-brand font-semibold shadow-md shadow-brand/20'
+                      : 'bg-panel-2 border border-edge-soft hover:border-brand/50 text-ink'
                   }`}
                 >
                   <p className="font-medium text-sm">{slot.start}</p>
@@ -306,12 +306,12 @@ export default function AvailabilityCalendar({
           </div>
         ) : (
           <div className="text-center py-8">
-            <p className="text-text-secondary">No available slots for this day</p>
+            <p className="text-ink-soft">No available slots for this day</p>
           </div>
         )}
 
         {availability && (
-          <div className="mt-4 pt-4 border-t border-border-light flex items-center justify-between text-sm text-text-secondary">
+          <div className="mt-4 pt-4 border-t border-edge-soft flex items-center justify-between text-sm text-ink-soft">
             <span>{availability.total_available_slots} slots available</span>
             <span>Operating hours: {availability.operating_hours.open} - {availability.operating_hours.close}</span>
           </div>

@@ -98,9 +98,9 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 gap-4 text-gold">
-        <div className="w-10 h-10 border-4 border-gold border-t-transparent rounded-full animate-spin" />
-        <span className="text-sm font-medium animate-pulse">Loading workspace...</span>
+      <div className="flex flex-col items-center justify-center h-64 gap-4 text-brand">
+        <div className="w-10 h-10 border-4 border-brand border-t-transparent rounded-full animate-spin" />
+        <span className="text-sm font-medium animate-pulse text-ink-soft">Loading workspace...</span>
       </div>
     );
   }
@@ -128,16 +128,16 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       
       {/* ─── HEADER ─── */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex justify-between items-center">
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex justify-between items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-text-primary">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
             {greeting}, {userName.split(' ')[0]}.
           </h1>
-          <p className="text-text-secondary mt-1">
+          <p className="text-ink-soft mt-1">
             {currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
         </div>
-        <Button onClick={() => setIsWalkInModalOpen(true)} className="bg-gold text-black hover:bg-gold/90 transition-colors">
+        <Button onClick={() => setIsWalkInModalOpen(true)} className="shadow-lg shadow-brand/15">
           <Users className="w-4 h-4 mr-2" /> New Walk-in
         </Button>
       </motion.div>
@@ -212,17 +212,17 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
               </div>
             ) : (
               todayBookings.sort((a, b) => a.time.localeCompare(b.time)).map((booking, i) => (
-                <div key={booking.id || i} className="flex items-center justify-between p-4 bg-surface rounded-xl border border-border-light hover:border-gold/30 transition-colors">
+                <div key={booking.id || i} className="flex items-center justify-between p-4 bg-panel-2/60 rounded-xl border border-edge-soft hover:border-brand/35 transition-colors">
                   <div className="flex items-center gap-4">
-                    <div className="text-sm font-mono text-text-secondary w-14">
+                    <div className="text-sm font-mono text-ink-soft w-14">
                       {booking.time.substring(0, 5)}
                     </div>
-                    <div className="w-10 h-10 rounded-full bg-surface border border-border-medium flex items-center justify-center font-bold text-text-primary">
+                    <div className="w-10 h-10 rounded-full bg-panel border border-edge flex items-center justify-center font-bold text-ink">
                       {(booking.customer?.name || 'W').charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="font-medium text-text-primary text-sm">{booking.customer?.name || 'Walk-in Guest'}</p>
-                      <p className="text-xs text-text-secondary flex gap-2">
+                      <p className="font-medium text-ink text-sm">{booking.customer?.name || 'Walk-in Guest'}</p>
+                      <p className="text-xs text-ink-soft flex gap-2">
                         <span>{booking.service?.name || 'Service'}</span>
                         {(booking.staff?.name || booking.specialist?.name) && (
                           <>
@@ -260,10 +260,10 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
             {publicBookingUrl && (
               <div className="space-y-2">
                 <p className="text-xs text-text-secondary">Booking Link</p>
-                <div className="flex items-center gap-2 p-3 bg-surface rounded-xl border border-border-light">
-                  <p className="text-sm truncate text-text-primary flex-1">{publicBookingUrl.replace(/^https?:\/\//, '')}</p>
-                  <button onClick={handleCopyLink} className="p-1.5 hover:bg-white/10 rounded-md transition-colors text-text-secondary hover:text-white shrink-0">
-                    {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
+                <div className="flex items-center gap-2 p-3 bg-panel-2 rounded-xl border border-edge-soft">
+                  <p className="text-sm truncate text-ink flex-1">{publicBookingUrl.replace(/^https?:\/\//, '')}</p>
+                  <button onClick={handleCopyLink} className="p-1.5 hover:bg-panel rounded-md transition-colors text-ink-soft hover:text-ink shrink-0">
+                    {copied ? <Check className="w-4 h-4 text-ok" /> : <Copy className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
@@ -271,15 +271,15 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
           </motion.div>
 
           {/* ─── ZONE 5: INTELLIGENCE ─── */}
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="bg-gradient-to-br from-gold/10 to-transparent border border-gold/20 rounded-3xl p-6">
-            <h2 className="text-sm font-bold text-gold uppercase tracking-wider mb-4 flex items-center gap-2">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="bg-gradient-to-br from-brand/15 to-transparent border border-brand/25 rounded-3xl p-6">
+            <h2 className="text-sm font-bold text-brand uppercase tracking-wider mb-4 flex items-center gap-2 font-display">
               <Brain className="w-4 h-4" /> Intelligence
             </h2>
             <p 
-              className="text-sm text-white/80 leading-relaxed mb-4"
+              className="text-sm text-ink-soft leading-relaxed mb-4"
               dangerouslySetInnerHTML={{ __html: narrative }}
             />
-            <Link href={routes.analytics || '/analytics/intelligence'} className="text-xs font-medium text-gold hover:text-amber-400 flex items-center gap-1 transition-colors w-max">
+            <Link href={routes.analytics || '/analytics/intelligence'} className="text-xs font-medium text-brand hover:opacity-80 flex items-center gap-1 transition-opacity w-max">
               Explore Intelligence <ArrowRight className="w-3 h-3" />
             </Link>
           </motion.div>
@@ -287,24 +287,24 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
       </div>
 
       {/* ─── ZONE 4: PERFORMANCE ─── */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }} className="bg-card border border-border-light rounded-3xl overflow-hidden">
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }} className="bg-panel border border-edge-soft rounded-3xl overflow-hidden">
         
         {/* Financial Top Bar */}
-        <div className="grid grid-cols-3 divide-x divide-border-light border-b border-border-light bg-surface/30">
+        <div className="grid grid-cols-3 divide-x divide-edge-soft border-b border-edge-soft bg-panel-2/40">
           <div className="p-6">
-            <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2">Revenue</p>
-            <p className="text-2xl font-bold text-white">{formatCurrency(rev.gross || 0, currency)}</p>
-            <p className="text-xs text-text-secondary mt-1">This month</p>
+            <p className="text-xs font-bold text-ink-soft uppercase tracking-wider mb-2">Revenue</p>
+            <p className="text-2xl font-bold font-display text-ink">{formatCurrency(rev.gross || 0, currency)}</p>
+            <p className="text-xs text-ink-mute mt-1">This month</p>
           </div>
           <div className="p-6">
-            <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2">Cash Received</p>
-            <p className="text-2xl font-bold text-green-400">{formatCurrency(cashReceived, currency)}</p>
-            <p className="text-xs text-text-secondary mt-1">This month</p>
+            <p className="text-xs font-bold text-ink-soft uppercase tracking-wider mb-2">Cash Received</p>
+            <p className="text-2xl font-bold font-display text-ok">{formatCurrency(cashReceived, currency)}</p>
+            <p className="text-xs text-ink-mute mt-1">This month</p>
           </div>
           <div className="p-6">
-            <p className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2">Outstanding</p>
-            <p className="text-2xl font-bold text-amber-400">{formatCurrency(outstanding, currency)}</p>
-            <p className="text-xs text-text-secondary mt-1">To collect</p>
+            <p className="text-xs font-bold text-ink-soft uppercase tracking-wider mb-2">Outstanding</p>
+            <p className="text-2xl font-bold font-display text-accent-gold">{formatCurrency(outstanding, currency)}</p>
+            <p className="text-xs text-ink-mute mt-1">To collect</p>
           </div>
         </div>
 
@@ -313,26 +313,26 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
           
           {/* Revenue Trend */}
           <div>
-            <h3 className="text-sm font-bold text-text-secondary uppercase tracking-wider mb-4">Revenue Trend</h3>
+            <h3 className="text-sm font-bold text-ink-soft uppercase tracking-wider mb-4 font-display">Revenue Trend</h3>
             <div className="h-[200px]">
               {revTrend.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={revTrend} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
                     <defs>
                       <linearGradient id="gradRevenue" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#D4AF37" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#D4AF37" stopOpacity={0} />
+                        <stop offset="5%" stopColor="var(--brand)" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="var(--brand)" stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-medium)" vertical={false} />
-                    <XAxis dataKey="date" tick={{ fill: '#888', fontSize: 11 }} axisLine={false} tickLine={false} dy={8} />
-                    <YAxis tick={{ fill: '#888', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} />
-                    <Tooltip contentStyle={{ backgroundColor: '#1C1C1C', borderRadius: 12, border: '1px solid #333' }} />
-                    <Area type="monotone" dataKey="revenue" stroke="#D4AF37" strokeWidth={2} fill="url(#gradRevenue)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--edge)" vertical={false} />
+                    <XAxis dataKey="date" tick={{ fill: 'var(--ink-mute)', fontSize: 11 }} axisLine={false} tickLine={false} dy={8} />
+                    <YAxis tick={{ fill: 'var(--ink-mute)', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} />
+                    <Tooltip contentStyle={{ backgroundColor: 'var(--panel)', borderRadius: 12, border: '1px solid var(--edge)', color: 'var(--ink)' }} />
+                    <Area type="monotone" dataKey="revenue" stroke="var(--brand)" strokeWidth={2} fill="url(#gradRevenue)" />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="h-full flex flex-col items-center justify-center text-text-secondary">
+                <div className="h-full flex flex-col items-center justify-center text-ink-soft">
                   <TrendingUp className="w-6 h-6 opacity-30 mb-2" />
                   <p className="text-sm">Revenue trend will appear soon</p>
                 </div>
@@ -343,19 +343,19 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
           {/* Bookings Chart + Staff insights */}
           <div>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-bold text-text-secondary uppercase tracking-wider">Bookings</h3>
+              <h3 className="text-sm font-bold text-ink-soft uppercase tracking-wider font-display">Bookings</h3>
             </div>
             
             <div className="h-[140px] mb-6">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-medium)" vertical={false} />
-                  <XAxis dataKey="day" tick={{ fill: '#888', fontSize: 11 }} axisLine={false} tickLine={false} dy={8} />
-                  <YAxis tick={{ fill: '#888', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <Tooltip cursor={{ fill: 'rgba(255,255,255,0.05)' }} contentStyle={{ backgroundColor: '#1C1C1C', borderRadius: 12, border: '1px solid #333' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--edge)" vertical={false} />
+                  <XAxis dataKey="day" tick={{ fill: 'var(--ink-mute)', fontSize: 11 }} axisLine={false} tickLine={false} dy={8} />
+                  <YAxis tick={{ fill: 'var(--ink-mute)', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip cursor={{ fill: 'var(--edge-soft)' }} contentStyle={{ backgroundColor: 'var(--panel)', borderRadius: 12, border: '1px solid var(--edge)', color: 'var(--ink)' }} />
                   <Bar dataKey="bookings" radius={[4, 4, 0, 0]} barSize={24}>
                     {weeklyData.map((entry, i) => (
-                      <Cell key={i} fill={entry.isToday ? '#D4AF37' : '#333'} />
+                      <Cell key={i} fill={entry.isToday ? 'var(--brand)' : 'var(--edge-strong)'} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -364,19 +364,19 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
 
             {/* Compact Staff Performance List */}
             {staffList.length > 0 && (
-              <div className="border-t border-border-light pt-4">
-                <h4 className="text-xs font-semibold text-text-secondary mb-3">STAFF PERFORMANCE</h4>
+              <div className="border-t border-edge-soft pt-4">
+                <h4 className="text-xs font-semibold text-ink-soft mb-3">STAFF PERFORMANCE</h4>
                 <div className="space-y-2">
                   {staffList.slice(0, 2).map((s: any, i: number) => (
                     <div key={i} className="flex items-center justify-between text-sm">
-                      <span className="text-text-primary font-medium">{s.name}</span>
-                      <div className="flex gap-4 text-text-secondary">
+                      <span className="text-ink font-medium">{s.name}</span>
+                      <div className="flex gap-4 text-ink-soft">
                         <span>{(s.intelligence_score * 12).toFixed(0)} bookings</span>
-                        <span className="text-gold font-medium">{formatCurrency((s.intelligence_score * 150000), currency)}</span>
+                        <span className="text-brand font-medium">{formatCurrency((s.intelligence_score * 150000), currency)}</span>
                       </div>
                     </div>
                   ))}
-                  <Link href={routes.staff} className="text-xs font-medium text-gold hover:text-amber-400 flex items-center gap-1 transition-colors mt-3 w-max">
+                  <Link href={routes.staff} className="text-xs font-medium text-brand hover:opacity-80 flex items-center gap-1 transition-opacity mt-3 w-max">
                     View staff performance <ArrowRight className="w-3 h-3" />
                   </Link>
                 </div>

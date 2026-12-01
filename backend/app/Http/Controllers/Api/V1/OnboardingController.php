@@ -40,9 +40,9 @@ class OnboardingController extends Controller
         $firstBookingCreated = false;
         
         if ($provider) {
-            // Team added: check for active SpecialistAssignments (canonical employment authority)
+            // Team added: check for ELIGIBLE SpecialistAssignments (canonical employment authority)
             $teamAdded = \App\Models\SpecialistAssignment::where('provider_id', $provider->id)
-                ->where('status', 'ACTIVE')
+                ->eligible()
                 ->count() > 0;
             $servicesAdded = $provider->services()->count() > 0;
             $walletConfigured = \App\Models\PaymentMethod::where('provider_id', $provider->id)->count() > 0;

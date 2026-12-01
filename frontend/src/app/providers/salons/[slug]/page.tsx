@@ -82,25 +82,25 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#070707] flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-[#FFD700] animate-spin" />
+      <div className="min-h-screen bg-canvas flex items-center justify-center">
+        <Loader2 className="w-10 h-10 text-brand animate-spin" />
       </div>
     );
   }
 
   if (!salon) {
     return (
-      <div className="min-h-screen bg-[#070707] flex flex-col items-center justify-center text-white">
-        <h1 className="text-3xl font-sora font-bold mb-4">Salon Not Found</h1>
-        <p className="text-white/50">We couldn't find a salon with this URL.</p>
+      <div className="min-h-screen bg-canvas flex flex-col items-center justify-center text-ink">
+        <h1 className="text-3xl font-display font-bold mb-4">Destination Not Found</h1>
+        <p className="text-ink-soft">We couldn't find a beauty or wellness destination with this URL.</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen text-white selection:bg-gold/30" style={{ backgroundColor: 'var(--brand-background, #050505)' }}>
+    <div className="min-h-screen text-ink selection:bg-brand/30" style={{ backgroundColor: 'var(--brand-background, var(--canvas))' }}>
       {/* ── HEADER NAVIGATION ─────────────────────────────────────────── */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-xl border-b border-white/5">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-panel/80 backdrop-blur-xl border-b border-edge-soft">
         <div className="container mx-auto px-6 max-w-5xl">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
@@ -109,16 +109,16 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
                 <img src={salon.logo_url} alt={salon.name} className="w-10 h-10 rounded-xl object-cover" />
               ) : (
                 <div 
-                  className="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-display font-bold"
                   style={{ 
-                    background: `linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
-                    color: '#000'
+                    background: `linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
+                    color: 'var(--on-brand)'
                   }}
                 >
                   {salon.name.substring(0, 2)}
                 </div>
               )}
-              <span className="font-sora font-semibold text-white hidden sm:block">{salon.name}</span>
+              <span className="font-display font-semibold text-ink hidden sm:block">{salon.name}</span>
             </div>
 
             {/* Desktop Nav Tabs */}
@@ -138,14 +138,14 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
                       element.scrollIntoView({ behavior: 'smooth' });
                     }
                   }}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                     activeTab === tab.id
-                      ? 'text-black'
-                      : 'text-white/60 hover:text-white'
+                      ? 'text-on-brand'
+                      : 'text-ink-soft hover:text-ink'
                   }`}
                   style={{
                     background: activeTab === tab.id 
-                      ? `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`
+                      ? `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`
                       : 'transparent'
                   }}
                 >
@@ -157,9 +157,9 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
             {/* Book Button (Desktop) */}
             <motion.button
               onClick={() => router.push(`/providers/${unwrappedParams.slug}/book`)}
-              className="hidden md:block px-5 py-2 text-black font-semibold rounded-xl text-sm"
+              className="hidden md:block px-5 py-2 text-on-brand font-semibold rounded-xl text-sm cursor-pointer"
               style={{ 
-                background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+                background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
                 borderRadius: 'var(--brand-border-radius, 12px)'
               }}
             >
@@ -169,7 +169,7 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
             {/* Mobile Menu Toggle */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-white/60 hover:text-white"
+              className="md:hidden p-2 text-ink-soft hover:text-ink cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -180,7 +180,7 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="md:hidden py-4 border-t border-white/5"
+              className="md:hidden py-4 border-t border-edge-soft"
             >
               <div className="flex flex-col gap-2">
                 {[
@@ -199,14 +199,14 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
                         element.scrollIntoView({ behavior: 'smooth' });
                       }
                     }}
-                    className={`px-4 py-3 rounded-lg text-left text-sm font-medium transition-all ${
+                    className={`px-4 py-3 rounded-lg text-left text-sm font-medium transition-all cursor-pointer ${
                       activeTab === tab.id
-                        ? 'text-black'
-                        : 'text-white/60 hover:text-white'
+                        ? 'text-on-brand'
+                        : 'text-ink-soft hover:text-ink'
                     }`}
                     style={{
                       background: activeTab === tab.id
-                        ? `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`
+                        ? `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`
                         : 'transparent'
                     }}
                   >
@@ -218,9 +218,9 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
                     setMobileMenuOpen(false);
                     router.push(`/providers/${unwrappedParams.slug}/book`);
                   }}
-                  className="px-4 py-3 text-black font-semibold rounded-lg text-sm mt-2"
+                  className="px-4 py-3 text-on-brand font-semibold rounded-lg text-sm mt-2 cursor-pointer"
                   style={{ 
-                    background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+                    background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
                     borderRadius: 'var(--brand-border-radius, 12px)'
                   }}
                 >
@@ -233,14 +233,13 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
       </header>
 
       {/* ── HERO SECTION ─────────────────────────────────────────────── */}
-      <section id="home" className="relative pt-32 pb-24 lg:pt-48 lg:pb-32 overflow-hidden border-b border-white/5">
+      <section id="home" className="relative pt-32 pb-24 lg:pt-48 lg:pb-32 overflow-hidden border-b border-edge-soft">
         <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#1a1a1a,#050505_70%)]" />
+          <div className="absolute inset-0 bg-canvas" />
           <div 
-            className="absolute top-0 right-0 w-[800px] h-[800px] rounded-full blur-[120px] mix-blend-screen pointer-events-none"
+            className="absolute top-0 right-0 w-[800px] h-[800px] rounded-full blur-[120px] pointer-events-none"
             style={{ 
-              backgroundColor: 'var(--brand-secondary, #C9A227)20',
-              background: `radial-gradient(ellipse, var(--brand-secondary, #C9A227)20, transparent)`
+              background: `radial-gradient(ellipse, color-mix(in oklab, var(--brand-secondary, var(--brand-2)) 18%, transparent), transparent)`
             }}
           />
         </div>
@@ -251,27 +250,27 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
             animate={{ opacity: 1, y: 0 }}
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-mono mb-8"
             style={{ 
-              backgroundColor: 'var(--brand-primary, #FFD700)20',
-              borderColor: 'var(--brand-primary, #FFD700)30',
-              color: 'var(--brand-primary, #FFD700)'
+              backgroundColor: 'color-mix(in oklab, var(--brand-primary, var(--brand)) 14%, transparent)',
+              borderColor: 'color-mix(in oklab, var(--brand-primary, var(--brand)) 28%, transparent)',
+              color: 'var(--brand-primary, var(--brand))'
             }}
           >
             <Star className="w-3.5 h-3.5 fill-current" />
-            Premium Partner
+            TYBUEL Partner
           </motion.div>
           
           <motion.h1 
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="font-sora text-5xl md:text-7xl font-extrabold tracking-tight mb-6"
-            style={{ fontFamily: 'var(--brand-font-heading, var(--font-sora))' }}
+            className="font-display text-5xl md:text-7xl font-extrabold tracking-tight mb-6"
+            style={{ fontFamily: 'var(--brand-font-heading, var(--font-space-grotesk))' }}
           >
             Welcome to <br className="hidden md:block" />
             <span 
               className="text-transparent bg-clip-text bg-gradient-to-r"
               style={{ 
-                backgroundImage: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227), var(--brand-primary, #FFD700))`
+                backgroundImage: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)), var(--brand-primary, var(--brand)))`
               }}
             >
               {salon.name}
@@ -282,10 +281,10 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
-            className="text-lg md:text-xl text-white/60 mb-10 max-w-2xl mx-auto leading-relaxed"
-            style={{ fontFamily: 'var(--brand-font-body, var(--font-inter))' }}
+            className="text-lg md:text-xl text-ink-soft mb-10 max-w-2xl mx-auto leading-relaxed"
+            style={{ fontFamily: 'var(--brand-font-body, var(--font-jakarta))' }}
           >
-            {salon.description || "Experience the pinnacle of beauty and wellness. Our master stylists and therapists are dedicated to elevating your personal style."}
+            {salon.description || "Experience elevated beauty and wellness. Our dedicated specialists are ready to care for your signature look and wellbeing."}
           </motion.p>
           
           <motion.button
@@ -293,11 +292,11 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
             onClick={() => router.push(`/book?provider_slug=${unwrappedParams.slug}`)}
-            className="px-8 py-4 text-black font-semibold rounded-2xl shadow-xl flex items-center justify-center gap-3 mx-auto group cursor-pointer transition-all"
+            className="px-8 py-4 text-on-brand font-semibold rounded-2xl shadow-xl flex items-center justify-center gap-3 mx-auto group cursor-pointer transition-all"
             style={{ 
-              background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+              background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
               borderRadius: 'var(--brand-border-radius, 16px)',
-              boxShadow: '0 12px 32px var(--brand-primary, #FFD700)30'
+              boxShadow: '0 12px 32px color-mix(in oklab, var(--brand-primary, var(--brand)) 25%, transparent)'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.filter = 'brightness(1.1)';
@@ -317,12 +316,12 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
         <div className="container mx-auto px-6 max-w-5xl">
           <div className="text-center mb-16">
             <h2 
-              className="font-sora text-3xl font-bold mb-4"
-              style={{ fontFamily: 'var(--brand-font-heading, var(--font-sora))' }}
+              className="font-display text-3xl font-bold mb-4"
+              style={{ fontFamily: 'var(--brand-font-heading, var(--font-space-grotesk))' }}
             >
               Our Services
             </h2>
-            <p className="text-white/50">Curated treatments for your ultimate transformation.</p>
+            <p className="text-ink-soft">Curated treatments for your ultimate care experience.</p>
           </div>
           
           <div className="grid md:grid-cols-2 gap-4">
@@ -333,25 +332,17 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.05 }}
-                className="bg-white/[0.02] border border-white/5 p-5 transition-colors flex justify-between items-center"
+                className="bg-panel border border-edge-soft hover:bg-panel-2 hover:border-brand p-5 transition-colors flex justify-between items-center"
                 style={{ 
                   borderRadius: 'var(--brand-border-radius, 16px)',
-                  boxShadow: 'var(--brand-shadow-sm, 0 2px 8px rgba(0,0,0,0.4))'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.04)';
-                  e.currentTarget.style.borderColor = 'var(--brand-primary, #FFD700)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.02)';
-                  e.currentTarget.style.borderColor = 'rgba(255,255,255,0.05)';
+                  boxShadow: 'var(--brand-shadow-sm, var(--shadow-sm))'
                 }}
               >
                 <div>
-                  <h4 className="font-sora font-semibold text-white mb-1">{service.name}</h4>
-                  <p className="text-white/40 text-sm">{service.duration} mins • {service.category}</p>
+                  <h4 className="font-display font-semibold text-ink mb-1">{service.name}</h4>
+                  <p className="text-ink-mute text-sm">{service.duration} mins • {service.category}</p>
                 </div>
-                <div className="font-mono font-medium" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+                <div className="font-mono font-medium" style={{ color: 'var(--brand-primary, var(--brand))' }}>
                   UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                 </div>
               </motion.div>
@@ -359,8 +350,8 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
           </div>
           
           {services.length === 0 && (
-            <div className="text-center py-10 border border-dashed border-white/10 rounded-2xl">
-              <p className="text-white/40">Services list is being updated.</p>
+            <div className="text-center py-10 border border-dashed border-edge rounded-2xl">
+              <p className="text-ink-mute">Services list is being updated.</p>
             </div>
           )}
         </div>
@@ -368,16 +359,16 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
 
       {/* ── TEAM SECTION ─────────────────────────────────────────────── */}
       {staff.length > 0 && (
-        <section id="team" className="py-24 bg-white/[0.01] border-y border-white/5">
+        <section id="team" className="py-24 bg-panel/40 border-y border-edge-soft">
           <div className="container mx-auto px-6 max-w-5xl">
             <div className="text-center mb-16">
               <h2 
-                className="font-sora text-3xl font-bold mb-4"
-                style={{ fontFamily: 'var(--brand-font-heading, var(--font-sora))' }}
+                className="font-display text-3xl font-bold mb-4"
+                style={{ fontFamily: 'var(--brand-font-heading, var(--font-space-grotesk))' }}
               >
-                Meet Our Experts
+                Meet Our Specialists
               </h2>
-              <p className="text-white/50">The masters behind the magic.</p>
+              <p className="text-ink-soft">Dedicated practitioners behind your experience.</p>
             </div>
             
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
@@ -391,17 +382,15 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
                   className="text-center"
                 >
                   <div 
-                    className="w-24 h-24 mx-auto border rounded-full mb-4 flex items-center justify-center text-2xl font-bold text-white/50 uppercase"
+                    className="w-24 h-24 mx-auto border border-edge bg-panel-2 rounded-full mb-4 flex items-center justify-center text-2xl font-display font-bold text-ink-soft uppercase"
                     style={{ 
-                      background: 'linear-gradient(to bottom right, rgba(255,255,255,0.1), rgba(255,255,255,0.05))',
-                      borderColor: 'rgba(255,255,255,0.1)',
                       borderRadius: 'var(--brand-border-radius, 16px)'
                     }}
                   >
                     {member.name.substring(0, 2)}
                   </div>
-                  <h4 className="font-sora font-semibold text-white">{member.name}</h4>
-                  <p className="text-xs mt-1" style={{ color: 'var(--brand-primary, #FFD700)' }}>{member.role}</p>
+                  <h4 className="font-display font-semibold text-ink">{member.name}</h4>
+                  <p className="text-xs mt-1" style={{ color: 'var(--brand-primary, var(--brand))' }}>{member.role}</p>
                 </motion.div>
               ))}
             </div>
@@ -412,87 +401,86 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
       {/* ── ABOUT / CONTACT SECTION ──────────────────────────────────── */}
       <section id="contact" className="py-24 relative overflow-hidden">
         <div 
-          className="absolute bottom-0 left-0 w-[600px] h-[600px] rounded-full blur-[100px] mix-blend-screen pointer-events-none"
+          className="absolute bottom-0 left-0 w-[600px] h-[600px] rounded-full blur-[100px] pointer-events-none"
           style={{ 
-            backgroundColor: 'var(--brand-secondary, #C9A227)5',
-            background: `radial-gradient(ellipse, var(--brand-secondary, #C9A227)5, transparent)`
+            background: `radial-gradient(ellipse, color-mix(in oklab, var(--brand-secondary, var(--brand-2)) 12%, transparent), transparent)`
           }}
         />
         
         <div className="container relative z-10 mx-auto px-6 max-w-5xl">
           <div 
-            className="bg-gradient-to-br from-white/[0.04] to-transparent border border-white/10 p-8 md:p-12"
+            className="bg-panel border border-edge p-8 md:p-12"
             style={{ 
               borderRadius: 'var(--brand-border-radius, 24px)',
-              boxShadow: 'var(--brand-shadow-lg, 0 12px 32px rgba(0,0,0,0.6))'
+              boxShadow: 'var(--brand-shadow-lg, var(--shadow-lg))'
             }}
           >
             <div className="grid md:grid-cols-2 gap-12">
               <div>
                 <h3 
-                  className="font-sora text-2xl font-bold mb-6"
-                  style={{ fontFamily: 'var(--brand-font-heading, var(--font-sora))' }}
+                  className="font-display text-2xl font-bold mb-6"
+                  style={{ fontFamily: 'var(--brand-font-heading, var(--font-space-grotesk))' }}
                 >
                   Visit Us
                 </h3>
-                <p className="text-white/60 mb-8 max-w-sm leading-relaxed">
+                <p className="text-ink-soft mb-8 max-w-sm leading-relaxed">
                   Ready for your next treatment? Reach out to us or drop by our location.
                 </p>
                 <div className="space-y-4">
                   {salon.address && (
                     <div className="flex items-start gap-4">
                       <div 
-                        className="p-2 bg-white/5 rounded-xl shrink-0"
+                        className="p-2 bg-panel-2 border border-edge-soft rounded-xl shrink-0"
                         style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
                       >
-                        <MapPin className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                        <MapPin className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                       </div>
-                      <div className="text-white/80 pt-1">{salon.address}</div>
+                      <div className="text-ink pt-1">{salon.address}</div>
                     </div>
                   )}
                   {salon.phone && (
                     <div className="flex items-center gap-4">
                       <div 
-                        className="p-2 bg-white/5 rounded-xl shrink-0"
+                        className="p-2 bg-panel-2 border border-edge-soft rounded-xl shrink-0"
                         style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
                       >
-                        <Phone className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                        <Phone className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                       </div>
-                      <div className="text-white/80">{salon.phone}</div>
+                      <div className="text-ink">{salon.phone}</div>
                     </div>
                   )}
                   {salon.email && (
                     <div className="flex items-center gap-4">
                       <div 
-                        className="p-2 bg-white/5 rounded-xl shrink-0"
+                        className="p-2 bg-panel-2 border border-edge-soft rounded-xl shrink-0"
                         style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
                       >
-                        <Mail className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                        <Mail className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                       </div>
-                      <div className="text-white/80">{salon.email}</div>
+                      <div className="text-ink">{salon.email}</div>
                     </div>
                   )}
                 </div>
               </div>
               <div 
-                className="bg-black/50 p-6 border border-white/5"
+                className="bg-panel-2 p-6 border border-edge-soft"
                 style={{ 
                   borderRadius: 'var(--brand-border-radius, 16px)',
-                  boxShadow: 'var(--brand-shadow-md, 0 6px 18px rgba(0,0,0,0.5))'
+                  boxShadow: 'var(--brand-shadow-md, var(--shadow-md))'
                 }}
               >
                 <h4 
-                  className="font-sora font-semibold text-white mb-6 flex items-center gap-2"
-                  style={{ fontFamily: 'var(--brand-font-heading, var(--font-sora))' }}
+                  className="font-display font-semibold text-ink mb-6 flex items-center gap-2"
+                  style={{ fontFamily: 'var(--brand-font-heading, var(--font-space-grotesk))' }}
                 >
-                  <Clock className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                  <Clock className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                   Business Hours
                 </h4>
                 <div className="space-y-3 text-sm">
                   {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
-                    <div key={day} className="flex justify-between items-center border-b border-white/5 pb-2 last:border-0 last:pb-0">
-                      <span className="text-white/50">{day}</span>
-                      <span className="text-white">{day === 'Sunday' ? 'Closed' : '09:00 AM - 06:00 PM'}</span>
+                    <div key={day} className="flex justify-between items-center border-b border-edge-soft pb-2 last:border-0 last:pb-0">
+                      <span className="text-ink-soft">{day}</span>
+                      <span className="text-ink">{day === 'Sunday' ? 'Closed' : '09:00 AM - 06:00 PM'}</span>
                     </div>
                   ))}
                 </div>
@@ -502,8 +490,8 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
         </div>
       </section>
       
-      <footer className="py-8 border-t border-white/5 text-center text-white/30 text-sm">
-        <p>Powered by Yo Salon Platform</p>
+      <footer className="py-8 border-t border-edge-soft text-center text-ink-mute text-sm">
+        <p>Powered by TYBUEL &middot; EOXY STUDIO</p>
       </footer>
     </div>
   );

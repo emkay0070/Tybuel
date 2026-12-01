@@ -34,11 +34,11 @@ const PROVIDERS: Record<ProviderId, {
     type: 'mobile_money',
     Icon: Smartphone,
     description: 'Customers will receive payment prompts directly on their phones. Funds settle into your MTN Business account.',
-    color: 'text-gold',
-    gradient: 'from-[#C9A227]/20 to-[#FFD700]/5',
+    color: 'text-accent-gold',
+    gradient: 'from-accent-gold/20 to-accent-gold-2/5',
     fields: [
       { name: 'account_identifier', label: 'Merchant Code or Phone', placeholder: 'e.g. 123456 or 077XXXXXXX', type: 'text' },
-      { name: 'account_name', label: 'Account Name', placeholder: 'e.g. Yo Salon Ltd', type: 'text' }
+      { name: 'account_name', label: 'Account Name', placeholder: 'e.g. Lumiere Studio Ltd', type: 'text' }
     ]
   },
   airtel: {
@@ -47,11 +47,11 @@ const PROVIDERS: Record<ProviderId, {
     type: 'mobile_money',
     Icon: Smartphone,
     description: 'Customers will receive payment prompts directly on their phones. Funds settle into your Airtel Merchant account.',
-    color: 'text-red-400',
-    gradient: 'from-red-900/40 to-red-900/10',
+    color: 'text-bad',
+    gradient: 'from-bad/25 to-bad/5',
     fields: [
       { name: 'account_identifier', label: 'Merchant Code or Phone', placeholder: 'e.g. 123456 or 075XXXXXXX', type: 'text' },
-      { name: 'account_name', label: 'Account Name', placeholder: 'e.g. Yo Salon Ltd', type: 'text' }
+      { name: 'account_name', label: 'Account Name', placeholder: 'e.g. Lumiere Studio Ltd', type: 'text' }
     ]
   },
   flutterwave: {
@@ -60,8 +60,8 @@ const PROVIDERS: Record<ProviderId, {
     type: 'gateway',
     Icon: Wifi,
     description: 'Accept global card payments, Apple Pay, and Google Pay via secure payment links sent to your customers.',
-    color: 'text-[#A29BFE]',
-    gradient: 'from-[#6C5CE7]/30 to-[#A29BFE]/10',
+    color: 'text-brand',
+    gradient: 'from-brand/25 to-brand-2/10',
     fields: [
       { name: 'account_identifier', label: 'Public Key', placeholder: 'FLWPUBK-XXXXXXXXX', type: 'text' },
       { name: 'metadata', label: 'Secret Key', placeholder: 'FLWSECK-XXXXXXXXX', type: 'password' }
@@ -73,8 +73,8 @@ const PROVIDERS: Record<ProviderId, {
     type: 'cash',
     Icon: Banknote,
     description: 'Enable your front desk to manually record physical cash payments and generate receipts instantly.',
-    color: 'text-emerald-400',
-    gradient: 'from-emerald-900/40 to-emerald-900/10',
+    color: 'text-ok',
+    gradient: 'from-ok/25 to-ok/5',
     fields: [
       { name: 'account_name', label: 'Register Name', placeholder: 'e.g. Main Front Desk', type: 'text' }
     ]
@@ -85,8 +85,8 @@ const PROVIDERS: Record<ProviderId, {
     type: 'card',
     Icon: CreditCard,
     description: 'Manually record payments processed through your physical POS terminal (PDQ machine).',
-    color: 'text-blue-400',
-    gradient: 'from-blue-900/50 to-indigo-900/20',
+    color: 'text-brand-2',
+    gradient: 'from-brand-2/25 to-brand/10',
     fields: [
       { name: 'account_name', label: 'Terminal Name', placeholder: 'e.g. Stanbic POS 1', type: 'text' },
       { name: 'account_identifier', label: 'Terminal ID', placeholder: 'e.g. TID-1234', type: 'text', optional: true }
@@ -165,7 +165,7 @@ export default function AddMethodWizard({ isOpen, onClose, providerId }: AddMeth
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={handleClose}
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm z-50 flex items-center justify-center p-4"
         >
           <motion.div
             initial={{ opacity: 0, y: 40, scale: 0.95 }}
@@ -173,25 +173,25 @@ export default function AddMethodWizard({ isOpen, onClose, providerId }: AddMeth
             exit={{ opacity: 0, y: 40, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 400, damping: 35 }}
             onClick={e => e.stopPropagation()}
-            className="w-full max-w-lg bg-[#111111] border border-border-light rounded-3xl overflow-hidden shadow-2xl relative"
+            className="w-full max-w-lg bg-panel border border-edge-soft rounded-3xl overflow-hidden shadow-2xl relative"
           >
             {/* Header */}
             {step !== 'success' && (
-              <div className="flex items-center justify-between p-6 border-b border-border-light relative z-10">
+              <div className="flex items-center justify-between p-6 border-b border-edge-soft relative z-10">
                 <div className="flex items-center gap-4">
                   {step !== 'choose' && (
                     <button 
                       onClick={() => setStep(step === 'configure' ? 'explain' : 'choose')}
-                      className="w-8 h-8 rounded-full bg-card hover:bg-white/10 flex items-center justify-center transition-colors"
+                      className="w-8 h-8 rounded-full bg-panel-2 hover:bg-edge-soft flex items-center justify-center transition-colors cursor-pointer"
                     >
-                      <ArrowLeft className="w-4 h-4 text-text-primary/70" />
+                      <ArrowLeft className="w-4 h-4 text-ink-soft" />
                     </button>
                   )}
-                  <h2 className="text-xl font-bold text-text-primary tracking-tight">Connect Channel</h2>
+                  <h2 className="text-xl font-bold text-ink tracking-tight">Connect Channel</h2>
                 </div>
                 <button
                   onClick={handleClose}
-                  className="w-8 h-8 flex items-center justify-center rounded-full bg-card hover:bg-white/10 text-text-primary/70 hover:text-text-primary transition-colors"
+                  className="w-8 h-8 flex items-center justify-center rounded-full bg-panel-2 hover:bg-edge-soft text-ink-soft hover:text-ink transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -223,7 +223,7 @@ export default function AddMethodWizard({ isOpen, onClose, providerId }: AddMeth
                     transition={{ duration: 0.2 }}
                     className="flex-1 flex flex-col"
                   >
-                    <p className="text-text-secondary mb-6">Select a payment provider to add to your wallet.</p>
+                    <p className="text-ink-soft mb-6">Select a payment provider to add to your wallet.</p>
                     <div className="grid grid-cols-2 gap-4 flex-1">
                       {(Object.keys(PROVIDERS) as ProviderId[]).map((pid) => {
                         const p = PROVIDERS[pid];
@@ -232,16 +232,16 @@ export default function AddMethodWizard({ isOpen, onClose, providerId }: AddMeth
                           <button
                             key={pid}
                             onClick={() => setSelectedProvider(pid)}
-                            className={`flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border transition-all duration-300 ${
+                            className={`flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border transition-all duration-300 cursor-pointer ${
                               isSelected 
-                                ? 'bg-white/10 border-white/30 scale-[1.02]' 
-                                : 'bg-white/[0.02] border-white/5 hover:bg-white/[0.05] hover:border-border-light'
+                                ? 'bg-panel-2 border-brand/50 scale-[1.02]' 
+                                : 'bg-panel-2/40 border-edge-soft hover:bg-panel-2 hover:border-edge'
                             }`}
                           >
-                            <div className={`w-12 h-12 rounded-full flex items-center justify-center bg-card border-2 ${isSelected ? 'border-transparent' : 'border-white/5'}`}>
+                            <div className={`w-12 h-12 rounded-full flex items-center justify-center bg-panel border-2 ${isSelected ? 'border-transparent' : 'border-edge-soft'}`}>
                               <p.Icon className={`w-6 h-6 ${p.color}`} />
                             </div>
-                            <span className="text-text-primary font-medium text-sm">{p.name}</span>
+                            <span className="text-ink font-medium text-sm">{p.name}</span>
                           </button>
                         );
                       })}
@@ -259,12 +259,12 @@ export default function AddMethodWizard({ isOpen, onClose, providerId }: AddMeth
                     transition={{ duration: 0.2 }}
                     className="flex-1 flex flex-col items-center justify-center text-center py-8"
                   >
-                    <div className="w-20 h-20 rounded-2xl bg-card border border-border-light flex items-center justify-center mb-8 shadow-2xl relative">
+                    <div className="w-20 h-20 rounded-2xl bg-panel-2 border border-edge-soft flex items-center justify-center mb-8 shadow-2xl relative">
                       <provider.Icon className={`w-10 h-10 ${provider.color}`} />
-                      <div className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10" />
+                      <div className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-edge-soft" />
                     </div>
-                    <h3 className="text-2xl font-bold text-text-primary mb-4 tracking-tight">How it works</h3>
-                    <p className="text-text-secondary text-lg leading-relaxed max-w-sm mx-auto mb-10">
+                    <h3 className="text-2xl font-bold text-ink mb-4 tracking-tight">How it works</h3>
+                    <p className="text-ink-soft text-lg leading-relaxed max-w-sm mx-auto mb-10">
                       {provider.description}
                     </p>
                   </motion.div>
@@ -281,36 +281,36 @@ export default function AddMethodWizard({ isOpen, onClose, providerId }: AddMeth
                     className="flex-1 flex flex-col"
                   >
                     <div className="flex items-center gap-4 mb-8">
-                      <div className="w-12 h-12 rounded-xl bg-card border border-border-light flex items-center justify-center shadow-lg">
+                      <div className="w-12 h-12 rounded-xl bg-panel-2 border border-edge-soft flex items-center justify-center shadow-lg">
                         <provider.Icon className={`w-6 h-6 ${provider.color}`} />
                       </div>
                       <div>
-                        <h3 className="text-xl font-bold text-text-primary tracking-tight">{provider.name} Details</h3>
-                        <p className="text-text-secondary text-sm">Provide your integration credentials.</p>
+                        <h3 className="text-xl font-bold text-ink tracking-tight">{provider.name} Details</h3>
+                        <p className="text-ink-soft text-sm">Provide your integration credentials.</p>
                       </div>
                     </div>
 
                     <div className="space-y-5 flex-1">
                       {provider.fields.map(field => (
                         <div key={field.name}>
-                          <label className="text-sm font-medium text-text-secondary block mb-2 flex justify-between">
+                          <label className="text-sm font-medium text-ink-soft block mb-2 flex justify-between">
                             <span>{field.label}</span>
-                            {field.optional && <span className="text-text-primary/20">Optional</span>}
+                            {field.optional && <span className="text-ink-mute">Optional</span>}
                           </label>
                           <input
                             type={field.type}
                             placeholder={field.placeholder}
                             value={formData[field.name] || ''}
                             onChange={e => setFormData(p => ({ ...p, [field.name]: e.target.value }))}
-                            className="w-full px-4 py-3.5 bg-surface-base border border-border-subtle rounded-2xl text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-colors"
+                            className="w-full px-4 py-3.5 bg-panel-2 border border-edge rounded-2xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand transition-colors"
                           />
                         </div>
                       ))}
                     </div>
 
                     {error && (
-                      <div className="mt-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20">
-                        <p className="text-sm text-red-400 text-center">{error}</p>
+                      <div className="mt-6 p-4 rounded-xl bg-bad/10 border border-bad/20">
+                        <p className="text-sm text-bad text-center">{error}</p>
                       </div>
                     )}
                   </motion.div>
@@ -328,17 +328,17 @@ export default function AddMethodWizard({ isOpen, onClose, providerId }: AddMeth
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
                       transition={{ type: 'spring', delay: 0.2 }}
-                      className="w-24 h-24 bg-emerald-500/10 rounded-full flex items-center justify-center mb-6"
+                      className="w-24 h-24 bg-ok/10 rounded-full flex items-center justify-center mb-6"
                     >
-                      <CheckCircle className="w-12 h-12 text-emerald-500" />
+                      <CheckCircle className="w-12 h-12 text-ok" />
                     </motion.div>
-                    <h3 className="text-3xl font-bold text-text-primary mb-3 tracking-tight">Connected</h3>
-                    <p className="text-text-secondary text-lg mb-10 max-w-sm">
+                    <h3 className="text-3xl font-bold text-ink mb-3 tracking-tight">Connected</h3>
+                    <p className="text-ink-soft text-lg mb-10 max-w-sm">
                       {provider.name} has been added to your wallet. You're ready to receive payments.
                     </p>
                     <button
                       onClick={handleClose}
-                      className="w-full py-4 bg-white hover:bg-gray-100 text-black rounded-2xl font-bold text-lg transition-colors"
+                      className="w-full py-4 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-2xl font-bold text-lg hover:opacity-90 transition-opacity cursor-pointer"
                     >
                       Return to Wallet
                     </button>
@@ -349,11 +349,11 @@ export default function AddMethodWizard({ isOpen, onClose, providerId }: AddMeth
 
               {/* Footer Actions (hidden on success) */}
               {step !== 'success' && (
-                <div className="mt-8 pt-6 border-t border-white/5">
+                <div className="mt-8 pt-6 border-t border-edge-soft">
                   <button
                     onClick={handleNext}
                     disabled={step === 'choose' && !selectedProvider || mutation.isPending}
-                    className="w-full py-4 bg-white hover:bg-gray-100 text-black rounded-2xl font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="w-full py-4 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-2xl font-bold transition-all hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {mutation.isPending ? (
                       <>

@@ -457,7 +457,7 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
                   {/* Profile Photo */}
                   <div className="py-6 border-b border-white/[0.04]">
                     <div className="text-sm font-medium text-text-primary mb-1">Profile Photo</div>
-                    <div className="text-xs text-text-secondary mb-3">Your personal identity across Yo.Salon</div>
+                    <div className="text-xs text-text-secondary mb-3">Your personal identity across TYBUEL</div>
                     
                     <div className="relative w-32 h-32 rounded-full overflow-hidden bg-black/20 border-2 border-white/10">
                       {profilePhotoPreview ? (
@@ -610,7 +610,7 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
                       </button>
                     )}
                   </div>
-                  <p className="text-sm text-text-secondary mb-6">Manage how your {terminology.business.toLowerCase()} is represented on Yo.Salon.</p>
+                  <p className="text-sm text-text-secondary mb-6">Manage how your {terminology.business.toLowerCase()} is represented on TYBUEL.</p>
 
                   {/* Profile Images */}
                   <div className="mb-8">
@@ -634,7 +634,7 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
                     </div>
                     <div>
                       <div className="text-sm font-medium text-text-primary mb-1">{terminology.business} Logo</div>
-                      <div className="text-xs text-text-secondary mb-3">Represents your business across Yo.Salon</div>
+                      <div className="text-xs text-text-secondary mb-3">Represents your business across TYBUEL</div>
                       <div className="flex gap-3 mt-1">
                         <input
                           type="file"

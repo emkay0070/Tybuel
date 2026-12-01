@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Clock, ArrowRight } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { useEffect, useState } from 'react';
+import TybuelLogo from '@/components/ui/TybuelLogo';
 
 /**
  * PaymentPendingPage
@@ -36,7 +37,7 @@ export default function PaymentPendingPage() {
 
       try {
         const data = await apiClient.get('/payments/customer/status', {
-          params: { booking_id: bookingId },
+          booking_id: bookingId,
         });
 
         if (cancelled) return;
@@ -75,35 +76,38 @@ export default function PaymentPendingPage() {
   }, [bookingId, pollCount, router]);
 
   return (
-    <div className="min-h-screen bg-[#070707] text-white flex items-center justify-center">
-      <div className="text-center max-w-md px-6">
-        <div className="w-16 h-16 bg-[#6C5CE7]/10 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-[#6C5CE7]/20">
-          <Clock className="w-8 h-8 text-[#A29BFE] animate-spin" />
+    <div className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6">
+      <div className="text-center max-w-md w-full">
+        <div className="flex justify-center mb-8">
+          <TybuelLogo size="sm" animated />
         </div>
-        <h2 className="text-2xl font-bold text-white mb-4">Payment Pending</h2>
-        <p className="text-text-secondary text-sm mb-8">
+        <div className="w-16 h-16 bg-brand/15 border border-brand/25 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-brand/20">
+          <Clock className="w-8 h-8 text-brand animate-spin" />
+        </div>
+        <h2 className="font-display text-2xl font-bold text-ink mb-4">Payment Pending</h2>
+        <p className="text-ink-soft text-sm mb-8">
           Your payment is being processed. We are verifying the status and will update you shortly.
         </p>
 
-        <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 text-left mb-8">
-          <div className="flex justify-between items-center py-2 border-b border-white/5 mb-4">
-            <span className="text-text-secondary text-sm">Booking ID</span>
-            <span className="text-text-primary font-mono text-sm">{bookingId || '—'}</span>
+        <div className="bg-panel border border-edge-soft rounded-2xl p-6 text-left mb-8">
+          <div className="flex justify-between items-center py-2 border-b border-edge-soft mb-4">
+            <span className="text-ink-soft text-sm">Booking ID</span>
+            <span className="text-ink font-mono text-sm">{bookingId || '—'}</span>
           </div>
           <div className="flex justify-between items-center py-2">
-            <span className="text-text-secondary text-sm">Status</span>
-            <span className="text-[#A29BFE] font-semibold text-sm">Pending Verification</span>
+            <span className="text-ink-soft text-sm">Status</span>
+            <span className="text-brand font-semibold text-sm">Pending Verification</span>
           </div>
         </div>
 
-        <p className="text-text-secondary text-sm mb-6">
+        <p className="text-ink-soft text-sm mb-6">
           Please do not close this page. We will redirect you automatically once the payment is confirmed.
         </p>
 
         <div className="space-y-3">
           <button
             onClick={() => router.push('/')}
-            className="w-full py-3 bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 transition-all text-text-primary font-medium rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3 bg-panel-2 hover:bg-panel border border-edge transition-all text-ink font-medium rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <ArrowRight className="w-4 h-4" /> Return Home
           </button>

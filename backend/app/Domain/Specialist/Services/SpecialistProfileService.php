@@ -17,7 +17,7 @@ class SpecialistProfileService
         // For independent specialists, this resolves their own Provider via primary assignment
         // For provider-linked specialists, this resolves their associated Provider(s)
         $activeAssignment = $specialist->assignments()
-            ->whereIn('status', ['ACTIVE', 'active'])
+            ->eligible()
             ->with('provider')
             ->first();
         $location = null;

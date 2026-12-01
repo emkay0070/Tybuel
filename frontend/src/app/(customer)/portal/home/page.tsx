@@ -9,6 +9,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { FeatureGuard } from '@/components/ui/FeatureGuard';
 import { useRouter } from 'next/navigation';
 import { QuickActionSkeleton, StatCardSkeleton, ServiceCardSkeleton, CardSkeleton } from '@/components/ui/LoadingSkeleton';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/ui/error-state';
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return '';
@@ -52,8 +54,8 @@ export default function PortalHomePage() {
           transition={{ duration: 0.5 }}
           className="space-y-2"
         >
-          <div className="h-10 w-64 bg-gray-200 rounded animate-pulse" />
-          <div className="h-5 w-48 bg-gray-200 rounded animate-pulse" />
+          <Skeleton className="h-10 w-64 rounded-xl" />
+          <Skeleton className="h-5 w-48 rounded-lg" />
         </motion.div>
 
         {/* Quick Actions Skeleton */}
@@ -95,32 +97,12 @@ export default function PortalHomePage() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center p-8">
-          <div className="text-red-500 mb-4">
-            <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-text-primary mb-2">Unable to load home data</h2>
-          <p className="text-text-secondary mb-6">Something went wrong. Please try again.</p>
-          <button
-            onClick={() => refetch()}
-            className="px-6 py-2 text-white rounded-full font-medium transition-colors"
-            style={{ 
-              backgroundColor: 'var(--brand-primary, #FFD700)',
-              borderRadius: 'var(--brand-border-radius, 16px)'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.opacity = '0.9';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.opacity = '1';
-            }}
-          >
-            Retry
-          </button>
-        </div>
+      <div className="py-12">
+        <ErrorState
+          title="Unable to load portal home"
+          description="Something went wrong loading your upcoming visits and rewards. Please try again."
+          onRetry={() => refetch()}
+        />
       </div>
     );
   }

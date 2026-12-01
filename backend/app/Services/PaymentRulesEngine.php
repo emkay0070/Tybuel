@@ -48,6 +48,19 @@ class PaymentRulesEngine
         }
 
         if ($strategy === 'deposit') {
+            $requiredFor = $depositConfig['required_for'] ?? 'all';
+            $minServiceAmount = (float) ($depositConfig['min_service_amount'] ?? 0);
+
+            // A deposit may only apply to services at or above a configured price.
+            if ($requiredFor === 'above' && $servicePrice < $minServiceAmount) {
+                return [
+                    'required' => false,
+                    'amount' => 0,
+                    'type' => null,
+                    'refundable' => false,
+                ];
+            }
+
             $depositAmount = $this->calculateDepositAmount($depositConfig, $servicePrice);
             
             return [
@@ -111,6 +124,16 @@ class PaymentRulesEngine
         }
 
         if ($strategy === 'deposit') {
+            if (!$deposit['required']) {
+                return [
+                    'total' => $servicePrice,
+                    'deposit' => 0,
+                    'remaining' => $servicePrice,
+                    'payment_required' => false,
+                    'payment_at_booking' => 0,
+                ];
+            }
+
             return [
                 'total' => $servicePrice,
                 'deposit' => $deposit['amount'],
@@ -203,8 +226,14 @@ class PaymentRulesEngine
         $deposit = $this->calculateDeposit($serviceId, $providerId, $locationId, $servicePrice);
         $cancellationHours = $this->configService->getFreeCancellationHours($serviceId, $providerId, $locationId);
 
+        // When a deposit policy only applies to services above a threshold and
+        // this service is below it, no payment is collected at booking time.
+        $instructionStrategy = $strategy === 'deposit' && !$deposit['required']
+            ? 'no_payment'
+            : $strategy;
+
         $factory = new \App\Domain\Payments\Factories\PaymentInstructionFactory();
-        return $factory->create($strategy, $total, $deposit, $cancellationHours);
+        return $factory->create($instructionStrategy, $total, $deposit, $cancellationHours);
     }
 
     /**

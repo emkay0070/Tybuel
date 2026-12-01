@@ -31,6 +31,11 @@ class PaymentMethod extends Model
         'currency',
         'is_primary',
         'is_active',
+        'supports_online_payment',
+        'supports_in_person_payment',
+        'supports_partial_payment',
+        'supports_refunds',
+        'supports_recurring',
         'metadata',
         'credentials_verified_at',
     ];
@@ -38,6 +43,11 @@ class PaymentMethod extends Model
     protected $casts = [
         'is_primary' => 'boolean',
         'is_active' => 'boolean',
+        'supports_online_payment' => 'boolean',
+        'supports_in_person_payment' => 'boolean',
+        'supports_partial_payment' => 'boolean',
+        'supports_refunds' => 'boolean',
+        'supports_recurring' => 'boolean',
         'metadata' => 'array',
         'credentials_verified_at' => 'datetime',
         'api_key' => 'encrypted',
@@ -52,6 +62,43 @@ class PaymentMethod extends Model
         'api_subscription_key',
         'webhook_secret',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (PaymentMethod $method) {
+            foreach (self::defaultCapabilities($method->provider) as $capability => $default) {
+                if ($method->getAttribute($capability) === null) {
+                    $method->setAttribute($capability, $default);
+                }
+            }
+        });
+    }
+
+    /**
+     * Capability defaults for a payment provider.
+     *
+     * @return array<string, bool>
+     */
+    public static function defaultCapabilities(string $provider): array
+    {
+        if ($provider === 'cash') {
+            return [
+                'supports_online_payment' => false,
+                'supports_in_person_payment' => true,
+                'supports_partial_payment' => false,
+                'supports_refunds' => false,
+                'supports_recurring' => false,
+            ];
+        }
+
+        return [
+            'supports_online_payment' => true,
+            'supports_in_person_payment' => true,
+            'supports_partial_payment' => true,
+            'supports_refunds' => false,
+            'supports_recurring' => false,
+        ];
+    }
 
     public function provider()
     {

@@ -292,6 +292,16 @@ class ProviderTypeTest extends TestCase
 
         $specialist = Specialist::factory()->create();
 
+        // Phase 2: the provisioner never creates credentials — the principal
+        // account must already exist.
+        \App\Models\SpecialistAccount::create([
+            'id'            => (string) \Illuminate\Support\Str::uuid(),
+            'specialist_id' => $specialist->id,
+            'email'         => $specialist->email,
+            'password'      => bcrypt('secret123'),
+            'is_active'     => true,
+        ]);
+
         $provisioner->ensureIndependentWorkspace($specialist);
 
         $specialistType = ProviderType::byKey('independent_specialist')->first();

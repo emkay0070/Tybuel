@@ -16,43 +16,44 @@ const elevationStyles = {
   1: 'shadow-lg',
   2: 'shadow-xl',
   3: 'shadow-2xl',
-  4: 'shadow-[0_32px_64px_rgba(0,0,0,0.6)]',
+  4: 'shadow-[0_32px_64px_rgba(5,2,12,0.55)]',
 };
 
-export function GlassCard({ 
-  children, 
-  elevation = 1, 
-  hoverable = false, 
+/**
+ * Theme-aware frosted glass surface container for TYBUEL panels and cards.
+ */
+export function GlassCard({
+  children,
+  elevation = 1,
+  hoverable = false,
   className = '',
-  onClick 
+  onClick,
 }: GlassCardProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ 
-        type: 'spring', 
-        stiffness: 100, 
-        damping: 25 
+      transition={{
+        type: 'spring',
+        stiffness: 100,
+        damping: 25,
       }}
-      whileHover={hoverable ? {
-        scale: 1.01,
-        backgroundColor: 'rgba(255, 255, 255, 0.08)',
-        borderColor: 'rgba(255, 215, 0, 0.3)',
-      } : {}}
+      whileHover={
+        hoverable
+          ? {
+              scale: 1.01,
+              transition: { type: 'spring', stiffness: 300, damping: 25 },
+            }
+          : {}
+      }
       onClick={onClick}
       className={`
-        backdrop-blur-[40px] 
-        rounded-xl
+        bg-panel/80 backdrop-blur-[32px] border border-edge-soft
+        rounded-2xl transition-colors duration-300
         ${elevationStyles[elevation]}
-        ${hoverable ? 'cursor-pointer' : ''}
+        ${hoverable ? 'cursor-pointer hover:border-brand/40 hover:bg-panel-2/70' : ''}
         ${className}
       `}
-      style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.04)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
-        boxShadow: hoverable ? '0 20px 60px rgba(0, 0, 0, 0.5)' : undefined,
-      }}
     >
       {children}
     </motion.div>

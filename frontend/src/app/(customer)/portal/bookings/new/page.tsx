@@ -940,7 +940,7 @@ function ConfirmationStep({ selectedService, selectedProvider, selectedDate, sel
                     borderColor: selectedMethod === method.id.toString() ? 'var(--brand-primary, #FFD700)' : '',
                   }}
                 >
-                  <span className="font-medium text-text-primary">{method.name}</span>
+                  <span className="font-medium text-text-primary">{method.display_name || method.name || method.provider}</span>
                   {selectedMethod === method.id.toString() && <CheckCircle className="w-5 h-5 text-gold" style={{ color: 'var(--brand-primary, #FFD700)' }} />}
                 </button>
               ))}

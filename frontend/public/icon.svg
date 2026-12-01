@@ -1,11 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#8B5CF6;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#3B82F6;stop-opacity:1" />
+    <linearGradient id="tybuel-badge-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#17043A" />
+      <stop offset="55%" stop-color="#09021C" />
+      <stop offset="100%" stop-color="#040210" />
+    </linearGradient>
+    <radialGradient id="tybuel-badge-glow" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#7C1CF0" stop-opacity="0.34" />
+      <stop offset="65%" stop-color="#3A0299" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#040210" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="tybuel-ribbon-main" x1="12%" y1="88%" x2="88%" y2="12%">
+      <stop offset="0%" stop-color="#D5A2FE" />
+      <stop offset="28%" stop-color="#AD61F9" />
+      <stop offset="64%" stop-color="#7C1CF0" />
+      <stop offset="100%" stop-color="#3A0299" />
+    </linearGradient>
+    <linearGradient id="tybuel-ribbon-shadow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3A0299" />
+      <stop offset="55%" stop-color="#7C1CF0" />
+      <stop offset="100%" stop-color="#AD61F9" />
+    </linearGradient>
+    <linearGradient id="tybuel-ribbon-hi" x1="15%" y1="20%" x2="85%" y2="80%">
+      <stop offset="0%" stop-color="#F6E8FF" />
+      <stop offset="35%" stop-color="#D5A2FE" />
+      <stop offset="75%" stop-color="#7C1CF0" />
+      <stop offset="100%" stop-color="#3A0299" />
     </linearGradient>
   </defs>
-  <circle cx="50" cy="50" r="45" fill="url(#grad)" />
-  <path d="M35 30 L65 30 L60 70 L40 70 Z" fill="white" />
-  <circle cx="50" cy="45" r="8" fill="url(#grad)" />
+
+  <!-- Official TYBUEL Dark Squircle Badge -->
+  <rect x="2" y="2" width="96" height="96" rx="22" fill="url(#tybuel-badge-bg)" stroke="#7C1CF0" stroke-opacity="0.4" stroke-width="1.5" />
+  <circle cx="50" cy="49" r="40" fill="url(#tybuel-badge-glow)" />
+
+  <!-- Interlocked Mobius Triangle Mark -->
+  <!-- Inner deep folded arch -->
+  <path
+    d="M31 60 C38 48, 54 41, 67 45 C75 48, 80 55, 79 62 C78 69, 71 74, 62 72 C53 70, 44 62, 35 58 Z"
+    fill="url(#tybuel-ribbon-shadow)"
+    opacity="0.92"
+  />
+  <!-- Main continuous outer Mobius ribbon -->
+  <path
+    d="M49 20 C59 20, 68 29, 75 43 L64 46 C59 36, 54 31, 49 31 C42 31, 33 45, 29 56 C27 62, 29 67, 35 68 C43 69, 54 60, 61 54 C67 49, 74 49, 78 55 C83 63, 77 75, 65 77 C54 78, 43 70, 35 74 C24 78, 17 70, 19 57 C21 44, 37 20, 49 20 Z"
+    fill="url(#tybuel-ribbon-main)"
+  />
+  <!-- Specular ribbon highlight -->
+  <path
+    d="M23 64 C20 57, 24 44, 38 28 C44 22, 50 20, 56 23 C49 24, 42 30, 35 42 C29 52, 26 60, 30 66 Z"
+    fill="url(#tybuel-ribbon-hi)"
+    opacity="0.72"
+  />
+  <!-- Right lower loop metallic highlight -->
+  <path
+    d="M52 47 C63 43, 74 46, 79 55 C82 60, 81 66, 77 70 C77 63, 74 56, 65 53 C59 51, 53 52, 47 55 Z"
+    fill="url(#tybuel-ribbon-hi)"
+    opacity="0.82"
+  />
 </svg>

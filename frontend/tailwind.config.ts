@@ -12,46 +12,80 @@ const config = {
     extend: {
       fontFamily: {
         sans: ['var(--font-jakarta)', 'sans-serif'],
-        heading: ['var(--font-outfit)', 'sans-serif'],
+        display: ['var(--font-space-grotesk)', 'sans-serif'],
+        heading: ['var(--font-space-grotesk)', 'var(--font-outfit)', 'sans-serif'],
         serif: ['var(--font-playfair)', 'serif'],
+        sora: ['var(--font-space-grotesk)', 'sans-serif'],
+        poppins: ['var(--font-jakarta)', 'sans-serif'],
       },
       colors: {
-        // Shadcn defaults (fallback if used)
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
+        // ── Semantic theme tokens (theme-aware via CSS custom properties) ──
+        // These derive from --canvas/--panel/--ink/--brand/... which are
+        // redefined per [data-theme] in globals.css. Components should prefer
+        // these names so they stay theme-aware across all experience families.
+        border: "var(--edge)",
+        input: "var(--edge-strong)",
+        ring: "var(--focus)",
+        background: "var(--canvas)",
+        foreground: "var(--ink)",
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: "var(--brand)",
+          foreground: "var(--on-brand)",
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: "var(--panel-2)",
+          foreground: "var(--ink)",
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: "var(--bad)",
+          foreground: "var(--ink)",
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: "var(--panel-2)",
+          foreground: "var(--ink-soft)",
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: "var(--brand)",
+          foreground: "var(--on-brand)",
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: "var(--panel)",
+          foreground: "var(--ink)",
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: "var(--panel)",
+          foreground: "var(--ink)",
         },
 
-        // Custom Yo.Salon Luxury Noir theme colors
+        // Semantic aliases for direct use (bg-canvas, text-ink, border-edge, ...)
+        canvas: "var(--canvas)",
+        panel: "var(--panel)",
+        "panel-2": "var(--panel-2)",
+        field: "var(--field)",
+        "field-border": "var(--field-border)",
+        "field-border-hover": "var(--field-border-hover)",
+        ink: "var(--ink)",
+        "ink-soft": "var(--ink-soft)",
+        "ink-mute": "var(--ink-mute)",
+        edge: "var(--edge)",
+        "edge-soft": "var(--edge-soft)",
+        "edge-strong": "var(--edge-strong)",
+        brand: "var(--brand)",
+        "brand-2": "var(--brand-2)",
+        "brand-deep": "var(--brand-deep)",
+        "brand-vivid": "var(--brand-vivid)",
+        "brand-orchid": "var(--brand-orchid)",
+        "brand-lilac": "var(--brand-lilac)",
+        "on-brand": "var(--on-brand)",
+        "accent-gold": "var(--accent-gold)",
+        "accent-gold-2": "var(--accent-gold-2)",
+        ok: "var(--ok)",
+        warn: "var(--warn)",
+        bad: "var(--bad)",
+
+        // ── Legacy Luxury Noir tokens (kept for existing components) ──
+        // These now resolve through the semantic tokens so legacy markup is
+        // theme-aware without a rewrite.
         surface: 'var(--color-dark-surface)',
         'text-primary': 'var(--color-text-primary)',
         'text-secondary': 'var(--color-text-secondary)',

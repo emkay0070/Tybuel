@@ -54,11 +54,11 @@ export default function RoleSwitcher() {
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-4 py-2 bg-surface border border-border-light rounded-xl text-text-primary hover:bg-border-light transition-all"
+        className="flex items-center gap-2 px-4 py-2 bg-panel-2 border border-edge rounded-xl text-ink hover:border-edge-strong transition-all w-full"
       >
-        <Settings className="w-4 h-4 text-gold" />
-        <span className="text-sm">{currentRoleLabel}</span>
-        <ChevronDown className={`w-4 h-4 text-text-secondary transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <Settings className="w-4 h-4 text-brand shrink-0" />
+        <span className="text-sm font-medium truncate">{currentRoleLabel}</span>
+        <ChevronDown className={`w-4 h-4 text-ink-soft ml-auto transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
@@ -67,29 +67,29 @@ export default function RoleSwitcher() {
             className="fixed inset-0 z-10"
             onClick={() => setIsOpen(false)}
           />
-          <div className="absolute right-0 top-full mt-2 w-80 bg-surface border border-border-light rounded-xl shadow-xl z-20 overflow-hidden max-h-[85vh] overflow-y-auto">
+          <div className="absolute left-0 top-full mt-2 w-72 bg-panel border border-edge rounded-xl shadow-2xl z-20 overflow-hidden max-h-[85vh] overflow-y-auto">
             {/* Organization Section */}
             {activeOrganization && (
-              <div className="p-3 border-b border-border-light bg-white/[0.02]">
+              <div className="p-3 border-b border-edge-soft bg-panel-2/40">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <ShieldCheck className="w-4 h-4 text-ok shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-[10px] uppercase font-semibold text-text-secondary tracking-wider">Organization</p>
-                    <p className="text-xs font-medium text-text-primary truncate">{activeOrganization.name || 'Commercial Org'}</p>
+                    <p className="text-[10px] uppercase font-semibold text-ink-mute tracking-wider">Organization</p>
+                    <p className="text-xs font-medium text-ink truncate">{activeOrganization.name || 'Commercial Org'}</p>
                   </div>
                 </div>
               </div>
             )}
 
             {/* Provider / Business Switcher Section */}
-            <div className="p-3 border-b border-border-light">
+            <div className="p-3 border-b border-edge-soft">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-gold" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Business</span>
+                  <Building2 className="w-4 h-4 text-brand" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Business</span>
                 </div>
                 {userProviders.length > 1 && (
-                  <span className="text-[10px] text-gold font-medium">{userProviders.length} available</span>
+                  <span className="text-[10px] text-brand font-medium">{userProviders.length} available</span>
                 )}
               </div>
 
@@ -103,34 +103,34 @@ export default function RoleSwitcher() {
                         onClick={() => handleProviderSwitch(p.slug)}
                         className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-all ${
                           isCurrent
-                            ? 'bg-gold/15 text-gold font-medium'
-                            : 'text-text-primary hover:bg-border-light'
+                            ? 'bg-brand/15 text-brand font-medium'
+                            : 'text-ink hover:bg-panel-2'
                         }`}
                       >
                         <span className="truncate">{p.name || p.display_name}</span>
-                        {isCurrent && <Check className="w-3.5 h-3.5 text-gold shrink-0 ml-2" />}
+                        {isCurrent && <Check className="w-3.5 h-3.5 text-brand shrink-0 ml-2" />}
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                <p className="text-sm font-medium text-text-primary px-1">{activeProvider?.name || activeProvider?.display_name || 'No Provider'}</p>
+                <p className="text-sm font-medium text-ink px-1">{activeProvider?.name || activeProvider?.display_name || 'No Provider'}</p>
               )}
             </div>
 
             {/* Location Section */}
-            <div className="p-3 border-b border-border-light">
+            <div className="p-3 border-b border-edge-soft">
               <div className="flex items-center gap-2 mb-2">
-                <MapPin className="w-4 h-4 text-gold" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Location</span>
+                <MapPin className="w-4 h-4 text-brand" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Location</span>
               </div>
               <div className="space-y-1">
                 <button
                   onClick={handleProviderWide}
                   className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
                     !locationId
-                      ? 'bg-gold/20 text-gold font-medium'
-                      : 'text-text-primary hover:bg-border-light'
+                      ? 'bg-brand/15 text-brand font-medium'
+                      : 'text-ink hover:bg-panel-2'
                   }`}
                 >
                   All Locations (Provider-wide)
@@ -141,8 +141,8 @@ export default function RoleSwitcher() {
                     onClick={() => handleLocationChange(loc)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
                       locationId === loc.id
-                        ? 'bg-gold/20 text-gold font-medium'
-                        : 'text-text-primary hover:bg-border-light'
+                        ? 'bg-brand/15 text-brand font-medium'
+                        : 'text-ink hover:bg-panel-2'
                     }`}
                   >
                     {loc.name}
@@ -154,8 +154,8 @@ export default function RoleSwitcher() {
             {/* Role Section */}
             <div className="p-3">
               <div className="flex items-center gap-2 mb-2">
-                <User className="w-4 h-4 text-gold" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Role</span>
+                <User className="w-4 h-4 text-brand" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Role</span>
               </div>
               <div className="space-y-1">
                 {providerRoles.map((r) => (
@@ -164,8 +164,8 @@ export default function RoleSwitcher() {
                     onClick={() => handleRoleChange(r.value)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
                       role === r.value
-                        ? 'bg-gold/20 text-gold font-medium'
-                        : 'text-text-primary hover:bg-border-light'
+                        ? 'bg-brand/15 text-brand font-medium'
+                        : 'text-ink hover:bg-panel-2'
                     }`}
                   >
                     {r.label}

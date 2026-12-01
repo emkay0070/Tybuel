@@ -73,7 +73,7 @@ class BookingOrchestrator
             if ($provider && $provider->hasProviderType(\App\Models\Provider::TYPE_SPECIALIST)) {
                 $primaryAssignment = SpecialistAssignment::where('provider_id', $providerId)
                     ->where('is_primary', true)
-                    ->whereIn('status', ['ACTIVE', 'active'])
+                    ->eligible()
                     ->first();
 
                 if ($primaryAssignment) {
@@ -95,7 +95,7 @@ class BookingOrchestrator
         if ($specialistId) {
             $assignmentQuery = SpecialistAssignment::where('specialist_id', $specialistId)
                 ->where('provider_id', $providerId)
-                ->whereIn('status', ['ACTIVE', 'active']);
+                ->eligible();
 
             if ($locationId) {
                 $assignment = (clone $assignmentQuery)->where('location_id', $locationId)->first()

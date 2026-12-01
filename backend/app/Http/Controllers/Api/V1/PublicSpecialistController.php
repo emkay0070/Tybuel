@@ -109,7 +109,7 @@ class PublicSpecialistController extends Controller
         // Resolve through assignments - specialist can work at multiple salons
         // This endpoint should return available assignments for booking
         $activeAssignments = $specialist->assignments()
-            ->where('status', 'ACTIVE')
+            ->eligible()
             ->with('location')
             ->get();
 

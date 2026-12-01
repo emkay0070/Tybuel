@@ -92,6 +92,8 @@ class BookingConfigurationService
                 'deposit' => [
                     'type' => 'percentage',
                     'amount' => 20,
+                    'required_for' => 'all',
+                    'min_service_amount' => 0,
                     'refundable' => true,
                     'refund_deadline_hours' => 24,
                     'transferable' => false,

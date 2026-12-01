@@ -51,44 +51,44 @@ export default function FindMyDetails({ providerId, locationId, onCustomerFound,
   };
 
   return (
-    <div className="bg-card border border-border-light rounded-2xl p-4 lg:p-6 backdrop-blur-2xl">
+    <div className="bg-panel border border-edge-soft rounded-2xl p-4 lg:p-6 backdrop-blur-2xl mb-6">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gold/10 flex items-center justify-center">
-            <User className="w-5 h-5 text-gold" />
+          <div className="w-10 h-10 rounded-full bg-brand/15 flex items-center justify-center">
+            <User className="w-5 h-5 text-brand" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-text-primary">Find your details</h3>
-            <p className="text-text-secondary text-sm">We'll use your existing information to make booking faster.</p>
+            <h3 className="text-lg font-display font-semibold text-ink">Find your details</h3>
+            <p className="text-ink-soft text-sm">We'll use your existing information to make booking faster.</p>
           </div>
         </div>
         <button
           onClick={onCancel}
-          className="p-2 rounded-lg hover:bg-white/10 transition-colors"
+          className="p-2 rounded-lg hover:bg-panel-2 transition-colors cursor-pointer"
         >
-          <X className="w-5 h-5 text-text-secondary" />
+          <X className="w-5 h-5 text-ink-soft" />
         </button>
       </div>
 
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-text-primary mb-2">Phone number</label>
+          <label className="block text-sm font-medium text-ink mb-2">Phone number</label>
           <div className="relative">
-            <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary" />
+            <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-mute" />
             <input
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+256 7XX XXX XXX"
-              className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/5 border border-border-light text-text-primary placeholder-text-secondary focus:outline-none focus:border-gold/50 transition-colors"
+              className="w-full pl-10 pr-4 py-3 rounded-xl bg-field border border-field-border hover:border-field-border-hover text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors shadow-sm"
               disabled={loading}
             />
           </div>
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3">
-            <p className="text-red-400 text-sm">{error}</p>
+          <div className="bg-bad/10 border border-bad/30 rounded-xl p-3">
+            <p className="text-bad text-sm">{error}</p>
           </div>
         )}
 
@@ -96,7 +96,7 @@ export default function FindMyDetails({ providerId, locationId, onCustomerFound,
           <button
             onClick={handleFind}
             disabled={loading}
-            className="flex-1 py-3 rounded-xl font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-obsidian hover:opacity-90 text-sm lg:text-base flex items-center justify-center gap-2"
+            className="flex-1 py-3 rounded-xl font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-gradient-to-r from-brand to-brand-2 text-on-brand hover:brightness-110 text-sm lg:text-base flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading ? (
               <span>Finding...</span>
@@ -110,7 +110,7 @@ export default function FindMyDetails({ providerId, locationId, onCustomerFound,
           <button
             onClick={handleContinueAsNew}
             disabled={loading}
-            className="px-4 py-3 rounded-xl font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-white/10 text-text-primary hover:bg-white/20 text-sm lg:text-base"
+            className="px-4 py-3 rounded-xl font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-panel-2 border border-edge text-ink hover:bg-panel text-sm lg:text-base cursor-pointer"
           >
             Continue as new
           </button>

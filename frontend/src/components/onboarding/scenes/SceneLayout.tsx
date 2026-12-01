@@ -33,7 +33,6 @@ export default function SceneLayout({
 
   return (
     <div className="flex-1 flex flex-col items-center px-4 py-8 lg:py-12 min-h-full">
-      {/* Content card */}
       <div className="w-full max-w-xl my-auto flex flex-col">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
@@ -43,18 +42,17 @@ export default function SceneLayout({
           {children}
         </motion.div>
 
-        {/* Navigation */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2, duration: 0.4 }}
-          className="flex items-center justify-between mt-10"
+          className="flex items-center justify-between mt-10 gap-3"
         >
-          {/* Back */}
           {!hideBack ? (
             <button
+              type="button"
               onClick={handleBack}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-white/30 hover:text-white/70 hover:bg-white/[0.04] transition-all duration-200 text-sm"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-panel border border-edge text-ink-soft hover:text-ink hover:bg-panel-2 transition-all duration-200 text-sm cursor-pointer shadow-sm"
             >
               <ArrowLeft className="w-4 h-4" />
               Back
@@ -63,16 +61,15 @@ export default function SceneLayout({
             <div />
           )}
 
-          {/* Hint */}
           {hint && (
-            <p className="text-white/25 text-xs text-center flex-1 mx-4">{hint}</p>
+            <p className="text-ink-mute text-xs text-center flex-1 mx-2">{hint}</p>
           )}
 
-          {/* Next */}
           <button
+            type="button"
             onClick={handleNext}
             disabled={nextDisabled || loading}
-            className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold text-sm hover:brightness-110 active:scale-[0.97] transition-all duration-200 shadow-xl shadow-[#FFD700]/10 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+            className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-brand-gradient text-on-brand font-semibold text-sm hover:brightness-110 active:scale-[0.97] transition-all duration-200 shadow-xl shadow-brand/25 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none cursor-pointer"
           >
             {loading ? (
               <>

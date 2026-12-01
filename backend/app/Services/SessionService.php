@@ -44,7 +44,7 @@ class SessionService
         // Validate specialist has active assignment at the booking's provider/location
         $assignment = SpecialistAssignment::where('specialist_id', $specialist->id)
             ->where('provider_id', $booking->provider_id)
-            ->whereIn('status', ['ACTIVE', 'active'])
+            ->eligible()
             ->first();
 
         if (!$assignment) {

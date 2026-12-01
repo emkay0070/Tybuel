@@ -83,6 +83,6 @@ class JourneyGoal extends Model
         if (!$this->specialist_assignment_id) return false;
         
         $assignment = $this->specialistAssignment;
-        return $assignment && $assignment->status === 'active';
+        return $assignment && $assignment->isEligible();
     }
 }

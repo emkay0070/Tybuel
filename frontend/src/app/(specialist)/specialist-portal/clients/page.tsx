@@ -196,7 +196,7 @@ export default function ClientsPage() {
         {/* Back */}
         <button
           onClick={() => setSelectedClient(null)}
-          className="flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
+          className="flex items-center gap-2 text-sm text-ink-soft hover:text-ink transition-colors cursor-pointer"
         >
           ← Back to clients
         </button>
@@ -205,19 +205,19 @@ export default function ClientsPage() {
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-card border border-border-light rounded-2xl p-6"
+          className="bg-panel border border-edge-soft rounded-2xl p-6"
         >
           <div className="flex items-start gap-5">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-gold to-amber-600 flex items-center justify-center text-white text-2xl font-bold flex-shrink-0">
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center text-on-brand text-2xl font-bold flex-shrink-0">
               {selectedClient.name?.charAt(0).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
-                <h2 className="text-2xl font-bold text-text-primary">{selectedClient.name}</h2>
-                {p.is_favorite && <Star className="w-5 h-5 text-gold fill-gold" />}
+                <h2 className="text-2xl font-bold text-ink">{selectedClient.name}</h2>
+                {p.is_favorite && <Star className="w-5 h-5 text-accent-gold fill-accent-gold" />}
                 {p.is_following && <Heart className="w-5 h-5 text-pink-400 fill-pink-400" />}
               </div>
-              <div className="flex flex-wrap gap-4 text-sm text-text-secondary">
+              <div className="flex flex-wrap gap-4 text-sm text-ink-soft">
                 {selectedClient.phone && (
                   <span className="flex items-center gap-1">
                     <Phone className="w-4 h-4" />
@@ -249,11 +249,11 @@ export default function ClientsPage() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.08 }}
-                className="bg-card border border-border-light rounded-2xl p-4"
+                className="bg-panel border border-edge-soft rounded-2xl p-4"
               >
-                <Icon className="w-5 h-5 text-gold mb-2" />
-                <p className="text-xl font-bold text-text-primary truncate">{stat.value}</p>
-                <p className="text-sm text-text-secondary">{stat.label}</p>
+                <Icon className="w-5 h-5 text-brand mb-2" />
+                <p className="text-xl font-bold text-ink truncate">{stat.value}</p>
+                <p className="text-sm text-ink-soft">{stat.label}</p>
               </motion.div>
             );
           })}
@@ -265,16 +265,16 @@ export default function ClientsPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className="bg-card border border-border-light rounded-2xl p-6"
+            className="bg-panel border border-edge-soft rounded-2xl p-6"
           >
-            <h3 className="font-semibold text-text-primary mb-4 flex items-center gap-2">
-              <Star className="w-5 h-5 text-gold" />
+            <h3 className="font-semibold text-ink mb-4 flex items-center gap-2">
+              <Star className="w-5 h-5 text-accent-gold" />
               Relationship
             </h3>
             <div className="flex gap-3 flex-wrap">
               {p.is_favorite && (
-                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gold/20 text-gold text-sm font-medium">
-                  <Star className="w-3.5 h-3.5 fill-gold" /> Favourite
+                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand/15 text-brand text-sm font-medium">
+                  <Star className="w-3.5 h-3.5 fill-brand" /> Favourite
                 </span>
               )}
               {p.is_following && (
@@ -293,27 +293,27 @@ export default function ClientsPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
-          className="bg-card border border-border-light rounded-2xl p-6"
+          className="bg-panel border border-edge-soft rounded-2xl p-6"
         >
-          <h3 className="font-semibold text-text-primary mb-4 flex items-center gap-2">
-            <Scissors className="w-5 h-5 text-gold" />
+          <h3 className="font-semibold text-ink mb-4 flex items-center gap-2">
+            <Scissors className="w-5 h-5 text-brand" />
             Assessments
           </h3>
           {clientDetails?.assessments && clientDetails.assessments.length > 0 ? (
             <div className="space-y-3">
               {clientDetails.assessments.map((assessment: any) => (
-                <div key={assessment.id} className="bg-surface rounded-xl p-4">
-                  <p className="text-sm text-text-secondary">{new Date(assessment.created_at).toLocaleDateString()}</p>
-                  {assessment.notes && <p className="text-text-primary mt-2">{assessment.notes}</p>}
+                <div key={assessment.id} className="bg-panel-2 rounded-xl p-4">
+                  <p className="text-sm text-ink-soft">{new Date(assessment.created_at).toLocaleDateString()}</p>
+                  {assessment.notes && <p className="text-ink mt-2">{assessment.notes}</p>}
                 </div>
               ))}
             </div>
           ) : (
-            <div className="bg-surface rounded-xl p-4 mb-4">
-              <p className="text-text-secondary italic text-sm">No assessments yet for this client.</p>
+            <div className="bg-panel-2 rounded-xl p-4 mb-4">
+              <p className="text-ink-soft italic text-sm">No assessments yet for this client.</p>
             </div>
           )}
-          <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-gold to-amber-600 text-white text-sm font-medium hover:opacity-90 transition-opacity">
+          <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 text-on-brand text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer">
             <Scissors className="w-4 h-4" />
             Add Assessment
           </button>
@@ -324,27 +324,27 @@ export default function ClientsPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
-          className="bg-card border border-border-light rounded-2xl p-6"
+          className="bg-panel border border-edge-soft rounded-2xl p-6"
         >
-          <h3 className="font-semibold text-text-primary mb-4 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-gold" />
+          <h3 className="font-semibold text-ink mb-4 flex items-center gap-2">
+            <MessageSquare className="w-5 h-5 text-brand" />
             Notes
           </h3>
           {clientDetails?.notes && clientDetails.notes.length > 0 ? (
             <div className="space-y-3">
               {clientDetails.notes.map((note: any) => (
-                <div key={note.id} className="bg-surface rounded-xl p-4">
-                  <p className="text-sm text-text-secondary">{new Date(note.created_at).toLocaleString()}</p>
-                  <p className="text-text-primary mt-2">{note.content}</p>
+                <div key={note.id} className="bg-panel-2 rounded-xl p-4">
+                  <p className="text-sm text-ink-soft">{new Date(note.created_at).toLocaleString()}</p>
+                  <p className="text-ink mt-2">{note.content}</p>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="bg-surface rounded-xl p-4 mb-4">
-              <p className="text-text-secondary italic text-sm">No notes yet for this client.</p>
+            <div className="bg-panel-2 rounded-xl p-4 mb-4">
+              <p className="text-ink-soft italic text-sm">No notes yet for this client.</p>
             </div>
           )}
-          <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-gold to-amber-600 text-white text-sm font-medium hover:opacity-90 transition-opacity">
+          <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 text-on-brand text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer">
             <MessageSquare className="w-4 h-4" />
             Add Note
           </button>
@@ -355,16 +355,16 @@ export default function ClientsPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6 }}
-          className="bg-gradient-to-br from-gold/20 to-amber-600/20 border border-gold/30 rounded-2xl p-6"
+          className="bg-gradient-to-br from-brand/20 to-brand-2/10 border border-brand/30 rounded-2xl p-6"
         >
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="font-semibold text-text-primary mb-1">Book an Appointment</h3>
-              <p className="text-sm text-text-secondary">Schedule a new appointment for {selectedClient.name}</p>
+              <h3 className="font-semibold text-ink mb-1">Book an Appointment</h3>
+              <p className="text-sm text-ink-soft">Schedule a new appointment for {selectedClient.name}</p>
             </div>
             <Link 
               href={`/bookings/new?customer_id=${selectedClient.id}&specialist_id=${specialist?.id}`}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-gold to-amber-600 text-white font-medium hover:opacity-90 transition-opacity"
+              className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-brand to-brand-2 text-on-brand font-medium hover:opacity-90 transition-opacity"
             >
               <Calendar className="w-4 h-4" />
               Book Now
@@ -381,13 +381,13 @@ export default function ClientsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-text-primary">Clients</h1>
-          <p className="text-text-secondary">Your customer relationships</p>
+          <h1 className="text-2xl font-bold text-ink">Clients</h1>
+          <p className="text-ink-soft">Your customer relationships</p>
         </div>
         {currentWorkplace?.provider_type === 'independent_specialist' && (
           <button
             onClick={() => setShowInviteModal(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-gold to-amber-600 text-white font-medium hover:opacity-90 transition-opacity"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 text-on-brand font-medium hover:opacity-90 transition-opacity cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Invite Customer
@@ -398,11 +398,11 @@ export default function ClientsPage() {
       {/* Location Selector */}
       {locationOptions.length > 1 && (
         <div className="flex items-center gap-3">
-          <Building2 className="w-5 h-5 text-text-secondary" />
+          <Building2 className="w-5 h-5 text-ink-soft" />
           <select
             value={selectedLocationSlug ?? ''}
             onChange={(e) => setSelectedLocationSlug(e.target.value || null)}
-            className="flex-1 px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary focus:outline-none focus:border-gold transition-colors"
+            className="flex-1 px-4 py-3 bg-panel border border-edge-soft rounded-xl text-ink focus:outline-none focus:border-brand transition-colors"
           >
             {locationOptions.map((loc) => (
               <option key={loc.location_slug ?? 'all'} value={loc.location_slug ?? ''}>
@@ -415,28 +415,28 @@ export default function ClientsPage() {
 
       {/* Search */}
       <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary" />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-soft" />
         <input
           type="text"
           placeholder="Search clients by name, phone, or email..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full pl-12 pr-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-text-secondary focus:outline-none focus:border-gold transition-colors"
+          className="w-full pl-12 pr-4 py-3 bg-panel border border-edge-soft rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand transition-colors"
         />
       </div>
 
       {/* Loading */}
       {isLoading && (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 text-gold animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand animate-spin" />
         </div>
       )}
 
       {/* Error */}
       {isError && (
-        <div className="bg-card border border-border-light rounded-2xl p-12 text-center">
-          <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
-          <p className="text-text-secondary">
+        <div className="bg-panel border border-edge-soft rounded-2xl p-12 text-center">
+          <AlertCircle className="w-12 h-12 text-bad mx-auto mb-4" />
+          <p className="text-ink-soft">
             {error instanceof Error ? error.message : 'Failed to load clients. Please try again.'}
           </p>
         </div>
@@ -444,9 +444,9 @@ export default function ClientsPage() {
 
       {/* List */}
       {!isLoading && !isError && (
-        <div className="bg-card border border-border-light rounded-2xl p-6">
+        <div className="bg-panel border border-edge-soft rounded-2xl p-6">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="font-semibold text-text-primary">
+            <h3 className="font-semibold text-ink">
               {filteredClients.length} {filteredClients.length === 1 ? 'Client' : 'Clients'}
             </h3>
           </div>
@@ -461,20 +461,20 @@ export default function ClientsPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.04 }}
                   onClick={() => setSelectedClient(client)}
-                  className="flex items-center justify-between p-4 bg-surface rounded-xl border border-border-light hover:border-gold/30 transition-colors cursor-pointer"
+                  className="flex items-center justify-between p-4 bg-panel-2 rounded-xl border border-edge-soft hover:border-brand/30 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-4 min-w-0">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gold to-amber-600 flex items-center justify-center text-white font-bold flex-shrink-0">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center text-on-brand font-bold flex-shrink-0">
                       {client.name?.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-                        <p className="font-medium text-text-primary truncate">{client.name}</p>
-                        {p.is_favorite && <Star className="w-3.5 h-3.5 text-gold fill-gold flex-shrink-0" />}
+                        <p className="font-medium text-ink truncate">{client.name}</p>
+                        {p.is_favorite && <Star className="w-3.5 h-3.5 text-accent-gold fill-accent-gold flex-shrink-0" />}
                         {p.is_following && <Heart className="w-3.5 h-3.5 text-pink-400 fill-pink-400 flex-shrink-0" />}
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm text-text-secondary truncate">
+                        <p className="text-sm text-ink-soft truncate">
                           {p.total_bookings ?? 0} bookings • {formatCurrency(p.total_spent)}
                         </p>
                         {getRelationshipOriginBadge(p.relationship_origin)}
@@ -483,10 +483,10 @@ export default function ClientsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0 ml-2">
-                    <span className="text-xs text-text-secondary hidden sm:block">
+                    <span className="text-xs text-ink-soft hidden sm:block">
                       {formatDate(p.last_interaction_at)}
                     </span>
-                    <ChevronRight className="w-5 h-5 text-text-secondary" />
+                    <ChevronRight className="w-5 h-5 text-ink-soft" />
                   </div>
                 </motion.div>
               );
@@ -494,20 +494,20 @@ export default function ClientsPage() {
 
             {filteredClients.length === 0 && clients.length > 0 && (
               <div className="text-center py-12">
-                <Search className="w-12 h-12 text-text-secondary mx-auto mb-4" />
-                <p className="text-text-secondary">No clients match your search</p>
+                <Search className="w-12 h-12 text-ink-soft mx-auto mb-4" />
+                <p className="text-ink-soft">No clients match your search</p>
               </div>
             )}
 
             {clients.length === 0 && (
               <div className="text-center py-12">
-                <Users className="w-12 h-12 text-text-secondary mx-auto mb-4" />
-                <p className="text-text-secondary font-medium">No clients yet</p>
-                <p className="text-sm text-text-secondary mt-1">Clients will appear here after their first booking with you</p>
+                <Users className="w-12 h-12 text-ink-soft mx-auto mb-4" />
+                <p className="text-ink-soft font-medium">No clients yet</p>
+                <p className="text-sm text-ink-soft mt-1">Clients will appear here after their first booking with you</p>
                 {currentWorkplace?.provider_type === 'independent_specialist' && (
                   <button
                     onClick={() => setShowInviteModal(true)}
-                    className="mt-4 flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-gold to-amber-600 text-white font-medium hover:opacity-90 transition-opacity mx-auto"
+                    className="mt-4 flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 text-on-brand font-medium hover:opacity-90 transition-opacity mx-auto cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     Invite Your First Customer
@@ -521,13 +521,13 @@ export default function ClientsPage() {
 
       {/* Invitation Modal */}
       {showInviteModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-card border border-border-light rounded-2xl p-6 w-full max-w-md">
+        <div className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-panel border border-edge-soft rounded-2xl p-6 w-full max-w-md">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-semibold text-text-primary">Invite Customer to Workspace</h3>
+              <h3 className="text-lg font-semibold text-ink">Invite Customer to Workspace</h3>
               <button
                 onClick={() => setShowInviteModal(false)}
-                className="p-2 rounded-lg hover:bg-surface text-text-secondary"
+                className="p-2 rounded-lg hover:bg-panel-2 text-ink-soft cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -535,7 +535,7 @@ export default function ClientsPage() {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-text-primary mb-2">
+                <label className="block text-sm font-medium text-ink mb-2">
                   Customer Email
                 </label>
                 <input
@@ -543,12 +543,12 @@ export default function ClientsPage() {
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="customer@example.com"
-                  className="w-full px-4 py-3 bg-surface border border-border-light rounded-xl text-text-primary placeholder-text-secondary focus:outline-none focus:border-gold transition-colors"
+                  className="w-full px-4 py-3 bg-panel-2 border border-edge-soft rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand transition-colors"
                 />
               </div>
 
-              <div className="bg-surface/50 rounded-xl p-4">
-                <p className="text-sm text-text-secondary">
+              <div className="bg-panel-2/60 rounded-xl p-4">
+                <p className="text-sm text-ink-soft">
                   This will send an invitation to join your independent workspace. The customer can accept or decline the invitation.
                 </p>
               </div>
@@ -556,7 +556,7 @@ export default function ClientsPage() {
               <div className="flex gap-3">
                 <button
                   onClick={() => setShowInviteModal(false)}
-                  className="flex-1 px-4 py-3 rounded-xl border border-border-light text-text-primary font-medium hover:bg-surface transition-colors"
+                  className="flex-1 px-4 py-3 rounded-xl border border-edge-soft text-ink font-medium hover:bg-panel-2 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -566,7 +566,7 @@ export default function ClientsPage() {
                     // In a real implementation, you'd search for the customer by email first
                     setShowInviteModal(false);
                   }}
-                  className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-gold to-amber-600 text-white font-medium hover:opacity-90 transition-opacity"
+                  className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-brand to-brand-2 text-on-brand font-medium hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   Send Invitation
                 </button>

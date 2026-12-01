@@ -1,17 +1,24 @@
 import type { Metadata } from "next";
-import { Outfit, Plus_Jakarta_Sans, Playfair_Display } from "next/font/google";
+import { Space_Grotesk, Plus_Jakarta_Sans, Outfit, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import Providers from "@/components/Providers";
 
-const fontOutfit = Outfit({
+const fontSpaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
-  variable: "--font-outfit",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-space-grotesk",
   display: "swap",
 });
 
 const fontJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-jakarta",
+  display: "swap",
+});
+
+const fontOutfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-outfit",
   display: "swap",
 });
 
@@ -22,12 +29,27 @@ const fontPlayfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Yo Salon - Transform Your Salon Into an Experience",
-  description: "AI-powered immersive digital experiences for salons. Transform your website into an experience that customers remember.",
+  title: "TYBUEL — The Beauty & Wellness Ecosystem",
+  description: "Beauty & Wellness, Connected. The Beauty & Wellness Business Experience and client booking ecosystem under EOXY STUDIO — Yo.Experience.",
+  openGraph: {
+    title: "TYBUEL — The Beauty & Wellness Ecosystem",
+    description: "Beauty & Wellness, Connected. A New World Is Coming. By EOXY STUDIO — Yo.Experience.",
+    siteName: "TYBUEL",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "TYBUEL — The Beauty & Wellness Ecosystem",
+    description: "Beauty & Wellness, Connected.",
+  },
   icons: {
-    icon: '/icon.svg',
-    shortcut: '/icon.svg',
-    apple: '/icon.svg',
+    icon: [
+      { url: '/icon.png', type: 'image/png', sizes: '512x512' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico', sizes: '48x48' },
+    ],
+    shortcut: '/favicon.ico',
+    apple: '/apple-icon.png',
   },
 };
 
@@ -40,9 +62,9 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`h-full antialiased ${fontOutfit.variable} ${fontJakarta.variable} ${fontPlayfair.variable}`}
+      className={`h-full antialiased ${fontSpaceGrotesk.variable} ${fontJakarta.variable} ${fontOutfit.variable} ${fontPlayfair.variable}`}
     >
-      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+      <body className="min-h-full flex flex-col font-sans" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -109,15 +109,15 @@ export default function ProviderBookingContent() {
       case 0:
         return (
           <div className="space-y-3">
-            <h3 className="text-base lg:text-lg font-semibold text-text-primary">Select Customer</h3>
+            <h3 className="text-base lg:text-lg font-display font-semibold text-ink">Select Customer</h3>
             {customersLoading ? (
               <div className="space-y-3">
                 {[1,2,3].map(i => (
-                  <div key={i} className="w-full h-16 rounded-xl bg-card border border-border-medium animate-pulse" />
+                  <div key={i} className="w-full h-16 rounded-xl bg-panel border border-edge animate-pulse" />
                 ))}
               </div>
             ) : customersData.length === 0 ? (
-              <div className="text-center py-10 text-text-secondary">
+              <div className="text-center py-10 text-ink-soft">
                 <p className="text-sm">No customers yet. Add customers in the Customers module first.</p>
               </div>
             ) : (
@@ -126,19 +126,19 @@ export default function ProviderBookingContent() {
                   <button
                     key={customer.id}
                     onClick={() => setSelectedCustomer(customer)}
-                    className={`w-full p-3 lg:p-4 rounded-xl border-2 transition-all text-left ${
+                    className={`w-full p-3 lg:p-4 rounded-xl border-2 transition-all text-left cursor-pointer ${
                       selectedCustomer?.id === customer.id
-                        ? 'border-[#FFD700] bg-[#FFD700]/10'
-                        : 'border-border-light bg-card hover:bg-white/10'
+                        ? 'border-brand bg-brand/12'
+                        : 'border-edge-soft bg-panel hover:bg-panel-2'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
-                        <p className="text-text-primary font-semibold text-sm lg:text-base truncate">{customer.name}</p>
-                        <p className="text-text-secondary text-xs lg:text-sm mt-1">{customer.phone}</p>
+                        <p className="text-ink font-semibold text-sm lg:text-base truncate">{customer.name}</p>
+                        <p className="text-ink-soft text-xs lg:text-sm mt-1">{customer.phone}</p>
                       </div>
                       {customer.lastVisit && (
-                        <span className="text-text-muted text-xs ml-2 flex-shrink-0">
+                        <span className="text-ink-mute text-xs ml-2 flex-shrink-0">
                           Last: {new Date(customer.lastVisit).toLocaleDateString()}
                         </span>
                       )}
@@ -153,15 +153,15 @@ export default function ProviderBookingContent() {
       case 1:
         return (
           <div className="space-y-3">
-            <h3 className="text-base lg:text-lg font-semibold text-text-primary">Select a Service</h3>
+            <h3 className="text-base lg:text-lg font-display font-semibold text-ink">Select a Service</h3>
             {servicesLoading ? (
               <div className="space-y-3">
                 {[1,2,3].map(i => (
-                  <div key={i} className="w-full h-16 rounded-xl bg-card border border-border-medium animate-pulse" />
+                  <div key={i} className="w-full h-16 rounded-xl bg-panel border border-edge animate-pulse" />
                 ))}
               </div>
             ) : services.length === 0 ? (
-              <div className="text-center py-10 text-text-secondary">
+              <div className="text-center py-10 text-ink-soft">
                 <p className="text-sm">No services available yet. Add services in the Services module first.</p>
               </div>
             ) : (
@@ -169,18 +169,18 @@ export default function ProviderBookingContent() {
                 <button
                   key={service.id}
                   onClick={() => setSelectedService(service)}
-                  className={`w-full p-3 lg:p-4 rounded-xl border-2 transition-all ${
+                  className={`w-full p-3 lg:p-4 rounded-xl border-2 transition-all cursor-pointer ${
                     selectedService?.id === service.id
-                      ? 'border-[#FFD700] bg-[#FFD700]/10'
-                      : 'border-border-light bg-card hover:bg-white/10'
+                      ? 'border-brand bg-brand/12'
+                      : 'border-edge-soft bg-panel hover:bg-panel-2'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex-1 min-w-0">
-                      <p className="text-text-primary font-semibold text-left text-sm lg:text-base truncate">{service.name}</p>
-                      <p className="text-text-secondary text-xs lg:text-sm mt-1 text-left">{service.duration} minutes</p>
+                      <p className="text-ink font-semibold text-left text-sm lg:text-base truncate">{service.name}</p>
+                      <p className="text-ink-soft text-xs lg:text-sm mt-1 text-left">{service.duration} minutes</p>
                     </div>
-                    <span className="text-gold font-bold text-sm lg:text-lg ml-2 flex-shrink-0">UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                    <span className="text-brand font-bold text-sm lg:text-lg ml-2 flex-shrink-0">UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
                   </div>
                 </button>
               ))
@@ -191,20 +191,20 @@ export default function ProviderBookingContent() {
       case 2:
         return (
           <div className="space-y-3">
-            <h3 className="text-base lg:text-lg font-semibold text-text-primary">Select a {terminology.specialist}</h3>
-            <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-2 lg:p-3">
-              <p className="text-blue-400 text-[10px] lg:text-xs">
+            <h3 className="text-base lg:text-lg font-display font-semibold text-ink">Select a {terminology.specialist}</h3>
+            <div className="bg-brand/10 border border-brand/25 rounded-lg p-2 lg:p-3">
+              <p className="text-brand text-[10px] lg:text-xs">
                 Only {terminology.specialistPlural.toLowerCase()} with active beauty practice assignments are bookable
               </p>
             </div>
             {staffLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[1,2].map(i => (
-                  <div key={i} className="h-24 rounded-xl bg-card border border-border-medium animate-pulse" />
+                  <div key={i} className="h-24 rounded-xl bg-panel border border-edge animate-pulse" />
                 ))}
               </div>
             ) : stylists.length === 0 ? (
-              <div className="text-center py-10 text-text-secondary">
+              <div className="text-center py-10 text-ink-soft">
                 <p className="text-sm">No {terminology.specialistPlural.toLowerCase()} yet. Add {terminology.specialistPlural.toLowerCase()} in the Team module first.</p>
               </div>
             ) : (
@@ -213,31 +213,31 @@ export default function ProviderBookingContent() {
                   <button
                     key={stylist.id}
                     onClick={() => setSelectedStylist(stylist)}
-                    className={`p-3 lg:p-4 rounded-xl border-2 transition-all ${
+                    className={`p-3 lg:p-4 rounded-xl border-2 transition-all cursor-pointer ${
                       selectedStylist?.id === stylist.id
-                        ? 'border-[#FFD700] bg-[#FFD700]/10'
-                        : 'border-border-light bg-card hover:bg-white/10'
+                        ? 'border-brand bg-brand/12'
+                        : 'border-edge-soft bg-panel hover:bg-panel-2'
                     }`}
                   >
                     <div className="flex items-start gap-3">
                       <div className="relative flex-shrink-0">
-                        <div className="w-10 h-10 lg:w-12 lg:h-12 rounded-full bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center text-black font-bold text-sm lg:text-lg">
+                        <div className="w-10 h-10 lg:w-12 lg:h-12 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center text-on-brand font-bold text-sm lg:text-lg">
                           {stylist.name.charAt(0)}
                         </div>
-                        <div className={`absolute -bottom-1 -right-1 w-3 h-3 lg:w-4 lg:h-4 rounded-full border-2 border-[#1A1A1A] ${
-                          stylist.available ? 'bg-green-500' : 'bg-yellow-500'
+                        <div className={`absolute -bottom-1 -right-1 w-3 h-3 lg:w-4 lg:h-4 rounded-full border-2 border-panel ${
+                          stylist.available ? 'bg-ok' : 'bg-warn'
                         }`} />
                       </div>
                       <div className="flex-1 text-left min-w-0">
-                        <p className="text-text-primary font-semibold text-sm lg:text-base truncate">{stylist.name}</p>
-                        <p className="text-text-secondary text-xs lg:text-sm mt-1 truncate">
+                        <p className="text-ink font-semibold text-sm lg:text-base truncate">{stylist.name}</p>
+                        <p className="text-ink-soft text-xs lg:text-sm mt-1 truncate">
                           {stylist.specializations?.join(', ') || 'All services'}
                         </p>
                         <div className="mt-1 lg:mt-2">
                           {stylist.available ? (
-                            <span className="text-green-400 text-xs font-medium">Available Now</span>
+                            <span className="text-ok text-xs font-medium">Available Now</span>
                           ) : (
-                            <span className="text-yellow-400 text-xs font-medium">
+                            <span className="text-warn text-xs font-medium">
                               Next: {stylist.nextAvailable}
                             </span>
                           )}
@@ -267,46 +267,46 @@ export default function ProviderBookingContent() {
       case 4:
         return (
           <div className="space-y-3">
-            <h3 className="text-base lg:text-lg font-semibold text-text-primary">Confirm Booking</h3>
+            <h3 className="text-base lg:text-lg font-display font-semibold text-ink">Confirm Booking</h3>
 
             {selectedCustomer && (
-              <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-3 lg:p-4">
+              <div className="bg-ok/10 border border-ok/30 rounded-xl p-3 lg:p-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0">
-                    <span className="text-green-400 text-lg">👋</span>
+                  <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-ok/20 flex items-center justify-center flex-shrink-0">
+                    <span className="text-ok text-lg">👋</span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-green-400 font-semibold text-sm lg:text-base">Customer: {selectedCustomer.name}</p>
-                    <p className="text-text-secondary text-xs lg:text-sm">{selectedCustomer.phone}</p>
+                    <p className="text-ok font-semibold text-sm lg:text-base">Customer: {selectedCustomer.name}</p>
+                    <p className="text-ink-soft text-xs lg:text-sm">{selectedCustomer.phone}</p>
                   </div>
                 </div>
               </div>
             )}
 
             {queuePosition && (
-              <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-3 lg:p-4">
+              <div className="bg-warn/10 border border-warn/30 rounded-xl p-3 lg:p-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-yellow-500/20 flex items-center justify-center flex-shrink-0">
-                    <span className="text-yellow-400 font-bold text-sm lg:text-base">{queuePosition}</span>
+                  <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-warn/20 flex items-center justify-center flex-shrink-0">
+                    <span className="text-warn font-bold text-sm lg:text-base">{queuePosition}</span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-yellow-400 font-semibold text-sm lg:text-base">You're in Queue</p>
-                    <p className="text-text-secondary text-xs lg:text-sm">
+                    <p className="text-warn font-semibold text-sm lg:text-base">You're in Queue</p>
+                    <p className="text-ink-soft text-xs lg:text-sm">
                       Estimated wait time: {estimatedWaitTime}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={handleReschedule}
-                  className="mt-3 w-full py-2 lg:py-2.5 rounded-lg bg-yellow-500/20 text-yellow-400 font-medium hover:bg-yellow-500/30 transition-colors text-sm lg:text-base"
+                  className="mt-3 w-full py-2 lg:py-2.5 rounded-lg bg-warn/20 text-warn font-medium hover:bg-warn/30 transition-colors text-sm lg:text-base cursor-pointer"
                 >
                   Reschedule to Earlier Time
                 </button>
               </div>
             )}
 
-            <div className="bg-card border border-border-light rounded-xl p-3 lg:p-4">
-              <p className="text-text-secondary text-xs lg:text-sm">Please review the booking summary and click confirm to complete your booking.</p>
+            <div className="bg-panel border border-edge-soft rounded-xl p-3 lg:p-4">
+              <p className="text-ink-soft text-xs lg:text-sm">Please review the booking summary and click confirm to complete your booking.</p>
             </div>
           </div>
         );
@@ -358,8 +358,8 @@ export default function ProviderBookingContent() {
     <DashboardLayout>
       <div className="h-full font-sans overflow-x-hidden">
         <div className="mb-4 lg:mb-8">
-          <h1 className="font-serif text-2xl lg:text-3xl font-bold text-text-primary tracking-tight">Book Your Appointment</h1>
-          <p className="text-text-secondary mt-2 text-sm lg:text-base">Follow the steps to schedule your visit</p>
+          <h1 className="font-display text-2xl lg:text-3xl font-bold text-ink tracking-tight">Book Your Appointment</h1>
+          <p className="text-ink-soft mt-2 text-sm lg:text-base">Follow the steps to schedule your visit</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 sm:gap-3 lg:gap-6 max-w-full">
@@ -372,7 +372,7 @@ export default function ProviderBookingContent() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.3 }}
-              className="bg-card border border-border-light rounded-2xl p-3 sm:p-4 lg:p-6 backdrop-blur-2xl"
+              className="bg-panel border border-edge-soft rounded-2xl p-3 sm:p-4 lg:p-6 backdrop-blur-2xl"
             >
               {renderStepContent()}
             </motion.div>
@@ -381,7 +381,7 @@ export default function ProviderBookingContent() {
               <button
                 onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
                 disabled={currentStep === 0}
-                className="flex-1 sm:flex-none px-3 sm:px-4 lg:px-6 py-3 rounded-xl font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-white/10 text-text-primary hover:bg-white/20 text-sm lg:text-base"
+                className="flex-1 sm:flex-none px-3 sm:px-4 lg:px-6 py-3 rounded-xl font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-panel-2 border border-edge text-ink hover:bg-panel text-sm lg:text-base cursor-pointer"
               >
                 Back
               </button>
@@ -393,7 +393,7 @@ export default function ProviderBookingContent() {
                   (currentStep === 2 && !selectedStylist) ||
                   (currentStep === 3 && (!selectedDate || !selectedTime))
                 }
-                className="flex-1 sm:flex-none px-3 sm:px-4 lg:px-6 py-3 rounded-xl font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-obsidian hover:opacity-90 text-sm lg:text-base"
+                className="flex-1 sm:flex-none px-3 sm:px-4 lg:px-6 py-3 rounded-xl font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-gradient-to-r from-brand to-brand-2 text-on-brand hover:brightness-110 text-sm lg:text-base cursor-pointer"
               >
                 {currentStep === 4 ? 'Confirm Booking' : 'Continue'}
               </button>
@@ -409,14 +409,14 @@ export default function ProviderBookingContent() {
               time={selectedTime}
             />
 
-            <div className="bg-card border border-border-light rounded-2xl p-4 lg:p-6 backdrop-blur-2xl">
-              <h3 className="text-lg font-semibold text-text-primary mb-4">Need Help?</h3>
-              <p className="text-text-secondary text-sm">
+            <div className="bg-panel border border-edge-soft rounded-2xl p-4 lg:p-6 backdrop-blur-2xl">
+              <h3 className="font-display text-lg font-semibold text-ink mb-4">Need Help?</h3>
+              <p className="text-ink-soft text-sm">
                 If you have any questions about our services or need assistance with your booking, please don't hesitate to contact us.
               </p>
               <button
-                onClick={() => window.open('mailto:support@yosalon.com', '_blank')}
-                className="mt-4 w-full py-3 rounded-xl font-medium bg-white/10 text-text-primary hover:bg-white/20 transition-all text-sm"
+                onClick={() => window.open('mailto:support@tybuel.com', '_blank')}
+                className="mt-4 w-full py-3 rounded-xl font-medium bg-panel-2 border border-edge text-ink hover:bg-panel transition-all text-sm cursor-pointer"
               >
                 Contact Support
               </button>

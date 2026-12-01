@@ -40,7 +40,7 @@ class WebhookController extends Controller
     public function handleFlutterwave(Request $request): JsonResponse
     {
         $payload = $request->all();
-        $signature = $request->header('verif-hash');
+        $signature = (string) $request->header('verif-hash', '');
 
         // Validate webhook signature
         if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature)) {
@@ -106,7 +106,7 @@ class WebhookController extends Controller
     public function handlePlatformWebhook(Request $request): JsonResponse
     {
         $payload = $request->all();
-        $signature = $request->header('verif-hash');
+        $signature = (string) $request->header('verif-hash', '');
 
         if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature)) {
             Log::warning('Invalid platform webhook signature');
@@ -134,7 +134,7 @@ class WebhookController extends Controller
     public function handleBookingWebhook(Request $request): JsonResponse
     {
         $payload = $request->all();
-        $signature = $request->header('verif-hash');
+        $signature = (string) $request->header('verif-hash', '');
 
         if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature)) {
             Log::warning('Invalid booking webhook signature');

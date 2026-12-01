@@ -219,21 +219,21 @@ export function BreakWidget({
         </div>
 
         {!compact && floorState.expected_end_at && (
-          <p className="text-xs text-text-secondary">
+          <p className="text-xs text-ink-soft">
             Return expected at{' '}
-            <span className="text-text-primary font-medium">
+            <span className="text-ink font-medium">
               {new Date(floorState.expected_end_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           </p>
         )}
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-bad">{error}</p>}
 
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={endBreak}
           disabled={loading}
-          className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 text-orange-400 font-medium text-sm transition-colors disabled:opacity-50"
+          className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 text-orange-400 font-medium text-sm transition-colors disabled:opacity-50 cursor-pointer"
         >
           <Play className="w-4 h-4" />
           {loading ? 'Ending break…' : 'End Break'}
@@ -247,7 +247,7 @@ export function BreakWidget({
     <div className={`flex flex-col gap-3 ${compact ? '' : 'p-4'}`}>
       {!compact && <SpecialistStatusPill state={floorState} />}
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-bad">{error}</p>}
 
       <AnimatePresence mode="wait">
         {!showPicker ? (
@@ -258,7 +258,7 @@ export function BreakWidget({
             exit={{ opacity: 0, y: -4 }}
             whileTap={{ scale: 0.97 }}
             onClick={() => setShowPicker(true)}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-border-light text-text-secondary hover:text-text-primary hover:bg-surface font-medium text-sm transition-colors ${compact ? 'w-full' : 'w-full'}`}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-edge-soft text-ink-soft hover:text-ink hover:bg-panel-2 font-medium text-sm transition-colors w-full cursor-pointer"
           >
             <Coffee className="w-4 h-4" />
             Take a break
@@ -270,7 +270,7 @@ export function BreakWidget({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-            className="bg-surface border border-border-light rounded-2xl p-4 flex flex-col gap-3"
+            className="bg-panel-2 border border-edge-soft rounded-2xl p-4 flex flex-col gap-3"
           >
             {/* Header */}
             <div className="flex items-center justify-between">
@@ -278,18 +278,18 @@ export function BreakWidget({
                 <div className="w-8 h-8 rounded-xl bg-orange-400/10 flex items-center justify-center">
                   <Coffee className="w-4 h-4 text-orange-400" />
                 </div>
-                <span className="text-sm font-semibold text-text-primary">Take a break</span>
+                <span className="text-sm font-semibold text-ink">Take a break</span>
               </div>
               <button
                 onClick={() => { setShowPicker(false); setError(null); }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-border-light text-text-muted"
+                className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-panel text-ink-mute cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Duration label */}
-            <p className="text-xs text-text-muted">How long?</p>
+            <p className="text-xs text-ink-mute">How long?</p>
 
             {/* Presets */}
             <div className="grid grid-cols-4 gap-2">
@@ -297,10 +297,10 @@ export function BreakWidget({
                 <button
                   key={p}
                   onClick={() => { setSelectedPreset(p); setCustomMinutes(''); }}
-                  className={`py-2 rounded-xl text-sm font-medium transition-all ${
+                  className={`py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                     selectedPreset === p
                       ? 'bg-orange-400/20 text-orange-400 border border-orange-400/40'
-                      : 'bg-surface hover:bg-border-light text-text-secondary border border-transparent'
+                      : 'bg-panel hover:bg-panel-2 text-ink-soft border border-edge-soft'
                   }`}
                 >
                   {p} min
@@ -312,10 +312,10 @@ export function BreakWidget({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setSelectedPreset('custom')}
-                className={`flex items-center gap-1 px-3 py-2 rounded-xl text-sm font-medium transition-all border ${
+                className={`flex items-center gap-1 px-3 py-2 rounded-xl text-sm font-medium transition-all border cursor-pointer ${
                   selectedPreset === 'custom'
                     ? 'bg-orange-400/20 text-orange-400 border-orange-400/40'
-                    : 'bg-surface text-text-secondary border-transparent hover:bg-border-light'
+                    : 'bg-panel text-ink-soft border-edge-soft hover:bg-panel-2'
                 }`}
               >
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -336,17 +336,17 @@ export function BreakWidget({
                       placeholder="mins"
                       value={customMinutes}
                       onChange={(e) => setCustomMinutes(e.target.value)}
-                      className="w-20 px-3 py-2 rounded-xl bg-background border border-border-light text-sm text-text-primary focus:outline-none focus:border-orange-400/50 tabular-nums"
+                      className="w-20 px-3 py-2 rounded-xl bg-canvas border border-edge-soft text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:border-orange-400/50 tabular-nums"
                       autoFocus
                     />
-                    <span className="text-xs text-text-muted whitespace-nowrap">min</span>
+                    <span className="text-xs text-ink-mute whitespace-nowrap">min</span>
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
 
             {error && (
-              <p className="text-xs text-red-400 px-1">{error}</p>
+              <p className="text-xs text-bad px-1">{error}</p>
             )}
 
             {/* CTA */}
@@ -354,7 +354,7 @@ export function BreakWidget({
               whileTap={{ scale: 0.97 }}
               onClick={startBreak}
               disabled={loading}
-              className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl bg-orange-400/20 hover:bg-orange-400/30 text-orange-400 font-semibold text-sm transition-colors disabled:opacity-50 border border-orange-400/20"
+              className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl bg-orange-400/20 hover:bg-orange-400/30 text-orange-400 font-semibold text-sm transition-colors disabled:opacity-50 border border-orange-400/20 cursor-pointer"
             >
               <Clock className="w-4 h-4" />
               {loading ? 'Starting break…' : 'Start Break'}
@@ -404,7 +404,7 @@ export function FloorSpecialistCard({
   const borderColor =
     floorState.status === 'BUSY' ? 'border-amber-400/30' :
     floorState.status === 'ON_BREAK' ? 'border-orange-400/30' :
-    'border-border-light';
+    'border-edge-soft';
 
   const glowColor =
     floorState.status === 'BUSY' ? 'shadow-amber-400/5' :
@@ -414,7 +414,7 @@ export function FloorSpecialistCard({
   return (
     <motion.div
       layout
-      className={`bg-surface rounded-2xl border ${borderColor} p-4 flex flex-col gap-3 shadow-sm ${glowColor}`}
+      className={`bg-panel rounded-2xl border ${borderColor} p-4 flex flex-col gap-3 shadow-sm ${glowColor}`}
     >
       {/* Identity row */}
       <div className="flex items-center gap-3">
@@ -422,13 +422,13 @@ export function FloorSpecialistCard({
           {specialistPhoto ? (
             <img src={specialistPhoto} alt={specialistName} className="w-10 h-10 rounded-full object-cover" />
           ) : (
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-gold/60 to-amber-600/60 flex items-center justify-center text-white font-bold text-sm">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center text-on-brand font-bold text-sm">
               {specialistName.charAt(0)}
             </div>
           )}
           {/* Live status dot */}
           <span
-            className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-surface ${
+            className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-panel ${
               floorState.status === 'BUSY' ? 'bg-amber-400' :
               floorState.status === 'ON_BREAK' ? 'bg-orange-400 animate-pulse' :
               'bg-emerald-400'
@@ -436,9 +436,9 @@ export function FloorSpecialistCard({
           />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-text-primary truncate">{specialistName}</p>
+          <p className="text-sm font-semibold text-ink truncate">{specialistName}</p>
           {floorState.status === 'BUSY' && currentCustomer && (
-            <p className="text-xs text-text-muted truncate">Serving {currentCustomer}</p>
+            <p className="text-xs text-ink-mute truncate">Serving {currentCustomer}</p>
           )}
           {floorState.status === 'ON_BREAK' && (
             <p className="text-xs text-orange-400 font-mono tabular-nums">
@@ -446,7 +446,7 @@ export function FloorSpecialistCard({
             </p>
           )}
           {floorState.status === 'AVAILABLE' && (
-            <p className="text-xs text-emerald-400">Ready</p>
+            <p className="text-xs text-ok">Ready</p>
           )}
         </div>
         <SpecialistStatusPill state={floorState} />
@@ -456,7 +456,7 @@ export function FloorSpecialistCard({
       {floorState.status === 'ON_BREAK' && floorState.expected_end_at && (
         <div className="flex items-center gap-2 px-3 py-2 bg-orange-400/5 rounded-xl">
           <Clock className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-          <span className="text-xs text-text-secondary">
+          <span className="text-xs text-ink-soft">
             Expected return at{' '}
             <span className="text-orange-400 font-medium">
               {new Date(floorState.expected_end_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -471,7 +471,7 @@ export function FloorSpecialistCard({
           {!showBreakControls ? (
             <button
               onClick={() => setShowBreakControls(true)}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-border-light text-text-muted hover:text-text-secondary hover:bg-border-light/50 text-xs font-medium transition-colors"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-edge-soft text-ink-mute hover:text-ink-soft hover:bg-panel-2 text-xs font-medium transition-colors cursor-pointer"
             >
               <Coffee className="w-3.5 h-3.5" />
               Manage Break

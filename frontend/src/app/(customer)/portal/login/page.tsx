@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
-  Crown, Mail, Lock, ArrowRight, Loader2, ArrowLeft,
-  Star, User, Scissors, Building2,
+  Mail, Lock, ArrowRight, Loader2, ArrowLeft,
+  Star, Scissors, Building2, Eye, EyeOff,
 } from 'lucide-react';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
-import { GlassCard } from '@/components/ui/glass-card';
+import TybuelLogo from '@/components/ui/TybuelLogo';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 
 export default function PortalLoginPage() {
   const router = useRouter();
@@ -16,6 +17,7 @@ export default function PortalLoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -27,8 +29,9 @@ export default function PortalLoginPage() {
     try {
       await portalLogin(email, password);
       router.push('/portal/home');
-    } catch (err: any) {
-      const msg = err?.response?.data?.message;
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      const msg = apiErr?.response?.data?.message;
       setError(msg || 'Invalid email or password. Please try again.');
     } finally {
       setIsLoading(false);
@@ -36,33 +39,28 @@ export default function PortalLoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#070707] flex flex-col md:grid md:grid-cols-12 overflow-x-hidden relative font-poppins text-white">
-
+    <div className="min-h-screen w-full bg-canvas text-ink flex flex-col md:grid md:grid-cols-12 overflow-x-hidden relative font-sans">
       {/* ── LEFT PANEL ── */}
-      <div className="col-span-12 md:col-span-5 lg:col-span-4 flex flex-col justify-between p-6 sm:p-10 z-10 bg-[#070707] border-r border-white/5 min-h-screen">
-
+      <div className="col-span-12 md:col-span-5 lg:col-span-4 flex flex-col justify-between p-6 sm:p-10 z-10 bg-canvas border-r border-edge-soft min-h-screen">
         {/* Header */}
         <div className="flex items-center justify-between">
           <button
             onClick={() => router.push('/')}
-            className="flex items-center gap-2 text-xs text-white/40 hover:text-white transition-colors duration-300 group"
+            className="flex items-center gap-2 text-xs text-ink-soft hover:text-brand transition-colors duration-200 group cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
             <span>Back to home</span>
           </button>
+          <ThemeToggleButton size="sm" />
         </div>
 
         <div className="w-full max-w-sm mx-auto my-auto py-10">
-
           {/* Logo */}
-          <div className="flex items-center gap-3 mb-8">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-xl">
-              <Crown className="w-5 h-5 text-black" />
-            </div>
-            <div>
-              <span className="font-sora font-bold text-base tracking-wider text-white block">Yo.Salon</span>
-              <span className="text-[10px] text-white/30 uppercase tracking-widest font-bold">Customer Portal</span>
-            </div>
+          <div className="flex flex-col gap-1.5 mb-8">
+            <TybuelLogo size="md" animated />
+            <span className="text-[10px] text-brand uppercase tracking-[0.24em] font-mono font-semibold pl-11">
+              Client Portal
+            </span>
           </div>
 
           <motion.div
@@ -70,21 +68,23 @@ export default function PortalLoginPage() {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.25 }}
           >
-            <h1 className="text-2xl font-bold font-sora text-white mb-1 tracking-tight">Welcome back</h1>
-            <p className="text-white/40 text-sm mb-8">Sign in to book and manage your appointments</p>
+            <h1 className="text-2xl font-bold font-display text-ink mb-1 tracking-tight">Welcome back</h1>
+            <p className="text-ink-soft text-sm mb-8">Sign in to book and manage your appointments</p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Email */}
               <div>
-                <label className="block text-xs font-semibold text-white/60 mb-1.5 uppercase tracking-wider">Email Address</label>
+                <label className="block text-xs font-semibold text-ink-soft mb-1.5 uppercase tracking-wider font-mono">
+                  Email Address
+                </label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute" />
                   <input
                     id="login-email"
                     type="email"
                     value={email}
-                    onChange={e => { setEmail(e.target.value); setError(''); }}
-                    className="w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-amber-400/60 hover:border-white/20 transition-colors"
+                    onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                    className="w-full pl-10 pr-4 py-2.5 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all shadow-sm"
                     placeholder="you@example.com"
                     required
                     autoComplete="email"
@@ -94,19 +94,29 @@ export default function PortalLoginPage() {
 
               {/* Password */}
               <div>
-                <label className="block text-xs font-semibold text-white/60 mb-1.5 uppercase tracking-wider">Password</label>
+                <label className="block text-xs font-semibold text-ink-soft mb-1.5 uppercase tracking-wider font-mono">
+                  Password
+                </label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute" />
                   <input
                     id="login-password"
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     value={password}
-                    onChange={e => { setPassword(e.target.value); setError(''); }}
-                    className="w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-amber-400/60 hover:border-white/20 transition-colors"
+                    onChange={(e) => { setPassword(e.target.value); setError(''); }}
+                    className="w-full pl-10 pr-10 py-2.5 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all shadow-sm"
                     placeholder="••••••••"
                     required
                     autoComplete="current-password"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand transition-colors cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
@@ -115,7 +125,7 @@ export default function PortalLoginPage() {
                 <motion.div
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-medium"
+                  className="p-3 bg-bad/10 border border-bad/25 rounded-xl text-bad text-xs font-medium"
                 >
                   {error}
                 </motion.div>
@@ -125,29 +135,29 @@ export default function PortalLoginPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3 bg-gradient-to-r from-amber-400 to-yellow-500 text-black rounded-xl font-semibold hover:brightness-110 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+                className="w-full py-3 bg-brand-gradient text-on-brand rounded-xl font-semibold hover:brightness-110 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-brand/25"
               >
                 {isLoading ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin text-black" />
+                    <Loader2 className="w-4 h-4 animate-spin text-on-brand" />
                     <span>Signing in...</span>
                   </>
                 ) : (
                   <>
                     <span>Sign In</span>
-                    <ArrowRight className="w-4 h-4 text-black" />
+                    <ArrowRight className="w-4 h-4 text-on-brand" />
                   </>
                 )}
               </button>
             </form>
 
-            <div className="mt-6 pt-5 border-t border-white/5 text-center">
-              <p className="text-white/40 text-xs">
+            <div className="mt-6 pt-5 border-t border-edge-soft text-center">
+              <p className="text-ink-soft text-xs">
                 No account yet?{' '}
                 <button
                   type="button"
                   onClick={() => router.push('/portal/create-account')}
-                  className="text-amber-400 font-semibold hover:underline bg-transparent border-none cursor-pointer"
+                  className="text-brand font-semibold hover:underline bg-transparent border-none cursor-pointer"
                 >
                   Create one
                 </button>
@@ -155,23 +165,23 @@ export default function PortalLoginPage() {
             </div>
 
             {/* Other login links */}
-            <div className="mt-8 pt-6 border-t border-white/5 space-y-3">
-              <p className="text-white/30 text-xs text-center uppercase tracking-wider">Other portals</p>
+            <div className="mt-8 pt-6 border-t border-edge-soft space-y-3">
+              <p className="text-ink-mute text-xs text-center uppercase tracking-wider font-mono">Other portals</p>
               <div className="space-y-2">
                 <button
                   type="button"
                   onClick={() => router.push('/specialist-portal/login')}
-                  className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/8 hover:border-white/20 transition-all text-white/60 hover:text-white text-xs"
+                  className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-panel border border-edge hover:bg-panel-2 hover:border-brand/40 transition-all text-ink-soft hover:text-ink text-xs font-medium cursor-pointer"
                 >
-                  <Scissors className="w-4 h-4" />
+                  <Scissors className="w-4 h-4 text-brand" />
                   <span>Specialist Portal</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => router.push('/login')}
-                  className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/8 hover:border-white/20 transition-all text-white/60 hover:text-white text-xs"
+                  className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-panel border border-edge hover:bg-panel-2 hover:border-brand/40 transition-all text-ink-soft hover:text-ink text-xs font-medium cursor-pointer"
                 >
-                  <Building2 className="w-4 h-4" />
+                  <Building2 className="w-4 h-4 text-brand" />
                   <span>Salon / Staff Portal</span>
                 </button>
               </div>
@@ -180,44 +190,44 @@ export default function PortalLoginPage() {
         </div>
 
         {/* Footer */}
-        <p className="text-[10px] text-white/20">Powered by Yo.Salon · EmKay Studios · SSL Secured</p>
+        <p className="text-[10px] text-ink-mute font-mono">
+          Powered by TYBUEL &middot; EOXY STUDIO &middot; SSL Secured
+        </p>
       </div>
 
-      {/* ── RIGHT PANEL ── */}
-      <div className="hidden md:block md:col-span-7 lg:col-span-8 relative h-screen overflow-hidden">
-        <div className="absolute inset-0 bg-[#070707] z-0" />
+      {/* ── RIGHT PANEL (dark cinematic showcase) ── */}
+      <div className="hidden md:block md:col-span-7 lg:col-span-8 relative h-screen overflow-hidden bg-[#050112]">
         <img
           src="/images/salon-auth.jpg"
           alt="Premium Salon Interior"
           className="absolute inset-0 w-full h-full object-cover opacity-55 mix-blend-luminosity hover:mix-blend-normal transition-all duration-1000"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-transparent to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050112] via-[#0F0224]/45 to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#050112]/80 via-transparent to-transparent z-10 pointer-events-none" />
 
         <div className="absolute bottom-12 left-12 right-12 z-20 max-w-lg">
-          <GlassCard className="p-8 border border-white/10 backdrop-blur-xl bg-black/45" elevation={3}>
+          <div className="p-8 rounded-2xl border border-white/15 backdrop-blur-xl bg-[#0F0224]/75 shadow-2xl">
             <div className="flex gap-1 mb-4">
               {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 text-amber-400 fill-amber-400" />
+                <Star key={i} className="w-4 h-4 text-[#F59E0B] fill-[#F59E0B]" />
               ))}
             </div>
-            <p className="text-white/80 text-sm leading-relaxed mb-6 font-medium font-sora italic">
-              "Yo.Salon transformed how we interact with our customers. The generated spatial booking
-              interface alone increased our reservations by 34% in less than three weeks."
+            <p className="text-[#F9F6FF]/90 text-sm leading-relaxed mb-6 font-medium font-sans italic">
+              &ldquo;TYBUEL transformed how we interact with our customers. The connected booking
+              interface alone increased our client retention and reservations by 34% in less than three weeks.&rdquo;
             </p>
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-xs font-bold text-black font-sora">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#7C1CF0] to-[#3A0299] flex items-center justify-center text-xs font-bold text-white font-display">
                 JN
               </div>
               <div className="flex flex-col">
-                <span className="text-xs font-bold text-white">Julian Noir</span>
-                <span className="text-[10px] text-white/40">Master Stylist, The Atelier Noir</span>
+                <span className="text-xs font-bold text-[#F9F6FF]">Julian Noir</span>
+                <span className="text-[10px] text-[#CDB7F6]">Master Stylist, The Atelier Noir</span>
               </div>
             </div>
-          </GlassCard>
+          </div>
         </div>
       </div>
-
     </div>
   );
 }

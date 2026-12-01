@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useSyncExternalStore, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -13,6 +13,8 @@ import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { CursorGlow } from '@/components/ui/cursor-glow';
 import { ProviderDiscoveryMap } from '@/components/discovery/ProviderDiscoveryMap';
 import AvailabilityCalendar from '@/components/booking/AvailabilityCalendar';
+import TybuelLogo, { TybuelMark } from '@/components/ui/TybuelLogo';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 
 interface Service {
   id: string;
@@ -26,6 +28,30 @@ interface StaffMember {
   id: string;
   name: string;
   role: string;
+}
+
+interface PaymentMethod {
+  id: string | number;
+  provider: string;
+  display_name?: string;
+  name?: string;
+}
+
+interface PaymentInstruction {
+  customerAction?: string;
+  amountDueNow?: number;
+  amountRemaining?: number;
+  currency?: string;
+  message?: string;
+  eligibleMethods?: PaymentMethod[];
+}
+
+interface BookingResult {
+  booking?: {
+    id: string;
+    status?: string;
+  };
+  portal_account?: unknown;
 }
 
 interface TimeSlot {
@@ -70,19 +96,15 @@ function BookPageContent({ slug }: { slug: string }) {
   const [error, setError] = useState('');
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [lookupMessage, setLookupMessage] = useState('');
-  const [bookingResult, setBookingResult] = useState<any>(null);
+  const [bookingResult, setBookingResult] = useState<BookingResult | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [providerId, setProviderId] = useState<string>('');
   const [primaryLocationId, setPrimaryLocationId] = useState<string>('');
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
   const [showNearbySalons, setShowNearbySalons] = useState(false);
-  const [paymentInstruction, setPaymentInstruction] = useState<any>(null);
+  const [paymentInstruction, setPaymentInstruction] = useState<PaymentInstruction | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<{ id: string; provider: string } | null>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Fetch salon data from slug
   useEffect(() => {
@@ -168,10 +190,16 @@ function BookPageContent({ slug }: { slug: string }) {
       } else {
         setStep('confirm');
       }
-    } catch (err: any) {
-      // If payment instructions fail, continue to confirm (pay at salon)
+    } catch (err: unknown) {
+      // Surface configuration problems instead of silently creating an
+      // unpaid booking when a deposit is required.
       console.error('Failed to get payment instructions:', err);
-      setStep('confirm');
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setError(
+        message
+          ? `Failed to fetch payment details: ${message}`
+          : 'Failed to fetch payment details. Please try again.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -258,27 +286,28 @@ function BookPageContent({ slug }: { slug: string }) {
                       } else {
                         setStep('success');
                       }
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create booking. Please try again.');
+    } catch (err: unknown) {
+      const bookingErr = err as { response?: { data?: { message?: string } } };
+      setError(bookingErr.response?.data?.message || 'Failed to create booking. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const stepColors = {
-    service: '#FFD700',
-    staff: '#a855f7',
-    time: '#3b82f6',
-    details: '#10b981',
-    payment: '#ef4444',
-    confirm: '#10b981',
-    success: '#10b981',
+    service: 'var(--brand)',
+    staff: 'var(--brand-2)',
+    time: 'var(--focus)',
+    details: 'var(--ok)',
+    payment: 'var(--accent-gold)',
+    confirm: 'var(--ok)',
+    success: 'var(--ok)',
   };
 
   return (
-    <div className="min-h-screen bg-[#070707] text-white overflow-x-hidden font-poppins relative selection:bg-gold/30 selection:text-white pb-16">
+    <div className="min-h-screen bg-canvas text-ink overflow-x-hidden font-sans relative selection:bg-brand/30 selection:text-ink pb-16 transition-colors duration-300">
       {/* Dynamic Cursor Glow */}
-      {mounted && <CursorGlow color={stepColors[step] || '#FFD700'} intensity={0.35} radius={350} />}
+      {mounted && <CursorGlow color={stepColors[step] || 'var(--brand)'} intensity={0.35} radius={350} />}
 
       {/* Floating Ambient Background Blobs */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
@@ -289,7 +318,7 @@ function BookPageContent({ slug }: { slug: string }) {
             scale: [1, 1.15, 0.9, 1],
           }}
           transition={{ duration: 25, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute w-[400px] h-[400px] bg-gold/5 rounded-full blur-[120px] -top-60 -left-20"
+          className="absolute w-[400px] h-[400px] bg-brand/10 rounded-full blur-[120px] -top-60 -left-20"
         />
         <motion.div
           animate={{
@@ -298,28 +327,26 @@ function BookPageContent({ slug }: { slug: string }) {
             scale: [1, 0.9, 1.1, 1],
           }}
           transition={{ duration: 28, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute w-[500px] h-[500px] bg-purple-500/5 rounded-full blur-[140px] top-1/3 -right-60"
+          className="absolute w-[500px] h-[500px] bg-brand-2/10 rounded-full blur-[140px] top-1/3 -right-60"
         />
       </div>
 
       {/* Premium Header */}
-      <div className="backdrop-blur-xl bg-black/40 border-b border-white/5 sticky top-0 z-50">
+      <div className="backdrop-blur-xl bg-panel/85 border-b border-edge-soft sticky top-0 z-50">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => router.push('/')}>
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-gold to-[#C9A227] flex items-center justify-center shadow-md shadow-gold/10">
-              <Crown className="w-4.5 h-4.5 text-black" />
-            </div>
-            <span className="font-sora font-bold text-base tracking-wider bg-gradient-to-r from-white via-white to-gold bg-clip-text text-transparent">
-              Yo.Salon
-            </span>
+          <div className="flex items-center cursor-pointer" onClick={() => router.push('/')}>
+            <TybuelLogo size="sm" animated />
           </div>
-          <button
-            onClick={() => setShowNearbySalons(!showNearbySalons)}
-            className="flex items-center gap-2 px-3 py-2 bg-white/[0.05] border border-white/10 rounded-xl hover:border-gold/30 transition-all text-sm"
-          >
-            <MapPin className="w-4 h-4 text-gold" />
-            <span className="text-white/80">Nearby Salons</span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggleButton size="sm" />
+            <button
+              onClick={() => setShowNearbySalons(!showNearbySalons)}
+              className="flex items-center gap-2 px-3 py-2 bg-panel-2 border border-edge rounded-xl hover:border-brand/40 transition-all text-sm cursor-pointer"
+            >
+              <MapPin className="w-4 h-4 text-brand" />
+              <span className="text-ink-soft">Nearby Destinations</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -329,26 +356,26 @@ function BookPageContent({ slug }: { slug: string }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setShowNearbySalons(false)}
         >
           <motion.div
             initial={{ scale: 0.95, y: 20 }}
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.95, y: 20 }}
-            className="w-full max-w-6xl h-[80vh] bg-[#0c0c0c] rounded-2xl overflow-hidden border border-white/10"
+            className="w-full max-w-6xl h-[80vh] bg-panel rounded-2xl overflow-hidden border border-edge"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between p-4 border-b border-white/10">
+            <div className="flex items-center justify-between p-4 border-b border-edge-soft">
               <div>
-                <h2 className="text-xl font-bold text-white">Nearby Salons</h2>
-                <p className="text-white/50 text-sm">Find alternative salons in your area</p>
+                <h2 className="font-display text-xl font-bold text-ink">Nearby Destinations</h2>
+                <p className="text-ink-soft text-sm">Discover beauty and wellness destinations in your area</p>
               </div>
               <button
                 onClick={() => setShowNearbySalons(false)}
-                className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center hover:border-gold/30 transition-all"
+                className="w-8 h-8 rounded-lg bg-panel-2 border border-edge flex items-center justify-center hover:border-brand/40 transition-all cursor-pointer"
               >
-                <span className="text-white/60">×</span>
+                <span className="text-ink-soft">×</span>
               </button>
             </div>
             <div className="h-[calc(80vh-73px)]">
@@ -360,21 +387,21 @@ function BookPageContent({ slug }: { slug: string }) {
 
       {/* Progress Steps */}
       <div className="max-w-4xl mx-auto px-4 py-8 relative z-10">
-        <div className="flex items-center justify-between mb-12 bg-white/[0.02] border border-white/5 rounded-2xl p-4 backdrop-blur-md">
+        <div className="flex items-center justify-between mb-12 bg-panel/75 border border-edge-soft rounded-2xl p-4 backdrop-blur-md">
           {['service', 'staff', 'time', 'details', 'payment'].map((s, index) => {
             const stepIndex = ['service', 'staff', 'time', 'details', 'payment'].indexOf(step);
             const isCompleted = stepIndex > index || step === 'confirm' || step === 'success';
             const isActive = step === s;
             const stepNames = {
               service: 'Treatment',
-              staff: 'Stylist',
+              staff: 'Specialist',
               time: 'Reserve Slot',
               details: 'Profile Details',
               payment: 'Payment',
             };
             const stepSummaries = {
               service: selectedServices.length > 0 ? selectedServices.map(s => s.name).join(', ') : 'Select Treatment',
-              staff: selectedStaff ? selectedStaff.name : 'Preferred Stylist',
+              staff: selectedStaff ? selectedStaff.name : 'Preferred Specialist',
               time: selectedSlot ? `${selectedDate.toLocaleDateString()} @ ${selectedSlot.start}` : 'Choose Time',
               details: customerDetails.name ? customerDetails.name : 'Your Info',
               payment: paymentInstruction?.customerAction === 'pay_now' ? 'Payment' : '',
@@ -386,10 +413,10 @@ function BookPageContent({ slug }: { slug: string }) {
                   <div
                     className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-semibold font-mono transition-all duration-500 border ${
                       isActive
-                        ? 'bg-gradient-to-br from-gold to-dark-gold text-black border-gold shadow-md shadow-gold/10'
+                        ? 'bg-gradient-to-br from-brand to-brand-2 text-on-brand border-brand shadow-md shadow-brand/15'
                         : isCompleted
-                        ? 'bg-gold/10 text-gold border-gold/30'
-                        : 'bg-white/5 text-white/30 border-white/5'
+                        ? 'bg-brand/15 text-brand border-brand/30'
+                        : 'bg-panel-2 text-ink-mute border-edge-soft'
                     }`}
                   >
                     {isCompleted ? (
@@ -399,10 +426,10 @@ function BookPageContent({ slug }: { slug: string }) {
                     )}
                   </div>
                   <div className="hidden sm:flex flex-col text-left">
-                    <span className={`text-[10px] font-semibold tracking-wider font-mono uppercase ${isActive ? 'text-gold' : 'text-white/40'}`}>
+                    <span className={`text-[10px] font-semibold tracking-wider font-mono uppercase ${isActive ? 'text-brand' : 'text-ink-mute'}`}>
                       {stepNames[s as keyof typeof stepNames]}
                     </span>
-                    <span className="text-[11px] text-white/70 max-w-[120px] truncate font-medium">
+                    <span className="text-[11px] text-ink-soft max-w-[120px] truncate font-medium">
                       {stepSummaries[s as keyof typeof stepSummaries]}
                     </span>
                   </div>
@@ -411,8 +438,8 @@ function BookPageContent({ slug }: { slug: string }) {
                   <div
                     className={`flex-grow h-px mx-4 transition-all duration-700 ${
                       isCompleted
-                        ? 'bg-gradient-to-r from-gold/40 to-white/10'
-                        : 'bg-white/5'
+                        ? 'bg-gradient-to-r from-brand/50 to-edge'
+                        : 'bg-edge-soft'
                     }`}
                   />
                 )}
@@ -432,14 +459,14 @@ function BookPageContent({ slug }: { slug: string }) {
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Choose Treatment</h2>
-                <p className="text-white/50 text-sm">Select the experience you'd like to reserve</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Choose Treatment</h2>
+                <p className="text-ink-soft text-sm">Select the experience you&apos;d like to reserve</p>
               </div>
 
               {services.length === 0 ? (
-                <div className="flex flex-col items-center justify-center p-12 bg-white/[0.02] border border-white/5 rounded-2xl">
-                  <Loader2 className="w-8 h-8 text-gold animate-spin mb-4" />
-                  <p className="text-white/45 text-sm">Fetching premium salon catalog...</p>
+                <div className="flex flex-col items-center justify-center p-12 bg-panel/70 border border-edge-soft rounded-2xl">
+                  <Loader2 className="w-8 h-8 text-brand animate-spin mb-4" />
+                  <p className="text-ink-soft text-sm">Loading service menu...</p>
                 </div>
               ) : (
                 <>
@@ -449,38 +476,38 @@ function BookPageContent({ slug }: { slug: string }) {
                       return (
                         <motion.button
                           key={service.id}
-                          whileHover={{ scale: 1.01, borderColor: 'rgba(255, 215, 0, 0.4)', backgroundColor: 'rgba(255, 255, 255, 0.04)' }}
+                          whileHover={{ scale: 1.01 }}
                           whileTap={{ scale: 0.99 }}
                           onClick={() => handleServiceSelect(service)}
                           className={`min-w-[85vw] snap-center md:min-w-0 p-6 rounded-2xl border text-left transition-all duration-300 backdrop-blur-md cursor-pointer relative overflow-hidden flex flex-col justify-between h-36 shrink-0 md:shrink ${
                             isSelected
-                              ? 'border-gold bg-gold/10 shadow-lg'
-                              : 'border-white/5 bg-white/[0.02]'
+                              ? 'border-brand bg-brand/12 shadow-lg shadow-brand/10'
+                              : 'border-edge-soft bg-panel/80 hover:bg-panel-2 hover:border-brand/45'
                           }`}
                         >
                           <div className="absolute top-3 right-3">
                             <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                              isSelected ? 'border-gold bg-gold' : 'border-white/30'
+                              isSelected ? 'border-brand bg-brand' : 'border-edge-strong'
                             }`}>
                               {isSelected && (
-                                <div className="w-2.5 h-2.5 rounded-full bg-black" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-on-brand" />
                               )}
                             </div>
                           </div>
                           <div>
-                            <div className="flex justify-between items-start gap-4 mb-2">
-                              <h3 className="text-white font-sora font-semibold text-base tracking-tight leading-snug">{service.name}</h3>
-                              <span className="text-gold font-sora font-bold text-sm tracking-wide whitespace-nowrap bg-gold/10 px-2.5 py-0.5 rounded-lg border border-gold/20">
+                            <div className="flex justify-between items-start gap-4 mb-2 pr-6">
+                              <h3 className="text-ink font-display font-semibold text-base tracking-tight leading-snug">{service.name}</h3>
+                              <span className="text-brand font-display font-bold text-sm tracking-wide whitespace-nowrap bg-brand/10 px-2.5 py-0.5 rounded-lg border border-brand/20">
                                 {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX
                               </span>
                             </div>
-                            <span className="text-[10px] uppercase font-bold tracking-widest font-mono text-white/30">
+                            <span className="text-[10px] uppercase font-bold tracking-widest font-mono text-ink-mute">
                               {service.category}
                             </span>
                           </div>
                           
-                          <div className="flex items-center gap-1.5 text-white/50 text-xs mt-4">
-                            <Clock className="w-3.5 h-3.5 text-gold" />
+                          <div className="flex items-center gap-1.5 text-ink-soft text-xs mt-4">
+                            <Clock className="w-3.5 h-3.5 text-brand" />
                             <span>{service.duration} min duration</span>
                           </div>
                         </motion.button>
@@ -490,12 +517,12 @@ function BookPageContent({ slug }: { slug: string }) {
 
                   {selectedServices.length > 0 && (
                     <div className="flex justify-between items-center pt-4">
-                      <div className="text-white/50 text-sm">
+                      <div className="text-ink-soft text-sm">
                         {selectedServices.length} service{selectedServices.length > 1 ? 's' : ''} selected
                       </div>
                       <button
                         onClick={handleContinueToStaff}
-                        className="px-8 py-3 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 active:scale-98 transition-all text-black font-semibold rounded-xl text-sm shadow-lg shadow-gold/10 flex items-center justify-center gap-2 cursor-pointer"
+                        className="px-8 py-3 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 active:scale-98 transition-all text-on-brand font-semibold rounded-xl text-sm shadow-lg shadow-brand/20 flex items-center justify-center gap-2 cursor-pointer"
                       >
                         Continue
                         <ArrowRight className="w-4 h-4" />
@@ -516,50 +543,50 @@ function BookPageContent({ slug }: { slug: string }) {
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Choose Stylist</h2>
-                <p className="text-white/50 text-sm">Select your preferred stylist or select next to assign automatically</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Choose Specialist</h2>
+                <p className="text-ink-soft text-sm">Select your preferred specialist or skip to assign automatically</p>
               </div>
 
               {staff.length === 0 ? (
-                <div className="flex flex-col items-center justify-center p-12 bg-white/[0.02] border border-white/5 rounded-2xl">
-                  <Loader2 className="w-8 h-8 text-gold animate-spin mb-4" />
-                  <p className="text-white/45 text-sm">Loading styling team roster...</p>
+                <div className="flex flex-col items-center justify-center p-12 bg-panel/70 border border-edge-soft rounded-2xl">
+                  <Loader2 className="w-8 h-8 text-brand animate-spin mb-4" />
+                  <p className="text-ink-soft text-sm">Loading specialist roster...</p>
                 </div>
               ) : (
                 <div className="flex overflow-x-auto pb-4 snap-x snap-mandatory hide-scrollbar -mx-4 px-4 md:mx-0 md:px-0 sm:grid sm:grid-cols-2 md:grid-cols-3 sm:overflow-visible flex-nowrap space-x-4 sm:space-x-0 mb-8 gap-0 sm:gap-4">
                   {staff.map((staffMember) => {
                     const stylistThemes: Record<string, { gradient: string, border: string, text: string }> = {
-                      julian: { gradient: 'from-blue-500/20 to-cyan-500/10', border: 'border-blue-500/20', text: 'text-blue-300' },
-                      sophia: { gradient: 'from-purple-500/20 to-pink-500/10', border: 'border-purple-500/20', text: 'text-purple-300' },
-                      emma: { gradient: 'from-emerald-500/20 to-teal-500/10', border: 'border-emerald-500/20', text: 'text-emerald-300' }
+                      julian: { gradient: 'from-blue-500/20 to-cyan-500/10', border: 'border-blue-500/20', text: 'text-blue-400' },
+                      sophia: { gradient: 'from-purple-500/20 to-pink-500/10', border: 'border-purple-500/20', text: 'text-purple-400' },
+                      emma: { gradient: 'from-emerald-500/20 to-teal-500/10', border: 'border-emerald-500/20', text: 'text-emerald-400' }
                     };
                     const nameKey = staffMember.name.toLowerCase();
-                    const stylistTheme = stylistThemes[nameKey] || { gradient: 'from-gold/20 to-amber-500/10', border: 'border-gold/20', text: 'text-gold' };
+                    const stylistTheme = stylistThemes[nameKey] || { gradient: 'from-brand/20 to-brand-2/10', border: 'border-brand/25', text: 'text-brand' };
                     const initial = staffMember.name.split(' ').map(n => n[0]).join('');
 
                     return (
                       <motion.button
                         key={staffMember.id}
-                        whileHover={{ scale: 1.01, borderColor: 'rgba(255, 215, 0, 0.4)', backgroundColor: 'rgba(255, 255, 255, 0.04)' }}
+                        whileHover={{ scale: 1.01 }}
                         whileTap={{ scale: 0.99 }}
                         onClick={() => handleStaffSelect(staffMember)}
                         className={`min-w-[70vw] snap-center sm:min-w-0 shrink-0 sm:shrink p-6 rounded-2xl border text-center transition-all duration-300 backdrop-blur-md cursor-pointer flex flex-col items-center justify-between h-48 ${
                           selectedStaff?.id === staffMember.id
-                            ? 'border-gold bg-gold/10 shadow-lg'
-                            : 'border-white/5 bg-white/[0.02]'
+                            ? 'border-brand bg-brand/12 shadow-lg shadow-brand/10'
+                            : 'border-edge-soft bg-panel/80 hover:bg-panel-2 hover:border-brand/45'
                         }`}
                       >
                         <div className="flex flex-col items-center">
-                          <div className={`w-14 h-14 rounded-full bg-gradient-to-tr ${stylistTheme.gradient} ${stylistTheme.border} ${stylistTheme.text} border flex items-center justify-center text-sm font-bold shadow-inner mb-4`}>
+                          <div className={`w-14 h-14 rounded-full bg-gradient-to-tr ${stylistTheme.gradient} ${stylistTheme.border} ${stylistTheme.text} border flex items-center justify-center text-sm font-display font-bold shadow-inner mb-4`}>
                             {initial}
                           </div>
-                          <h3 className="text-white font-sora font-semibold text-base mb-1">{staffMember.name}</h3>
-                          <span className="text-white/45 text-xs font-mono uppercase tracking-wider">{staffMember.role}</span>
+                          <h3 className="text-ink font-display font-semibold text-base mb-1">{staffMember.name}</h3>
+                          <span className="text-ink-mute text-xs font-mono uppercase tracking-wider">{staffMember.role}</span>
                         </div>
                         
                         <div className="flex items-center gap-1 mt-3">
-                          <Star className="w-3.5 h-3.5 text-gold fill-gold" />
-                          <span className="text-[10px] text-[#FFD700] font-semibold">4.95 Rating</span>
+                          <Star className="w-3.5 h-3.5 text-accent-gold fill-accent-gold" />
+                          <span className="text-[10px] text-accent-gold font-semibold">Featured Specialist</span>
                         </div>
                       </motion.button>
                     );
@@ -570,7 +597,7 @@ function BookPageContent({ slug }: { slug: string }) {
               <div className="flex justify-between items-center mt-6">
                 <button
                   onClick={() => setStep('service')}
-                  className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors"
+                  className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer"
                 >
                   ← Back to treatments
                 </button>
@@ -579,9 +606,9 @@ function BookPageContent({ slug }: { slug: string }) {
                     setSelectedStaff(null);
                     setStep('time');
                   }}
-                  className="px-5 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white text-xs font-mono font-semibold transition-all cursor-pointer"
+                  className="px-5 py-2.5 bg-panel-2 hover:bg-panel border border-edge rounded-xl text-ink text-xs font-mono font-semibold transition-all cursor-pointer"
                 >
-                  Skip stylist selection →
+                  Skip specialist selection →
                 </button>
               </div>
             </motion.div>
@@ -596,8 +623,8 @@ function BookPageContent({ slug }: { slug: string }) {
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Reserve Slot</h2>
-                <p className="text-white/50 text-sm">Select your preferred appointment date and time</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Reserve Slot</h2>
+                <p className="text-ink-soft text-sm">Select your preferred appointment date and time</p>
               </div>
 
               <AvailabilityCalendar
@@ -611,9 +638,9 @@ function BookPageContent({ slug }: { slug: string }) {
               <div className="flex justify-between items-center mt-6">
                 <button
                   onClick={() => setStep('staff')}
-                  className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors"
+                  className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer"
                 >
-                  ← Back to stylists
+                  ← Back to specialists
                 </button>
               </div>
             </motion.div>
@@ -627,23 +654,23 @@ function BookPageContent({ slug }: { slug: string }) {
               exit={{ opacity: 0, y: "100%" }}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
             >
-              <div className="fixed inset-x-0 bottom-0 z-50 bg-[#0c0c0c] border-t border-white/10 rounded-t-3xl p-6 pt-8 h-[90vh] overflow-y-auto custom-scrollbar md:static md:bg-transparent md:border-none md:p-0 md:h-auto md:overflow-visible md:rounded-none">
-                <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-6 md:hidden" />
+              <div className="fixed inset-x-0 bottom-0 z-50 bg-panel border-t border-edge rounded-t-3xl p-6 pt-8 h-[90vh] overflow-y-auto custom-scrollbar md:static md:bg-transparent md:border-none md:p-0 md:h-auto md:overflow-visible md:rounded-none">
+                <div className="w-12 h-1.5 bg-edge-strong rounded-full mx-auto mb-6 md:hidden" />
                 <div className="text-left mb-8">
-                  <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Your Details</h2>
-                  <p className="text-white/50 text-sm">Please input your contact information to finalize the booking</p>
+                  <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Your Details</h2>
+                  <p className="text-ink-soft text-sm">Please input your contact information to finalize the booking</p>
                 </div>
 
               <form onSubmit={handleDetailsSubmit} className="space-y-6 text-left max-w-2xl mx-auto">
-                <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 space-y-4 backdrop-blur-md">
+                <div className="bg-panel/80 border border-edge-soft rounded-2xl p-6 space-y-4 backdrop-blur-md">
                   <div>
-                    <label className="block text-[10px] font-bold font-mono tracking-wider text-white/40 uppercase mb-2">PHONE NUMBER *</label>
+                    <label className="block text-[10px] font-bold font-mono tracking-wider text-ink-mute uppercase mb-2">PHONE NUMBER *</label>
                     <div className="flex gap-2">
                       <input
                         type="tel"
                         value={customerDetails.phone}
                         onChange={(e) => setCustomerDetails(prev => ({ ...prev, phone: e.target.value }))}
-                        className="flex-1 px-4 py-3 bg-black/40 border border-white/5 rounded-xl text-white placeholder:text-white/20 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition-colors text-sm"
+                        className="flex-1 px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors text-sm shadow-sm"
                         placeholder="Enter phone number"
                         required
                       />
@@ -651,34 +678,34 @@ function BookPageContent({ slug }: { slug: string }) {
                         type="button"
                         onClick={handleLookupCustomer}
                         disabled={!customerDetails.phone || isLookingUp}
-                        className="px-4 py-3 bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-50 border border-white/10 rounded-xl text-white text-xs font-semibold transition-colors flex items-center justify-center min-w-[80px]"
+                        className="px-4 py-3 bg-panel-2 hover:bg-panel disabled:opacity-50 border border-edge rounded-xl text-ink text-xs font-semibold transition-colors flex items-center justify-center min-w-[80px] cursor-pointer"
                       >
                         {isLookingUp ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Lookup'}
                       </button>
                     </div>
-                    {lookupMessage && <p className="text-gold text-xs mt-2">{lookupMessage}</p>}
+                    {lookupMessage && <p className="text-brand text-xs mt-2">{lookupMessage}</p>}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[10px] font-bold font-mono tracking-wider text-white/40 uppercase mb-2">FULL NAME *</label>
+                      <label className="block text-[10px] font-bold font-mono tracking-wider text-ink-mute uppercase mb-2">FULL NAME *</label>
                       <input
                         type="text"
                         value={customerDetails.name}
                         onChange={(e) => setCustomerDetails(prev => ({ ...prev, name: e.target.value }))}
-                        className="w-full px-4 py-3 bg-black/40 border border-white/5 rounded-xl text-white placeholder:text-white/20 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition-colors text-sm"
+                        className="w-full px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors text-sm shadow-sm"
                         placeholder="Enter your name"
                         required
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold font-mono tracking-wider text-white/40 uppercase mb-2">EMAIL ADDRESS</label>
+                      <label className="block text-[10px] font-bold font-mono tracking-wider text-ink-mute uppercase mb-2">EMAIL ADDRESS</label>
                       <input
                         type="email"
                         value={customerDetails.email}
                         onChange={(e) => setCustomerDetails(prev => ({ ...prev, email: e.target.value }))}
-                        className="w-full px-4 py-3 bg-black/40 border border-white/5 rounded-xl text-white placeholder:text-white/20 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition-colors text-sm"
+                        className="w-full px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors text-sm shadow-sm"
                         placeholder="Enter your email"
                       />
                     </div>
@@ -686,17 +713,17 @@ function BookPageContent({ slug }: { slug: string }) {
                 </div>
 
                 {/* Create Account Option glass container */}
-                <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-5 backdrop-blur-md">
+                <div className="bg-panel/80 border border-edge-soft rounded-2xl p-5 backdrop-blur-md">
                   <label className="flex items-start gap-4 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={createAccount}
                       onChange={(e) => setCreateAccount(e.target.checked)}
-                      className="w-5 h-5 rounded border-white/10 text-gold focus:ring-gold focus:ring-offset-black bg-black/40 mt-1 cursor-pointer"
+                      className="w-5 h-5 rounded border-field-border text-brand focus:ring-brand bg-field mt-1 cursor-pointer accent-brand"
                     />
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-white font-semibold text-sm font-sora">Create a Client Portal Account</span>
-                      <p className="text-white/40 text-xs leading-normal">Construct an account workspace to manage booking splits, track payment wallets, and view history.</p>
+                      <span className="text-ink font-semibold text-sm font-display">Create a Client Portal Account</span>
+                      <p className="text-ink-mute text-xs leading-normal">Create a client account to manage your appointments, track payment wallets, and view history.</p>
                     </div>
                   </label>
 
@@ -705,38 +732,38 @@ function BookPageContent({ slug }: { slug: string }) {
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
                       transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-                      className="space-y-4 pt-5 mt-5 border-t border-white/5"
+                      className="space-y-4 pt-5 mt-5 border-t border-edge-soft"
                     >
                       <div>
-                        <label className="block text-[9px] font-bold font-mono tracking-wider text-white/40 uppercase mb-2">ACCOUNT EMAIL *</label>
+                        <label className="block text-[9px] font-bold font-mono tracking-wider text-ink-mute uppercase mb-2">ACCOUNT EMAIL *</label>
                         <input
                           type="email"
                           value={accountDetails.email}
                           onChange={(e) => setAccountDetails(prev => ({ ...prev, email: e.target.value }))}
-                          className="w-full px-4 py-3 bg-black/40 border border-white/5 rounded-xl text-white placeholder:text-white/20 focus:outline-none focus:border-gold transition-colors text-sm"
+                          className="w-full px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors text-sm shadow-sm"
                           placeholder="Enter your account email"
                           required={createAccount}
                         />
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-[9px] font-bold font-mono tracking-wider text-white/40 uppercase mb-2">PASSWORD *</label>
+                          <label className="block text-[9px] font-bold font-mono tracking-wider text-ink-mute uppercase mb-2">PASSWORD *</label>
                           <input
                             type="password"
                             value={accountDetails.password}
                             onChange={(e) => setAccountDetails(prev => ({ ...prev, password: e.target.value }))}
-                            className="w-full px-4 py-3 bg-black/40 border border-white/5 rounded-xl text-white placeholder:text-white/20 focus:outline-none focus:border-gold transition-colors text-sm"
+                            className="w-full px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors text-sm shadow-sm"
                             placeholder="Min 8 characters"
                             required={createAccount}
                           />
                         </div>
                         <div>
-                          <label className="block text-[9px] font-bold font-mono tracking-wider text-white/40 uppercase mb-2">CONFIRM PASSWORD *</label>
+                          <label className="block text-[9px] font-bold font-mono tracking-wider text-ink-mute uppercase mb-2">CONFIRM PASSWORD *</label>
                           <input
                             type="password"
                             value={accountDetails.confirmPassword}
                             onChange={(e) => setAccountDetails(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                            className="w-full px-4 py-3 bg-black/40 border border-white/5 rounded-xl text-white placeholder:text-white/20 focus:outline-none focus:border-gold transition-colors text-sm"
+                            className="w-full px-4 py-3 bg-field border border-field-border hover:border-field-border-hover rounded-xl text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors text-sm shadow-sm"
                             placeholder="Confirm your password"
                             required={createAccount}
                           />
@@ -747,7 +774,7 @@ function BookPageContent({ slug }: { slug: string }) {
                 </div>
 
                 {error && (
-                  <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 text-xs font-mono">
+                  <div className="p-4 bg-bad/10 border border-bad/30 rounded-2xl text-bad text-xs font-mono">
                     {error}
                   </div>
                 )}
@@ -756,13 +783,13 @@ function BookPageContent({ slug }: { slug: string }) {
                   <button
                     type="button"
                     onClick={() => setStep('time')}
-                    className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors cursor-pointer"
+                    className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer"
                   >
                     ← Back to scheduling
                   </button>
                   <button
                     type="submit"
-                    className="w-full md:w-auto px-8 py-3.5 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 active:scale-98 transition-all text-black font-semibold rounded-xl text-sm shadow-lg shadow-gold/10 flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full md:w-auto px-8 py-3.5 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 active:scale-98 transition-all text-on-brand font-semibold rounded-xl text-sm shadow-lg shadow-brand/20 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     Continue
                     <ArrowRight className="w-4 h-4" />
@@ -781,37 +808,37 @@ function BookPageContent({ slug }: { slug: string }) {
               exit={{ opacity: 0, y: -15 }}
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
-              <div className="fixed inset-x-0 bottom-0 z-50 bg-[#0c0c0c] border-t border-white/10 rounded-t-3xl p-6 pt-8 h-[90vh] overflow-y-auto custom-scrollbar md:static md:bg-transparent md:border-none md:p-0 md:h-auto md:overflow-visible md:rounded-none">
-                <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-6 md:hidden" />
+              <div className="fixed inset-x-0 bottom-0 z-50 bg-panel border-t border-edge rounded-t-3xl p-6 pt-8 h-[90vh] overflow-y-auto custom-scrollbar md:static md:bg-transparent md:border-none md:p-0 md:h-auto md:overflow-visible md:rounded-none">
+                <div className="w-12 h-1.5 bg-edge-strong rounded-full mx-auto mb-6 md:hidden" />
                 <div className="text-left mb-8">
-                  <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Payment</h2>
-                  <p className="text-white/50 text-sm">Complete payment to secure your booking</p>
+                  <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Payment</h2>
+                  <p className="text-ink-soft text-sm">Complete payment to secure your booking</p>
                 </div>
 
                 {paymentInstruction && (
-                  <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 mb-8">
+                  <div className="bg-panel/80 border border-edge-soft rounded-2xl p-6 mb-8">
                     <div className="flex justify-between items-center mb-4">
-                      <span className="text-white/70 font-medium">Amount Due Now</span>
-                      <span className="text-gold font-bold text-xl">
+                      <span className="text-ink-soft font-medium">Amount Due Now</span>
+                      <span className="text-brand font-display font-bold text-xl">
                         {paymentInstruction.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}
                       </span>
                     </div>
-                    <p className="text-white/60 text-sm mb-6">{paymentInstruction.message}</p>
+                    <p className="text-ink-soft text-sm mb-6">{paymentInstruction.message}</p>
 
                     <div className="space-y-3">
-                      <span className="text-[10px] font-bold tracking-wider font-mono text-white/40 uppercase block mb-2">Select Payment Method</span>
-                      {paymentInstruction.eligibleMethods?.map((method: any) => (
+                      <span className="text-[10px] font-bold tracking-wider font-mono text-ink-mute uppercase block mb-2">Select Payment Method</span>
+                      {paymentInstruction.eligibleMethods?.map((method: PaymentMethod) => (
                         <button
                           key={method.id}
                           onClick={() => setSelectedPaymentMethod({ id: method.id.toString(), provider: method.provider })}
-                          className={`w-full p-4 rounded-xl border flex items-center justify-between transition-all ${
+                          className={`w-full p-4 rounded-xl border flex items-center justify-between transition-all cursor-pointer ${
                             selectedPaymentMethod?.id === method.id.toString()
-                              ? 'border-gold bg-gold/10 text-white'
-                              : 'border-white/10 bg-black/40 hover:bg-white/5 text-white/70'
+                              ? 'border-brand bg-brand/12 text-ink'
+                              : 'border-edge bg-panel-2 hover:border-edge-strong text-ink-soft'
                           }`}
                         >
-                          <span className="font-medium">{method.name}</span>
-                          {selectedPaymentMethod?.id === method.id.toString() && <CheckCircle2 className="w-5 h-5 text-gold" />}
+                          <span className="font-medium">{method.display_name || method.name || method.provider}</span>
+                          {selectedPaymentMethod?.id === method.id.toString() && <CheckCircle2 className="w-5 h-5 text-brand" />}
                         </button>
                       ))}
                     </div>
@@ -822,14 +849,14 @@ function BookPageContent({ slug }: { slug: string }) {
                   <button
                     type="button"
                     onClick={() => setStep('details')}
-                    className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors cursor-pointer"
+                    className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer"
                   >
                     ← Back to details
                   </button>
                   <button
                     onClick={() => setStep('confirm')}
                     disabled={!selectedPaymentMethod}
-                    className="px-8 py-3 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 transition-all text-black font-semibold rounded-xl text-sm shadow-lg shadow-gold/10 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-8 py-3 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 transition-all text-on-brand font-semibold rounded-xl text-sm shadow-lg shadow-brand/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     Continue to Confirm
                     <ArrowRight className="w-4 h-4" />
@@ -847,48 +874,48 @@ function BookPageContent({ slug }: { slug: string }) {
               exit={{ opacity: 0, y: -15 }}
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
-              <div className="fixed inset-x-0 bottom-0 z-50 bg-[#0c0c0c] border-t border-white/10 rounded-t-3xl p-6 pt-8 h-[90vh] overflow-y-auto custom-scrollbar md:static md:bg-transparent md:border-none md:p-0 md:h-auto md:overflow-visible md:rounded-none flex flex-col justify-between">
+              <div className="fixed inset-x-0 bottom-0 z-50 bg-panel border-t border-edge rounded-t-3xl p-6 pt-8 h-[90vh] overflow-y-auto custom-scrollbar md:static md:bg-transparent md:border-none md:p-0 md:h-auto md:overflow-visible md:rounded-none flex flex-col justify-between">
                 <div>
-                  <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-6 md:hidden" />
+                  <div className="w-12 h-1.5 bg-edge-strong rounded-full mx-auto mb-6 md:hidden" />
                   <div className="text-left mb-8">
-                    <h2 className="font-sora text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">Confirm Booking</h2>
-                    <p className="text-white/50 text-sm">Please review the invoice breakdown and deposit protection escrow details</p>
+                    <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Confirm Booking</h2>
+                    <p className="text-ink-soft text-sm">Please review your appointment summary and payment details</p>
                   </div>
 
               <div className="max-w-2xl mx-auto flex flex-col gap-6">
-                <div className="bg-white/[0.02] border border-white/5 rounded-3xl p-6 backdrop-blur-md text-left shadow-xl">
-                  <span className="text-[9px] font-bold font-mono tracking-widest text-white/35 uppercase border-b border-white/5 pb-3 block">APPOINTMENT SUMMARY RECEIPT</span>
+                <div className="bg-panel/80 border border-edge-soft rounded-3xl p-6 backdrop-blur-md text-left shadow-xl">
+                  <span className="text-[9px] font-bold font-mono tracking-widest text-ink-mute uppercase border-b border-edge-soft pb-3 block">APPOINTMENT SUMMARY RECEIPT</span>
                   
                   <div className="space-y-4 mt-4 text-sm">
                     {selectedServices.map((service, index) => (
-                      <div key={service.id} className="flex justify-between items-center py-2.5 border-b border-white/5">
-                        <span className="text-white/50">{index + 1}. {service.name}</span>
-                        <span className="text-white font-semibold font-sora">{service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX</span>
+                      <div key={service.id} className="flex justify-between items-center py-2.5 border-b border-edge-soft">
+                        <span className="text-ink-soft">{index + 1}. {service.name}</span>
+                        <span className="text-ink font-semibold font-display">{service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX</span>
                       </div>
                     ))}
                     {selectedStaff && (
-                      <div className="flex justify-between items-center py-2.5 border-b border-white/5">
-                        <span className="text-white/50">Stylist Assigned</span>
-                        <span className="text-white font-semibold font-sora">{selectedStaff.name}</span>
+                      <div className="flex justify-between items-center py-2.5 border-b border-edge-soft">
+                        <span className="text-ink-soft">Specialist Assigned</span>
+                        <span className="text-ink font-semibold font-display">{selectedStaff.name}</span>
                       </div>
                     )}
-                    <div className="flex justify-between items-center py-2.5 border-b border-white/5">
-                      <span className="text-white/50">Scheduled Date</span>
-                      <span className="text-white font-mono font-medium">{selectedDate.toLocaleDateString()}</span>
+                    <div className="flex justify-between items-center py-2.5 border-b border-edge-soft">
+                      <span className="text-ink-soft">Scheduled Date</span>
+                      <span className="text-ink font-mono font-medium">{selectedDate.toLocaleDateString()}</span>
                     </div>
-                    <div className="flex justify-between items-center py-2.5 border-b border-white/5">
-                      <span className="text-white/50">Reservation Time</span>
-                      <span className="text-white font-mono font-medium">{selectedSlot?.start || 'Not selected'}</span>
+                    <div className="flex justify-between items-center py-2.5 border-b border-edge-soft">
+                      <span className="text-ink-soft">Reservation Time</span>
+                      <span className="text-ink font-mono font-medium">{selectedSlot?.start || 'Not selected'}</span>
                     </div>
-                    <div className="flex justify-between items-center py-2.5 border-b border-white/5">
-                      <span className="text-white/50">Total Duration</span>
-                      <span className="text-white font-mono font-medium">{selectedServices.reduce((sum, s) => sum + s.duration, 0)} minutes</span>
+                    <div className="flex justify-between items-center py-2.5 border-b border-edge-soft">
+                      <span className="text-ink-soft">Total Duration</span>
+                      <span className="text-ink font-mono font-medium">{selectedServices.reduce((sum, s) => sum + s.duration, 0)} minutes</span>
                     </div>
                     
                     {/* Invoice Split total */}
                     <div className="flex justify-between items-center pt-4">
-                      <span className="text-white/50 font-medium">Grand Total</span>
-                      <span className="text-gold font-sora font-extrabold text-2xl bg-gold/10 px-3 py-1 rounded-xl border border-gold/20 shadow-md">
+                      <span className="text-ink-soft font-medium">Grand Total</span>
+                      <span className="text-brand font-display font-extrabold text-2xl bg-brand/10 px-3 py-1 rounded-xl border border-brand/25 shadow-md">
                         {selectedServices.reduce((sum, s) => sum + s.price, 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX
                       </span>
                     </div>
@@ -896,16 +923,16 @@ function BookPageContent({ slug }: { slug: string }) {
                 </div>
 
                 {error && (
-                  <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 text-xs font-mono text-left">
+                  <div className="p-4 bg-bad/10 border border-bad/30 rounded-2xl text-bad text-xs font-mono text-left">
                     {error}
                   </div>
                 )}
 
-                <div className="flex justify-between items-center pt-2 sticky bottom-0 bg-[#0c0c0c] pb-4 pt-4 border-t border-white/5 md:border-none md:bg-transparent md:pb-0 md:pt-2">
+                <div className="flex justify-between items-center pt-2 sticky bottom-0 bg-panel pb-4 pt-4 border-t border-edge-soft md:border-none md:bg-transparent md:pb-0 md:pt-2">
                   <button
                     onClick={() => setStep('details')}
                     disabled={isLoading}
-                    className="text-white/50 hover:text-white text-xs font-mono font-medium transition-colors cursor-pointer hidden md:block"
+                    className="text-ink-soft hover:text-ink text-xs font-mono font-medium transition-colors cursor-pointer hidden md:block"
                   >
                     ← Back to details
                   </button>
@@ -913,7 +940,7 @@ function BookPageContent({ slug }: { slug: string }) {
                   <button
                     onClick={handleConfirmBooking}
                     disabled={isLoading}
-                    className="w-full md:w-auto px-8 py-3.5 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-black font-semibold rounded-xl text-sm shadow-lg shadow-gold/20 flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full md:w-auto px-8 py-3.5 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-on-brand font-semibold rounded-xl text-sm shadow-lg shadow-brand/25 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {isLoading ? (
                       <>
@@ -942,33 +969,33 @@ function BookPageContent({ slug }: { slug: string }) {
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
               className="text-center py-16 max-w-md mx-auto"
             >
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-gold to-[#C9A227] flex items-center justify-center mx-auto mb-6 shadow-xl shadow-gold/10 border border-gold/20">
-                <CheckCircle2 className="w-10 h-10 text-black" />
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center mx-auto mb-6 shadow-xl shadow-brand/25 border border-brand/30">
+                <CheckCircle2 className="w-10 h-10 text-on-brand" />
               </div>
-              <h2 className="font-sora text-3xl font-extrabold text-white mb-2 tracking-tight">Booking Confirmed!</h2>
-              <p className="text-white/50 text-sm leading-relaxed mb-8">
-                Your luxury treatment slot is reserved. An email confirmation has been dispatched.
+              <h2 className="font-display text-3xl font-extrabold text-ink mb-2 tracking-tight">Booking Confirmed!</h2>
+              <p className="text-ink-soft text-sm leading-relaxed mb-8">
+                Your appointment slot is reserved. A confirmation has been dispatched.
               </p>
 
-              <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 mb-8 text-left shadow-lg backdrop-blur-md text-sm space-y-3.5">
-                <div className="flex justify-between items-center py-2 border-b border-white/5">
-                  <span className="text-white/50">Treatment</span>
-                  <span className="text-white font-semibold font-sora text-right">{selectedServices.length > 0 ? selectedServices.map(s => s.name).join(', ') : 'Not selected'}</span>
+              <div className="bg-panel/80 border border-edge-soft rounded-2xl p-6 mb-8 text-left shadow-lg backdrop-blur-md text-sm space-y-3.5">
+                <div className="flex justify-between items-center py-2 border-b border-edge-soft">
+                  <span className="text-ink-soft">Treatment</span>
+                  <span className="text-ink font-semibold font-display text-right">{selectedServices.length > 0 ? selectedServices.map(s => s.name).join(', ') : 'Not selected'}</span>
                 </div>
-                <div className="flex justify-between items-center py-2 border-b border-white/5">
-                  <span className="text-white/50">Date</span>
-                  <span className="text-white font-mono">{selectedDate.toLocaleDateString()}</span>
+                <div className="flex justify-between items-center py-2 border-b border-edge-soft">
+                  <span className="text-ink-soft">Date</span>
+                  <span className="text-ink font-mono">{selectedDate.toLocaleDateString()}</span>
                 </div>
                 <div className="flex justify-between items-center py-2">
-                  <span className="text-white/50">Time</span>
-                  <span className="text-white font-mono">{selectedSlot?.start || 'Not selected'}</span>
+                  <span className="text-ink-soft">Time</span>
+                  <span className="text-ink font-mono">{selectedSlot?.start || 'Not selected'}</span>
                 </div>
               </div>
               
               {bookingResult?.portal_account ? (
                 <div className="space-y-4">
-                  <p className="text-white/50 text-xs leading-normal">
-                    Your Client Portal workspace is ready! Auto-authenticating credentials...
+                  <p className="text-ink-soft text-xs leading-normal">
+                    Your Client Portal workspace is ready! Signing you in...
                   </p>
                   <button
                     onClick={async () => {
@@ -979,32 +1006,32 @@ function BookPageContent({ slug }: { slug: string }) {
                         setError('Failed to auto-login. Please login manually.');
                       }
                     }}
-                    className="w-full py-3 bg-gradient-to-r from-gold to-[#C9A227] hover:brightness-110 active:scale-98 transition-all text-black rounded-xl font-semibold shadow-lg shadow-gold/10 flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 bg-gradient-to-r from-brand to-brand-2 hover:brightness-110 active:scale-98 transition-all text-on-brand rounded-xl font-semibold shadow-lg shadow-brand/20 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     Go to Portal Dashboard
                     <ArrowRight className="w-5 h-5" />
                   </button>
                 </div>
               ) : (
-                <div className="bg-gradient-to-br from-gold/10 to-amber-500/5 border border-gold/20 rounded-2xl p-6 text-left shadow-lg mb-8">
+                <div className="bg-gradient-to-br from-brand/15 to-brand-2/5 border border-brand/25 rounded-2xl p-6 text-left shadow-lg mb-8">
                   <div className="flex gap-4 items-start mb-4">
-                    <Crown className="w-8 h-8 text-gold shrink-0" />
+                    <TybuelMark size={32} className="shrink-0" />
                     <div>
-                      <h3 className="text-white font-sora font-bold text-lg mb-1">Upgrade to Premium Status</h3>
-                      <p className="text-white/60 text-xs leading-relaxed">
-                        Create a Client Portal workspace to manage booking splits, track payment wallets, and unlock exclusive VIP loyalty rewards.
+                      <h3 className="text-ink font-display font-bold text-lg mb-1">Join TYBUEL Client Portal</h3>
+                      <p className="text-ink-soft text-xs leading-relaxed">
+                        Create a Client Portal account to manage bookings, view your timeline, and stay connected with your favorite wellness destinations.
                       </p>
                     </div>
                   </div>
                   <button 
-                    onClick={() => router.push('/login?signup=true')}
-                    className="w-full py-3 bg-white/5 hover:bg-white/10 border border-gold/30 hover:border-gold/50 transition-all text-gold rounded-xl font-semibold shadow-inner flex items-center justify-center gap-2 cursor-pointer"
+                    onClick={() => router.push('/portal/create-account')}
+                    className="w-full py-3 bg-panel-2 hover:bg-panel border border-brand/30 hover:border-brand/50 transition-all text-brand rounded-xl font-semibold shadow-inner flex items-center justify-center gap-2 cursor-pointer"
                   >
                     Create Account Now <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => router.push('/')}
-                    className="w-full py-2 text-white/40 hover:text-white transition-colors text-xs font-mono mt-2 cursor-pointer"
+                    className="w-full py-2 text-ink-mute hover:text-ink transition-colors text-xs font-mono mt-2 cursor-pointer"
                   >
                     Return to home
                   </button>
@@ -1026,7 +1053,7 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
   }, [params]);
 
   if (!slug || slug.length === 0) {
-    return <div className="min-h-screen flex items-center justify-center bg-[#070707]"><Loader2 className="w-8 h-8 text-[#FFD700] animate-spin" /></div>;
+    return <div className="min-h-screen flex items-center justify-center bg-canvas"><Loader2 className="w-8 h-8 text-brand animate-spin" /></div>;
   }
 
   return <BookPageContent slug={slug} />;

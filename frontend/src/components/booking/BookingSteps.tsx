@@ -24,7 +24,7 @@ const steps = [
 
 export default function BookingSteps({ currentStep, onStepClick }: BookingStepsProps) {
   return (
-    <div className="bg-card border border-border-light rounded-2xl p-3 lg:p-6 backdrop-blur-2xl">
+    <div className="bg-panel border border-edge-soft rounded-2xl p-3 lg:p-6 backdrop-blur-2xl">
       <div className="flex items-center justify-between overflow-x-auto pb-1">
         {steps.map((step, index) => {
           const isCompleted = index < currentStep;
@@ -41,10 +41,10 @@ export default function BookingSteps({ currentStep, onStepClick }: BookingStepsP
                 <div
                   className={`w-7 h-7 sm:w-8 sm:h-8 lg:w-10 lg:h-10 rounded-full flex items-center justify-center transition-all duration-300 flex-shrink-0 ${
                     isActive
-                      ? 'bg-gradient-to-br from-[#FFD700] to-[#C9A227] text-obsidian scale-110'
+                      ? 'bg-gradient-to-br from-brand to-brand-2 text-on-brand scale-110 shadow-md shadow-brand/20'
                       : isCompleted
-                      ? 'bg-gradient-to-br from-[#FFD700] to-[#C9A227] text-obsidian'
-                      : 'bg-white/10 text-text-secondary'
+                      ? 'bg-gradient-to-br from-brand to-brand-2 text-on-brand'
+                      : 'bg-panel-2 border border-edge-soft text-ink-soft'
                   }`}
                 >
                   {isCompleted ? (
@@ -56,10 +56,10 @@ export default function BookingSteps({ currentStep, onStepClick }: BookingStepsP
                 <span
                   className={`font-medium transition-colors text-xs sm:text-sm lg:text-base ${
                     isActive
-                      ? 'text-gold'
+                      ? 'text-brand'
                       : isCompleted
-                      ? 'text-text-primary'
-                      : 'text-text-secondary'
+                      ? 'text-ink'
+                      : 'text-ink-soft'
                   }`}
                 >
                   {step.label}
@@ -69,7 +69,7 @@ export default function BookingSteps({ currentStep, onStepClick }: BookingStepsP
               {index < steps.length - 1 && (
                 <div
                   className={`flex-1 h-0.5 mx-1 sm:mx-2 lg:mx-4 transition-colors min-w-[12px] sm:min-w-[20px] ${
-                    isCompleted ? 'bg-[#FFD700]' : 'bg-white/10'
+                    isCompleted ? 'bg-brand' : 'bg-edge-soft'
                   }`}
                 />
               )}

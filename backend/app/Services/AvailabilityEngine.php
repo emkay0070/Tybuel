@@ -139,7 +139,7 @@ class AvailabilityEngine
 
             $primaryAssignment = \App\Models\SpecialistAssignment::where('provider_id', $ctx->providerId)
                 ->where('is_primary', true)
-                ->whereIn('status', ['ACTIVE', 'active'])
+                ->eligible()
                 ->first();
 
             \Log::info('AvailabilityEngine: Primary assignment lookup', [
@@ -201,7 +201,7 @@ class AvailabilityEngine
             $assignment = \App\Models\SpecialistAssignment::where('specialist_id', $specialistId)
                 ->where('provider_id', $ctx->providerId)
                 ->when($ctx->locationId, fn($q) => $q->where('location_id', $ctx->locationId))
-                ->whereIn('status', ['ACTIVE', 'active'])
+                ->eligible()
                 ->first();
 
             if (!$assignment) {
@@ -475,7 +475,7 @@ class AvailabilityEngine
             $assignment = \App\Models\SpecialistAssignment::where('specialist_id', $specialistId)
                 ->where('provider_id', $ctx->providerId)
                 ->when($ctx->locationId, fn($q) => $q->where('location_id', $ctx->locationId))
-                ->whereIn('status', ['ACTIVE', 'active'])
+                ->eligible()
                 ->first();
 
             \Log::info('AvailabilityEngine: getSchedule - assignment lookup result', [
@@ -1091,7 +1091,7 @@ class AvailabilityEngine
             \Log::info('preflightByContext: independent_specialist branch');
             $primaryAssignment = \App\Models\SpecialistAssignment::where('provider_id', $ctx->providerId)
                 ->where('is_primary', true)
-                ->whereIn('status', ['ACTIVE', 'active'])
+                ->eligible()
                 ->first();
 
             \Log::info('preflightByContext: primary assignment lookup', [

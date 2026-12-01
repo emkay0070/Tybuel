@@ -331,6 +331,12 @@ return new class extends Migration
             )
         ");
 
+        // NOTE: no public INSERT policy on specialists. Unauthenticated specialist
+        // registration is served by the SECURITY DEFINER registration function
+        // (tybuel_register_definer), not by a broad guest-insert policy.
+        // The previously staged specialist_guest_insert policy was rejected as
+        // too broad and must never be reintroduced.
+
         // ================================================================
         // 10. SPECIALIST ASSIGNMENTS TABLE
         //     Double-indirect: location_id → locations.provider_id → providers.organization_id
