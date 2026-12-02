@@ -38,6 +38,16 @@ class ResolveOrganizationContext
             return $next($request);
         }
 
+        // The plan catalog is a pre-tenant discovery endpoint: it resolves from
+        // the `provider_type` the caller asks for and is not organization-scoped
+        // data (the `plans` table carries no organization_id and is not RLS
+        // protected). It must therefore stay reachable before an Organization
+        // exists — e.g. at the end of onboarding — and when a stale client-held
+        // Organization header is present. Mirrors ResolveProviderContext.
+        if ($request->is('api/v1/membership/plans')) {
+            return $next($request);
+        }
+
         $headerOrgId = $request->header('X-Organization-Id');
 
         // Tenant discovery is a pre-tenant operation: `organization_memberships`

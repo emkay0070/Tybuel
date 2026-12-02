@@ -320,8 +320,11 @@ class CapabilityService
      */
     private function getSubscriptionTier(Provider $provider): ?string
     {
+        // Canonical resolution: the live (trialing/active/past_due) row wins over
+        // retained historical (cancelled/expired) rows, matching every other
+        // subscription lookup in the platform.
         $subscription = $provider->organization_id
-            ? Subscription::where('organization_id', $provider->organization_id)->first()
+            ? Subscription::where('organization_id', $provider->organization_id)->canonical()->first()
             : null;
 
         if (!$subscription || !$subscription->isActive()) {

@@ -668,4 +668,52 @@ class OrganizationRlsIsolationTest extends TestCase
         $orgCount = DB::connection($this->rlsConnection)->table('organizations')->count();
         $this->assertEquals(0, $orgCount, 'No organization rows should be visible after clearing context');
     }
+
+    // =========================================================================
+    // 8. ORGANIZATION TRIAL CONSUMPTION ISOLATION
+    // =========================================================================
+
+    #[Test]
+    public function org_a_cannot_read_org_b_trial_consumption(): void
+    {
+        DB::connection($this->adminConnection)->table('organization_trials')->insert([
+            'id'              => Str::uuid()->toString(),
+            'organization_id' => $this->orgBId,
+            'started_at'      => now(),
+            'trial_ends_at'   => now()->addDays(14),
+            'created_at'      => now(),
+            'updated_at'      => now(),
+        ]);
+
+        $this->setRlsContext($this->orgAId);
+
+        $orgIds = DB::connection($this->rlsConnection)
+            ->table('organization_trials')
+            ->pluck('organization_id')
+            ->all();
+
+        $this->assertNotContains($this->orgBId, $orgIds, 'Org A must NOT see Org B trial consumption');
+
+        foreach ($orgIds as $oid) {
+            $this->assertEquals($this->orgAId, $oid, 'Org A must only see its own trial records');
+        }
+    }
+
+    #[Test]
+    public function org_a_cannot_insert_trial_consumption_for_org_b(): void
+    {
+        $this->setRlsContext($this->orgAId);
+
+        $this->expectException(\Illuminate\Database\QueryException::class);
+
+        // WITH CHECK policy enforces organization_id = current_org_id.
+        DB::connection($this->rlsConnection)->table('organization_trials')->insert([
+            'id'              => Str::uuid()->toString(),
+            'organization_id' => $this->orgBId,
+            'started_at'      => now(),
+            'trial_ends_at'   => now()->addDays(14),
+            'created_at'      => now(),
+            'updated_at'      => now(),
+        ]);
+    }
 }

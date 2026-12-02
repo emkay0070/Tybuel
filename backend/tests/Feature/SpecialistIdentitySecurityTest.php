@@ -23,9 +23,10 @@ use Tests\TestCase;
  *   - rating maintenance through the dependency definer (D11)
  *   - both runtime connections preserving RLS/privilege behaviour
  *
- * Fixture lifecycle: seeded and cleaned on the `pgsql_tybuel_admin` superuser
- * connection; assertions execute on the `pgsql_tybuel` runtime connection as
- * role `tybuel_app` (NOBYPASSRLS) inside transaction-local org context.
+ * Fixture lifecycle: seeded and cleaned on the `pgsql_tybuel_admin` maintenance
+ * connection (role `tybuel_admin`, BYPASSRLS — not a superuser); assertions
+ * execute on the `pgsql_tybuel` runtime connection as role `tybuel_app`
+ * (NOBYPASSRLS) inside transaction-local org context.
  * All fixture rows are identifiable by the 'P1 ' name prefix or the
  * '@phase1.tybuel' email suffix.
  */
@@ -34,7 +35,7 @@ class SpecialistIdentitySecurityTest extends TestCase
     /** Runtime connection under test (role tybuel_app, NOBYPASSRLS). */
     protected string $rlsConnection = 'pgsql_tybuel';
 
-    /** Admin connection for fixture setup/teardown (role postgres, superuser). */
+    /** Admin connection for fixture setup/teardown (role tybuel_admin, BYPASSRLS — not a superuser). */
     protected string $adminConnection = 'pgsql_tybuel_admin';
 
     private string $orgAId;
@@ -584,20 +585,41 @@ class SpecialistIdentitySecurityTest extends TestCase
             ->value('provider_id');
         $this->assertSame($this->providerAId, $providerId, 'assignment provider_id must be unchanged');
 
-        // Documented superuser exemption: the admin connection may repoint
-        // during maintenance (unreachable from tybuel_app — no membership,
-        // no SET ROLE path).
+        // The administrative application connection (tybuel_admin) is BYPASSRLS
+        // but NOT a superuser, so it is bound by the same immutability guard as
+        // tybuel_app — the maintenance repoint exemption is reserved for the
+        // `postgres` superuser only.
         $probeAssignmentId = $this->seedAssignment(
             $this->sProbeId, $this->providerAId, null, 'ACTIVE', now()->toDateString()
         );
-        $this->admin()->statement(
-            'UPDATE specialist_assignments SET provider_id = ? WHERE id = ?',
-            [$this->providerA2Id, $probeAssignmentId]
+        $this->expectQueryError(
+            'provider_id is immutable',
+            fn () => $this->admin()->statement(
+                'UPDATE specialist_assignments SET provider_id = ? WHERE id = ?',
+                [$this->providerA2Id, $probeAssignmentId]
+            ),
+            $this->adminConnection
         );
         $this->assertSame(
-            $this->providerA2Id,
+            $this->providerAId,
             (string) $this->admin()->table('specialist_assignments')->where('id', $probeAssignmentId)->value('provider_id'),
-            'superuser maintenance repoint is the intended exemption'
+            'tybuel_admin must not be able to repoint assignment provider_id'
+        );
+
+        // The exemption remains keyed on rolsuper, and `postgres` remains the
+        // superuser that retains the exceptional maintenance repoint capability.
+        $exemption = $this->admin()->selectOne(
+            "SELECT pg_get_functiondef(p.oid) AS def
+               FROM pg_proc p
+               JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname = 'public' AND p.proname = 'enforce_assignment_integrity'"
+        );
+        $this->assertNotNull($exemption, 'enforce_assignment_integrity() must exist');
+        $this->assertStringContainsString('rolsuper', $exemption->def, 'the repoint exemption must stay keyed on rolsuper');
+        $this->assertEquals(
+            1,
+            (int) $this->admin()->selectOne("SELECT rolsuper FROM pg_roles WHERE rolname = 'postgres'")->rolsuper,
+            'postgres must remain the superuser holding the maintenance repoint capability'
         );
     }
 

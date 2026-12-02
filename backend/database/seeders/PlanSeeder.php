@@ -62,7 +62,9 @@ class PlanSeeder extends Seeder
                 'is_active' => true,
                 'sort_order' => 2,
             ],
-            // Salon Plans
+            // Retired trial pseudo-plan (preserved row, not offered).
+            // Trialing is represented by subscription status + trial dates, so
+            // this plan is seeded inactive and hidden from plan listings.
             [
                 'provider_type' => 'salon',
                 'name' => 'Free Trial',
@@ -86,10 +88,10 @@ class PlanSeeder extends Seeder
                 'branches_limit' => 1,
                 'storage_limit_gb' => 5,
                 'support_level' => 'email',
-                'is_active' => true,
+                'is_active' => false,
                 'sort_order' => 1,
             ],
-            // Spa Plans (same as salon for now)
+            // Retired spa trial pseudo-plan (preserved row, not offered).
             [
                 'provider_type' => 'spa',
                 'name' => 'Free Trial',
@@ -113,9 +115,10 @@ class PlanSeeder extends Seeder
                 'branches_limit' => 1,
                 'storage_limit_gb' => 5,
                 'support_level' => 'email',
-                'is_active' => true,
+                'is_active' => false,
                 'sort_order' => 1,
             ],
+            // Retired permanent free plan (preserved row, not offered).
             [
                 'provider_type' => 'salon',
                 'name' => 'Free',
@@ -137,7 +140,7 @@ class PlanSeeder extends Seeder
                 'branches_limit' => 1,
                 'storage_limit_gb' => 1,
                 'support_level' => 'community',
-                'is_active' => true,
+                'is_active' => false,
                 'sort_order' => 2,
             ],
             [

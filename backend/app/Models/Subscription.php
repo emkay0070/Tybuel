@@ -11,6 +11,16 @@ class Subscription extends Model
 {
     use HasUuids;
 
+    /**
+     * Statuses that represent a live (canonical) subscription.
+     *
+     * At most one subscription per Organization may be in one of these states
+     * at any time — enforced by the `subscriptions_organization_live_unique`
+     * partial index. Terminal statuses (cancelled, expired) are historical and
+     * may accumulate freely, so billing history is preserved.
+     */
+    public const LIVE_STATUSES = ['trialing', 'active', 'past_due'];
+
     protected $fillable = [
         'organization_id',
         'provider_id',
@@ -101,9 +111,43 @@ class Subscription extends Model
         return $query->where('status', 'trialing');
     }
 
+    /**
+     * Restrict to live (canonical) subscriptions: trialing, active, past_due.
+     */
+    public function scopeLive($query)
+    {
+        return $query->whereIn('status', self::LIVE_STATUSES);
+    }
+
+    /**
+     * Deterministic canonical ordering for an Organization's subscriptions:
+     * live rows first, then the most recently created historical row.
+     *
+     * Guarantees a single, stable "current" subscription even when historical
+     * (cancelled/expired) rows are retained. The partial unique index
+     * guarantees there is never more than one live row to begin with.
+     */
+    public function scopeCanonical($query)
+    {
+        $placeholders = implode(',', array_fill(0, count(self::LIVE_STATUSES), '?'));
+
+        return $query
+            ->orderByRaw("CASE WHEN status IN ({$placeholders}) THEN 0 ELSE 1 END", self::LIVE_STATUSES)
+            ->orderByDesc('created_at');
+    }
+
+    /**
+     * Whether the subscription currently grants access.
+     *
+     * The `active` status always grants access. A `trialing` subscription grants
+     * access only while its trial window is open, keeping status reporting
+     * consistent with the time-aware entitlement gate (CapabilityResolver) and
+     * with the expiry sweep — a lapsed-but-not-yet-swept trial is never reported
+     * as active.
+     */
     public function isActive(): bool
     {
-        return in_array($this->status, ['active', 'trialing']);
+        return $this->status === 'active' || $this->isTrialing();
     }
 
     public function isTrialing(): bool

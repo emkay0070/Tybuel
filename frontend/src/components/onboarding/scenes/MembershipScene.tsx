@@ -78,7 +78,7 @@ export default function MembershipScene() {
           Choose the tools that help you grow.
         </h2>
         <p className="text-ink-soft text-base">
-          Start with a 14-day free trial. Pick the plan that fits your vision.
+          Start with a 30-day free trial. Pick the plan that fits your vision.
         </p>
       </div>
 

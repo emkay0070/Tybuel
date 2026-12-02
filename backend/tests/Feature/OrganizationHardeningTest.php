@@ -266,7 +266,7 @@ class OrganizationHardeningTest extends TestCase
         ]);
 
         $subService = app(SubscriptionService::class);
-        $subscription = $subService->startTrial($org->id, $plan->id, 14);
+        $subscription = $subService->startTrial($org->id, $plan->id, SubscriptionService::TRIAL_DAYS);
 
         $this->assertEquals($org->id, $subscription->organization_id);
         $this->assertEquals('trialing', $subscription->status);

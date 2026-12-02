@@ -42,15 +42,19 @@ class CapabilityResolver
      */
     public function allows(string $providerId, string $featureCode): bool
     {
-        $cacheKey = "capability:allows:{$providerId}:{$featureCode}";
-        
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($providerId, $featureCode) {
-            $subscription = $this->getSubscriptionByProvider($providerId);
-            
-            if (!$subscription) {
-                return false;
-            }
+        // Subscription eligibility (status + trial window) is evaluated on every
+        // call and is deliberately NOT cached, so a trial expiry or status
+        // change takes effect immediately. Only the status-independent
+        // entitlement lookup is cached.
+        $subscription = $this->getSubscriptionByProvider($providerId);
 
+        if (!$this->subscriptionGrantsEntitlements($subscription)) {
+            return false;
+        }
+
+        $cacheKey = "capability:allows:{$providerId}:{$featureCode}";
+
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($subscription, $featureCode) {
             // Check if feature is enabled in plan entitlements
             $entitlement = PlanEntitlement::where('plan_id', $subscription->plan_id)
                 ->where('resource_code', $featureCode)
@@ -71,15 +75,16 @@ class CapabilityResolver
      */
     public function limit(string $providerId, string $resourceCode): int
     {
-        $cacheKey = "capability:limit:{$providerId}:{$resourceCode}";
-        
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($providerId, $resourceCode) {
-            $subscription = $this->getSubscriptionByProvider($providerId);
-            
-            if (!$subscription) {
-                return 0;
-            }
+        // Eligibility is checked fresh (never cached) — see allows().
+        $subscription = $this->getSubscriptionByProvider($providerId);
 
+        if (!$this->subscriptionGrantsEntitlements($subscription)) {
+            return 0;
+        }
+
+        $cacheKey = "capability:limit:{$providerId}:{$resourceCode}";
+
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($providerId, $resourceCode, $subscription) {
             // Get base limit from plan entitlement
             $entitlement = PlanEntitlement::where('plan_id', $subscription->plan_id)
                 ->where('resource_code', $resourceCode)
@@ -168,15 +173,16 @@ class CapabilityResolver
      */
     public function credits(string $providerId, string $creditCode): int
     {
-        $cacheKey = "capability:credits:{$providerId}:{$creditCode}";
-        
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($providerId, $creditCode) {
-            $subscription = $this->getSubscriptionByProvider($providerId);
-            
-            if (!$subscription) {
-                return 0;
-            }
+        // Eligibility is checked fresh (never cached) — see allows().
+        $subscription = $this->getSubscriptionByProvider($providerId);
 
+        if (!$this->subscriptionGrantsEntitlements($subscription)) {
+            return 0;
+        }
+
+        $cacheKey = "capability:credits:{$providerId}:{$creditCode}";
+
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($providerId, $creditCode, $subscription) {
             // Get included credits from plan
             $entitlement = PlanEntitlement::where('plan_id', $subscription->plan_id)
                 ->where('resource_code', $creditCode)
@@ -245,15 +251,22 @@ class CapabilityResolver
 
         $plan = $subscription->plan;
 
-        // Get all feature entitlements
-        $featureEntitlements = PlanEntitlement::where('plan_id', $plan->id)
-            ->whereHas('resource', fn($q) => $q->where('type', 'feature'))
-            ->where('is_active', true)
-            ->get();
+        // Whether the subscription currently authorizes its paid entitlements.
+        // An expired trial, cancelled or expired subscription resolves to false
+        // so the plan's features are reported as unavailable.
+        $eligible = $this->subscriptionGrantsEntitlements($subscription);
 
+        // Get all feature entitlements
         $features = [];
-        foreach ($featureEntitlements as $entitlement) {
-            $features[$entitlement->resource_code] = $entitlement->limit > 0;
+        if ($eligible) {
+            $featureEntitlements = PlanEntitlement::where('plan_id', $plan->id)
+                ->whereHas('resource', fn($q) => $q->where('type', 'feature'))
+                ->where('is_active', true)
+                ->get();
+
+            foreach ($featureEntitlements as $entitlement) {
+                $features[$entitlement->resource_code] = $entitlement->limit > 0;
+            }
         }
 
         // Get quota resources (staff, branches, storage)
@@ -291,6 +304,7 @@ class CapabilityResolver
             ],
             'subscription' => [
                 'status' => $subscription->status,
+                'entitlement_eligible' => $eligible,
                 'is_trialing' => $subscription->isTrialing(),
                 'trial_ends_at' => $subscription->trial_ends_at?->toIso8601String(),
                 'renews_at' => $subscription->renews_at?->toIso8601String(),
@@ -329,7 +343,12 @@ class CapabilityResolver
 
     public function getSubscriptionByOrganization(string $organizationId): ?Subscription
     {
-        return Subscription::where('organization_id', $organizationId)->first();
+        // Canonical resolution: the live subscription if present, otherwise the
+        // most recent historical row. Keeps entitlement resolution deterministic
+        // when an Organization retains historical (cancelled/expired) rows.
+        return Subscription::where('organization_id', $organizationId)
+            ->canonical()
+            ->first();
     }
 
     private function getSubscriptionByProvider(string $providerId): ?Subscription
@@ -341,6 +360,43 @@ class CapabilityResolver
         }
 
         return $this->getSubscriptionByOrganization($provider->organization_id);
+    }
+
+    /**
+     * Whether a subscription currently authorizes its plan's paid entitlements.
+     *
+     * Entitlements are only honoured while the subscription is genuinely
+     * entitled, so a row that exists but is no longer valid cannot keep
+     * granting paid capabilities:
+     *  - active   → entitled;
+     *  - trialing → entitled only while the trial window is still open
+     *               (trial_ends_at in the future);
+     *  - past_due → entitled only inside the period already paid for
+     *               (ends_at in the future), never open-ended;
+     *  - cancelled→ entitled only during that same paid-through period;
+     *  - expired / unknown / none → not entitled.
+     *
+     * Billing, account recovery and subscription management stay reachable
+     * regardless, because those endpoints do not depend on capability queries.
+     */
+    private function subscriptionGrantsEntitlements(?Subscription $subscription): bool
+    {
+        if (!$subscription) {
+            return false;
+        }
+
+        // A cancelled subscription keeps access only until the end of the
+        // period it has already paid for.
+        if ($subscription->cancelled()) {
+            return $subscription->onGracePeriod();
+        }
+
+        return match ($subscription->status) {
+            'active' => true,
+            'trialing' => (bool) $subscription->trial_ends_at?->isFuture(),
+            'past_due' => (bool) $subscription->ends_at?->isFuture(),
+            default => false,
+        };
     }
 
     /**

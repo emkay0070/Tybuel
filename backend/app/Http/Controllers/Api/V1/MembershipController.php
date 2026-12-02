@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\TrialAlreadyConsumedException;
 use App\Http\Controllers\Controller;
 use App\Domain\Provider\ProviderTypeRegistry;
+use App\Models\Subscription;
 use App\Services\PlanService;
 use App\Services\SubscriptionService;
 use App\Services\BillingService;
@@ -11,6 +13,8 @@ use App\Services\UsageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use RuntimeException;
 
 class MembershipController extends Controller
 {
@@ -35,18 +39,25 @@ class MembershipController extends Controller
     {
         $providerId = $request->attributes->get('provider_id');
         $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
+        $status = $this->subscriptionService->checkSubscriptionStatus($providerId);
 
+        // An Organization without a subscription is a normal, expected state
+        // (e.g. before its trial starts). Return a 200 empty state carrying the
+        // trial eligibility so the client can render the offer rather than an
+        // error page.
         if (!$subscription) {
             return response()->json([
                 'has_subscription' => false,
-                'message' => 'No active subscription found',
-            ], 404);
+                'subscription' => null,
+                'usage' => null,
+                'status' => $status,
+            ]);
         }
 
         $usage = $this->usageService->getUsageBySubscription($subscription->id);
-        $status = $this->subscriptionService->checkSubscriptionStatus($providerId);
 
         return response()->json([
+            'has_subscription' => true,
             'subscription' => $subscription->load('plan'),
             'usage' => $usage,
             'status' => $status,
@@ -111,8 +122,11 @@ class MembershipController extends Controller
 
         if (!$subscription) {
             return response()->json([
-                'message' => 'No active subscription found',
-            ], 404);
+                'has_subscription' => false,
+                'usage' => null,
+                'summary' => null,
+                'limits' => null,
+            ]);
         }
 
         $usage = $this->usageService->syncUsageWithActualData($subscription->id);
@@ -120,6 +134,7 @@ class MembershipController extends Controller
         $limits = $this->usageService->checkUsageLimits($subscription->id);
 
         return response()->json([
+            'has_subscription' => true,
             'usage' => $usage,
             'summary' => $summary,
             'limits' => $limits,
@@ -133,13 +148,15 @@ class MembershipController extends Controller
 
         if (!$subscription) {
             return response()->json([
-                'message' => 'No active subscription found',
-            ], 404);
+                'has_subscription' => false,
+                'invoices' => [],
+            ]);
         }
 
         $invoices = $this->billingService->getInvoicesBySubscription($subscription->id);
 
         return response()->json([
+            'has_subscription' => true,
             'invoices' => $invoices->load('payments'),
         ]);
     }
@@ -166,13 +183,15 @@ class MembershipController extends Controller
 
         if (!$subscription) {
             return response()->json([
-                'message' => 'No active subscription found',
-            ], 404);
+                'has_subscription' => false,
+                'timeline' => [],
+            ]);
         }
 
         $timeline = $this->billingService->getBillingTimeline($subscription->id);
 
         return response()->json([
+            'has_subscription' => true,
             'timeline' => $timeline,
         ]);
     }
@@ -187,9 +206,7 @@ class MembershipController extends Controller
         $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
 
         if (!$subscription) {
-            return response()->json([
-                'message' => 'No active subscription found',
-            ], 404);
+            return $this->subscriptionRequiredResponse();
         }
 
         $comparison = $this->planService->comparePlans(
@@ -218,9 +235,7 @@ class MembershipController extends Controller
         $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
 
         if (!$subscription) {
-            return response()->json([
-                'message' => 'No active subscription found',
-            ], 404);
+            return $this->subscriptionRequiredResponse();
         }
 
         $subscription = $this->subscriptionService->cancelSubscription(
@@ -240,9 +255,7 @@ class MembershipController extends Controller
         $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
 
         if (!$subscription) {
-            return response()->json([
-                'message' => 'No active subscription found',
-            ], 404);
+            return $this->subscriptionRequiredResponse();
         }
 
         $subscription = $this->subscriptionService->resumeSubscription($subscription->id);
@@ -253,6 +266,16 @@ class MembershipController extends Controller
         ]);
     }
 
+    /**
+     * Explicitly activate the Organization's one-time 30-day trial.
+     *
+     * Idempotent: repeating the call while the Organization's trial is still
+     * running returns the existing trialing subscription instead of failing, so
+     * a retried request (or a double-click) never starts a second trial or
+     * errors out. Eligibility is enforced entirely by SubscriptionService
+     * against the durable `organization_trials` record, so a second trial is
+     * refused even after the first subscription is deleted or expires.
+     */
     public function startTrial(Request $request): JsonResponse
     {
         $request->validate([
@@ -260,23 +283,73 @@ class MembershipController extends Controller
         ]);
 
         $providerId = $request->attributes->get('provider_id');
+        $existing = $this->subscriptionService->getSubscriptionByProvider($providerId);
 
-        $existingSubscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
-        if ($existingSubscription) {
+        if ($existing) {
+            // Idempotent replay: the trial is already running for this Organization.
+            if ($existing->status === 'trialing') {
+                return response()->json([
+                    'has_subscription' => true,
+                    'already_started' => true,
+                    'subscription' => $existing->load('plan'),
+                    'message' => 'Trial already active',
+                ]);
+            }
+
+            // A live paid subscription already exists.
+            if (in_array($existing->status, Subscription::LIVE_STATUSES, true)) {
+                return response()->json([
+                    'has_subscription' => true,
+                    'message' => 'A subscription already exists for this organisation.',
+                ], 409);
+            }
+
+            // Historical (cancelled/expired) subscription: the trial was used.
             return response()->json([
-                'message' => 'Subscription already exists',
-            ], 400);
+                'has_subscription' => false,
+                'message' => 'This organisation has already used its one-time free trial.',
+            ], 409);
         }
 
-        $subscription = $this->subscriptionService->startTrial(
-            $providerId,
-            $request->plan_id,
-            14
-        );
+        try {
+            $subscription = $this->subscriptionService->startTrial(
+                $providerId,
+                $request->plan_id,
+                SubscriptionService::TRIAL_DAYS
+            );
+        } catch (TrialAlreadyConsumedException $e) {
+            return response()->json([
+                'has_subscription' => false,
+                'message' => 'This organisation has already used its one-time free trial.',
+            ], 409);
+        } catch (InvalidArgumentException | RuntimeException $e) {
+            // No owning Organization (or a live subscription raced past our
+            // check). Neither grants a trial.
+            return response()->json([
+                'has_subscription' => false,
+                'message' => $e->getMessage(),
+            ], 409);
+        }
 
         return response()->json([
+            'has_subscription' => true,
+            'already_started' => false,
             'subscription' => $subscription->load('plan'),
             'message' => 'Trial started successfully',
-        ]);
+        ], 201);
+    }
+
+    /**
+     * Actions that mutate a subscription cannot run for an Organization that has
+     * none. Report a conflict (not a missing route) using the same
+     * `has_subscription` flag as the read endpoints.
+     */
+    private function subscriptionRequiredResponse(
+        string $message = 'No subscription exists for this organisation yet.'
+    ): JsonResponse {
+        return response()->json([
+            'has_subscription' => false,
+            'message' => $message,
+        ], 409);
     }
 }

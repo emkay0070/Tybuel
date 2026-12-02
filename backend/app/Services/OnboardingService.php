@@ -11,7 +11,6 @@ use App\Models\Profession;
 use App\Models\Staff;
 use App\Models\Service;
 use App\Models\PaymentMethod;
-use App\Models\Subscription;
 use App\Models\Provider;
 use App\Models\ProviderType;
 use App\Services\MediaService;
@@ -208,13 +207,20 @@ class OnboardingService
             // plan's staff-seat limit entirely.
             $membershipData = $onboardingData['membership'] ?? [];
             if (!empty($membershipData)) {
-                Subscription::create([
-                    'organization_id' => $organization?->id,
-                    'plan_id'      => $membershipData['plan_id'] ?? null,
-                    'status'       => 'trialing',
-                    'trial_ends_at'=> now()->addDays(14),
-                    'starts_at'    => now(),
-                ]);
+                // Organization-owned trial, routed through SubscriptionService so
+                // the subscription and the durable one-time trial-consumption
+                // record are written identically here and on the
+                // /membership/start-trial path. A brand-new Organization has
+                // never consumed a trial, so eligibility always holds here.
+                if (!$organization || empty($membershipData['plan_id'])) {
+                    throw new Exception('A membership plan is required to start the trial during onboarding.');
+                }
+
+                app(SubscriptionService::class)->startTrialForOrganization(
+                    $organization,
+                    $membershipData['plan_id'],
+                    SubscriptionService::TRIAL_DAYS
+                );
             }
 
             // Register the initial team using the approved Specialist Global

@@ -7,14 +7,44 @@ use Illuminate\Support\Collection;
 
 class PlanService
 {
+    /**
+     * Provider types that own the specialist (independent professional) plan
+     * catalogue. The business catalogues must never surface these plans.
+     *
+     * `specialist` is the legacy key the specialist plans were originally
+     * seeded under; `independent_specialist` is the canonical registry key.
+     */
+    private const SPECIALIST_PROVIDER_TYPES = ['specialist', 'independent_specialist'];
+
+    /**
+     * Plans that are no longer offered to new business onboarding or
+     * subscription selection. Trialing is represented by subscription status
+     * and trial dates, so the dedicated pseudo-plans are redundant. Historical
+     * subscription rows that reference these plans are preserved; only their
+     * availability in plan listings is retired.
+     */
+    private const RETIRED_SLUGS = ['free', 'free-trial', 'spa-free-trial'];
+
     public function getAllActivePlans(): Collection
     {
-        return Plan::active()->ordered()->get();
+        return Plan::active()->whereNotIn('slug', self::RETIRED_SLUGS)->ordered()->get();
     }
 
     public function getActivePlansByProvider(string $providerType): Collection
     {
-        return Plan::active()->forProvider($providerType)->ordered()->get();
+        $query = Plan::active()->forProvider($providerType)->ordered()
+            ->whereNotIn('slug', self::RETIRED_SLUGS);
+
+        // Always keep the independent-specialist catalogue out of business
+        // plan listings. Guarding by both provider_type and the `specialist-`
+        // slug prefix keeps these plans out even if a row's provider_type
+        // drifts or was seeded under the legacy `specialist` key.
+        if (!in_array($providerType, self::SPECIALIST_PROVIDER_TYPES, true)) {
+            $query->whereNotIn('provider_type', self::SPECIALIST_PROVIDER_TYPES)
+                ->where('slug', 'not like', 'specialist-%');
+        }
+
+        return $query->get();
     }
 
     public function getPlanBySlug(string $slug): ?Plan

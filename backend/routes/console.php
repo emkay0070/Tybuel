@@ -16,6 +16,10 @@ Schedule::command('trending:refresh')->daily();
 // Process subscription renewals every hour
 Schedule::job(new ProcessSubscriptionRenewals)->hourly();
 
+// Expire trials whose 30-day window has closed. Idempotent and safe to run
+// repeatedly; entitlements are revoked server-side by CapabilityResolver.
+Schedule::command('subscriptions:expire-trials')->hourly()->name('subscriptions.expire-trials')->withoutOverlapping();
+
 // Sweep eligible pending settlements for automated payouts
 Schedule::job(new \App\Jobs\ProcessScheduledPayouts)->hourly();
 

@@ -2,13 +2,21 @@
 
 namespace App\Services;
 
+use App\Exceptions\TrialAlreadyConsumedException;
 use App\Models\Subscription;
 use App\Models\Plan;
 use App\Models\BillingEvent;
+use App\Models\Organization;
+use App\Models\OrganizationTrial;
 use App\Models\Provider;
 use App\Services\CapabilityResolver;
+use App\Support\RlsContext;
+use App\Support\TenantBootstrap;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * SubscriptionService - Provider-centric subscription management
@@ -18,12 +26,27 @@ use Carbon\Carbon;
  */
 class SubscriptionService
 {
+    /**
+     * Approved commercial trial length for a business Organization. Single
+     * source of truth so the onboarding path and the membership API cannot
+     * drift apart.
+     */
+    public const TRIAL_DAYS = 30;
+
     public function __construct(
         private readonly CapabilityResolver $capabilityResolver
     ) {}
+    /**
+     * The Organization's canonical subscription: the live (trialing/active/
+     * past_due) row if one exists, otherwise the most recently created
+     * historical row. Historical rows are retained for billing history, but
+     * only one live row can exist at a time.
+     */
     public function getSubscriptionByOrganization(string $organizationId): ?Subscription
     {
-        return Subscription::where('organization_id', $organizationId)->first();
+        return Subscription::where('organization_id', $organizationId)
+            ->canonical()
+            ->first();
     }
 
     public function getSubscriptionByProvider(string $providerId): ?Subscription
@@ -35,6 +58,30 @@ class SubscriptionService
         }
 
         return $this->getSubscriptionByOrganization($provider->organization_id);
+    }
+
+    /**
+     * Whether the Organization currently holds a live subscription. Used to
+     * refuse a second canonical subscription without being confused by
+     * historical (cancelled/expired) rows.
+     */
+    public function hasLiveSubscription(string $organizationId): bool
+    {
+        return Subscription::where('organization_id', $organizationId)
+            ->live()
+            ->exists();
+    }
+
+    /**
+     * Whether the Organization has ever consumed its one-time free trial.
+     *
+     * Sourced from the durable `organization_trials` record, never from the
+     * Subscription, so deleting or expiring the subscription cannot restore
+     * trial eligibility.
+     */
+    public function hasConsumedTrial(string $organizationId): bool
+    {
+        return OrganizationTrial::where('organization_id', $organizationId)->exists();
     }
 
 
@@ -50,35 +97,95 @@ class SubscriptionService
         });
     }
 
-    public function startTrial(string $providerId, string $planId, int $trialDays = 14): Subscription
+    /**
+     * Start a one-time, Organization-owned free trial.
+     *
+     * The caller may pass either an Organization id or a Provider id; the trial
+     * always belongs to the owning Organization and never to a Provider.
+     *
+     * Eligibility is enforced server-side against the durable
+     * `organization_trials` record and the live-subscription constraint, so a
+     * second trial is impossible even after the first subscription is deleted
+     * or expires.
+     *
+     * @throws InvalidArgumentException      when no owning Organization exists.
+     * @throws TrialAlreadyConsumedException when the Organization already trialed.
+     */
+    public function startTrial(string $organizationOrProviderId, string $planId, int $trialDays = self::TRIAL_DAYS): Subscription
     {
-        return DB::transaction(function () use ($providerId, $planId, $trialDays) {
-            $plan = Plan::findOrFail($planId);
+        $org = Organization::find($organizationOrProviderId)
+            ?? Provider::find($organizationOrProviderId)?->organization;
 
-            // Subscriptions are owned by the Organization. The caller may pass
-            // either an Organization id or a Provider id; resolve to the owning
-            // Organization and never record a Provider as the owner.
-            $org = \App\Models\Organization::find($providerId)
-                ?? Provider::find($providerId)?->organization;
+        if (!$org) {
+            throw new InvalidArgumentException('A free trial requires an owning Organization.');
+        }
 
-            $subscription = Subscription::create([
-                'organization_id' => $org?->id,
-                'plan_id' => $planId,
-                'status' => 'trialing',
-                'billing_cycle' => 'monthly',
-                'trial_ends_at' => Carbon::now()->addDays($trialDays),
-                'starts_at' => Carbon::now(),
-                'ends_at' => Carbon::now()->addDays($trialDays),
-            ]);
+        return $this->startTrialForOrganization($org, $planId, $trialDays);
+    }
 
-            // Record billing event
-            $this->recordBillingEvent($subscription->id, 'trial_started', 'Trial started', [
-                'trial_days' => $trialDays,
-                'plan_name' => $plan->name,
-            ]);
+    /**
+     * Create the trialing subscription for an Organization and durably record
+     * the one-time trial consumption.
+     *
+     * The OrganizationTrial row is written in the same transaction as the
+     * subscription and is never deleted, so deleting or expiring the
+     * subscription can never restore trial eligibility. The
+     * UNIQUE(organization_id) constraint on organization_trials guarantees the
+     * one-trial invariant even under concurrent requests.
+     */
+    public function startTrialForOrganization(Organization $organization, string $planId, int $trialDays = self::TRIAL_DAYS): Subscription
+    {
+        try {
+            return DB::transaction(function () use ($organization, $planId, $trialDays) {
+                if ($this->hasLiveSubscription($organization->id)) {
+                    throw new RuntimeException('An active subscription already exists for this Organization.');
+                }
 
-            return $subscription;
-        });
+                if ($this->hasConsumedTrial($organization->id)) {
+                    throw TrialAlreadyConsumedException::forOrganization($organization->id);
+                }
+
+                $plan = Plan::findOrFail($planId);
+                $startsAt = Carbon::now();
+                $trialEndsAt = Carbon::now()->addDays($trialDays);
+
+                $subscription = Subscription::create([
+                    'organization_id' => $organization->id,
+                    'plan_id' => $planId,
+                    'status' => 'trialing',
+                    'billing_cycle' => 'monthly',
+                    'trial_ends_at' => $trialEndsAt,
+                    'starts_at' => $startsAt,
+                    'ends_at' => $trialEndsAt,
+                ]);
+
+                // Durable, subscription-independent consumption record. Survives
+                // the subscription (subscription_id is nulled on delete).
+                OrganizationTrial::create([
+                    'organization_id' => $organization->id,
+                    'plan_id' => $plan->id,
+                    'subscription_id' => $subscription->id,
+                    'started_at' => $startsAt,
+                    'trial_ends_at' => $trialEndsAt,
+                ]);
+
+                $this->recordBillingEvent($subscription->id, 'trial_started', 'Trial started', [
+                    'trial_days' => $trialDays,
+                    'plan_name' => $plan->name,
+                ]);
+
+                return $subscription;
+            });
+        } catch (QueryException $e) {
+            // A concurrent request consumed the trial between our check and the
+            // insert; the UNIQUE(organization_id) constraint rejected the second.
+            if (str_contains($e->getMessage(), 'organization_trials_organization_id_unique')
+                || ($e->errorInfo[0] ?? null) === '23505') {
+                throw TrialAlreadyConsumedException::forOrganization($organization->id);
+            }
+
+            throw $e;
+        }
     }
 
     public function activateSubscription(string $subscriptionId): Subscription
@@ -264,14 +371,84 @@ class SubscriptionService
         });
     }
 
+    /**
+     * Transition trialing subscriptions whose trial window has closed to the
+     * `expired` state.
+     *
+     * Idempotent and safe to run repeatedly (or concurrently): the query
+     * selects only rows still in the `trialing` state with an elapsed
+     * `trial_ends_at`, and each row is re-checked under a row lock before the
+     * update so a payment that activated the subscription in the meantime wins.
+     *
+     * Subscription history and all business data are preserved — no rows are
+     * deleted, and the durable `organization_trials` record is left untouched,
+     * so an expired trial can never be restarted.
+     *
+     * @return int number of subscriptions transitioned to `expired`.
+     */
+    public function expireDueTrials(): int
+    {
+        // `subscriptions` is FORCE ROW LEVEL SECURITY protected, so the runtime
+        // role (tybuel_app, NOBYPASSRLS) cannot see any row without an
+        // app.current_organization_id. A scheduled sweep is a cross-tenant,
+        // pre-tenant operation: discover the due rows through the sanctioned
+        // privileged connection, then perform each transition inside that
+        // Organization's RLS context so the write (and its WITH CHECK clause)
+        // is scoped to the owning tenant.
+        $due = Subscription::on(TenantBootstrap::connectionName())
+            ->where('status', 'trialing')
+            ->whereNotNull('trial_ends_at')
+            ->where('trial_ends_at', '<=', Carbon::now())
+            ->get(['id', 'organization_id']);
+
+        $expired = 0;
+
+        foreach ($due as $candidate) {
+            $transitioned = RlsContext::run($candidate->organization_id, function () use ($candidate) {
+                return DB::transaction(function () use ($candidate) {
+                    $subscription = Subscription::whereKey($candidate->id)
+                        ->where('status', 'trialing')
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$subscription) {
+                        return false;
+                    }
+
+                    $subscription->update(['status' => 'expired']);
+
+                    $this->recordBillingEvent($subscription->id, 'trial_ended', 'Trial ended', [
+                        'trial_ends_at' => $subscription->trial_ends_at?->toIso8601String(),
+                    ]);
+
+                    return true;
+                });
+            });
+
+            if ($transitioned) {
+                $expired++;
+            }
+        }
+
+        return $expired;
+    }
+
     public function checkSubscriptionStatus(string $providerId): array
     {
         $subscription = $this->getSubscriptionByProvider($providerId);
 
         if (!$subscription) {
+            // No subscription yet: report the Organization's trial eligibility so
+            // the client can offer the one-time trial instead of a bare "none".
+            $organization = Provider::find($providerId)?->organization;
+            $trialConsumed = $organization ? $this->hasConsumedTrial($organization->id) : false;
+
             return [
                 'has_subscription' => false,
                 'status' => 'none',
+                'trial_days' => self::TRIAL_DAYS,
+                'trial_consumed' => $trialConsumed,
+                'can_start_trial' => $organization !== null && !$trialConsumed,
             ];
         }
 
@@ -283,8 +460,8 @@ class SubscriptionService
             'on_trial' => $subscription->onTrial(),
             'cancelled' => $subscription->cancelled(),
             'on_grace_period' => $subscription->onGracePeriod(),
-            'renews_at' => $subscription->renews_at?->toIso8601String(),
             'trial_ends_at' => $subscription->trial_ends_at?->toIso8601String(),
+            'renews_at' => $subscription->renews_at?->toIso8601String(),
             'ends_at' => $subscription->ends_at?->toIso8601String(),
         ];
     }

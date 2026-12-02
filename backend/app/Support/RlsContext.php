@@ -31,6 +31,22 @@ class RlsContext
     private static ?string $previousDefaultConnection = null;
 
     /**
+     * Connection that carries the RLS session variable.
+     *
+     * Production uses the NOBYPASSRLS runtime connection (pgsql_tybuel). The test
+     * suite runs against the default connection, whose role already bypasses RLS
+     * and whose schema is the isolated test database — the pgsql_tybuel
+     * connection points at the live schema and must never be used from tests.
+     * Mirrors the environment-aware selection in SetOrganizationDatabaseContext.
+     */
+    public static function connectionName(): string
+    {
+        return app()->environment('testing')
+            ? DB::getDefaultConnection()
+            : self::TYBUEL_CONNECTION;
+    }
+
+    /**
      * Execute a callback inside an RLS-scoped transaction on pgsql_tybuel.
      *
      * @param  string    $orgId     Organization UUID, or '' for public discovery.
@@ -41,10 +57,11 @@ class RlsContext
     public static function run(string $orgId, callable $callback): mixed
     {
         $previousDefault = DB::getDefaultConnection();
+        $connectionName = self::connectionName();
 
         try {
-            DB::setDefaultConnection(self::TYBUEL_CONNECTION);
-            $conn = DB::connection(self::TYBUEL_CONNECTION);
+            DB::setDefaultConnection($connectionName);
+            $conn = DB::connection($connectionName);
 
             // Step 1: Begin transaction
             $conn->beginTransaction();
@@ -93,8 +110,9 @@ class RlsContext
             self::$previousDefaultConnection = DB::getDefaultConnection();
         }
 
-        DB::setDefaultConnection(self::TYBUEL_CONNECTION);
-        $conn = DB::connection(self::TYBUEL_CONNECTION);
+        $connectionName = self::connectionName();
+        DB::setDefaultConnection($connectionName);
+        $conn = DB::connection($connectionName);
 
         if ($conn->transactionLevel() === 0) {
             $conn->beginTransaction();
@@ -113,7 +131,7 @@ class RlsContext
     public static function clear(): void
     {
         try {
-            $conn = DB::connection(self::TYBUEL_CONNECTION);
+            $conn = DB::connection(self::connectionName());
             if ($conn->transactionLevel() > 0) {
                 $conn->statement("SELECT set_config('" . self::SESSION_VAR . "', '', true)");
                 $conn->commit();
@@ -134,7 +152,7 @@ class RlsContext
     public static function current(): string
     {
         try {
-            $conn = DB::connection(self::TYBUEL_CONNECTION);
+            $conn = DB::connection(self::connectionName());
             $row = $conn->selectOne(
                 "SELECT current_setting('" . self::SESSION_VAR . "', true) AS org_id"
             );

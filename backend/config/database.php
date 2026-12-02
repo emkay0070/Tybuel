@@ -132,15 +132,18 @@ return [
         // ───────────────────────────────────────────────────────────────────
         // TYBUEL — Administration / migration connection
         //
-        // Role: postgres superuser (BYPASSRLS — intentional for migrations)
+        // Role: tybuel_admin (BYPASSRLS NOSUPERUSER — the dedicated migration,
+        //       DDL and authorized cross-tenant maintenance identity that owns
+        //       the application schema).
         // Purpose: Running php artisan migrate --database=pgsql_tybuel_admin,
-        //          ALTER TABLE ... OWNER TO tybuel_app,
-        //          and manual DBA operations.
+        //          authorized cross-tenant maintenance, and manual DBA operations.
         //
-        // WARNING: NEVER use this connection for application query traffic.
-        //          The postgres role bypasses all RLS policies unconditionally.
+        // WARNING: NEVER use this connection for ordinary application query traffic.
+        //          The tybuel_admin role bypasses all RLS policies unconditionally.
+        //          The postgres superuser remains the ultimate control centre and
+        //          is NOT required by routine deployments.
         //
-        // Set env vars: TYBUEL_ADMIN_DB_USERNAME=postgres, TYBUEL_ADMIN_DB_PASSWORD=...
+        // Set env vars: TYBUEL_ADMIN_DB_USERNAME=tybuel_admin, TYBUEL_ADMIN_DB_PASSWORD=...
         // ───────────────────────────────────────────────────────────────────
         'pgsql_tybuel_admin' => [
             'driver' => 'pgsql',
@@ -148,8 +151,8 @@ return [
             'host' => env('TYBUEL_ADMIN_DB_HOST', env('DB_HOST', '127.0.0.1')),
             'port' => env('TYBUEL_ADMIN_DB_PORT', env('DB_PORT', '5432')),
             'database' => env('TYBUEL_ADMIN_DB_DATABASE', 'tybuel'),
-            'username' => env('TYBUEL_ADMIN_DB_USERNAME', env('DB_USERNAME', 'postgres')),
-            'password' => env('TYBUEL_ADMIN_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'username' => env('TYBUEL_ADMIN_DB_USERNAME', 'tybuel_admin'),
+            'password' => env('TYBUEL_ADMIN_DB_PASSWORD', ''),
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
