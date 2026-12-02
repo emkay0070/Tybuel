@@ -29,14 +29,12 @@ class SubscriptionService
     public function getSubscriptionByProvider(string $providerId): ?Subscription
     {
         $provider = Provider::find($providerId);
-        if ($provider && $provider->organization_id) {
-            $orgSub = $this->getSubscriptionByOrganization($provider->organization_id);
-            if ($orgSub) {
-                return $orgSub;
-            }
+
+        if (!$provider || !$provider->organization_id) {
+            return null;
         }
 
-        return Subscription::where('provider_id', $providerId)->first();
+        return $this->getSubscriptionByOrganization($provider->organization_id);
     }
 
 
@@ -57,16 +55,14 @@ class SubscriptionService
         return DB::transaction(function () use ($providerId, $planId, $trialDays) {
             $plan = Plan::findOrFail($planId);
 
-            $org = \App\Models\Organization::find($providerId);
-            $provider = null;
-            if (!$org) {
-                $provider = Provider::find($providerId);
-                $org = $provider?->organization;
-            }
+            // Subscriptions are owned by the Organization. The caller may pass
+            // either an Organization id or a Provider id; resolve to the owning
+            // Organization and never record a Provider as the owner.
+            $org = \App\Models\Organization::find($providerId)
+                ?? Provider::find($providerId)?->organization;
 
             $subscription = Subscription::create([
                 'organization_id' => $org?->id,
-                'provider_id' => $provider?->id ?? ($org ? $org->providers()->first()?->id : $providerId),
                 'plan_id' => $planId,
                 'status' => 'trialing',
                 'billing_cycle' => 'monthly',
@@ -121,11 +117,11 @@ class SubscriptionService
         return DB::transaction(function () use ($subscriptionId, $newPlanId) {
             $subscription = Subscription::findOrFail($subscriptionId);
             $oldPlanId = $subscription->plan_id;
-            $provider = $subscription->provider;
+            $representativeProviderId = $subscription->representativeProviderId();
 
             // Check for overage before changing plan
-            if ($provider) {
-                $overageDetected = $this->detectDowngradeOverage($subscription->id, $oldPlanId, $newPlanId, $provider->id);
+            if ($representativeProviderId) {
+                $overageDetected = $this->detectDowngradeOverage($subscription->id, $oldPlanId, $newPlanId, $representativeProviderId);
                 
                 if ($overageDetected['has_overage']) {
                     // Mark subscription as over limit and grandfathered
@@ -258,7 +254,7 @@ class SubscriptionService
             // Only dispatch the notification if a state transition actually occurred
             if ($subscription->wasChanged('status')) {
                 event(new \App\Events\SubscriptionManualPaymentRequired(
-                    $subscription->provider_id,
+                    $subscription->representativeProviderId(),
                     $subscription->id,
                     null
                 ));

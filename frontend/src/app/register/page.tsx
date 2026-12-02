@@ -4,13 +4,19 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, Building2, UserCircle, Briefcase, Check } from 'lucide-react';
+import { Eye, EyeOff, Building2, UserCircle, Briefcase, Check, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import TybuelLogo from '@/components/ui/TybuelLogo';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 
 type Journey = 'customer' | 'professional' | 'business';
-type BackendJourney = 'customer' | 'specialist' | 'salon';
+type BackendJourney = 'customer' | 'specialist' | 'business' | 'salon';
+
+interface LaunchBusinessType {
+  slug: string;
+  label: string;
+  description?: string;
+}
 
 const journeyConfig = {
   customer: {
@@ -35,7 +41,9 @@ const journeyConfig = {
     subtitle: 'Build my space',
     selectedTitle: 'Create your account.',
     selectedSubtitle: "Let's get started.",
-    backendValue: 'salon' as BackendJourney,
+    // Provider-type-neutral: the concrete business type is chosen next, never
+    // implied here.
+    backendValue: 'business' as BackendJourney,
   },
 };
 
@@ -51,6 +59,30 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // Business entry is provider-type-neutral: after choosing Business the user
+  // picks a launch-enabled business type before the account form is shown.
+  const [businessTypes, setBusinessTypes] = useState<LaunchBusinessType[]>([]);
+  const [businessType, setBusinessType] = useState<string | null>(null);
+  const [loadingBusinessTypes, setLoadingBusinessTypes] = useState(false);
+
+  const loadBusinessTypes = async () => {
+    setLoadingBusinessTypes(true);
+    try {
+      const response = await apiClient.getBusinessCategories({ launch: true });
+      const options: LaunchBusinessType[] = (response?.data ?? []).map(
+        (category: { slug: string; launch_label?: string; short_name?: string; name: string; description?: string }) => ({
+          slug: category.slug,
+          label: category.launch_label || category.short_name || category.name,
+          description: category.description,
+        }),
+      );
+      setBusinessTypes(options);
+    } catch (err) {
+      console.error('Failed to load business types:', err);
+    } finally {
+      setLoadingBusinessTypes(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +103,13 @@ export default function RegisterPage() {
     try {
       const backendJourney = journey ? journeyConfig[journey].backendValue : undefined;
       const response = await apiClient.register({ email, password, name, journey: backendJourney });
-      const nextRoute = response.next_route || '/onboarding';
+      let nextRoute = response.next_route || '/onboarding';
+      if (journey === 'business' && businessType) {
+        // Carry the chosen business type into onboarding so the correct
+        // provider-type journey is entered and preselected (no Salon default).
+        const separator = nextRoute.includes('?') ? '&' : '?';
+        nextRoute = `${nextRoute}${separator}category=${encodeURIComponent(businessType)}`;
+      }
       router.push(nextRoute);
     } catch (err: unknown) {
       console.error('Registration error:', err);
@@ -97,6 +135,11 @@ export default function RegisterPage() {
 
   const handleJourneySelect = (selectedJourney: Journey) => {
     setJourney(selectedJourney);
+    if (selectedJourney === 'business') {
+      // Reset any prior choice and load the launch-enabled business types.
+      setBusinessType(null);
+      void loadBusinessTypes();
+    }
     setTimeout(() => setShowForm(true), 250);
   };
 
@@ -213,6 +256,88 @@ export default function RegisterPage() {
               transition={{ duration: 0.45 }}
             >
               {journey && (
+                journey === 'business' && !businessType ? (
+                  <>
+                    {/* Business entry is provider-type-neutral: the launch-enabled
+                        business type is chosen before account details. */}
+                    <div className="mb-8">
+                      <motion.div
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="flex items-center gap-3 mb-5"
+                      >
+                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand/12 border border-brand/30">
+                          <Check className="w-4 h-4 text-brand" />
+                          <span className="text-brand text-sm font-semibold">Business</span>
+                        </div>
+                        <div className="flex-1 h-px bg-edge-soft" />
+                      </motion.div>
+
+                      <motion.h1
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.08 }}
+                        className="font-display text-2xl sm:text-3xl font-bold text-ink mb-2 tracking-tight"
+                      >
+                        What kind of business?
+                      </motion.h1>
+                      <motion.p
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.14 }}
+                        className="text-ink-soft text-sm"
+                      >
+                        Pick the type that fits you best.
+                      </motion.p>
+                    </div>
+
+                    {loadingBusinessTypes ? (
+                      <div className="flex items-center justify-center py-10">
+                        <div className="w-6 h-6 border-2 border-brand/30 border-t-brand rounded-full animate-spin" />
+                      </div>
+                    ) : businessTypes.length === 0 ? (
+                      <p className="text-ink-soft text-sm py-6">
+                        Business types are unavailable right now. Please try again shortly.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {businessTypes.map((type, index) => (
+                          <motion.button
+                            key={type.slug}
+                            type="button"
+                            onClick={() => setBusinessType(type.slug)}
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3, delay: index * 0.06 }}
+                            className="w-full p-5 rounded-2xl bg-panel border border-edge hover:border-brand hover:bg-panel-2 shadow-sm hover:shadow-lg transition-all duration-200 text-left cursor-pointer flex items-center justify-between gap-4"
+                          >
+                            <div>
+                              <p className="text-ink font-semibold font-display">{type.label}</p>
+                              {type.description && (
+                                <p className="text-ink-soft text-xs mt-0.5">{type.description}</p>
+                              )}
+                            </div>
+                            <ArrowRight className="w-5 h-5 text-ink-mute shrink-0" />
+                          </motion.button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="mt-8 pt-6 border-t border-edge-soft">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowForm(false);
+                          setJourney(null);
+                          setBusinessType(null);
+                        }}
+                        className="text-ink-soft text-sm font-medium hover:text-brand transition-colors duration-200 cursor-pointer"
+                      >
+                        ← Back to journey selection
+                      </button>
+                    </div>
+                  </>
+                ) : (
                 <>
                   <div className="mb-8">
                     <motion.div
@@ -358,6 +483,7 @@ export default function RegisterPage() {
                     </button>
                   </div>
                 </>
+                )
               )}
             </motion.div>
           )}

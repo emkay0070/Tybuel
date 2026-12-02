@@ -7,6 +7,8 @@ use App\Models\InvoicePayment;
 use App\Models\Subscription;
 use App\Models\Plan;
 use App\Models\PlatformPaymentMethod;
+use App\Models\PlatformProduct;
+use App\Models\Price;
 use App\Models\ProviderCapacity;
 use App\Models\Provider;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +32,7 @@ class InvoiceService
                 'provider_id' => $data['provider_id'] ?? null,
                 'subscription_id' => $data['subscription_id'] ?? null,
                 'invoice_number' => $invoiceNumber,
-                'status' => 'pending',
+                'status' => $data['status'] ?? 'pending',
                 'currency' => $data['currency'] ?? 'UGX',
                 'subtotal' => $data['subtotal'] ?? 0,
                 'tax' => $data['tax'] ?? 0,
@@ -49,7 +51,6 @@ class InvoiceService
     {
         return DB::transaction(function () use ($subscription) {
             $plan = $subscription->plan;
-            $provider = $subscription->provider;
 
             // Calculate amount based on billing cycle
             $amount = $subscription->billing_cycle === 'yearly'
@@ -67,7 +68,9 @@ class InvoiceService
             ];
 
             return $this->generateInvoice([
-                'provider_id' => $provider->id,
+                // Invoices remain provider-keyed; resolve the Organization's
+                // representative Provider to satisfy the legacy column.
+                'provider_id' => $subscription->representativeProviderId(),
                 'subscription_id' => $subscription->id,
                 'subtotal' => $amount,
                 'tax' => 0,
@@ -81,6 +84,129 @@ class InvoiceService
                     'billing_cycle' => $subscription->billing_cycle,
                 ],
             ]);
+        });
+    }
+
+    /**
+     * Draft a renewal invoice for a subscription.
+     *
+     * The invoice is created in the 'draft' state and remains mutable until
+     * finalizeInvoice() freezes it, before any payment attempt. Billing is the
+     * plan's base fee for the subscription's billing cycle: capacity overages
+     * are sold as add-ons at purchase time (see draftAddOnInvoice), so they are
+     * not re-priced on renewal.
+     */
+    public function draftRenewalInvoice(Subscription $subscription): Invoice
+    {
+        $plan = $subscription->plan;
+
+        $amount = $subscription->billing_cycle === 'yearly'
+            ? $plan->yearly_price
+            : $plan->monthly_price;
+
+        return $this->generateInvoice([
+            // Invoices remain provider-keyed; resolve the Organization's
+            // representative Provider to satisfy the legacy column.
+            'provider_id'     => $subscription->representativeProviderId(),
+            'subscription_id' => $subscription->id,
+            'status'          => 'draft',
+            'subtotal'        => $amount,
+            'tax'             => 0,
+            'discount'        => 0,
+            'total'           => $amount,
+            'due_date'        => Carbon::now()->addDays(7),
+            'line_items'      => [
+                [
+                    'description' => "{$plan->name} Plan renewal ({$subscription->billing_cycle})",
+                    'quantity'    => 1,
+                    'unit_price'  => $amount,
+                    'total'       => $amount,
+                ],
+            ],
+            'metadata' => [
+                'kind'            => 'renewal',
+                'subscription_id' => $subscription->id,
+                'plan_id'         => $plan->id,
+                'billing_cycle'   => $subscription->billing_cycle,
+            ],
+        ]);
+    }
+
+    /**
+     * Draft an add-on purchase invoice.
+     *
+     * Created in the 'draft' state; finalizeInvoice() freezes it before payment
+     * is attempted. The add-on bills against the Provider's Organization-owned
+     * subscription (invoices require a subscription), resolved through the
+     * Provider's Organization.
+     */
+    public function draftAddOnInvoice(string $providerId, PlatformProduct $product, Price $price): Invoice
+    {
+        $provider = Provider::find($providerId);
+
+        if (!$provider) {
+            throw new \Exception("Cannot draft add-on invoice: provider {$providerId} not found.");
+        }
+
+        $subscription = $provider->subscription;
+
+        if (!$subscription) {
+            throw new \Exception("Cannot draft add-on invoice: no subscription found for provider {$providerId}'s organization.");
+        }
+
+        $amount = (float) $price->amount;
+        $unitLabel = $product->resource?->unit_label ?? 'units';
+
+        return $this->generateInvoice([
+            'provider_id'     => $providerId,
+            'subscription_id' => $subscription->id,
+            'status'          => 'draft',
+            'currency'        => $price->currency,
+            'subtotal'        => $amount,
+            'tax'             => 0,
+            'discount'        => 0,
+            'total'           => $amount,
+            'due_date'        => Carbon::now()->addDay(),
+            'line_items'      => [
+                [
+                    'description' => "{$product->name} ({$product->units} {$unitLabel})",
+                    'quantity'    => 1,
+                    'unit_price'  => $amount,
+                    'total'       => $amount,
+                ],
+            ],
+            'metadata' => [
+                'kind'            => 'add_on',
+                'product_code'    => $product->code,
+                'resource_code'   => $product->resource_code,
+                'units'           => $product->units,
+                'subscription_id' => $subscription->id,
+            ],
+        ]);
+    }
+
+    /**
+     * Finalize (freeze) a draft invoice: its amounts become immutable and it is
+     * eligible for payment collection. Payment providers must NEVER be called on
+     * a draft invoice, and a non-draft invoice must never be re-finalized.
+     */
+    public function finalizeInvoice(string $invoiceId): Invoice
+    {
+        return DB::transaction(function () use ($invoiceId) {
+            $invoice = Invoice::findOrFail($invoiceId);
+
+            if ($invoice->status !== 'draft') {
+                throw new \Exception("Invoice {$invoice->invoice_number} has already been finalized.");
+            }
+
+            $invoice->update([
+                'status'   => 'pending',
+                'metadata' => array_merge($invoice->metadata ?? [], [
+                    'finalized_at' => Carbon::now()->toIso8601String(),
+                ]),
+            ]);
+
+            return $invoice->fresh();
         });
     }
 

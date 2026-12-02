@@ -283,9 +283,17 @@ class Provider extends Model
         return $this->hasOne(BrandExperience::class);
     }
 
+    /**
+     * The Organization's subscription. Subscriptions are owned by the
+     * Organization; a Provider reads its Organization's subscription (they
+     * share organization_id) so entitlements resolve without the Provider
+     * becoming an independent subscription owner. The whereNotNull guard stops
+     * a Provider without an Organization from matching an orphaned row.
+     */
     public function subscription(): HasOne
     {
-        return $this->hasOne(Subscription::class);
+        return $this->hasOne(Subscription::class, 'organization_id', 'organization_id')
+            ->whereNotNull('subscriptions.organization_id');
     }
 
     public function organization(): BelongsTo

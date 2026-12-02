@@ -95,7 +95,10 @@ class ProcessSubscriptionRenewals implements ShouldQueue
             ]);
 
             // ── Step 3: Attempt automatic collection ──────────────────
-            $paymentMethod = PaymentMethod::where('provider_id', $subscription->provider_id)
+            // Subscriptions are owned by the Organization. Payment methods are
+            // still stored per Provider, so resolve a representative Provider
+            // through the Organization.
+            $paymentMethod = PaymentMethod::where('provider_id', $subscription->representativeProviderId())
                 ->where('is_default', true)
                 ->where('is_active', true)
                 ->first();
@@ -175,7 +178,7 @@ class ProcessSubscriptionRenewals implements ShouldQueue
     {
         Notification::create([
             'notifiable_type' => 'provider',
-            'notifiable_id'   => $subscription->provider_id,
+            'notifiable_id'   => $subscription->representativeProviderId(),
             'type'            => 'invoice_payment_required',
             'title'           => 'Subscription Renewal — Payment Required',
             'body'            => "Your subscription has renewed. Invoice #{$invoice->invoice_number} for {$invoice->currency} " . number_format($invoice->total) . " is due. Please pay to keep your account active.",

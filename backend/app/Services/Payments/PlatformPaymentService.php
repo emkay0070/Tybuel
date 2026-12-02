@@ -142,7 +142,7 @@ class PlatformPaymentService
             $subscription = $invoice->subscription;
 
             event(new \App\Events\SubscriptionRenewed(
-                $subscription->provider_id,
+                $subscription->representativeProviderId(),
                 $subscription->id,
                 $invoice->id
             ));
@@ -184,7 +184,7 @@ class PlatformPaymentService
             $invoice = Invoice::where('metadata->payment_reference', $reference)->first();
             if ($invoice && $invoice->subscription) {
                 event(new \App\Events\SubscriptionPaymentFailed(
-                    $invoice->subscription->provider_id,
+                    $invoice->subscription->representativeProviderId(),
                     $invoice->subscription->id,
                     $invoice->id
                 ));

@@ -34,10 +34,19 @@ class ResolveProviderContext
                 return $next($request);
             }
 
+            // The plan catalog is a discovery endpoint: it resolves from the
+            // `provider_type` the caller asks for (falling back to the caller's
+            // own Provider in the controller). It must therefore stay reachable
+            // before a Provider exists — e.g. at the end of onboarding, or for
+            // an account that has not been provisioned a Provider yet.
+            if ($request->is('api/v1/membership/plans')) {
+                return $next($request);
+            }
+
             // Handle onboarding status - redirect to onboarding if not completed
             if ($user->isOnboarding()) {
                 // Allow onboarding endpoints to pass through
-                if ($request->is('api/v1/onboarding/*') || $request->is('api/v1/membership/plans')) {
+                if ($request->is('api/v1/onboarding/*')) {
                     return $next($request);
                 }
                 

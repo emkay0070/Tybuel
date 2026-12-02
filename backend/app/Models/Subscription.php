@@ -51,6 +51,21 @@ class Subscription extends Model
         return $this->belongsTo(Organization::class);
     }
 
+    /**
+     * A Provider that represents this subscription's Organization for the
+     * operational records that are still provider-keyed (payment methods,
+     * notifications, invoices). The Organization owns the subscription; this
+     * only supplies a representative Provider id for those records.
+     */
+    public function representativeProviderId(): ?string
+    {
+        if ($this->provider_id) {
+            return $this->provider_id;
+        }
+
+        return $this->organization?->providers()->orderBy('created_at')->value('id');
+    }
+
     public function salon()
     {
         return $this->hasOneThrough(Salon::class, Provider::class, 'id', 'provider_id', 'provider_id', 'id');

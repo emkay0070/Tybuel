@@ -28,8 +28,17 @@ interface ProviderData {
 interface StaffMember {
   id: string;
   name: string;
+  // Craft / display label captured in the team step (e.g. "Stylist"). The
+  // backend normalizes it to the canonical assignment role; it is never an
+  // authorization role.
   role: string;
+  // The chosen profession from the DB-backed professions reference
+  // (/api/v1/professions). Persisted to the specialist record on completion.
+  profession_id?: string;
   phone: string;
+  // Optional throughout the contract: the backend persists email as nullable
+  // and onboarding never requires it.
+  email?: string;
   photo?: string;
 }
 
@@ -49,10 +58,11 @@ interface WorkspaceData {
   paymentMethods: string[];
 }
 
-// All 11 flat scenes in order
+// All flat scenes in order. The business type is chosen before the account is
+// created (register screen) and carried in as `?category=<slug>`, so there is
+// no second, in-onboarding category step here.
 export const SCENES = [
   'welcome',
-  'category',
   'provider-identity',
   'provider-story',
   'provider-contact',
@@ -68,7 +78,6 @@ export type Scene = typeof SCENES[number];
 
 // Which backend step each scene belongs to (for draft saving)
 const SCENE_TO_DRAFT_STEP: Partial<Record<Scene, string>> = {
-  'category': 'salon',
   'provider-identity': 'salon',
   'provider-story': 'salon',
   'provider-contact': 'salon',
@@ -83,7 +92,6 @@ const SCENE_TO_DRAFT_STEP: Partial<Record<Scene, string>> = {
 export const SCENE_META: Record<Scene, { label: string; group: string }> = {
   'welcome':           { label: 'Welcome',      group: 'Start' },
   'provider-identity': { label: 'Your brand',   group: 'Space' },
-  'category':          { label: 'Category',     group: 'Space' },
   'provider-story':    { label: 'Your story',   group: 'Space' },
   'provider-contact':  { label: 'Contact',      group: 'Space' },
   'services':          { label: 'Services',     group: 'Services' },

@@ -48,9 +48,10 @@ class OrganizationFoundationTest extends TestCase
     public function test_business_owner_onboarding_creates_business_organization_and_membership(): void
     {
         $user = User::factory()->create(['status' => 'registered']);
+        // 'hair_salon' is a launch-enabled category (see config/onboarding.php).
         $category = BusinessCategory::firstOrCreate(
-            ['slug' => 'salon'],
-            ['name' => 'Salon', 'provider_type' => 'salon', 'is_active' => true]
+            ['slug' => 'hair_salon'],
+            ['name' => 'Hair Salon', 'provider_type' => 'salon', 'is_active' => true]
         );
 
         $plan = \App\Models\Plan::create([
@@ -64,7 +65,7 @@ class OrganizationFoundationTest extends TestCase
         $provider = $onboardingService->complete($user, [
             'business' => [
                 'name'     => 'Elite Hair Studio',
-                'category' => 'salon',
+                'category' => 'hair_salon',
                 'email'    => 'owner@elitehair.com',
                 'phone'    => '+1234567890',
                 'address'  => '123 Main St, Kampala',

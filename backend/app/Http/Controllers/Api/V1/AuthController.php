@@ -30,15 +30,18 @@ class AuthController extends Controller
             'name' => 'required|string',
             'email' => 'required|email',
             'password' => 'required|string|min:8',
-            'journey' => 'nullable|in:customer,specialist,salon',
+            // 'business' is the provider-type-neutral business-owner journey.
+            // 'salon' is retained as a backward-compatible alias; the concrete
+            // provider type is chosen during onboarding and is never implied here.
+            'journey' => 'nullable|in:customer,specialist,business,salon',
         ]);
 
-        $journey = $validated['journey'] ?? 'salon';
+        $journey = $validated['journey'] ?? 'business';
 
         // Legacy endpoint kept as a thin router. Specialist identities are no
         // longer created here directly: they go through the approved
         // registration procedure (which owns the identity lock and cross-table
-        // uniqueness). Customer / salon accounts serialize on the shared
+        // uniqueness). Customer / business accounts serialize on the shared
         // normalized-email identity lock before their existence check.
         if ($journey === 'specialist') {
             return $this->registerSpecialistJourney($validated);
@@ -303,7 +306,7 @@ class AuthController extends Controller
         });
     }
 
-    protected function resolveNextRoute(\App\Models\User $user, string $journey = 'salon'): string
+    protected function resolveNextRoute(\App\Models\User $user, string $journey = 'business'): string
     {
         if ($user->isActive()) {
             // Get the user's first provider and use slug-based routing
@@ -318,11 +321,13 @@ class AuthController extends Controller
         if ($user->isOnboarding()) {
             $step = $user->onboardingSession?->current_step ?? 'welcome';
             
-            // Route based on journey type
+            // Route based on journey type. 'business' (and its legacy 'salon'
+            // alias) is provider-type-neutral: the concrete provider type is
+            // selected inside onboarding, never assumed here.
             return match($journey) {
                 'customer' => '/portal',
                 'specialist' => '/specialist-portal/onboarding',
-                'salon' => '/onboarding',
+                'salon', 'business' => '/onboarding',
                 default => '/onboarding',
             };
         }

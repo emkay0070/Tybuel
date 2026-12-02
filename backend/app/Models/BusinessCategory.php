@@ -67,4 +67,34 @@ class BusinessCategory extends Model
     {
         return $query->where('provider_type', $providerType);
     }
+
+    /**
+     * Business-category slugs enabled for the current launch (config-driven).
+     *
+     * Distinct from the Provider Type Registry: registered/active types are
+     * not necessarily offered at the Business entry. Only the slugs listed in
+     * config('onboarding.launch_business_categories') are exposed for launch.
+     *
+     * @return array<int, string>
+     */
+    public static function launchEnabledSlugs(): array
+    {
+        return array_keys(config('onboarding.launch_business_categories', []));
+    }
+
+    /**
+     * Whether a business category slug is enabled for the current launch.
+     */
+    public static function isLaunchEnabled(?string $slug): bool
+    {
+        return $slug !== null && in_array($slug, self::launchEnabledSlugs(), true);
+    }
+
+    /**
+     * Restrict the query to business categories enabled for the current launch.
+     */
+    public function scopeLaunchEnabled($query)
+    {
+        return $query->whereIn('slug', self::launchEnabledSlugs());
+    }
 }

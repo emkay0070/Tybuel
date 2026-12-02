@@ -3,15 +3,19 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Models\BusinessCategory;
 use App\Models\Location;
 use App\Models\Specialist;
 use App\Models\SpecialistAssignment;
+use App\Models\Profession;
+use App\Models\Staff;
 use App\Models\Service;
 use App\Models\PaymentMethod;
 use App\Models\Subscription;
 use App\Models\Provider;
 use App\Models\ProviderType;
 use App\Services\MediaService;
+use App\Support\SeatLock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -21,11 +25,16 @@ class OnboardingService
 {
     protected MediaService $mediaService;
     protected LocationService $locationService;
+    protected CapabilityResolver $capabilityResolver;
 
-    public function __construct(MediaService $mediaService, ?LocationService $locationService = null)
-    {
+    public function __construct(
+        MediaService $mediaService,
+        ?LocationService $locationService = null,
+        ?CapabilityResolver $capabilityResolver = null
+    ) {
         $this->mediaService = $mediaService;
         $this->locationService = $locationService ?? app(LocationService::class);
+        $this->capabilityResolver = $capabilityResolver ?? app(CapabilityResolver::class);
     }
 
     /**
@@ -47,6 +56,16 @@ class OnboardingService
 
             if (!$businessCategoryId) {
                 throw new Exception('Invalid business category: ' . ($categorySlug ?? 'none'));
+            }
+
+            // Launch gate. The authoritative launch list is
+            // config('onboarding.launch_business_categories'), surfaced through
+            // BusinessCategory::isLaunchEnabled() (no second, hardcoded list).
+            // A category may be registered and active in the database yet not be
+            // offered for the current launch; such a category must not be
+            // onboardable through a direct API request.
+            if (!BusinessCategory::isLaunchEnabled($categorySlug)) {
+                throw new Exception('Business category is not enabled for launch: ' . ($categorySlug ?? 'none'));
             }
 
             // Upload logo
@@ -181,11 +200,56 @@ class OnboardingService
 
             // Organization already established above and linked to provider
 
-            // Create specialist records
+            // Create the trial subscription before the team is registered so
+            // the provider's plan entitlements (STAFF_SEAT, BRANCH, …) are
+            // resolvable by the authoritative CapabilityResolver while the team
+            // is being created below. Previously the subscription was created
+            // after the team, which let onboarding-created staff bypass the
+            // plan's staff-seat limit entirely.
+            $membershipData = $onboardingData['membership'] ?? [];
+            if (!empty($membershipData)) {
+                Subscription::create([
+                    'organization_id' => $organization?->id,
+                    'plan_id'      => $membershipData['plan_id'] ?? null,
+                    'status'       => 'trialing',
+                    'trial_ends_at'=> now()->addDays(14),
+                    'starts_at'    => now(),
+                ]);
+            }
+
+            // Register the initial team using the approved Specialist Global
+            // Identity architecture:
+            //   • Specialist      — the global identity (never tenant-owned:
+            //                       specialists.provider_id is legacy and stays NULL).
+            //   • Staff            — the provider-local operational record.
+            //   • SpecialistAssignment — the canonical Specialist↔Provider
+            //                       relationship, linked back to the Staff row.
+            // All three are written inside the onboarding transaction whose
+            // organization context was established when the Organization was
+            // created, so RLS (specialist_tenant_insert, staff_tenant_isolation)
+            // remains enforced.
             $teamData = $onboardingData['team'] ?? [];
             if (!empty($teamData) && is_array($teamData)) {
+                // Serialize staff-seat allocation Organization-wide. STAFF_SEAT
+                // quota is shared across every Provider beneath the Organization,
+                // so the lock is keyed on the Organization (not the Provider) and
+                // every staff-creation path contends on the same lock instead of
+                // racing the seat check performed per member below.
+                SeatLock::acquire($provider);
+
                 foreach ($teamData as $teamMember) {
                     if (!is_array($teamMember)) continue;
+
+                    // Same authoritative seat check used by StaffController:
+                    // plan entitlement + purchased capacity versus eligible
+                    // assignments, via CapabilityResolver. Enterprise's unlimited
+                    // entitlement (-1) is honoured by canAdd(). The check runs
+                    // inside the onboarding transaction and before each insert,
+                    // so it is re-evaluated against the assignments created in
+                    // this same transaction (no double counting, no overshoot).
+                    if (!$this->capabilityResolver->canAdd($provider->id, 'STAFF_SEAT')) {
+                        throw new Exception('Staff limit reached for the selected plan.');
+                    }
 
                     $photoMediaId = null;
                     if (!empty($teamMember['photo']) && str_starts_with($teamMember['photo'], 'data:image')) {
@@ -197,8 +261,8 @@ class OnboardingService
                         $photoMediaId = $photoMedia->id;
                     }
 
+                    // Specialist = global identity (no tenant ownership column).
                     $specialist = Specialist::create([
-                        'provider_id'   => $provider->id,
                         'name'          => $teamMember['name'] ?? 'Team Member',
                         'phone'         => $teamMember['phone'] ?? null,
                         'email'         => $teamMember['email'] ?? null,
@@ -207,11 +271,38 @@ class OnboardingService
                         'active'        => true,
                     ]);
 
-                    SpecialistAssignment::create([
-                        'specialist_id'   => $specialist->id,
+                    // Profession = the craft chosen from the DB-backed professions
+                    // reference in the team step. Persisted on the canonical
+                    // profession_specialist pivot (is_primary) so the specialist's
+                    // craft survives onboarding. Unknown/absent ids are ignored.
+                    $professionId = $teamMember['profession_id'] ?? null;
+                    if ($professionId && Profession::whereKey($professionId)->exists()) {
+                        $specialist->professions()->attach($professionId, ['is_primary' => true]);
+                    }
+
+                    // Staff = provider-local operational record.
+                    $staff = Staff::create([
                         'provider_id'     => $provider->id,
                         'location_id'     => $location?->id,
-                        'role'            => strtoupper($teamMember['role'] ?? 'SPECIALIST'),
+                        'name'            => $teamMember['name'] ?? 'Team Member',
+                        'phone'           => $teamMember['phone'] ?? null,
+                        'email'           => $teamMember['email'] ?? null,
+                        'photo'           => $photoMediaId,
+                        'active'          => true,
+                        'commission_rate' => $teamMember['commission_rate'] ?? 0,
+                    ]);
+
+                    // SpecialistAssignment = canonical relationship + local link.
+                    // The UI role label (e.g. "Stylist", "Manager") is a craft /
+                    // display value, never an authorization role: it is mapped to
+                    // the canonical assignment-role set here, exactly as
+                    // SpecialistController::updateAssignment does.
+                    SpecialistAssignment::create([
+                        'specialist_id'   => $specialist->id,
+                        'staff_id'        => $staff->id,
+                        'provider_id'     => $provider->id,
+                        'location_id'     => $location?->id,
+                        'role'            => $this->normalizeAssignmentRole($teamMember['role'] ?? null),
                         'employment_type' => 'EMPLOYEE',
                         'commission_rate' => $teamMember['commission_rate'] ?? 0,
                         'is_primary'      => true,
@@ -260,26 +351,15 @@ class OnboardingService
                 }
             }
 
-            // Create trial subscription
-            $membershipData = $onboardingData['membership'] ?? [];
-            if (!empty($membershipData)) {
-                Subscription::create([
-                    'organization_id' => $organization?->id,
-                    'provider_id'  => $provider->id,
-                    'plan_id'      => $membershipData['plan_id'] ?? null,
-                    'status'       => 'trial',
-                    'trial_ends_at'=> now()->addDays(14),
-                    'starts_at'    => now(),
-                ]);
-            }
-
             // Mark onboarding complete
             $user->onboardingSession()->update([
                 'completed'    => true,
                 'current_step' => 'completed',
             ]);
 
-            return $provider->load(['specialists', 'subscription', 'organization']);
+            // Specialists are no longer tenant-owned via specialists.provider_id,
+            // so the team is exposed through the canonical assignment relation.
+            return $provider->load(['assignments.specialist', 'subscription', 'organization']);
         });
     }
 
@@ -325,6 +405,33 @@ class OnboardingService
         if (!$slug) return null;
         $category = DB::table('business_categories')->where('slug', $slug)->first();
         return $category ? $category->id : null;
+    }
+
+    /**
+     * Map an onboarding team-role label to the canonical assignment-role set.
+     *
+     * The label captured in the onboarding team step (e.g. "Stylist", "Barber",
+     * "Manager") is a craft / display value, not an authorization role. It is
+     * mapped to the canonical assignment roles used everywhere else
+     * (OWNER, MANAGER, SENIOR_SPECIALIST, SPECIALIST, TRAINEE) so the stored
+     * assignment role never diverges from the rest of the system. Unknown or
+     * craft-only labels fall back to SPECIALIST.
+     */
+    private function normalizeAssignmentRole(?string $role): string
+    {
+        $normalized = strtolower(trim((string) $role));
+
+        $roleMap = [
+            'owner'             => 'OWNER',
+            'manager'           => 'MANAGER',
+            'senior_specialist' => 'SENIOR_SPECIALIST',
+            'specialist'        => 'SPECIALIST',
+            'staff'             => 'SPECIALIST',
+            'receptionist'      => 'SPECIALIST',
+            'trainee'           => 'TRAINEE',
+        ];
+
+        return $roleMap[$normalized] ?? 'SPECIALIST';
     }
 
     /**

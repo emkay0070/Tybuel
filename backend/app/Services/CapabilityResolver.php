@@ -28,6 +28,12 @@ class CapabilityResolver
     private const CACHE_TTL = 300; // 5 minutes
 
     /**
+     * Quota resources owned Organization-wide: their limit and usage are
+     * measured across every Provider beneath the Organization.
+     */
+    private const ORG_WIDE_RESOURCES = ['STAFF_SEAT', 'BRANCH'];
+
+    /**
      * Check if a provider has access to a specific feature.
      * 
      * @param string $providerId
@@ -88,10 +94,7 @@ class CapabilityResolver
             }
 
             // Add purchased capacity from add-ons
-            $additionalCapacity = ProviderCapacity::active()
-                ->forProvider($providerId)
-                ->forResource($resourceCode)
-                ->sum('additional_capacity');
+            $additionalCapacity = $this->purchasedCapacity($providerId, $resourceCode);
 
             return $baseLimit + $additionalCapacity;
         });
@@ -331,27 +334,45 @@ class CapabilityResolver
 
     private function getSubscriptionByProvider(string $providerId): ?Subscription
     {
-        $provider = \App\Models\Provider::find($providerId);
-        if ($provider && $provider->organization_id) {
-            $orgSub = $this->getSubscriptionByOrganization($provider->organization_id);
-            if ($orgSub) {
-                return $orgSub;
-            }
+        $provider = Provider::find($providerId);
+
+        if (!$provider || !$provider->organization_id) {
+            return null;
         }
 
-        return Subscription::where('provider_id', $providerId)->first();
+        return $this->getSubscriptionByOrganization($provider->organization_id);
+    }
+
+    /**
+     * Provider ids beneath the same Organization as the given Provider.
+     *
+     * Seats and branches are owned Organization-wide, so their usage and
+     * purchased capacity are measured across every Provider in the
+     * Organization. A Provider without an Organization falls back to itself.
+     */
+    private function organizationProviderIds(string $providerId): array
+    {
+        $provider = Provider::find($providerId);
+
+        if (!$provider?->organization_id) {
+            return [$providerId];
+        }
+
+        return Provider::where('organization_id', $provider->organization_id)
+            ->pluck('id')
+            ->all();
     }
 
     private function getStaffCount(string $providerId): int
     {
-        return SpecialistAssignment::where('provider_id', $providerId)
+        return SpecialistAssignment::whereIn('provider_id', $this->organizationProviderIds($providerId))
             ->eligible()
             ->count();
     }
 
     private function getBranchCount(string $providerId): int
     {
-        return Location::where('provider_id', $providerId)->count();
+        return Location::whereIn('provider_id', $this->organizationProviderIds($providerId))->count();
     }
 
     private function getStorageUsage(string $providerId): int
@@ -387,8 +408,22 @@ class CapabilityResolver
 
     private function getAddonLimit(string $providerId, string $resourceCode): int
     {
+        return $this->purchasedCapacity($providerId, $resourceCode);
+    }
+
+    /**
+     * Purchased add-on capacity for a resource. Organization-wide resources
+     * (seats, branches) aggregate capacity across the Organization's Providers;
+     * all others stay scoped to the given Provider.
+     */
+    private function purchasedCapacity(string $providerId, string $resourceCode): int
+    {
+        $providerIds = in_array($resourceCode, self::ORG_WIDE_RESOURCES, true)
+            ? $this->organizationProviderIds($providerId)
+            : [$providerId];
+
         return ProviderCapacity::active()
-            ->forProvider($providerId)
+            ->whereIn('provider_id', $providerIds)
             ->forResource($resourceCode)
             ->sum('additional_capacity');
     }

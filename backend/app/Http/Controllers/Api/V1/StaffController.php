@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Staff;
 use App\Services\MediaService;
 use App\Services\CapabilityResolver;
+use App\Support\SeatLock;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
@@ -122,6 +123,13 @@ class StaffController extends Controller
 
         // Wrap in transaction to prevent race conditions on capacity checks
         return DB::transaction(function () use ($request, $provider) {
+            // Serialize staff-seat allocation Organization-wide. STAFF_SEAT
+            // quota is shared across every Provider beneath the Organization, so
+            // the lock is keyed on the Organization (not the Provider) and
+            // onboarding team registration and this endpoint contend on the same
+            // lock instead of racing the seat check below.
+            SeatLock::acquire($provider);
+
             // Check if provider can add more staff members (service-layer enforcement)
             // This check is inside the transaction to prevent race conditions
             if (!$this->capabilityResolver->canAdd($provider->id, 'STAFF_SEAT')) {

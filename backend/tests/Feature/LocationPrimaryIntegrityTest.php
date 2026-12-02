@@ -254,7 +254,7 @@ class LocationPrimaryIntegrityTest extends TestCase
         $provider = app(OnboardingService::class)->complete($user, [
             'business' => [
                 'name' => 'Phase Three A Salon',
-                'category' => 'spa',
+                'category' => 'hair_salon',
                 'description' => 'Onboarding primary-location test',
                 'address' => '10 Onboarding Road',
                 'city' => 'Kampala',
@@ -298,7 +298,7 @@ class LocationPrimaryIntegrityTest extends TestCase
         $provider = app(OnboardingService::class)->complete($user, [
             'business' => [
                 'name' => 'Zero Location Onboarding Provider',
-                'category' => 'spa',
+                'category' => 'hair_salon',
             ],
         ]);
 

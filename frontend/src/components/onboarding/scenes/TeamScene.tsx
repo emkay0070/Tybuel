@@ -1,22 +1,63 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useOnboarding } from '@/contexts/OnboardingContext';
+import { apiClient } from '@/lib/api-client';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, X, User, Phone, Briefcase, Upload } from 'lucide-react';
+import { Plus, X, User, Phone, Briefcase, Upload, Loader2 } from 'lucide-react';
 import SceneLayout from './SceneLayout';
 
-const roles = ['Owner', 'Manager', 'Stylist', 'Barber', 'Beautician', 'Nail Technician', 'Receptionist', 'Other'];
+// The craft options are the canonical professions reference from the database
+// (/api/v1/professions) — not a hardcoded list — so the dropdown is DB-driven
+// and the selection can be persisted against the specialist on completion.
+interface Profession {
+  id: string;
+  name: string;
+  slug?: string;
+}
 
 export default function TeamScene() {
   const { staff, setStaff } = useOnboarding();
   const [showForm, setShowForm] = useState(false);
-  const [draft, setDraft] = useState({ name: '', role: '', phone: '', photo: '' });
+  const [draft, setDraft] = useState({ name: '', professionId: '', phone: '', photo: '' });
+  const [professions, setProfessions] = useState<Profession[]>([]);
+  const [loadingProfessions, setLoadingProfessions] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .getProfessions()
+      .then((res) => {
+        if (!active) return;
+        const list: Profession[] = Array.isArray(res) ? res : res?.data ?? [];
+        setProfessions(list);
+      })
+      .catch((err) => console.error('Failed to load professions:', err))
+      .finally(() => {
+        if (active) setLoadingProfessions(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const addMember = () => {
-    if (draft.name && draft.role) {
-      setStaff([...staff, { id: Date.now().toString(), ...draft }]);
-      setDraft({ name: '', role: '', phone: '', photo: '' });
+    const profession = professions.find((p) => p.id === draft.professionId);
+    if (draft.name && profession) {
+      setStaff([
+        ...staff,
+        {
+          id: Date.now().toString(),
+          name: draft.name,
+          // Display label for the profile card; the profession is what the
+          // backend persists and maps to the canonical assignment role.
+          role: profession.name,
+          profession_id: profession.id,
+          phone: draft.phone,
+          photo: draft.photo,
+        },
+      ]);
+      setDraft({ name: '', professionId: '', phone: '', photo: '' });
       setShowForm(false);
     }
   };
@@ -145,15 +186,21 @@ export default function TeamScene() {
                 <div className="relative">
                   <Briefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute pointer-events-none" />
                   <select
-                    value={draft.role}
-                    onChange={(e) => setDraft({ ...draft, role: e.target.value })}
-                    className={`${inputClass} pl-10 appearance-none cursor-pointer`}
+                    value={draft.professionId}
+                    onChange={(e) => setDraft({ ...draft, professionId: e.target.value })}
+                    disabled={loadingProfessions}
+                    className={`${inputClass} pl-10 appearance-none cursor-pointer disabled:opacity-60`}
                   >
-                    <option value="" className="bg-panel text-ink">Select role…</option>
-                    {roles.map((r) => (
-                      <option key={r} value={r} className="bg-panel text-ink">{r}</option>
+                    <option value="" className="bg-panel text-ink">
+                      {loadingProfessions ? 'Loading professions…' : 'Select profession…'}
+                    </option>
+                    {professions.map((p) => (
+                      <option key={p.id} value={p.id} className="bg-panel text-ink">{p.name}</option>
                     ))}
                   </select>
+                  {loadingProfessions && (
+                    <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute animate-spin pointer-events-none" />
+                  )}
                 </div>
 
                 <div className="relative">
@@ -171,7 +218,7 @@ export default function TeamScene() {
               <button
                 type="button"
                 onClick={addMember}
-                disabled={!draft.name || !draft.role}
+                disabled={!draft.name || !draft.professionId}
                 className="w-full mt-5 py-3 rounded-2xl bg-brand-gradient text-on-brand font-semibold text-sm hover:brightness-110 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-lg shadow-brand/20"
               >
                 Add to Team

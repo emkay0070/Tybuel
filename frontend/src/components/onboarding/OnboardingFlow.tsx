@@ -1,8 +1,10 @@
 'use client';
 
 import { useOnboarding, SCENES, SCENE_META } from '@/contexts/OnboardingContext';
-import { CategoryProvider } from '@/contexts/CategoryContext';
+import { CategoryProvider, useCategory } from '@/contexts/CategoryContext';
+import { apiClient } from '@/lib/api-client';
 import type { ComponentType } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Cloud, Smartphone } from 'lucide-react';
 import TybuelLogo from '@/components/ui/TybuelLogo';
@@ -11,7 +13,6 @@ import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 // Scene components
 import WelcomeScene from './scenes/WelcomeScene';
 import ProviderIdentityScene from './scenes/ProviderIdentityScene';
-import CategoryScene from './scenes/CategoryScene';
 import ProviderStoryScene from './scenes/ProviderStoryScene';
 import ProviderContactScene from './scenes/ProviderContactScene';
 import TeamScene from './scenes/TeamScene';
@@ -25,7 +26,6 @@ import ProviderProfileRenderer from '../provider/ProviderProfileRenderer';
 const sceneComponents: Record<string, ComponentType> = {
   'welcome':           WelcomeScene,
   'provider-identity': ProviderIdentityScene,
-  'category':          CategoryScene,
   'provider-story':    ProviderStoryScene,
   'provider-contact':  ProviderContactScene,
   'team':              TeamScene,
@@ -37,22 +37,92 @@ const sceneComponents: Record<string, ComponentType> = {
 };
 
 export default function OnboardingFlow() {
-  const { scene, progress, isSaving, providerData, services, staff, showMobilePreview, setShowMobilePreview } = useOnboarding();
+  return (
+    <CategoryProvider>
+      <OnboardingScenes />
+    </CategoryProvider>
+  );
+}
+
+function OnboardingScenes() {
+  const { scene, progress, isSaving, providerData, setProviderData, services, staff, workspaceData, showMobilePreview, setShowMobilePreview } = useOnboarding();
+  const { category, setCategorySlug } = useCategory();
+  const seededCategory = useRef(false);
+
+  // The business type is chosen before the account is created (register screen)
+  // and carried in as `?category=<slug>`. Onboarding no longer asks for it a
+  // second time, so resolve it here and seed the provider type — the plan step
+  // and the category terminology both depend on it. When the query param is
+  // absent (reload/resume) fall back to the business category saved on the draft.
+  useEffect(() => {
+    if (seededCategory.current || providerData.category) return;
+    if (typeof window === 'undefined') return;
+    seededCategory.current = true;
+
+    const resolve = async () => {
+      let slug = new URLSearchParams(window.location.search).get('category');
+
+      if (!slug) {
+        try {
+          const session = await apiClient.getOnboardingSession();
+          const draft = session?.draft_data?.business ?? session?.draft_data?.salon;
+          slug = draft?.category ?? null;
+        } catch {
+          // No saved session — fall through to the empty-selection state.
+        }
+      }
+
+      if (!slug) return;
+
+      try {
+        const res = await apiClient.getBusinessCategories({ launch: true });
+        const match = (res?.data ?? []).find((c: { slug: string }) => c.slug === slug);
+        if (match) {
+          setProviderData({
+            ...providerData,
+            category: match.slug,
+            providerType: match.provider_type ?? '',
+          });
+        }
+      } catch {
+        // Leave the selection empty; the plan step surfaces an actionable error.
+      }
+    };
+
+    void resolve();
+    // Runs once on mount; setProviderData is intentionally not a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the terminology context in sync with the chosen business category.
+  useEffect(() => {
+    if (providerData.category) setCategorySlug(providerData.category);
+  }, [providerData.category, setCategorySlug]);
 
   const CurrentScene = sceneComponents[scene];
   const meta = SCENE_META[scene];
 
-  const showHeader = !['welcome', 'category', 'celebration', 'launch-preview'].includes(scene);
-  const showPreviewPane = !['welcome', 'category', 'celebration', 'launch-preview'].includes(scene);
-  const isFullScreenScene = ['welcome', 'category', 'celebration', 'launch-preview'].includes(scene);
+  const showHeader = !['welcome', 'celebration', 'launch-preview'].includes(scene);
+  const showPreviewPane = !['welcome', 'celebration', 'launch-preview'].includes(scene);
+  const isFullScreenScene = ['welcome', 'celebration', 'launch-preview'].includes(scene);
+
+  // The preview reflects the same data the public profile will show: resolve the
+  // readable category label (never the raw slug) and the opening hours captured
+  // in the workspace step.
+  const previewProviderData = {
+    ...providerData,
+    category: category?.short_name || category?.name || providerData.category,
+  };
+  const previewHours = workspaceData.workingDays
+    .map((day) => ({ day, ...(workspaceData.openingHours[day] ?? { open: '', close: '' }) }))
+    .filter((h) => h.open && h.close);
 
   const remainingScenes = SCENES.filter((s) => !['welcome', 'celebration', 'launch-preview'].includes(s));
   const currentIndex = remainingScenes.indexOf(scene as (typeof remainingScenes)[number]);
   const minutesLeft = Math.max(1, Math.ceil(((remainingScenes.length - currentIndex - 1) * 45) / 60));
 
   return (
-    <CategoryProvider>
-      <div className="h-screen w-full bg-canvas text-ink flex flex-col relative overflow-hidden">
+    <div className="h-screen w-full bg-canvas text-ink flex flex-col relative overflow-hidden">
         {/* === Ambient background === */}
         <div className="pointer-events-none absolute inset-0 z-0">
           <div className="absolute -top-48 -left-48 w-[600px] h-[600px] rounded-full bg-brand-vivid/10 blur-3xl" />
@@ -183,7 +253,8 @@ export default function OnboardingFlow() {
 
                         <ProviderProfileRenderer
                           mode="preview"
-                          providerData={providerData}
+                          providerData={previewProviderData}
+                          hours={previewHours}
                           services={services}
                           team={staff}
                         />
@@ -233,7 +304,8 @@ export default function OnboardingFlow() {
                 <div className="flex-1 overflow-hidden relative">
                   <ProviderProfileRenderer
                     mode="preview"
-                    providerData={providerData}
+                    providerData={previewProviderData}
+                    hours={previewHours}
                     services={services}
                     team={staff}
                   />
@@ -243,6 +315,5 @@ export default function OnboardingFlow() {
           )}
         </AnimatePresence>
       </div>
-    </CategoryProvider>
   );
 }

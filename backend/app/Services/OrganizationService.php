@@ -117,9 +117,7 @@ class OrganizationService
 
         $provider->update(['organization_id' => $org->id]);
 
-        if ($provider->subscription) {
-            $provider->subscription->update(['organization_id' => $org->id]);
-        }
+        $this->adoptLegacySubscription($provider, $org);
 
         return $org;
     }
@@ -150,9 +148,7 @@ class OrganizationService
 
         $provider->update(['organization_id' => $org->id]);
 
-        if ($provider->subscription) {
-            $provider->subscription->update(['organization_id' => $org->id]);
-        }
+        $this->adoptLegacySubscription($provider, $org);
 
         return $org;
     }
@@ -320,9 +316,21 @@ class OrganizationService
     {
         $provider->update(['organization_id' => $organization->id]);
 
-        if ($provider->subscription && !$provider->subscription->organization_id) {
-            $provider->subscription->update(['organization_id' => $organization->id]);
-        }
+        $this->adoptLegacySubscription($provider, $organization);
+    }
+
+    /**
+     * Adopt a legacy Provider-owned subscription into the Organization.
+     *
+     * Subscriptions are owned by the Organization. A subscription created
+     * before the Organization existed still carries a provider_id and no
+     * organization_id; this migrates it into the Organization hierarchy.
+     */
+    private function adoptLegacySubscription(Provider $provider, Organization $organization): void
+    {
+        Subscription::where('provider_id', $provider->id)
+            ->whereNull('organization_id')
+            ->update(['organization_id' => $organization->id]);
     }
 
     /**

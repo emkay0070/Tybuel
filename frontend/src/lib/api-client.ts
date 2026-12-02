@@ -167,7 +167,7 @@ class ApiClient {
     email: string;
     password: string;
     name: string;
-    journey?: 'customer' | 'specialist' | 'salon';
+    journey?: 'customer' | 'specialist' | 'business' | 'salon';
   }) {
     const response = await this.client.post('/v1/auth/register', data);
     const { token } = response.data;
@@ -198,9 +198,19 @@ class ApiClient {
   }
 
   // Business categories (public - for onboarding)
-  async getBusinessCategories(providerType?: string) {
-    const params = providerType ? { provider_type: providerType } : {};
+  // `launch` restricts results to the business types enabled for the current
+  // launch (the Business entry), keeping registered-but-unreleased types hidden.
+  async getBusinessCategories(options?: { providerType?: string; launch?: boolean }) {
+    const params: Record<string, string | number> = {};
+    if (options?.providerType) params.provider_type = options.providerType;
+    if (options?.launch) params.launch = 1;
     const response = await this.client.get('/v1/business-categories', { params });
+    return response.data;
+  }
+
+  // Professions (public reference — the craft list used by the team step)
+  async getProfessions() {
+    const response = await this.client.get('/v1/professions');
     return response.data;
   }
 

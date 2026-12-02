@@ -15,9 +15,12 @@ export interface ProviderProfileProps {
   };
   services: { id: string; name: string; category: string; price: number | string; duration: number; enabled?: boolean }[];
   team: { id: string; name: string; role: string; photo?: string }[];
+  // Opening hours captured in onboarding; optional so the renderer stays usable
+  // anywhere a profile is shown without a workspace payload.
+  hours?: { day: string; open: string; close: string }[];
 }
 
-export default function ProviderProfileRenderer({ mode, providerData, services, team }: ProviderProfileProps) {
+export default function ProviderProfileRenderer({ mode, providerData, services, team, hours = [] }: ProviderProfileProps) {
   const isPreview = mode === 'preview';
 
   const activeServices = services.filter(s => s.enabled !== false);
@@ -95,6 +98,24 @@ export default function ProviderProfileRenderer({ mode, providerData, services, 
         </div>
 
         <div className="h-px w-full bg-white/[0.04]" />
+
+        {/* Opening hours */}
+        {hours.length > 0 && (
+          <div className="flex flex-col gap-4">
+            <h2 className="text-lg font-medium text-white/90 flex items-center gap-2">
+              <Clock className="w-5 h-5 text-white/50" />
+              Opening Hours
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {hours.map((h) => (
+                <div key={h.day} className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-white/[0.02] border border-white/[0.04] text-sm">
+                  <span className="text-white/70 capitalize">{h.day}</span>
+                  <span className="text-white/90 font-medium">{h.open} – {h.close}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Services */}
         <div className="flex flex-col gap-4">

@@ -320,13 +320,9 @@ class CapabilityService
      */
     private function getSubscriptionTier(Provider $provider): ?string
     {
-        $subscription = null;
-        if ($provider->organization_id) {
-            $subscription = Subscription::where('organization_id', $provider->organization_id)->first();
-        }
-        if (!$subscription) {
-            $subscription = Subscription::where('provider_id', $provider->id)->first();
-        }
+        $subscription = $provider->organization_id
+            ? Subscription::where('organization_id', $provider->organization_id)->first()
+            : null;
 
         if (!$subscription || !$subscription->isActive()) {
             return null;

@@ -41,7 +41,9 @@ const DEFAULT_TERMINOLOGY = {
   appointmentPlural: 'Appointments',
   customer: 'Client',
   customerPlural: 'Clients',
-  business: 'Salon',
+  // Neutral fallback: the concrete business type (Salon, Barbershop, …) is
+  // supplied by the selected category and is never silently defaulted to Salon.
+  business: 'Business',
 };
 
 export function CategoryProvider({ children }: { children: ReactNode }) {
