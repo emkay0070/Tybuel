@@ -7,7 +7,8 @@ import {
   Crown, CheckCircle2, AlertTriangle, TrendingUp,
   Calendar, Download, ChevronRight, Sparkles, Shield,
   Zap, Users, Building2, HardDrive, MessageSquare,
-  ArrowUpRight, ArrowDownRight, Clock, CreditCard, Star, Gift
+  ArrowUpRight, ArrowDownRight, Clock, CreditCard, Star, Gift,
+  RefreshCw, Lock
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -15,6 +16,8 @@ import DashboardLayout from '@/components/DashboardLayout';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
 import { providerRoutes } from '@/lib/routes';
+import { useMembership, useStartTrial } from '@/hooks/useMembership';
+import { formatTrialRemaining } from '@/lib/subscription';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -304,7 +307,21 @@ function TimelineEvent({ event }: { event: TimelineEvent }) {
 
 // ─── Plan Comparison Card ─────────────────────────────────────────────────────
 
-function PlanCard({ plan, isCurrent, onSelect }: { plan: Plan; isCurrent: boolean; onSelect: () => void }) {
+function PlanCard({
+  plan,
+  isCurrent,
+  onSelect,
+  disabled = false,
+  isStarting = false,
+  actionLabel,
+}: {
+  plan: Plan;
+  isCurrent: boolean;
+  onSelect: () => void;
+  disabled?: boolean;
+  isStarting?: boolean;
+  actionLabel?: string;
+}) {
   const key = plan.slug || plan.name.toLowerCase();
   const Icon = planIcons[key] || Star;
   const gradient = planColors[key] || 'from-white/20 to-white/10';
@@ -375,14 +392,15 @@ function PlanCard({ plan, isCurrent, onSelect }: { plan: Plan; isCurrent: boolea
 
       <button
         onClick={onSelect}
-        disabled={isCurrent}
-        className={`w-full py-3 rounded-xl font-semibold transition-all ${
-          isCurrent
+        disabled={isCurrent || disabled || isStarting}
+        className={`w-full py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
+          isCurrent || disabled || isStarting
             ? 'bg-surface text-text-secondary cursor-not-allowed border border-border-medium'
             : 'bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black hover:opacity-90'
         }`}
       >
-        {isCurrent ? 'Current Plan' : 'Select Plan'}
+        {isStarting && <RefreshCw className="w-4 h-4 animate-spin" />}
+        {isCurrent ? 'Current Plan' : isStarting ? 'Starting...' : actionLabel || 'Select Plan'}
       </button>
     </motion.div>
   );
@@ -407,15 +425,20 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
     }
   }, [user, isRoleLoading, router, slug]);
 
-  // Fetch subscription data
-  const { data: subscriptionData, isLoading: subscriptionLoading } = useQuery({
-    queryKey: ['membership', providerId],
-    queryFn: () => apiClient.getMembership(),
-    enabled: !!providerId,
-    retry: false,
-  });
+  // Organization-scoped subscription + canonical trial status. Eligibility and
+  // trial consumption come from GET /v1/membership — never inferred client-side.
+  const {
+    subscription,
+    experience,
+    isLoading: subscriptionLoading,
+    isError: subscriptionError,
+    refetch: refetchMembership,
+  } = useMembership(providerId);
 
-  const hasSubscription = !!subscriptionData?.subscription;
+  // One-time trial activation (POST /v1/membership/start-trial).
+  const trial = useStartTrial(providerId);
+
+  const hasSubscription = !!subscription;
 
   // Fetch usage data (only if subscription exists)
   const { data: usageData } = useQuery({
@@ -466,13 +489,12 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
     },
   });
 
-  const subscription = subscriptionData?.subscription;
   const usage = usageData?.usage || [];
   const invoices = invoicesData?.invoices || [];
   const timeline = timelineData?.timeline || [];
   const plans = plansData?.plans || [];
 
-  if (subscriptionLoading) {
+  if (isRoleLoading || subscriptionLoading) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center h-64">
@@ -482,21 +504,93 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
     );
   }
 
-  if (!subscription) {
+  // Subscription information could not be loaded (network / auth / missing
+  // context). Never fall back to a trial offer here — an Organization whose
+  // eligibility is unknown must not be shown an activation it may not be
+  // entitled to.
+  if (!subscription && (subscriptionError || experience.state === 'unavailable')) {
     return (
       <DashboardLayout>
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-3xl mx-auto">
           <div className="bg-card border border-border-medium rounded-2xl p-8 text-center">
-            <Crown className="w-16 h-16 text-[#FFD700] mx-auto mb-4" />
-            <h2 className="text-text-primary text-2xl font-bold mb-2">Start Your Free Trial</h2>
-            <p className="text-text-secondary mb-6">Choose a plan to get started with TYBUEL</p>
+            <AlertTriangle className="w-14 h-14 text-amber-400 mx-auto mb-4" />
+            <h2 className="text-text-primary text-2xl font-bold mb-2">Subscription information unavailable</h2>
+            <p className="text-text-secondary mb-6">
+              We could not load your subscription details right now. Your business data is safe.
+              Please try again.
+            </p>
+            <button
+              onClick={() => refetchMembership()}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Try again
+            </button>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (!subscription) {
+    // Only the server-confirmed `trial_eligible` state may offer activation.
+    const canStartTrial = experience.state === 'trial_eligible';
+    const trialConsumed = experience.state === 'trial_consumed';
+
+    return (
+      <DashboardLayout>
+        <div className="max-w-7xl mx-auto space-y-6">
+          {trial.error && (
+            <div className="bg-red-500/10 border border-red-500/25 rounded-xl p-4 flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-red-400 text-sm font-semibold">We couldn&apos;t start your trial</p>
+                <p className="text-text-secondary text-sm mt-0.5">{trial.error.message}</p>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-card border border-border-medium rounded-2xl p-8 text-center">
+            {canStartTrial ? (
+              <>
+                <Crown className="w-16 h-16 text-[#FFD700] mx-auto mb-4" />
+                <h2 className="text-text-primary text-2xl font-bold mb-2">Start your 30-day free trial</h2>
+                <p className="text-text-secondary mb-2">
+                  Pick the plan that fits your business. Each organisation can use the trial once.
+                </p>
+                <p className="text-text-secondary text-sm mb-6">
+                  No credit card required. You can move to a paid subscription any time before the trial ends.
+                </p>
+              </>
+            ) : (
+              <>
+                <Lock className="w-16 h-16 text-text-secondary mx-auto mb-4" />
+                <h2 className="text-text-primary text-2xl font-bold mb-2">
+                  {trialConsumed
+                    ? 'Your free trial has already been used'
+                    : 'Trial eligibility unavailable'}
+                </h2>
+                <p className="text-text-secondary mb-6 max-w-2xl mx-auto">
+                  {trialConsumed
+                    ? 'This organisation has already used its one-time 30-day free trial. A paid subscription is required to keep subscription-dependent features active. Your business data is preserved.'
+                    : 'We could not confirm this organisation\u2019s trial eligibility. Please contact support to continue.'}
+                </p>
+              </>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {plans.map((plan: Plan) => (
                 <PlanCard
                   key={plan.id}
                   plan={plan}
                   isCurrent={false}
-                  onSelect={() => {/* Start trial logic */}}
+                  disabled={!canStartTrial}
+                  isStarting={trial.pendingPlanId === plan.id}
+                  actionLabel={canStartTrial ? 'Start Free Trial' : 'Paid plan'}
+                  onSelect={() => {
+                    if (!canStartTrial) return;
+                    trial.startTrial(plan.id);
+                  }}
                 />
               ))}
             </div>
@@ -507,11 +601,72 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
   }
 
   const daysUntilRenewal = subscription.renews_at ? getDaysUntil(subscription.renews_at) : 0;
-  const isTrial = subscription.status === 'trialing';
+  // Canonical trial state (never derived from the raw row status alone).
+  const isTrial = experience.state === 'trialing';
+  const isTrialExpired = experience.state === 'trial_expired';
+  const isExpired = isTrialExpired || experience.state === 'expired';
+  const trialEndsAt = experience.trialEndsAt ?? subscription.trial_ends_at;
+  const displayStatus = isTrialExpired || experience.state === 'expired' ? 'expired' : subscription.status;
 
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto space-y-8">
+
+        {/* ── Trial Activated Confirmation ─────────────────────────────────── */}
+        {trial.feedback && (
+          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-emerald-400 text-sm font-semibold">
+                {trial.feedback.kind === 'already_active' ? 'Trial already active' : 'Trial activated'}
+              </p>
+              <p className="text-text-secondary text-sm mt-0.5">{trial.feedback.message}</p>
+            </div>
+          </div>
+        )}
+
+        {/* ── Expired Trial / Subscription Banner ───────────────────────────── */}
+        {isExpired && (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-6">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 text-amber-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-text-primary text-lg font-bold mb-1">
+                  {isTrialExpired ? 'Your free trial has ended' : 'Your subscription has ended'}
+                </h2>
+                <p className="text-text-secondary text-sm">
+                  {isTrialExpired
+                    ? `The 30-day free trial${trialEndsAt ? ` ended on ${formatDate(trialEndsAt)}` : ' has ended'}.`
+                    : 'Your subscription is no longer active.'}{' '}
+                  Subscription-dependent features are paused until a paid subscription is active.
+                  Your business data has been preserved.
+                </p>
+                <p className="text-text-secondary text-sm mt-2">
+                  Next step: choose a paid plan below to restore full access. No payment has been
+                  taken and online payment is not available yet.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Trial Approaching Expiry Banner ───────────────────────────────── */}
+        {experience.isApproachingExpiry && (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-6">
+            <div className="flex items-start gap-3">
+              <Clock className="w-6 h-6 text-amber-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-text-primary text-lg font-bold mb-1">
+                  Your trial ends in {formatTrialRemaining(experience.trialDaysRemaining)}
+                </h2>
+                <p className="text-text-secondary text-sm">
+                  When the trial ends, subscription-dependent features pause until a paid
+                  subscription is active. Your business data is preserved.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── Hero Section ─────────────────────────────────────────────────── */}
         <div className="bg-gradient-to-br from-[#FFD700]/10 via-[#FFD700]/5 to-transparent border border-[#FFD700]/25 rounded-2xl p-8">
@@ -521,9 +676,15 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
                 <Crown className="w-6 h-6 text-[#FFD700]" />
                 <h1 className="text-text-primary text-2xl font-bold">Your Workspace</h1>
               </div>
-              <p className="text-text-secondary">Everything is running smoothly</p>
+              <p className="text-text-secondary">
+                {isTrialExpired
+                  ? 'Your free trial has ended'
+                  : isTrial
+                    ? 'Free trial in progress'
+                    : 'Everything is running smoothly'}
+              </p>
             </div>
-            <StatusBadge status={subscription.status} />
+            <StatusBadge status={displayStatus} />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
@@ -537,18 +698,44 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
             </div>
             <div>
               <p className="text-text-secondary text-sm mb-1">
-                {isTrial ? 'Trial ends' : 'Renews in'}
+                {isTrial ? 'Trial ends' : isTrialExpired ? 'Trial ended' : 'Renews in'}
               </p>
               <p className="text-text-primary text-xl font-bold">
-                {isTrial && subscription.trial_ends_at
-                  ? `${getDaysUntil(subscription.trial_ends_at)} days`
-                  : subscription.renews_at
+                {isTrial && trialEndsAt
+                  ? `${getDaysUntil(trialEndsAt)} days`
+                  : !isTrial && subscription.renews_at
                   ? `${daysUntilRenewal} days`
                   : 'N/A'
                 }
               </p>
             </div>
           </div>
+
+          {/* Trial dates (Organization-scoped) */}
+          {(isTrial || isTrialExpired) && (subscription.starts_at || trialEndsAt) && (
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm mb-6">
+              {subscription.starts_at && (
+                <span className="text-text-secondary">
+                  Trial started:{' '}
+                  <span className="text-text-primary font-medium">{formatDate(subscription.starts_at)}</span>
+                </span>
+              )}
+              {trialEndsAt && (
+                <span className="text-text-secondary">
+                  Trial {isTrialExpired ? 'ended' : 'ends'}:{' '}
+                  <span className="text-text-primary font-medium">{formatDate(trialEndsAt)}</span>
+                </span>
+              )}
+              {isTrial && experience.trialDaysRemaining !== null && (
+                <span className="text-text-secondary">
+                  Remaining:{' '}
+                  <span className="text-text-primary font-medium">
+                    {formatTrialRemaining(experience.trialDaysRemaining)}
+                  </span>
+                </span>
+              )}
+            </div>
+          )}
 
           <div className="flex gap-3">
             <button
