@@ -1232,7 +1232,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                       <span className="text-ink-soft">Amount Due Now</span>
                       <span className="text-ink font-bold">{paymentInstruction.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>
                     </div>
-                    {paymentInstruction.amountRemaining > 0 && (
+                    {(paymentInstruction.amountRemaining ?? 0) > 0 && (
                       <div className="flex justify-between mt-1">
                         <span className="text-ink-soft">Pay at Venue</span>
                         <span className="text-ink font-medium">{paymentInstruction.amountRemaining?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>

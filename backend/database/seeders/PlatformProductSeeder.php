@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 class PlatformProductSeeder extends Seeder
 {
     /**
-     * Seed the initial product catalog — the things Yo.Salon sells to salon owners.
+     * Seed the initial product catalog — the things Tybuel sells to salon owners.
      * Each product references a resource_code from billing_resources.
      */
     public function run(): void
@@ -43,7 +43,7 @@ class PlatformProductSeeder extends Seeder
             [
                 'code'          => 'AI_500',
                 'name'          => '500 AI Requests',
-                'description'   => '500 Yo.Salon Copilot AI requests for captions, scheduling, insights.',
+                'description'   => '500 Tybuel Copilot AI requests for captions, scheduling, insights.',
                 'resource_code' => 'AI_REQUEST',
                 'type'          => 'prepaid',
                 'billing_model' => 'one_time',
@@ -54,7 +54,7 @@ class PlatformProductSeeder extends Seeder
             [
                 'code'          => 'AI_1000',
                 'name'          => '1,000 AI Requests',
-                'description'   => '1,000 Yo.Salon Copilot AI requests — best value.',
+                'description'   => '1,000 Tybuel Copilot AI requests — best value.',
                 'resource_code' => 'AI_REQUEST',
                 'type'          => 'prepaid',
                 'billing_model' => 'one_time',
@@ -80,7 +80,7 @@ class PlatformProductSeeder extends Seeder
             [
                 'code'          => 'MARKETPLACE_BOOST_MONTHLY',
                 'name'          => 'Marketplace Featured Listing',
-                'description'   => 'Appear at the top of Yo.Salon Discover search results for 1 month.',
+                'description'   => 'Appear at the top of Tybuel Discover search results for 1 month.',
                 'resource_code' => 'MARKETPLACE_BOOST',
                 'type'          => 'add_on',
                 'billing_model' => 'recurring',

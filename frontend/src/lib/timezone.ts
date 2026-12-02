@@ -1,5 +1,5 @@
 /**
- * Canonical timezone/date utilities for Yo.Salon frontend.
+ * Canonical timezone/date utilities for Tybuel frontend.
  *
  * This provides timezone-aware date/time operations that align with
  * the backend TimezoneResolverService architecture.

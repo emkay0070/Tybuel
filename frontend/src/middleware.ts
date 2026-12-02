@@ -16,7 +16,7 @@ export const config = {
 };
 
 /**
- * Platform application routes — these belong to Yo.Salon the product,
+ * Platform application routes — these belong to Tybuel the product,
  * not to any tenant. Even when accessed via a tenant subdomain or custom
  * domain, these routes must resolve to the existing src/app/* pages
  * WITHOUT being rewritten into /providers/[slug]/* (which doesn't exist).
@@ -66,8 +66,8 @@ export function middleware(req: NextRequest) {
   // Define our known platform domains
   const rootDomains = [
     process.env.NEXT_PUBLIC_ROOT_DOMAIN,
-    'yosalon.vercel.app',
-    'yo.salon',
+    'tybuel.vercel.app',
+    'tybuel.com',
     'localhost:3000',
   ].filter(Boolean) as string[];
 

@@ -116,7 +116,7 @@ class MTNMomoService implements PaymentProviderInterface
                 'partyId' => $this->formatPhoneNumber($dto->phoneNumber),
             ],
             'payerMessage' => $dto->description ?? 'Payment for booking',
-            'payeeNote' => 'Yo.Salon Booking Payment',
+            'payeeNote' => 'Tybuel Booking Payment',
         ];
 
         Log::info('MTN MoMo: Initiating STK push', [
@@ -230,7 +230,7 @@ class MTNMomoService implements PaymentProviderInterface
             'currency' => 'UGX',
             'externalId' => $refundReference,
             'payerMessage' => 'Refund',
-            'payeeNote' => 'Yo.Salon refund',
+            'payeeNote' => 'Tybuel refund',
         ];
 
         Log::info('MTN MoMo: Requesting refund', [
@@ -348,7 +348,7 @@ class MTNMomoService implements PaymentProviderInterface
                 'partyId' => $this->formatPhoneNumber($method->account_identifier),
             ],
             'payerMessage' => "Payment for invoice {$invoice->invoice_number}",
-            'payeeNote' => 'Yo.Salon Invoice Payment',
+            'payeeNote' => 'Tybuel Invoice Payment',
         ];
 
         Log::info('MTN MoMo: Attempting invoice collection', [

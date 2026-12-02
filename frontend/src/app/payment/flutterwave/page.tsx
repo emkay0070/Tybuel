@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, AlertCircle, CheckCircle, Clock, MessageCircle } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
@@ -23,7 +23,7 @@ import TybuelLogo from '@/components/ui/TybuelLogo';
  *   customer_phone  - Customer phone (optional)
  *   redirect_url    - Flutterwave callback URL (set by the booking page)
  */
-export default function FlutterwaveCheckoutPage() {
+function FlutterwaveCheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -146,5 +146,13 @@ export default function FlutterwaveCheckoutPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function FlutterwaveCheckoutPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-canvas flex items-center justify-center p-6 text-ink-soft">Loading...</div>}>
+      <FlutterwaveCheckoutContent />
+    </Suspense>
   );
 }

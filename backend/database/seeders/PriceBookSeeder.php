@@ -11,7 +11,7 @@ class PriceBookSeeder extends Seeder
     /**
      * Seed the initial price books.
      * Start with Uganda (UGX) as the default.
-     * Other regions can be added here as Yo.Salon expands.
+     * Other regions can be added here as Tybuel expands.
      */
     public function run(): void
     {

@@ -38,7 +38,7 @@ class SubscriptionNotificationTest extends TestCase
         $notification = $notifications->first();
         
         $this->assertEquals('subscription_renewed', $notification->type);
-        $this->assertEquals('Your subscription has been successfully renewed. Thank you for continuing with Yo.Salon!', $notification->message);
+        $this->assertEquals('Your subscription has been successfully renewed. Thank you for continuing with Tybuel!', $notification->message);
         $this->assertEquals('/dashboard/billing', $notification->action_url);
         $this->assertEquals($subscriptionId, $notification->data['subscription_id']);
         $this->assertEquals($invoiceId, $notification->data['invoice_id']);

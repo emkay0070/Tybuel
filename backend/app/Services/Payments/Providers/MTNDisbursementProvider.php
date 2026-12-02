@@ -83,8 +83,8 @@ class MTNDisbursementProvider implements DisbursementProvider
                     'partyIdType' => 'MSISDN',
                     'partyId' => $phone,
                 ],
-                'payerMessage' => $description ?: 'Payout from Yo.Salon',
-                'payeeNote' => 'Payout from Yo.Salon',
+                'payerMessage' => $description ?: 'Payout from Tybuel',
+                'payeeNote' => 'Payout from Tybuel',
             ];
 
             Log::info('MTN Disbursement: Initiating transfer', [

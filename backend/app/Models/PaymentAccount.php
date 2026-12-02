@@ -12,11 +12,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * 
  * This is distinct from PaymentMethod:
  * - PaymentMethod: HOW the customer pays (MTN MoMo, Visa, Cash)
- * - PaymentAccount: WHOSE account receives the money (Provider's Flutterwave, Yo.Salon routing)
+ * - PaymentAccount: WHOSE account receives the money (Provider's Flutterwave, Tybuel routing)
  * 
  * This abstraction enables the dual payment ownership model:
  * 1. Provider-owned merchant accounts (existing setup)
- * 2. Yo.Salon-facilitated connected/subaccount structures
+ * 2. Tybuel-facilitated connected/subaccount structures
  */
 class PaymentAccount extends Model
 {
@@ -53,8 +53,8 @@ class PaymentAccount extends Model
      * Account types
      */
     const TYPE_MERCHANT = 'merchant';           // Provider's own merchant account
-    const TYPE_SUBACCOUNT = 'subaccount';       // Yo.Salon-connected subaccount
-    const TYPE_ROUTING = 'routing';             // Yo.Salon routing account
+    const TYPE_SUBACCOUNT = 'subaccount';       // Tybuel-connected subaccount
+    const TYPE_ROUTING = 'routing';             // Tybuel routing account
     const TYPE_MANUAL = 'manual';               // Manual/offline settlement
 
     /**
@@ -138,7 +138,7 @@ class PaymentAccount extends Model
     }
 
     /**
-     * Scope for subaccount accounts (Yo.Salon-facilitated).
+     * Scope for subaccount accounts (Tybuel-facilitated).
      */
     public function scopeSubaccount($query)
     {

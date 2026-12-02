@@ -1056,5 +1056,9 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
     return <div className="min-h-screen flex items-center justify-center bg-canvas"><Loader2 className="w-8 h-8 text-brand animate-spin" /></div>;
   }
 
-  return <BookPageContent slug={slug} />;
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-canvas"><Loader2 className="w-8 h-8 text-brand animate-spin" /></div>}>
+      <BookPageContent slug={slug} />
+    </Suspense>
+  );
 }

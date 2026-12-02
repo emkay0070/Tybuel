@@ -56,7 +56,7 @@ class AuthController extends Controller
 
             if (IdentityLock::exists($email)) {
                 throw ValidationException::withMessages([
-                    'email' => ['This email is already registered on Yo.Salon.'],
+                    'email' => ['This email is already registered on Tybuel.'],
                 ]);
             }
 

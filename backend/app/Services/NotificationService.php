@@ -262,7 +262,7 @@ class NotificationService
             "3. Add your treatment offerings\n\n" .
             "Once services are added, customers will be able to book appointments online.\n\n" .
             "Thank you,\n" .
-            "Yo.Salon Team";
+            "Tybuel Team";
 
         // Send email if owner email is available
         if ($ownerEmail) {
@@ -274,7 +274,7 @@ class NotificationService
 
         // Send SMS if owner phone is available
         if ($ownerPhone) {
-            $smsMessage = "Yo.Salon: Customers are trying to book at {$providerName} but no services are added. Please add services in your portal to start receiving bookings.";
+            $smsMessage = "Tybuel: Customers are trying to book at {$providerName} but no services are added. Please add services in your portal to start receiving bookings.";
             $this->queueSms($ownerPhone, $smsMessage, [
                 'provider_name' => $providerName,
                 'provider_id' => $providerId,

@@ -141,7 +141,7 @@ class SpecialistClaimService
         );
         $claimUrl = $frontendUrl . '/specialist-portal/claim?token=' . urlencode($rawToken);
 
-        $message = "You requested to claim your Yo.Salon specialist profile.\n\n"
+        $message = "You requested to claim your Tybuel specialist profile.\n\n"
             . "Open the link below to verify this e-mail address and set your password:\n\n"
             . $claimUrl . "\n\n"
             . 'This link expires in ' . self::TTL_MINUTES . ' minutes and can only be used once. '
@@ -149,7 +149,7 @@ class SpecialistClaimService
 
         $this->emailProvider->send(
             $to,
-            'Claim your Yo.Salon specialist profile',
+            'Claim your Tybuel specialist profile',
             $message
         );
     }

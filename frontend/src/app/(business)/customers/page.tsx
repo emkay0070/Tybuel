@@ -510,6 +510,25 @@ export default function CustomersPage() {
     }
   }, [activeProvider, providerSlug, isRoleLoading, mounted, router]);
 
+  // API call based on selected location category
+  const { data, isLoading: isCustomersLoading, error } = useQuery({
+    queryKey: ['customers', selectedLocationCategory],
+    queryFn: async () => {
+      console.log('[CustomersPage] Fetching customers, selectedLocationCategory:', selectedLocationCategory);
+      let result;
+      if (selectedLocationCategory === 'all') {
+        result = await apiClient.getCustomers({});
+      } else if (selectedLocationCategory === 'unassigned') {
+        result = await apiClient.getCustomers({ location_filter: 'unassigned' });
+      } else {
+        result = await apiClient.getCustomers({ location_id: selectedLocationCategory });
+      }
+      console.log('[CustomersPage] API result:', result);
+      return result;
+    },
+    enabled: true,
+  });
+
   // Update counts when data is available
   useEffect(() => {
     if (data && (data as any)?.metadata?.counts) {
@@ -532,25 +551,6 @@ export default function CustomersPage() {
       });
     }
   }, [data]);
-
-  // API call based on selected location category
-  const { data, isLoading: isCustomersLoading, error } = useQuery({
-    queryKey: ['customers', selectedLocationCategory],
-    queryFn: async () => {
-      console.log('[CustomersPage] Fetching customers, selectedLocationCategory:', selectedLocationCategory);
-      let result;
-      if (selectedLocationCategory === 'all') {
-        result = await apiClient.getCustomers({});
-      } else if (selectedLocationCategory === 'unassigned') {
-        result = await apiClient.getCustomers({ location_filter: 'unassigned' });
-      } else {
-        result = await apiClient.getCustomers({ location_id: selectedLocationCategory });
-      }
-      console.log('[CustomersPage] API result:', result);
-      return result;
-    },
-    enabled: true,
-  });
 
   useEffect(() => {
     console.log('[CustomersPage] useQuery state:', { data, isLoading: isCustomersLoading, error });

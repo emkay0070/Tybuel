@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, ArrowRight, Clock } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import TybuelLogo from '@/components/ui/TybuelLogo';
 
 /**
@@ -12,7 +12,7 @@ import TybuelLogo from '@/components/ui/TybuelLogo';
  * Shown when a customer's Flutterwave payment is verified as failed or cancelled.
  * Provides options to retry or contact the salon.
  */
-export default function PaymentFailurePage() {
+function PaymentFailureContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const bookingId = searchParams.get('booking_id') || '';
@@ -94,5 +94,13 @@ export default function PaymentFailurePage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function PaymentFailurePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-canvas flex items-center justify-center p-6 text-ink-soft">Loading...</div>}>
+      <PaymentFailureContent />
+    </Suspense>
   );
 }

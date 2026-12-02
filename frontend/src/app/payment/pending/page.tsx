@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Clock, ArrowRight } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import TybuelLogo from '@/components/ui/TybuelLogo';
 
 /**
@@ -12,7 +12,7 @@ import TybuelLogo from '@/components/ui/TybuelLogo';
  * Shown when a customer's Flutterwave payment is still pending.
  * Polls the payment status and redirects to success/failure when the status changes.
  */
-export default function PaymentPendingPage() {
+function PaymentPendingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const bookingId = searchParams.get('booking_id') || '';
@@ -114,5 +114,13 @@ export default function PaymentPendingPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function PaymentPendingPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-canvas flex items-center justify-center p-6 text-ink-soft">Loading...</div>}>
+      <PaymentPendingContent />
+    </Suspense>
   );
 }

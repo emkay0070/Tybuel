@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, AlertCircle, CheckCircle, Clock, MessageCircle } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
@@ -18,7 +18,7 @@ import TybuelLogo from '@/components/ui/TybuelLogo';
  *   booking_id - Booking UUID
  *   (Flutterwave may also append status, transaction_id, tx_ref, etc.)
  */
-export default function FlutterwaveCallbackPage() {
+function FlutterwaveCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -140,5 +140,13 @@ export default function FlutterwaveCallbackPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function FlutterwaveCallbackPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-canvas flex items-center justify-center p-6 text-ink-soft">Loading...</div>}>
+      <FlutterwaveCallbackContent />
+    </Suspense>
   );
 }

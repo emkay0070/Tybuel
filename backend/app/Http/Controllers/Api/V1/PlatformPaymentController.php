@@ -21,7 +21,7 @@ class PlatformPaymentController extends Controller
 
     /**
      * Initialize payment for a subscription invoice.
-     * This is used when salon owners pay for their Yo.Salon subscription.
+     * This is used when salon owners pay for their Tybuel subscription.
      *
      * @param Request $request
      * @return JsonResponse

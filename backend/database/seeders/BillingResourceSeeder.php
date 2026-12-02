@@ -29,7 +29,7 @@ class BillingResourceSeeder extends Seeder
             [
                 'code'        => 'AI_REQUEST',
                 'name'        => 'AI Request',
-                'description' => 'A single inference call to the Yo.Salon Copilot AI engine.',
+                'description' => 'A single inference call to the Tybuel Copilot AI engine.',
                 'unit_label'  => 'request',
                 'is_metered'  => true,
                 'is_active'   => true,
@@ -103,7 +103,7 @@ class BillingResourceSeeder extends Seeder
             [
                 'code'        => 'API_CALL',
                 'name'        => 'API Call',
-                'description' => 'A single call to the Yo.Salon public API.',
+                'description' => 'A single call to the Tybuel public API.',
                 'unit_label'  => 'call',
                 'is_metered'  => true,
                 'is_active'   => false, // Not yet live — schema ready
@@ -122,7 +122,7 @@ class BillingResourceSeeder extends Seeder
             [
                 'code'        => 'MARKETPLACE_BOOST',
                 'name'        => 'Marketplace Featured Listing',
-                'description' => 'One month of featured placement in the Yo.Salon Discover marketplace.',
+                'description' => 'One month of featured placement in the Tybuel Discover marketplace.',
                 'unit_label'  => 'month',
                 'is_metered'  => false, // Feature flag — on or off
                 'is_active'   => true,

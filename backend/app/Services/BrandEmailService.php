@@ -71,7 +71,7 @@ class BrandEmailService
         return sprintf(
             '<div style="text-align: center; padding: 20px; background-color: %s; color: #000000; font-size: 12px;">' .
             '<p style="margin: 0 0 10px 0;">&copy; %d %s. All rights reserved.</p>' .
-            '<p style="margin: 0;">Powered by Yo Salon Platform</p>' .
+            '<p style="margin: 0;">Powered by Tybuel Platform</p>' .
             '</div>',
             $styles['secondary_color'],
             date('Y'),

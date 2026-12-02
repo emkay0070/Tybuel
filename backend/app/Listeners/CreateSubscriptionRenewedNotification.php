@@ -16,7 +16,7 @@ class CreateSubscriptionRenewedNotification
             'priority' => 'normal',
             'icon' => 'check-circle',
             'title' => 'Subscription Renewed',
-            'message' => 'Your subscription has been successfully renewed. Thank you for continuing with Yo.Salon!',
+            'message' => 'Your subscription has been successfully renewed. Thank you for continuing with Tybuel!',
             'action_url' => '/dashboard/billing',
             'data' => [
                 'subscription_id' => $event->subscriptionId,

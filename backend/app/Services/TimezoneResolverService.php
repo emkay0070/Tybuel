@@ -9,7 +9,7 @@ use App\Models\User;
 use Carbon\Carbon;
 
 /**
- * Canonical timezone resolver for Yo.Salon.
+ * Canonical timezone resolver for Tybuel.
  *
  * This service provides timezone-aware date/time operations for:
  * - Business operational timezone (Location or Provider)

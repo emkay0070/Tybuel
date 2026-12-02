@@ -104,7 +104,7 @@ class PhoneIntelligenceTest extends TestCase
         $digitEmails = [
             'user15552345678@example.com',
             'order256700123456@domain.com',
-            'contact+442079460958@yo.salon',
+            'contact+442079460958@tybuel.com',
             'jane.doe@gmail.com',
         ];
 

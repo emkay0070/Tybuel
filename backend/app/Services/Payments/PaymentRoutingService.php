@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
  * 
  * This service implements the payment routing logic:
  * - PaymentMethod = HOW customer pays (MTN MoMo, Visa, Cash)
- * - PaymentAccount = WHOSE account receives money (Provider's Flutterwave, Yo.Salon routing)
+ * - PaymentAccount = WHOSE account receives money (Provider's Flutterwave, Tybuel routing)
  * 
  * Routing priority:
  * 1. PaymentMethod's explicit PaymentAccount (if set)

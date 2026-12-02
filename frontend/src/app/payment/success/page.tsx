@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CheckCircle2, ArrowRight } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import TybuelLogo from '@/components/ui/TybuelLogo';
 
 /**
@@ -12,7 +12,7 @@ import TybuelLogo from '@/components/ui/TybuelLogo';
  * Shown when a customer's Flutterwave payment is verified as successful.
  * Confirms the booking is paid and provides next steps.
  */
-export default function PaymentSuccessPage() {
+function PaymentSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const bookingId = searchParams.get('booking_id') || '';
@@ -73,5 +73,13 @@ export default function PaymentSuccessPage() {
         </button>
       </div>
     </div>
+  );
+}
+
+export default function PaymentSuccessPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-canvas flex items-center justify-center p-6 text-ink-soft">Loading...</div>}>
+      <PaymentSuccessContent />
+    </Suspense>
   );
 }

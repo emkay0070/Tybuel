@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 /**
  * CompensationPolicy defines what a salon has agreed to pay a staff member.
  *
- * The salon/manager creates and owns all policies. Yo.Salon executes them
+ * The salon/manager creates and owns all policies. Tybuel executes them
  * but never decides the terms. Policies are time-bounded to preserve history.
  *
  * For specialists: scoped to specialist_assignments (different rates per salon).

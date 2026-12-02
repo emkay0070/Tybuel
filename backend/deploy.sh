@@ -1,14 +1,14 @@
 #!/bin/bash
 
-# Yo Salon Backend Deployment Script
+# Tybuel Backend Deployment Script
 # Run this on the production server after git pull
 
 set -e
 
-echo "🚀 Starting Yo Salon deployment..."
+echo "🚀 Starting Tybuel deployment..."
 
 # Navigate to project directory
-cd /var/www/yo.salon/backend
+cd /var/www/tybuel/backend
 
 # Pull latest changes
 echo "📥 Pulling latest changes from git..."

@@ -68,7 +68,7 @@ class PlatformPaymentService
             'email' => $customerEmail,
             'customer_name' => $customerName,
             'phone' => $customerPhone,
-            'title' => 'Yo.Salon Subscription Payment',
+            'title' => 'Tybuel Subscription Payment',
             'description' => "Payment for invoice {$invoice->invoice_number}",
             'metadata' => [
                 'invoice_id' => $invoice->id,

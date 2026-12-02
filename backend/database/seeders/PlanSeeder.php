@@ -67,7 +67,7 @@ class PlanSeeder extends Seeder
                 'provider_type' => 'salon',
                 'name' => 'Free Trial',
                 'slug' => 'free-trial',
-                'description' => '14 days to experience Yo.Salon',
+                'description' => '14 days to experience Tybuel',
                 'monthly_price' => 0,
                 'yearly_price' => 0,
                 'features' => json_encode([
@@ -94,7 +94,7 @@ class PlanSeeder extends Seeder
                 'provider_type' => 'spa',
                 'name' => 'Free Trial',
                 'slug' => 'spa-free-trial',
-                'description' => '14 days to experience Yo.Salon',
+                'description' => '14 days to experience Tybuel',
                 'monthly_price' => 0,
                 'yearly_price' => 0,
                 'features' => json_encode([
