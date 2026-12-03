@@ -882,6 +882,31 @@ class CustomerPaymentControllerTest extends TestCase
         $this->assertSame(1, $chargeCalls);
     }
 
+    /**
+     * Dispatch a Flutterwave v4 webhook with the raw JSON body and a Base64
+     * HMAC-SHA256 `flutterwave-signature` header (computed from the raw body
+     * unless an explicit signature is supplied).
+     */
+    private function postFlutterwaveWebhook(array $payload, string $secret = 'test_webhook_secret', ?string $signature = null)
+    {
+        $body = json_encode($payload);
+        $signature ??= base64_encode(hash_hmac('sha256', $body, $secret, true));
+
+        return $this->call(
+            'POST',
+            '/api/v1/webhooks/flutterwave',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE'               => 'application/json',
+                'HTTP_ACCEPT'                => 'application/json',
+                'HTTP_FLUTTERWAVE_SIGNATURE' => $signature,
+            ],
+            $body
+        );
+    }
+
     #[Test]
     public function webhook_and_status_endpoint_race_is_idempotent_in_both_orders(): void
     {
@@ -952,9 +977,7 @@ class CustomerPaymentControllerTest extends TestCase
                 'metadata' => ['type' => 'booking_payment'],
             ],
         ];
-        $sig1 = hash_hmac('sha256', json_encode($webhookPayload1), 'test_webhook_secret');
-
-        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload1, ['verif-hash' => $sig1])
+        $this->postFlutterwaveWebhook($webhookPayload1)
             ->assertStatus(200);
 
         $this->assertSame(1, Transaction::where('booking_id', $booking1->id)->count());
@@ -980,13 +1003,11 @@ class CustomerPaymentControllerTest extends TestCase
                 'metadata' => ['type' => 'booking_payment'],
             ],
         ];
-        $sig2 = hash_hmac('sha256', json_encode($webhookPayload2), 'test_webhook_secret');
-
-        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload2, ['verif-hash' => $sig2])
+        $this->postFlutterwaveWebhook($webhookPayload2)
             ->assertStatus(200);
 
         // Duplicate webhook delivery
-        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload2, ['verif-hash' => $sig2])
+        $this->postFlutterwaveWebhook($webhookPayload2)
             ->assertStatus(200);
 
         // Followed by customer status poll
@@ -996,11 +1017,30 @@ class CustomerPaymentControllerTest extends TestCase
 
         $this->assertSame(1, Transaction::where('booking_id', $booking2->id)->count());
 
-        // Missing/invalid webhook signature is rejected with 401
-        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload2)
+        // Missing signature is rejected with 401
+        $this->call(
+            'POST',
+            '/api/v1/webhooks/flutterwave',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT'  => 'application/json',
+            ],
+            json_encode($webhookPayload2)
+        )->assertStatus(401);
+
+        // Forged signature is rejected with 401
+        $this->postFlutterwaveWebhook($webhookPayload2, 'test_webhook_secret', 'forged-signature')
             ->assertStatus(401);
-        $this->postJson('/api/v1/webhooks/flutterwave', $webhookPayload2, ['verif-hash' => 'forged-signature'])
-            ->assertStatus(401);
+
+        // A valid signature over a different body is rejected with 401
+        $this->postFlutterwaveWebhook(
+            array_merge($webhookPayload2, ['data' => array_merge($webhookPayload2['data'], ['amount' => 999999])]),
+            'test_webhook_secret',
+            base64_encode(hash_hmac('sha256', json_encode($webhookPayload2), 'test_webhook_secret', true))
+        )->assertStatus(401);
     }
 
     #[Test]

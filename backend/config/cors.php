@@ -19,10 +19,16 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => [
-        'http://localhost:3000',   // React dev server
-        'http://127.0.0.1:3000',
-    ],
+    'allowed_origins' => array_values(array_filter([
+        // Local development origins — allowed outside production only.
+        ...(env('APP_ENV', 'production') === 'production' ? [] : [
+            'http://localhost:3000',
+            'http://127.0.0.1:3000',
+        ]),
+        // Explicitly configured frontend origin, e.g. https://tybuel.vercel.app.
+        // Never a wildcard; an unset value simply yields no extra origin.
+        env('FRONTEND_URL'),
+    ])),
 
     'allowed_origins_patterns' => [],
 

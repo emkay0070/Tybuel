@@ -363,10 +363,10 @@ class MembershipController extends Controller
      * for payment ownership.
      *
      * The checkout creates the Organization-owned subscription in the
-     * `past_due` (awaiting payment) state together with a pending invoice for
-     * it. That state grants NO access: the subscription is activated only when
-     * the gateway verifies the payment server-side. A frontend redirect or a
-     * success query parameter can never activate it.
+     * `pending_payment` (awaiting payment) state together with a pending invoice
+     * for it. That state grants NO access: the subscription is activated only
+     * when the gateway verifies the payment server-side. A frontend redirect or
+     * a success query parameter can never activate it.
      */
     public function checkout(Request $request): JsonResponse
     {
@@ -425,6 +425,45 @@ class MembershipController extends Controller
                 'message' => 'Failed to start checkout: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * The Organization's resumable unpaid checkout, if one exists.
+     *
+     * Makes the backend — not browser storage — the source of truth for an
+     * unfinished paid-plan checkout, so an interrupted payment can be recovered
+     * after a refresh, a closed tab, cleared browser data or a different device.
+     *
+     * Resolution and authorization mirror `checkout()` exactly: the Organization
+     * is resolved server-side from the authenticated membership context, and
+     * only an owner or admin may view the checkout. Returns null when there is
+     * nothing to continue (no checkout, already paid, or swept as abandoned).
+     */
+    public function pendingCheckout(Request $request): JsonResponse
+    {
+        $this->organizationContext->resolveFromRequest($request);
+        $organization = $this->organizationContext->getOrganization();
+
+        if (!$organization) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No organisation resolved for this request.',
+            ], 409);
+        }
+
+        if (!$this->organizationContext->isOwner() && !$this->organizationContext->isAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only an organisation owner or admin can view a pending checkout.',
+            ], 403);
+        }
+
+        $checkout = $this->platformPaymentService->getPendingCheckout($organization);
+
+        return response()->json([
+            'has_pending_checkout' => $checkout !== null,
+            'checkout'             => $checkout,
+        ]);
     }
 
     /**

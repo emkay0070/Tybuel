@@ -70,6 +70,23 @@ class SubscriptionService
     }
 
     /**
+     * The Organization's resumable unpaid checkout, if any.
+     *
+     * Returns the most recently created `pending_payment` subscription — an
+     * unpaid checkout that has NOT yet been retired by the abandoned-checkout
+     * sweep. `pending_payment` is deliberately non-live (it grants no access and
+     * does not occupy the one-live slot), so this is the backend source of
+     * truth for "this Organization has an unfinished payment to continue".
+     */
+    public function getPendingCheckoutSubscription(string $organizationId): ?Subscription
+    {
+        return Subscription::where('organization_id', $organizationId)
+            ->where('status', Subscription::STATUS_PENDING_PAYMENT)
+            ->latest('created_at')
+            ->first();
+    }
+
+    /**
      * Whether the Organization currently holds a live subscription. Used to
      * refuse a second canonical subscription without being confused by
      * historical (cancelled/expired) rows.

@@ -476,7 +476,30 @@ class PlatformSubscriptionCheckoutTest extends TestCase
         $this->assertSame(1, InvoicePayment::where('invoice_id', $invoice->id)->count());
     }
 
-    // ── B. Webhook signature security ─────────────────────────────────────────
+    // ── B. Webhook signature security (Flutterwave v4: raw-body Base64 HMAC) ──
+
+    /**
+     * Build a Flutterwave v4 webhook request carrying the raw JSON body and the
+     * `flutterwave-signature` header (Base64 HMAC-SHA256 over the raw body).
+     */
+    private function v4WebhookRequest(string $uri, array $payload, string $secret, ?string $signature = null): Request
+    {
+        $body = json_encode($payload);
+        $signature ??= base64_encode(hash_hmac('sha256', $body, $secret, true));
+
+        $request = Request::create(
+            $uri,
+            'POST',
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json'],
+            $body
+        );
+        $request->headers->set('flutterwave-signature', $signature);
+
+        return $request;
+    }
 
     public function test_webhook_with_forged_signature_is_rejected(): void
     {
@@ -487,12 +510,82 @@ class PlatformSubscriptionCheckoutTest extends TestCase
             'data'  => ['id' => 'SUB-FORGED', 'status' => 'successful'],
         ];
 
-        $request = Request::create('/api/v1/webhooks/platform', 'POST', $payload);
-        $request->headers->set('verif-hash', 'not-a-valid-signature');
+        $request = $this->v4WebhookRequest('/api/v1/webhooks/platform', $payload, 'test-webhook-secret', 'not-a-valid-signature');
 
         $response = app(WebhookController::class)->handlePlatformWebhook($request);
 
         $this->assertSame(401, $response->getStatusCode());
+    }
+
+    public function test_webhook_with_missing_signature_is_rejected(): void
+    {
+        config(['services.flutterwave.webhook_secret' => 'test-webhook-secret']);
+
+        $payload = [
+            'event' => 'charge.completed',
+            'data'  => ['id' => 'SUB-NOSIG', 'status' => 'successful'],
+        ];
+
+        $request = Request::create(
+            '/api/v1/webhooks/platform',
+            'POST',
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json'],
+            json_encode($payload)
+        );
+
+        $response = app(WebhookController::class)->handlePlatformWebhook($request);
+
+        $this->assertSame(401, $response->getStatusCode());
+    }
+
+    public function test_webhook_with_altered_body_is_rejected(): void
+    {
+        config(['services.flutterwave.webhook_secret' => 'test-webhook-secret']);
+
+        $signed = [
+            'event' => 'charge.completed',
+            'data'  => ['id' => 'SUB-ALTERED', 'status' => 'successful'],
+        ];
+        $signature = base64_encode(hash_hmac('sha256', json_encode($signed), 'test-webhook-secret', true));
+
+        $tampered = [
+            'event' => 'charge.completed',
+            'data'  => ['id' => 'SUB-ALTERED', 'status' => 'successful', 'amount' => 999999],
+        ];
+
+        $request = $this->v4WebhookRequest('/api/v1/webhooks/platform', $tampered, 'test-webhook-secret', $signature);
+
+        $response = app(WebhookController::class)->handlePlatformWebhook($request);
+
+        $this->assertSame(401, $response->getStatusCode());
+    }
+
+    public function test_all_three_flutterwave_webhook_entry_points_reject_a_forged_signature(): void
+    {
+        config(['services.flutterwave.webhook_secret' => 'test-webhook-secret']);
+
+        $payload = [
+            'event' => 'charge.completed',
+            'data'  => [
+                'id'       => 'SUB-FORGED-ALL',
+                'status'   => 'successful',
+                'metadata' => ['type' => 'subscription_payment'],
+            ],
+        ];
+
+        $controller = app(WebhookController::class);
+
+        $generic = $this->v4WebhookRequest('/api/v1/webhooks/flutterwave', $payload, 'test-webhook-secret', 'forged-signature');
+        $this->assertSame(401, $controller->handleFlutterwave($generic)->getStatusCode());
+
+        $platform = $this->v4WebhookRequest('/api/v1/webhooks/platform', $payload, 'test-webhook-secret', 'forged-signature');
+        $this->assertSame(401, $controller->handlePlatformWebhook($platform)->getStatusCode());
+
+        $salon = $this->v4WebhookRequest('/api/v1/webhooks/salon', $payload, 'test-webhook-secret', 'forged-signature');
+        $this->assertSame(401, $controller->handleBookingWebhook($salon)->getStatusCode());
     }
 
     public function test_webhook_with_valid_signature_activates_the_subscription(): void
@@ -527,10 +620,7 @@ class PlatformSubscriptionCheckoutTest extends TestCase
             ],
         ];
 
-        $signature = hash_hmac('sha256', json_encode($payload), 'test-webhook-secret');
-
-        $request = Request::create('/api/v1/webhooks/platform', 'POST', $payload);
-        $request->headers->set('verif-hash', $signature);
+        $request = $this->v4WebhookRequest('/api/v1/webhooks/platform', $payload, 'test-webhook-secret');
 
         $response = app(WebhookController::class)->handlePlatformWebhook($request);
 

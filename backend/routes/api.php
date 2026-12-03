@@ -744,6 +744,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/membership/invoices', [MembershipController::class, 'invoices']);
         Route::get('/membership/invoices/{id}', [MembershipController::class, 'invoice']);
         Route::get('/membership/timeline', [MembershipController::class, 'timeline']);
+        Route::get('/membership/checkout/pending', [MembershipController::class, 'pendingCheckout']);
         Route::post('/membership/change-plan', [MembershipController::class, 'changePlan']);
         Route::post('/membership/cancel', [MembershipController::class, 'cancel']);
         Route::post('/membership/resume', [MembershipController::class, 'resume']);

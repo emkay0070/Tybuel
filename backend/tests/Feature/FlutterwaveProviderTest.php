@@ -692,19 +692,67 @@ class FlutterwaveProviderTest extends TestCase
         $this->provider->refundPayment('chg_refund_fail', 5000);
     }
 
-    // ── Webhook Signature Tests (unchanged behavior) ──
+    // ── Webhook Signature Tests (Flutterwave v4: raw-body Base64 HMAC-SHA256) ──
 
-    public function test_validate_webhook_signature(): void
+    /**
+     * Build a valid Flutterwave v4 signature for a raw request body.
+     */
+    private function v4Signature(string $rawBody, string $secret = 'test_webhook_secret'): string
     {
-        $payload = ['event' => 'charge.completed', 'data' => ['id' => 123]];
+        return base64_encode(hash_hmac('sha256', $rawBody, $secret, true));
+    }
 
-        $signature = hash_hmac('sha256', json_encode($payload), 'test_webhook_secret');
+    public function test_validate_webhook_signature_accepts_a_valid_v4_signature(): void
+    {
+        $rawBody = json_encode(['event' => 'charge.completed', 'data' => ['id' => 123]]);
 
-        $isValid = $this->provider->validateWebhookSignature($payload, $signature);
-        $this->assertTrue($isValid);
+        $this->assertTrue(
+            $this->provider->validateWebhookSignature(json_decode($rawBody, true), $this->v4Signature($rawBody), $rawBody)
+        );
+    }
 
-        $isInvalid = $this->provider->validateWebhookSignature($payload, 'wrong_signature');
-        $this->assertFalse($isInvalid);
+    public function test_validate_webhook_signature_rejects_an_invalid_signature(): void
+    {
+        $rawBody = json_encode(['event' => 'charge.completed', 'data' => ['id' => 123]]);
+
+        $this->assertFalse(
+            $this->provider->validateWebhookSignature(json_decode($rawBody, true), 'wrong_signature', $rawBody)
+        );
+    }
+
+    public function test_validate_webhook_signature_rejects_a_missing_signature(): void
+    {
+        $rawBody = json_encode(['event' => 'charge.completed', 'data' => ['id' => 123]]);
+
+        $this->assertFalse(
+            $this->provider->validateWebhookSignature(json_decode($rawBody, true), '', $rawBody)
+        );
+    }
+
+    public function test_validate_webhook_signature_rejects_an_altered_body(): void
+    {
+        $originalBody = json_encode(['event' => 'charge.completed', 'data' => ['id' => 123]]);
+        $signature = $this->v4Signature($originalBody);
+
+        $alteredBody = json_encode(['event' => 'charge.completed', 'data' => ['id' => 999]]);
+
+        $this->assertFalse(
+            $this->provider->validateWebhookSignature(json_decode($alteredBody, true), $signature, $alteredBody)
+        );
+    }
+
+    public function test_validate_webhook_signature_fails_closed_without_a_raw_body(): void
+    {
+        $rawBody = json_encode(['event' => 'charge.completed', 'data' => ['id' => 123]]);
+        $signature = $this->v4Signature($rawBody);
+
+        // No raw body available — must fail closed rather than reconstruct from decoded JSON.
+        $this->assertFalse(
+            $this->provider->validateWebhookSignature(json_decode($rawBody, true), $signature)
+        );
+        $this->assertFalse(
+            $this->provider->validateWebhookSignature(json_decode($rawBody, true), $signature, '')
+        );
     }
 
     public function test_validate_webhook_signature_returns_false_when_secret_missing(): void
@@ -712,7 +760,11 @@ class FlutterwaveProviderTest extends TestCase
         Config::set('services.flutterwave.webhook_secret', null);
         $provider = new FlutterwaveProvider();
 
-        $this->assertFalse($provider->validateWebhookSignature(['event' => 'x'], 'sig'));
+        $rawBody = json_encode(['event' => 'x']);
+
+        $this->assertFalse(
+            $provider->validateWebhookSignature(['event' => 'x'], $this->v4Signature($rawBody), $rawBody)
+        );
     }
 
     // ── Capabilities ──

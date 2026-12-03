@@ -185,10 +185,8 @@ class FlutterwaveProvider implements PaymentProviderInterface
      */
     public function handleWebhook(array $payload, string $signature): array
     {
-        // Validate signature first — reject anything that doesn't match
-        if (!$this->validateWebhookSignature($payload, $signature)) {
-            throw new \Exception('Invalid Flutterwave webhook signature');
-        }
+        // Signature verification is enforced at the WebhookController boundary
+        // (all three Flutterwave entry points) before this method is reached.
 
         $event = $payload['event'] ?? null;
         $data  = $payload['data'] ?? [];
@@ -393,14 +391,32 @@ class FlutterwaveProvider implements PaymentProviderInterface
         return $this->accessToken;
     }
 
-    public function validateWebhookSignature(array $payload, string $signature): bool
+    /**
+     * Verify a Flutterwave v4 webhook signature.
+     *
+     * Flutterwave v4 signs the RAW request body: the `flutterwave-signature`
+     * header carries Base64(HMAC-SHA256(rawBody, webhookSecret)). The raw body
+     * must therefore be supplied by the caller; when it is unavailable we fail
+     * closed rather than reconstruct signed content from the decoded payload.
+     *
+     * @param array $payload Decoded webhook payload (context only; not signed)
+     * @param string $signature The `flutterwave-signature` header value
+     * @param string|null $rawBody The exact raw request body as received
+     * @return bool
+     */
+    public function validateWebhookSignature(array $payload, string $signature, ?string $rawBody = null): bool
     {
         if (empty($this->webhookSecret)) {
             Log::warning('Flutterwave webhook secret not configured');
             return false;
         }
 
-        $computedSignature = hash_hmac('sha256', json_encode($payload), $this->webhookSecret);
+        if ($rawBody === null || $rawBody === '') {
+            Log::warning('Flutterwave webhook raw body missing; signature cannot be verified');
+            return false;
+        }
+
+        $computedSignature = base64_encode(hash_hmac('sha256', $rawBody, $this->webhookSecret, true));
 
         return hash_equals($computedSignature, $signature);
     }

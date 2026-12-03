@@ -144,15 +144,19 @@ class Subscription extends Model
     }
 
     /**
-     * Deterministic canonical ordering for an Organization's subscriptions:
-     * live rows first, then the most recently created historical row.
+     * Deterministic canonical ordering for an Organization's subscriptions.
      *
-     * Guarantees a single, stable "current" subscription even when historical
-     * (cancelled/expired) rows are retained. The partial unique index
-     * guarantees there is never more than one live row to begin with.
+     * Checkout-only statuses (`pending_payment`, `abandoned`) are excluded
+     * entirely: an unpaid or retired checkout must never be reported as the
+     * Organization's subscription, nor influence its reported plan or state.
+     * Among the remaining (legitimate) rows — live rows first, then the most
+     * recently created historical row. The partial unique index guarantees there
+     * is never more than one live row to begin with.
      */
     public function scopeCanonical($query)
     {
+        $query->whereNotIn('status', [self::STATUS_PENDING_PAYMENT, self::STATUS_ABANDONED]);
+
         $placeholders = implode(',', array_fill(0, count(self::LIVE_STATUSES), '?'));
 
         return $query

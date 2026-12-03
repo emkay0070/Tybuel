@@ -40,10 +40,11 @@ class WebhookController extends Controller
     public function handleFlutterwave(Request $request): JsonResponse
     {
         $payload = $request->all();
-        $signature = (string) $request->header('verif-hash', '');
+        $rawBody = $request->getContent();
+        $signature = (string) $request->header('flutterwave-signature', '');
 
-        // Validate webhook signature
-        if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature)) {
+        // Validate webhook signature (Flutterwave v4: Base64 HMAC-SHA256 over the raw body)
+        if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature, $rawBody)) {
             Log::warning('Invalid Flutterwave webhook signature', [
                 'ip' => $request->ip(),
                 'payload' => $payload,
@@ -106,9 +107,10 @@ class WebhookController extends Controller
     public function handlePlatformWebhook(Request $request): JsonResponse
     {
         $payload = $request->all();
-        $signature = (string) $request->header('verif-hash', '');
+        $rawBody = $request->getContent();
+        $signature = (string) $request->header('flutterwave-signature', '');
 
-        if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature)) {
+        if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature, $rawBody)) {
             Log::warning('Invalid platform webhook signature');
             return response()->json(['message' => 'Invalid signature'], 401);
         }
@@ -134,9 +136,10 @@ class WebhookController extends Controller
     public function handleBookingWebhook(Request $request): JsonResponse
     {
         $payload = $request->all();
-        $signature = (string) $request->header('verif-hash', '');
+        $rawBody = $request->getContent();
+        $signature = (string) $request->header('flutterwave-signature', '');
 
-        if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature)) {
+        if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature, $rawBody)) {
             Log::warning('Invalid booking webhook signature');
             return response()->json(['message' => 'Invalid signature'], 401);
         }

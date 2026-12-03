@@ -14,6 +14,8 @@ import {
   type CheckoutPaymentState,
   type CheckoutVerification,
   type MembershipResponse,
+  type PendingCheckout,
+  type PendingCheckoutResponse,
   type SubscriptionCheckoutSession,
   type TrialActivationError,
 } from '@/lib/subscription';
@@ -131,6 +133,12 @@ export function useStartTrial(
  * reference used for server-side verification, never a payment outcome.
  */
 const PENDING_CHECKOUT_KEY = 'tybuel.pending_subscription_checkout';
+
+/**
+ * React Query key for the backend-reported pending checkout. Exported so the
+ * verification hook can invalidate it when a payment is confirmed.
+ */
+export const PENDING_CHECKOUT_QUERY_KEY = 'membership-checkout-pending';
 
 export function readPendingCheckout(): SubscriptionCheckoutSession | null {
   if (typeof window === 'undefined') return null;
@@ -281,6 +289,7 @@ export function useCheckoutVerification() {
         queryClient.invalidateQueries({ queryKey: ['membership-usage'] });
         queryClient.invalidateQueries({ queryKey: ['membership-invoices'] });
         queryClient.invalidateQueries({ queryKey: ['membership-timeline'] });
+        queryClient.invalidateQueries({ queryKey: [PENDING_CHECKOUT_QUERY_KEY] });
       }
     },
     onError: (err: unknown) => {
@@ -307,4 +316,87 @@ export function useCheckoutVerification() {
     isActive: verification?.isActive ?? false,
     reset,
   };
+}
+
+// ─── Pending-checkout recovery (Phase 5) ──────────────────────────────────────
+
+/**
+ * The Organization's resumable unpaid checkout, sourced from the backend.
+ *
+ * This is the source of truth for "continue payment" — it survives a closed
+ * tab, cleared browser data or a different device, unlike `sessionStorage`.
+ */
+export function usePendingCheckout(providerId: string | null) {
+  const query = useQuery<PendingCheckoutResponse>({
+    queryKey: [PENDING_CHECKOUT_QUERY_KEY, providerId],
+    queryFn: () => apiClient.getPendingCheckout(),
+    enabled: !!providerId,
+    retry: false,
+  });
+
+  return {
+    pendingCheckout: (query.data?.checkout ?? null) as PendingCheckout | null,
+    hasPendingCheckout: query.data?.has_pending_checkout === true,
+    isLoading: query.isLoading,
+    refetch: query.refetch,
+  };
+}
+
+export interface ResumeCheckoutInput {
+  invoiceId: string;
+  email: string;
+  customerName: string;
+  customerPhone?: string;
+}
+
+/**
+ * Resume an interrupted checkout by re-initialising a fresh gateway link for
+ * the SAME pending invoice (`POST /v1/payments/platform/initialize`), then hand
+ * the buyer off. No new subscription or invoice is created.
+ */
+export function useResumeCheckout() {
+  const [error, setError] = useState<CheckoutError | null>(null);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+
+  const { mutate, isPending } = useMutation({
+    mutationFn: (input: ResumeCheckoutInput) =>
+      apiClient.resumeMembershipCheckout({
+        invoiceId: input.invoiceId,
+        email: input.email,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+      }),
+    onSuccess: (data: { payment_link?: string } | null) => {
+      setError(null);
+      const link: string | undefined = data?.payment_link;
+      if (!link) {
+        setError({
+          kind: 'gateway',
+          message: 'The payment provider did not return a checkout link. No payment has been taken.',
+        });
+        return;
+      }
+      setIsRedirecting(true);
+      window.location.href = link;
+    },
+    onError: (err: unknown) => {
+      setError(parseCheckoutError(err));
+    },
+  });
+
+  const resume = useCallback(
+    (input: ResumeCheckoutInput) => {
+      setError(null);
+      setIsRedirecting(false);
+      mutate(input);
+    },
+    [mutate],
+  );
+
+  const reset = useCallback(() => {
+    setError(null);
+    setIsRedirecting(false);
+  }, []);
+
+  return { resume, isResuming: isPending, error, isRedirecting, reset };
 }

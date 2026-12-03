@@ -324,7 +324,7 @@ class InvoiceService
             // Activate subscription if exists
             if ($invoice->subscription_id) {
                 $subscription = $invoice->subscription;
-                if ($subscription->status === 'trialing' || $subscription->status === 'past_due') {
+                if (in_array($subscription->status, ['trialing', 'past_due', Subscription::STATUS_PENDING_PAYMENT], true)) {
                     app(SubscriptionService::class)->activateSubscription($subscription->id);
                 }
             }
@@ -512,7 +512,7 @@ class InvoiceService
             // Activate subscription if exists
             if ($invoice->subscription_id) {
                 $subscription = $invoice->subscription;
-                if ($subscription->status === 'trialing' || $subscription->status === 'past_due') {
+                if (in_array($subscription->status, ['trialing', 'past_due', Subscription::STATUS_PENDING_PAYMENT], true)) {
                     app(SubscriptionService::class)->activateSubscription($subscription->id);
                 }
             }

@@ -737,6 +737,41 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * The Organization's resumable unpaid checkout, if any.
+   *
+   * Backend-backed recovery for an interrupted checkout: the Organization is
+   * resolved server-side, so this works after the browser/session is lost.
+   * Returns `{ has_pending_checkout, checkout }` (checkout is null when there is
+   * nothing to continue).
+   */
+  async getPendingCheckout() {
+    const response = await this.client.get('/v1/membership/checkout/pending');
+    return response.data;
+  }
+
+  /**
+   * Resume the Organization's existing pending checkout.
+   *
+   * Re-initialises a fresh gateway link for the SAME pending invoice (no new
+   * subscription or invoice is created) and returns the hand-off link so the
+   * buyer can complete the interrupted payment.
+   */
+  async resumeMembershipCheckout(payload: {
+    invoiceId: string;
+    email: string;
+    customerName: string;
+    customerPhone?: string;
+  }) {
+    const response = await this.client.post('/v1/payments/platform/initialize', {
+      invoice_id: payload.invoiceId,
+      email: payload.email,
+      customer_name: payload.customerName,
+      customer_phone: payload.customerPhone,
+    });
+    return response.data;
+  }
+
   // Portal account endpoints
   async createPortalAccount(data: { email: string; password: string; phone: string; provider_id: string; name?: string }) {
     const response = await this.client.post('/v1/portal/create', data);

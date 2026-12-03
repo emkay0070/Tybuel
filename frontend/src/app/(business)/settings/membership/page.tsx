@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Crown, CheckCircle2, AlertTriangle, TrendingUp,
   Calendar, Download, ChevronRight, Sparkles, Shield,
@@ -19,12 +19,16 @@ import {
   useStartTrial,
   useSubscriptionCheckout,
   useCheckoutVerification,
+  usePendingCheckout,
+  useResumeCheckout,
   readPendingCheckout,
   type CheckoutInput,
 } from '@/hooks/useMembership';
 import {
   formatTrialRemaining,
   type BillingCycle,
+  type CheckoutError,
+  type PendingCheckout,
   type SubscriptionCheckoutSession,
 } from '@/lib/subscription';
 
@@ -457,10 +461,57 @@ function PlanCard({
   );
 }
 
+// ─── Pending Checkout Banner (backend-backed recovery) ────────────────────────
+
+function PendingCheckoutBanner({
+  checkout,
+  isResuming,
+  error,
+  onContinue,
+}: {
+  checkout: PendingCheckout;
+  isResuming: boolean;
+  error: CheckoutError | null;
+  onContinue: () => void;
+}) {
+  const planName = checkout.plan?.name ?? 'your selected plan';
+  return (
+    <div className="bg-blue-500/10 border border-blue-500/30 rounded-2xl p-6">
+      <div className="flex items-start gap-4">
+        <div className="w-12 h-12 rounded-xl bg-blue-500/15 flex items-center justify-center flex-shrink-0">
+          <CreditCard className="w-6 h-6 text-blue-400" />
+        </div>
+        <div className="flex-1">
+          <h2 className="text-ink text-lg font-bold mb-1">You have an unfinished payment</h2>
+          <p className="text-ink-soft text-sm mb-3">
+            Your checkout for the <span className="text-ink font-semibold">{planName}</span> plan
+            {' '}({checkout.billing_cycle}) was not completed. Amount due:{' '}
+            <span className="text-ink font-semibold">
+              {formatCurrency(checkout.amount, checkout.currency)}
+            </span>
+            {checkout.invoice_number ? ` · Invoice ${checkout.invoice_number}` : ''}.
+          </p>
+          {error && (
+            <p className="text-red-400 text-sm mb-3">{error.message}</p>
+          )}
+          <button
+            onClick={onContinue}
+            disabled={isResuming}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-60"
+          >
+            {isResuming ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />}
+            Continue payment
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function MembershipPage() {
-  const { providerId, providerTypeContext, isLoading: isRoleLoading } = useRole();
+  const { providerId, providerTypeContext, user, isLoading: isRoleLoading } = useRole();
   const queryClient = useQueryClient();
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
@@ -479,6 +530,57 @@ export default function MembershipPage() {
 
   // One-time trial activation (POST /v1/membership/start-trial).
   const trial = useStartTrial(providerId, { onActivated: refresh });
+
+  // Backend-backed recovery of an unfinished paid-plan checkout (Phase 5): the
+  // backend, not `sessionStorage`, is the source of truth for "continue payment".
+  const { pendingCheckout } = usePendingCheckout(providerId);
+  const resume = useResumeCheckout();
+  const checkout = useSubscriptionCheckout();
+  const verification = useCheckoutVerification();
+  const [sessionCheckout] = useState<SubscriptionCheckoutSession | null>(() => readPendingCheckout());
+
+  // Recover a payment the buyer may have completed before returning: verify the
+  // known reference server-side once. A confirmed payment flips the membership
+  // queries; otherwise the "Continue payment" surface is shown.
+  const verifyCheckout = verification.verify;
+  const verifiedReference = useRef<string | null>(null);
+  const recoverableReference = pendingCheckout?.reference ?? sessionCheckout?.reference ?? null;
+
+  useEffect(() => {
+    if (!recoverableReference || verifiedReference.current === recoverableReference) return;
+    verifiedReference.current = recoverableReference;
+    verifyCheckout(recoverableReference);
+  }, [recoverableReference, verifyCheckout]);
+
+  // Hand the buyer off to the gateway once a checkout (or resume) link is ready.
+  const checkoutSession = checkout.session;
+  const handoffToGateway = checkout.handoff;
+  useEffect(() => {
+    if (checkoutSession?.paymentLink) {
+      handoffToGateway();
+    }
+  }, [checkoutSession, handoffToGateway]);
+
+  const handleContinuePayment = () => {
+    if (!pendingCheckout) return;
+    resume.resume({
+      invoiceId: pendingCheckout.invoice_id,
+      email: user?.email ?? '',
+      customerName: user?.name ?? 'Account owner',
+      customerPhone: user?.phone ?? undefined,
+    });
+  };
+
+  const startPaidCheckout = (plan: Plan) => {
+    checkout.startCheckout({
+      planId: plan.id,
+      planName: plan.name,
+      billingCycle: 'monthly',
+      email: user?.email ?? '',
+      customerName: user?.name ?? undefined,
+      customerPhone: user?.phone ?? undefined,
+    });
+  };
 
   const hasSubscription = !!subscription;
 
@@ -583,6 +685,36 @@ export default function MembershipPage() {
             </div>
           )}
 
+          {checkout.error && (
+            <div className="bg-red-500/10 border border-red-500/25 rounded-xl p-4 flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-red-400 text-sm font-semibold">We couldn&apos;t start the checkout</p>
+                <p className="text-ink-soft text-sm mt-0.5">{checkout.error.message}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Backend-backed recovery: an unfinished checkout is offered as
+              "Continue payment" instead of a fresh checkout. */}
+          {pendingCheckout && (
+            <PendingCheckoutBanner
+              checkout={pendingCheckout}
+              isResuming={resume.isResuming}
+              error={resume.error}
+              onContinue={handleContinuePayment}
+            />
+          )}
+
+          {(verification.state === 'verifying' || verification.state === 'pending') && (
+            <div className="bg-blue-500/10 border border-blue-500/25 rounded-xl p-4 flex items-center gap-3">
+              <RefreshCw className="w-5 h-5 text-blue-400 flex-shrink-0 animate-spin" />
+              <p className="text-ink-soft text-sm">
+                {verification.message ?? 'Confirming your payment…'}
+              </p>
+            </div>
+          )}
+
           <div className="bg-panel border border-edge rounded-2xl p-8 text-center">
             {canStartTrial ? (
               <>
@@ -612,20 +744,35 @@ export default function MembershipPage() {
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {plans.map((plan: Plan) => (
-                <PlanCard
-                  key={plan.id}
-                  plan={plan}
-                  isCurrent={false}
-                  disabled={!canStartTrial}
-                  isStarting={trial.pendingPlanId === plan.id}
-                  actionLabel={canStartTrial ? 'Start Free Trial' : 'Paid plan'}
-                  onSelect={() => {
-                    if (!canStartTrial) return;
-                    trial.startTrial(plan.id);
-                  }}
-                />
-              ))}
+              {plans.map((plan: Plan) => {
+                // A fresh paid checkout would create a duplicate record while an
+                // existing checkout is unfinished — continue that instead.
+                const paidBlocked = !canStartTrial && !!pendingCheckout;
+                return (
+                  <PlanCard
+                    key={plan.id}
+                    plan={plan}
+                    isCurrent={false}
+                    disabled={paidBlocked}
+                    isStarting={
+                      canStartTrial
+                        ? trial.pendingPlanId === plan.id
+                        : checkout.pendingPlanId === plan.id
+                    }
+                    actionLabel={
+                      canStartTrial ? 'Start Free Trial' : paidBlocked ? 'Pending payment' : 'Choose Plan'
+                    }
+                    onSelect={() => {
+                      if (canStartTrial) {
+                        trial.startTrial(plan.id);
+                        return;
+                      }
+                      if (paidBlocked) return;
+                      startPaidCheckout(plan);
+                    }}
+                  />
+                );
+              })}
             </div>
           </div>
         </div>
@@ -644,6 +791,17 @@ export default function MembershipPage() {
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto space-y-8">
+
+        {/* Backend-backed recovery of an unfinished checkout (e.g. an expired
+            subscription that was being replaced by a paid plan). */}
+        {pendingCheckout && (
+          <PendingCheckoutBanner
+            checkout={pendingCheckout}
+            isResuming={resume.isResuming}
+            error={resume.error}
+            onContinue={handleContinuePayment}
+          />
+        )}
 
         {/* ── Trial Activated Confirmation ─────────────────────────────────── */}
         {trial.feedback && (

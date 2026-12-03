@@ -157,37 +157,17 @@ class PlatformPaymentService
                 ],
             ]);
 
-            $reference = 'SUB-' . strtoupper(Str::random(12));
-
-            $paymentData = [
-                'reference'     => $reference,
-                'amount'        => (float) $invoice->total,
-                'currency'      => $invoice->currency,
-                'email'         => $customerEmail,
-                'customer_name' => $customerName,
-                'phone'         => $customerPhone,
-                'title'         => 'Tybuel Subscription Payment',
-                'description'   => "Payment for invoice {$invoice->invoice_number}",
-                'metadata'      => [
-                    'invoice_id'      => $invoice->id,
-                    'invoice_number'  => $invoice->invoice_number,
+            $result = $this->initializeInvoicePayment(
+                $invoice,
+                $customerEmail,
+                $customerName,
+                $customerPhone,
+                [
                     'organization_id' => $organization->id,
-                    'subscription_id' => $subscription->id,
                     'plan_id'         => $plan->id,
-                    'type'            => 'subscription_payment',
                 ],
-                'redirect_url'  => config('services.flutterwave.redirect_url') ?: (config('app.url') . '/billing/payment/callback'),
-            ];
-
-            $result = $this->provider->initializePayment($paymentData);
-
-            $invoice->update([
-                'metadata' => array_merge($invoice->metadata ?? [], [
-                    'payment_reference'  => $result['reference'],
-                    'provider_reference' => $result['provider_reference'],
-                    'payment_provider'   => $this->provider->getProviderName(),
-                ]),
-            ]);
+                config('services.flutterwave.redirect_url') ?: (config('app.url') . '/billing/payment/callback')
+            );
 
             return [
                 'success'            => true,
@@ -210,6 +190,60 @@ class PlatformPaymentService
     }
 
     /**
+     * Describe the Organization's resumable unpaid checkout, if any.
+     *
+     * This is the backend source of truth for "this Organization started a
+     * paid-plan checkout but has not paid yet" — it lets the frontend offer
+     * "Continue payment" after the browser/session is lost, instead of relying
+     * on client storage. It is a pure read: it never touches the gateway and
+     * never creates a subscription or invoice.
+     *
+     * A checkout is resumable while its `pending_payment` subscription exists
+     * and its invoice is still unpaid. Once the payment is verified the invoice
+     * becomes `paid` (and the subscription live), or the abandoned-checkout
+     * sweep retires the subscription — either way this returns null.
+     *
+     * @return array{plan: array{id:string,name:string,slug:?string}|null, billing_cycle: string, amount: float, currency: string, subscription_id: string, invoice_id: string, invoice_number: string, reference: ?string, payment_link: ?string}|null
+     */
+    public function getPendingCheckout(Organization $organization): ?array
+    {
+        $subscription = $this->subscriptionService->getPendingCheckoutSubscription($organization->id);
+
+        if (!$subscription) {
+            return null;
+        }
+
+        $invoice = Invoice::where('subscription_id', $subscription->id)
+            ->where('status', 'pending')
+            ->latest('created_at')
+            ->first();
+
+        if (!$invoice) {
+            return null;
+        }
+
+        $plan = $subscription->plan;
+
+        return [
+            'plan'            => $plan ? [
+                'id'   => $plan->id,
+                'name' => $plan->name,
+                'slug' => $plan->slug,
+            ] : null,
+            'billing_cycle'   => $subscription->billing_cycle,
+            'amount'          => (float) $invoice->total,
+            'currency'        => $invoice->currency,
+            'subscription_id' => $subscription->id,
+            'invoice_id'      => $invoice->id,
+            'invoice_number'  => $invoice->invoice_number,
+            'reference'       => $invoice->metadata['payment_reference'] ?? null,
+            // Hint only: the stored link may be stale. The frontend re-initialises
+            // a fresh link for the SAME invoice when the buyer continues.
+            'payment_link'    => $invoice->metadata['payment_link'] ?? null,
+        ];
+    }
+
+    /**
      * Initialize payment for a subscription invoice.
      *
      * @param string $invoiceId
@@ -226,38 +260,65 @@ class PlatformPaymentService
     ): array {
         $invoice = Invoice::findOrFail($invoiceId);
 
+        return $this->initializeInvoicePayment($invoice, $customerEmail, $customerName, $customerPhone);
+    }
+
+    /**
+     * The single canonical gateway-initialisation implementation for a
+     * subscription invoice.
+     *
+     * Both public entry points delegate here so they cannot diverge:
+     *  • startSubscriptionCheckout() — the plan-based self-serve checkout that
+     *    creates the subscription + invoice first, then calls this; and
+     *  • initializeSubscriptionPayment() — invoice-based (re)initialisation for
+     *    an existing invoice.
+     *
+     * It owns the shared gateway behaviour: the reference format, the payment
+     * payload (title, description, redirect), the provider call, and recording
+     * the returned references on the invoice. `$metadata` carries the
+     * entry-point–specific extras; `$redirectUrl` preserves each caller's
+     * existing redirect while defaulting to the standard callback.
+     */
+    private function initializeInvoicePayment(
+        Invoice $invoice,
+        string $customerEmail,
+        ?string $customerName,
+        ?string $customerPhone,
+        array $metadata = [],
+        ?string $redirectUrl = null
+    ): array {
         if ($invoice->status === 'paid') {
             throw new \Exception('Invoice is already paid');
         }
 
         $reference = 'SUB-' . strtoupper(Str::random(12));
 
-        $paymentData = [
-            'reference' => $reference,
-            'amount' => $invoice->total,
-            'currency' => $invoice->currency,
-            'email' => $customerEmail,
+        $result = $this->provider->initializePayment([
+            'reference'     => $reference,
+            'amount'        => (float) $invoice->total,
+            'currency'      => $invoice->currency,
+            'email'         => $customerEmail,
             'customer_name' => $customerName,
-            'phone' => $customerPhone,
-            'title' => 'Tybuel Subscription Payment',
-            'description' => "Payment for invoice {$invoice->invoice_number}",
-            'metadata' => [
-                'invoice_id' => $invoice->id,
-                'invoice_number' => $invoice->invoice_number,
+            'phone'         => $customerPhone,
+            'title'         => 'Tybuel Subscription Payment',
+            'description'   => "Payment for invoice {$invoice->invoice_number}",
+            'metadata'      => array_merge([
+                'invoice_id'      => $invoice->id,
+                'invoice_number'  => $invoice->invoice_number,
                 'subscription_id' => $invoice->subscription_id,
-                'type' => 'subscription_payment',
-            ],
-            'redirect_url' => config('app.url') . '/billing/payment/callback',
-        ];
+                'type'            => 'subscription_payment',
+            ], $metadata),
+            'redirect_url'  => $redirectUrl ?: config('app.url') . '/billing/payment/callback',
+        ]);
 
-        $result = $this->provider->initializePayment($paymentData);
-
-        // Store the payment reference on the invoice
+        // Store the payment reference (and last hand-off link) on the invoice so
+        // the checkout can be described back to the client for recovery.
         $invoice->update([
             'metadata' => array_merge($invoice->metadata ?? [], [
-                'payment_reference' => $result['reference'],
+                'payment_reference'  => $result['reference'],
                 'provider_reference' => $result['provider_reference'],
-                'payment_provider' => $this->provider->getProviderName(),
+                'payment_provider'   => $this->provider->getProviderName(),
+                'payment_link'       => $result['payment_link'] ?? null,
             ]),
         ]);
 

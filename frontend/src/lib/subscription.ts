@@ -521,3 +521,31 @@ export function parseCheckoutVerificationError(error: unknown): CheckoutVerifica
     message: backendMessage ?? 'We could not confirm this payment right now. No access was granted.',
   };
 }
+
+// ─── Pending-checkout recovery (Phase 5) ──────────────────────────────────────
+
+/**
+ * The Organization's resumable unpaid checkout, as reported by
+ * `GET /v1/membership/checkout/pending`. The backend — not browser storage — is
+ * the source of truth for an unfinished paid-plan checkout, so it can be
+ * recovered after a refresh, a closed tab, cleared data or a new device.
+ */
+export interface PendingCheckout {
+  plan: { id: string; name: string; slug?: string | null } | null;
+  billing_cycle: BillingCycle;
+  amount: number;
+  currency: string;
+  subscription_id: string;
+  invoice_id: string;
+  invoice_number: string;
+  /** Gateway payment reference recorded on the invoice, if any. */
+  reference: string | null;
+  /** Last known gateway link — a hint only; the resume re-initialises a fresh one. */
+  payment_link: string | null;
+}
+
+export interface PendingCheckoutResponse {
+  has_pending_checkout: boolean;
+  checkout: PendingCheckout | null;
+}
+
