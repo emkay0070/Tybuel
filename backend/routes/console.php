@@ -20,6 +20,15 @@ Schedule::job(new ProcessSubscriptionRenewals)->hourly();
 // repeatedly; entitlements are revoked server-side by CapabilityResolver.
 Schedule::command('subscriptions:expire-trials')->hourly()->name('subscriptions.expire-trials')->withoutOverlapping();
 
+// Queue Organization-scoped trial lifecycle notifications: 7/3/1-day reminders
+// and the expiry notification. Idempotent (durable per-Organization markers)
+// and safe to run repeatedly or concurrently.
+Schedule::command('subscriptions:send-trial-notifications')->hourly()->name('subscriptions.trial-notifications')->withoutOverlapping();
+
+// Drain the durable notification job queue (queued reminder/expiry emails and
+// all other transactional email). Existing command — previously unscheduled.
+Schedule::command('notifications:process')->everyMinute()->name('notifications.process')->withoutOverlapping();
+
 // Sweep eligible pending settlements for automated payouts
 Schedule::job(new \App\Jobs\ProcessScheduledPayouts)->hourly();
 

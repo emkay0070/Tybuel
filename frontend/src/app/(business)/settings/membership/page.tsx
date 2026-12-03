@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Crown, CheckCircle2, AlertTriangle, TrendingUp,
   Calendar, Download, ChevronRight, Sparkles, Shield,
   Zap, Users, Building2, HardDrive, MessageSquare,
   ArrowUpRight, ArrowDownRight, Clock, CreditCard, Star, Gift,
-  RefreshCw, Lock
+  RefreshCw, Lock, ExternalLink, XCircle
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -14,8 +14,19 @@ import DashboardLayout from '@/components/DashboardLayout';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
-import { useMembership, useStartTrial } from '@/hooks/useMembership';
-import { formatTrialRemaining } from '@/lib/subscription';
+import {
+  useMembership,
+  useStartTrial,
+  useSubscriptionCheckout,
+  useCheckoutVerification,
+  readPendingCheckout,
+  type CheckoutInput,
+} from '@/hooks/useMembership';
+import {
+  formatTrialRemaining,
+  type BillingCycle,
+  type SubscriptionCheckoutSession,
+} from '@/lib/subscription';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

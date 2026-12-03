@@ -748,6 +748,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/membership/cancel', [MembershipController::class, 'cancel']);
         Route::post('/membership/resume', [MembershipController::class, 'resume']);
         Route::post('/membership/start-trial', [MembershipController::class, 'startTrial']);
+        Route::post('/membership/checkout', [MembershipController::class, 'checkout']);
 
         // Add-ons (billing add-ons)
         Route::get('/add-ons', [AddOnPurchaseController::class, 'index']);

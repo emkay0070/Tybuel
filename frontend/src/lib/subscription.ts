@@ -302,3 +302,222 @@ export function parseTrialActivationError(error: unknown): TrialActivationError 
     message: backendMessage ?? 'Something went wrong while starting your trial. Please try again.',
   };
 }
+
+// ─── Paid-plan checkout (M7) ──────────────────────────────────────────────────
+
+export type BillingCycle = 'monthly' | 'yearly';
+
+/**
+ * A started (but not yet paid) paid-plan checkout.
+ *
+ * Held in `sessionStorage` for the current tab so the checkout survives the
+ * gateway hand-off and return. Its `reference` is the ONLY thing sent back to
+ * the server for verification — never a redirect status or success parameter.
+ */
+export interface SubscriptionCheckoutSession {
+  planId: string;
+  planName: string;
+  billingCycle: BillingCycle;
+  amount: number;
+  currency: string;
+  invoiceNumber: string;
+  /** Gateway payment reference — used to verify server-side. */
+  reference: string;
+  /** Gateway hosted checkout URL the buyer is handed off to. */
+  paymentLink: string;
+  /** ISO timestamp the checkout was started. */
+  startedAt: string;
+}
+
+/**
+ * Interpret a failed `POST /v1/membership/checkout` response. The endpoint is
+ * documented to return:
+ *  - 409 `{ message }` — a live subscription already exists / no Organization
+ *  - 403 `{ message }` — caller is not an Organization owner or admin
+ *  - 422              — invalid plan or billing cycle
+ *  - 500 `{ message }` — gateway/hand-off failure (no false success)
+ */
+export type CheckoutErrorKind =
+  | 'already_active'
+  | 'forbidden'
+  | 'auth'
+  | 'invalid_plan'
+  | 'no_organization'
+  | 'gateway'
+  | 'network'
+  | 'unknown';
+
+export interface CheckoutError {
+  kind: CheckoutErrorKind;
+  message: string;
+  status?: number;
+}
+
+export function parseCheckoutError(error: unknown): CheckoutError {
+  const response = (error as {
+    response?: { status?: number; data?: { message?: string; errors?: Record<string, string[]> } };
+  })?.response;
+
+  if (!response) {
+    return {
+      kind: 'network',
+      message: 'We could not reach the server. Check your connection and try again.',
+    };
+  }
+
+  const status = response.status;
+  const backendMessage =
+    typeof response.data?.message === 'string' && response.data.message.trim() !== ''
+      ? response.data.message
+      : undefined;
+
+  if (status === 401 || status === 403) {
+    return {
+      kind: 'forbidden',
+      status,
+      message:
+        backendMessage ??
+        'Only an organisation owner or admin can purchase a subscription.',
+    };
+  }
+
+  if (status === 409) {
+    if (backendMessage && /already has/i.test(backendMessage)) {
+      return { kind: 'already_active', status, message: backendMessage };
+    }
+    return {
+      kind: 'no_organization',
+      status,
+      message: backendMessage ?? 'No organisation was resolved for this request.',
+    };
+  }
+
+  if (status === 422) {
+    return {
+      kind: 'invalid_plan',
+      status,
+      message: backendMessage ?? 'The selected plan is not available for this organisation.',
+    };
+  }
+
+  return {
+    kind: 'gateway',
+    status,
+    message:
+      backendMessage ??
+      'We could not start the checkout right now. No payment has been taken. Please try again.',
+  };
+}
+
+/**
+ * Canonical verification outcome as rendered by the membership surface. Only
+ * `succeeded` reflects a server-verified payment that activated the
+ * subscription.
+ */
+export type CheckoutPaymentState =
+  | 'pending'
+  | 'verifying'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+  | 'expired';
+
+export interface CheckoutVerification {
+  state: CheckoutPaymentState;
+  message: string;
+  /** True only when the server confirmed the payment and activated access. */
+  isActive: boolean;
+}
+
+/**
+ * Interpret a `POST /v1/payments/platform/verify` response.
+ *
+ * The service returns:
+ *  - `{ success:true,  status:'completed' }`   — activated (or renewed)
+ *  - `{ success:true,  status:'already_paid' }` — idempotent replay, activated
+ *  - `{ success:false, status:'pending'|'successful'<gateway> }` — not yet settled
+ *  - `{ success:false, status:'failed'|'cancelled' }` — did not complete
+ */
+export function parseCheckoutVerification(data: unknown): CheckoutVerification {
+  const payload = (data as { success?: boolean; status?: string; message?: string }) ?? {};
+  const status = (payload.status ?? '').toLowerCase();
+
+  if (payload.success === true && (status === 'completed' || status === 'already_paid')) {
+    return {
+      state: 'succeeded',
+      isActive: true,
+      message:
+        status === 'already_paid'
+          ? 'This payment was already confirmed. Your subscription is active.'
+          : 'Payment confirmed. Your subscription is now active.',
+    };
+  }
+
+  if (status === 'cancelled') {
+    return {
+      state: 'cancelled',
+      isActive: false,
+      message: 'This payment was cancelled. No subscription was activated.',
+    };
+  }
+
+  if (status === 'failed') {
+    return {
+      state: 'failed',
+      isActive: false,
+      message: 'The payment did not complete. No subscription was activated. You can try again.',
+    };
+  }
+
+  if (status === 'pending' || status === 'successful' || status === 'processing') {
+    return {
+      state: 'pending',
+      isActive: false,
+      message:
+        'We have not received confirmation from the payment provider yet. This can take a few moments.',
+    };
+  }
+
+  return {
+    state: 'expired',
+    isActive: false,
+    message:
+      payload.message ??
+      'We could not confirm this payment. No subscription was activated.',
+  };
+}
+
+/**
+ * Interpret a thrown verification error (network / authorization / server)
+ * into the same canonical outcome shape used for successful responses.
+ */
+export function parseCheckoutVerificationError(error: unknown): CheckoutVerification {
+  const response = (error as { response?: { status?: number; data?: { message?: string } } })?.response;
+
+  if (!response) {
+    return {
+      state: 'pending',
+      isActive: false,
+      message: 'We could not reach the server to confirm your payment. Please try again shortly.',
+    };
+  }
+
+  const backendMessage =
+    typeof response.data?.message === 'string' && response.data.message.trim() !== ''
+      ? response.data.message
+      : undefined;
+
+  if (response.status === 403) {
+    return {
+      state: 'failed',
+      isActive: false,
+      message: backendMessage ?? 'This payment does not belong to your organisation.',
+    };
+  }
+
+  return {
+    state: 'failed',
+    isActive: false,
+    message: backendMessage ?? 'We could not confirm this payment right now. No access was granted.',
+  };
+}

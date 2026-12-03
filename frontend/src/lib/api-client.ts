@@ -707,6 +707,36 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * Start a paid-plan checkout for the caller's Organization.
+   *
+   * Ownership is resolved server-side from the authenticated membership
+   * context — a client-supplied Organization or Provider id is never used for
+   * payment ownership. The response carries the gateway `payment_link` (the
+   * hand-off) and the `reference` that must be used to verify the payment.
+   */
+  async startMembershipCheckout(payload: {
+    plan_id: string;
+    billing_cycle: 'monthly' | 'yearly';
+    email: string;
+    customer_name?: string;
+    customer_phone?: string;
+  }) {
+    const response = await this.client.post('/v1/membership/checkout', payload);
+    return response.data;
+  }
+
+  /**
+   * Server-side verification of a subscription payment by reference.
+   *
+   * This is the ONLY path that can activate a paid subscription. A redirect or
+   * a success query parameter is never treated as proof of payment.
+   */
+  async verifyMembershipPayment(reference: string) {
+    const response = await this.client.post('/v1/payments/platform/verify', { reference });
+    return response.data;
+  }
+
   // Portal account endpoints
   async createPortalAccount(data: { email: string; password: string; phone: string; provider_id: string; name?: string }) {
     const response = await this.client.post('/v1/portal/create', data);

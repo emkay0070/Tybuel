@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class PlatformPaymentController extends Controller
 {
@@ -35,7 +36,22 @@ class PlatformPaymentController extends Controller
             'customer_phone' => 'nullable|string|max:20',
         ]);
 
+        // The caller's Organization is resolved server-side (organization.context
+        // middleware). Never trust a client-supplied Organization/Provider id.
+        $organizationId = $request->attributes->get('organization_id');
+
         try {
+            if ($organizationId) {
+                $invoice = Invoice::findOrFail($validated['invoice_id']);
+
+                if ($this->invoiceOrganizationId($invoice) !== $organizationId) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'This invoice does not belong to your organisation.',
+                    ], 403);
+                }
+            }
+
             $result = $this->platformPaymentService->initializeSubscriptionPayment(
                 $validated['invoice_id'],
                 $validated['email'],
@@ -48,7 +64,7 @@ class PlatformPaymentController extends Controller
                 'payment_link' => $result['payment_link'],
                 'reference' => $result['reference'],
                 'provider_reference' => $result['provider_reference'],
-                'access_code' => $result['access_code'],
+                'access_code' => $result['access_code'] ?? null,
             ], 201);
 
         } catch (\Exception $e) {
@@ -65,6 +81,19 @@ class PlatformPaymentController extends Controller
     }
 
     /**
+     * Resolve the Organization that owns an invoice: checkout invoices carry it
+     * in metadata, renewal/add-on invoices through their subscription.
+     */
+    private function invoiceOrganizationId(Invoice $invoice): ?string
+    {
+        if (!empty($invoice->metadata['organization_id'])) {
+            return (string) $invoice->metadata['organization_id'];
+        }
+
+        return $invoice->subscription?->organization_id;
+    }
+
+    /**
      * Verify a subscription payment using the reference.
      * This can be called after payment completion to confirm status.
      *
@@ -77,11 +106,24 @@ class PlatformPaymentController extends Controller
             'reference' => 'required|string',
         ]);
 
+        // Ownership is enforced inside the service against the caller's
+        // server-resolved Organization; a redirect or success parameter alone
+        // never activates a subscription.
+        $organizationId = $request->attributes->get('organization_id');
+
         try {
-            $result = $this->platformPaymentService->verifySubscriptionPayment($validated['reference']);
+            $result = $this->platformPaymentService->verifySubscriptionPayment(
+                $validated['reference'],
+                $organizationId
+            );
 
             return response()->json($result);
 
+        } catch (AccessDeniedHttpException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 403);
         } catch (\Exception $e) {
             Log::error('Subscription payment verification failed', [
                 'error' => $e->getMessage(),

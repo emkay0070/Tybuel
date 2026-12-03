@@ -6,7 +6,15 @@ import { apiClient } from '@/lib/api-client';
 import {
   deriveSubscriptionExperience,
   parseTrialActivationError,
+  parseCheckoutError,
+  parseCheckoutVerification,
+  parseCheckoutVerificationError,
+  type BillingCycle,
+  type CheckoutError,
+  type CheckoutPaymentState,
+  type CheckoutVerification,
   type MembershipResponse,
+  type SubscriptionCheckoutSession,
   type TrialActivationError,
 } from '@/lib/subscription';
 
@@ -111,6 +119,192 @@ export function useStartTrial(
     pendingPlanId: isPending && typeof variables === 'string' ? variables : null,
     error,
     feedback,
+    reset,
+  };
+}
+
+// ─── Paid-plan checkout (M7) ──────────────────────────────────────────────────
+
+/**
+ * Key under which an unpaid checkout is parked for the current tab. The value
+ * is a `SubscriptionCheckoutSession`; it only ever carries the gateway
+ * reference used for server-side verification, never a payment outcome.
+ */
+const PENDING_CHECKOUT_KEY = 'tybuel.pending_subscription_checkout';
+
+export function readPendingCheckout(): SubscriptionCheckoutSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_CHECKOUT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SubscriptionCheckoutSession;
+    if (!parsed?.reference || !parsed?.paymentLink) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingCheckout(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+  } catch {
+    /* sessionStorage unavailable — nothing to clear */
+  }
+}
+
+function persistPendingCheckout(session: SubscriptionCheckoutSession): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify(session));
+  } catch {
+    /* sessionStorage unavailable — the in-memory session still drives the UI */
+  }
+}
+
+export interface CheckoutInput {
+  planId: string;
+  planName: string;
+  billingCycle: BillingCycle;
+  email: string;
+  customerName?: string;
+  customerPhone?: string;
+}
+
+/**
+ * Start a paid-plan checkout against `POST /v1/membership/checkout`.
+ *
+ * The Organization is resolved server-side; `input` only carries the plan,
+ * billing cycle and buyer contact details. On success the returned hand-off
+ * (payment link + reference) is parked so the flow survives the gateway
+ * redirect and the tab can verify the payment when the buyer returns.
+ */
+export function useSubscriptionCheckout() {
+  const [error, setError] = useState<CheckoutError | null>(null);
+  const [session, setSession] = useState<SubscriptionCheckoutSession | null>(null);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+
+  const { mutate, isPending, variables } = useMutation({
+    mutationFn: (input: CheckoutInput) =>
+      apiClient.startMembershipCheckout({
+        plan_id: input.planId,
+        billing_cycle: input.billingCycle,
+        email: input.email,
+        customer_name: input.customerName,
+        customer_phone: input.customerPhone,
+      }),
+    onSuccess: (data: any, input: CheckoutInput) => {
+      setError(null);
+      const started: SubscriptionCheckoutSession = {
+        planId: data?.plan?.id ?? input.planId,
+        planName: data?.plan?.name ?? input.planName,
+        billingCycle: (data?.billing_cycle ?? input.billingCycle) as BillingCycle,
+        amount: Number(data?.amount ?? 0),
+        currency: data?.currency ?? 'UGX',
+        invoiceNumber: data?.invoice_number ?? '',
+        reference: data?.reference ?? '',
+        paymentLink: data?.payment_link ?? '',
+        startedAt: new Date().toISOString(),
+      };
+      if (!started.reference || !started.paymentLink) {
+        setError({
+          kind: 'gateway',
+          message: 'The payment provider did not return a checkout link. No payment has been taken.',
+        });
+        setSession(null);
+        return;
+      }
+      persistPendingCheckout(started);
+      setSession(started);
+    },
+    onError: (err: unknown) => {
+      setSession(null);
+      setError(parseCheckoutError(err));
+    },
+  });
+
+  const startCheckout = useCallback(
+    (input: CheckoutInput) => {
+      setError(null);
+      setSession(null);
+      setIsRedirecting(false);
+      mutate(input);
+    },
+    [mutate],
+  );
+
+  /** Hand the buyer off to the gateway hosted checkout page. */
+  const handoff = useCallback(() => {
+    if (!session?.paymentLink) return;
+    setIsRedirecting(true);
+    window.location.href = session.paymentLink;
+  }, [session]);
+
+  const reset = useCallback(() => {
+    setError(null);
+    setSession(null);
+    setIsRedirecting(false);
+  }, []);
+
+  return {
+    startCheckout,
+    isStarting: isPending,
+    pendingPlanId: isPending && variables ? variables.planId : null,
+    error,
+    session,
+    handoff,
+    isRedirecting,
+    reset,
+  };
+}
+
+/**
+ * Verify a started checkout server-side against
+ * `POST /v1/payments/platform/verify`.
+ *
+ * Only a verified response flips the membership queries and clears the parked
+ * checkout. A redirect or success query parameter is never consulted here.
+ */
+export function useCheckoutVerification() {
+  const queryClient = useQueryClient();
+  const [verification, setVerification] = useState<CheckoutVerification | null>(null);
+
+  const { mutate, isPending } = useMutation({
+    mutationFn: (reference: string) => apiClient.verifyMembershipPayment(reference),
+    onSuccess: (data: unknown) => {
+      const result = parseCheckoutVerification(data);
+      setVerification(result);
+      if (result.isActive) {
+        clearPendingCheckout();
+        queryClient.invalidateQueries({ queryKey: ['membership'] });
+        queryClient.invalidateQueries({ queryKey: ['membership-usage'] });
+        queryClient.invalidateQueries({ queryKey: ['membership-invoices'] });
+        queryClient.invalidateQueries({ queryKey: ['membership-timeline'] });
+      }
+    },
+    onError: (err: unknown) => {
+      setVerification(parseCheckoutVerificationError(err));
+    },
+  });
+
+  const verify = useCallback(
+    (reference: string) => {
+      if (!reference) return;
+      setVerification({ state: 'verifying', isActive: false, message: 'Confirming your payment…' });
+      mutate(reference);
+    },
+    [mutate],
+  );
+
+  const reset = useCallback(() => setVerification(null), []);
+
+  return {
+    verify,
+    isVerifying: isPending,
+    state: (verification?.state ?? null) as CheckoutPaymentState | null,
+    message: verification?.message ?? null,
+    isActive: verification?.isActive ?? false,
     reset,
   };
 }

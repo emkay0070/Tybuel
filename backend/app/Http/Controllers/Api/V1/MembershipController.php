@@ -6,15 +6,19 @@ use App\Exceptions\TrialAlreadyConsumedException;
 use App\Http\Controllers\Controller;
 use App\Domain\Provider\ProviderTypeRegistry;
 use App\Models\Subscription;
+use App\Services\OrganizationContext;
 use App\Services\PlanService;
 use App\Services\SubscriptionService;
 use App\Services\BillingService;
 use App\Services\UsageService;
+use App\Services\Payments\PlatformPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class MembershipController extends Controller
 {
@@ -22,17 +26,23 @@ class MembershipController extends Controller
     protected SubscriptionService $subscriptionService;
     protected BillingService $billingService;
     protected UsageService $usageService;
+    protected OrganizationContext $organizationContext;
+    protected PlatformPaymentService $platformPaymentService;
 
     public function __construct(
         PlanService $planService,
         SubscriptionService $subscriptionService,
         BillingService $billingService,
-        UsageService $usageService
+        UsageService $usageService,
+        OrganizationContext $organizationContext,
+        PlatformPaymentService $platformPaymentService
     ) {
         $this->planService = $planService;
         $this->subscriptionService = $subscriptionService;
         $this->billingService = $billingService;
         $this->usageService = $usageService;
+        $this->organizationContext = $organizationContext;
+        $this->platformPaymentService = $platformPaymentService;
     }
 
     public function index(Request $request): JsonResponse
@@ -337,6 +347,79 @@ class MembershipController extends Controller
             'subscription' => $subscription->load('plan'),
             'message' => 'Trial started successfully',
         ], 201);
+    }
+
+    /**
+     * Start a paid-plan checkout for the caller's Organization.
+     *
+     * Authorization: only an Organization owner or admin may purchase. The
+     * Organization is resolved server-side from the authenticated membership
+     * context — a client-supplied Organization or Provider id is never trusted
+     * for payment ownership.
+     *
+     * The checkout creates the Organization-owned subscription in the
+     * `past_due` (awaiting payment) state together with a pending invoice for
+     * it. That state grants NO access: the subscription is activated only when
+     * the gateway verifies the payment server-side. A frontend redirect or a
+     * success query parameter can never activate it.
+     */
+    public function checkout(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'plan_id' => 'required|uuid|exists:plans,id',
+            'billing_cycle' => 'required|in:monthly,yearly',
+            'email' => 'required|email',
+            'customer_name' => 'nullable|string|max:255',
+            'customer_phone' => 'nullable|string|max:20',
+        ]);
+
+        $this->organizationContext->resolveFromRequest($request);
+        $organization = $this->organizationContext->getOrganization();
+
+        if (!$organization) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No organisation resolved for this request.',
+            ], 409);
+        }
+
+        if (!$this->organizationContext->isOwner() && !$this->organizationContext->isAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only an organisation owner or admin can purchase a subscription.',
+            ], 403);
+        }
+
+        try {
+            $result = $this->platformPaymentService->startSubscriptionCheckout(
+                $organization,
+                $validated['plan_id'],
+                $validated['billing_cycle'],
+                $validated['email'],
+                $validated['customer_name'] ?? null,
+                $validated['customer_phone'] ?? null
+            );
+
+            return response()->json($result, 201);
+
+        } catch (ConflictHttpException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 409);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            Log::error('Subscription checkout failed', [
+                'error' => $e->getMessage(),
+                'organization_id' => $organization->id,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to start checkout: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**

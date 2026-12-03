@@ -14,6 +14,7 @@ use App\Support\RlsContext;
 use App\Support\TenantBootstrap;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 use InvalidArgumentException;
 use RuntimeException;
@@ -136,7 +137,7 @@ class SubscriptionService
     public function startTrialForOrganization(Organization $organization, string $planId, int $trialDays = self::TRIAL_DAYS): Subscription
     {
         try {
-            return DB::transaction(function () use ($organization, $planId, $trialDays) {
+            $subscription = DB::transaction(function () use ($organization, $planId, $trialDays) {
                 if ($this->hasLiveSubscription($organization->id)) {
                     throw new RuntimeException('An active subscription already exists for this Organization.');
                 }
@@ -186,6 +187,24 @@ class SubscriptionService
 
             throw $e;
         }
+
+        // M6: tell the Organization's owner/admin recipients the trial started.
+        // This runs only after the trial is durably committed, so an idempotent
+        // replay (which never reaches here) can never double-notify, and the
+        // per-Organization durable marker makes it safe under retries and
+        // concurrent onboarding/API calls. A notification failure must never
+        // fail or roll back trial creation, so it is isolated and logged.
+        try {
+            app(SubscriptionNotificationService::class)->notifyTrialStarted($subscription);
+        } catch (\Throwable $e) {
+            Log::error('Trial activation notification failed', [
+                'subscription_id' => $subscription->id,
+                'organization_id' => $subscription->organization_id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return $subscription;
     }
 
     public function activateSubscription(string $subscriptionId): Subscription
