@@ -20,6 +20,10 @@ Schedule::job(new ProcessSubscriptionRenewals)->hourly();
 // repeatedly; entitlements are revoked server-side by CapabilityResolver.
 Schedule::command('subscriptions:expire-trials')->hourly()->name('subscriptions.expire-trials')->withoutOverlapping();
 
+// Retire self-serve checkouts left unpaid past the grace window. Idempotent and
+// concurrency-safe; only pending_payment rows are affected and nothing is deleted.
+Schedule::command('subscriptions:prune-abandoned-checkouts')->hourly()->name('subscriptions.prune-abandoned-checkouts')->withoutOverlapping();
+
 // Queue Organization-scoped trial lifecycle notifications: 7/3/1-day reminders
 // and the expiry notification. Idempotent (durable per-Organization markers)
 // and safe to run repeatedly or concurrently.

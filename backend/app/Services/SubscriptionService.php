@@ -34,6 +34,14 @@ class SubscriptionService
      */
     public const TRIAL_DAYS = 30;
 
+    /**
+     * How long a `pending_payment` checkout may sit unpaid before the abandon
+     * sweep retires it. Generous by design: a genuine gateway payment takes
+     * minutes, so a full day cannot race a real purchase, yet an abandoned
+     * checkout is cleared promptly so it never lingers as "awaiting payment".
+     */
+    public const ABANDONED_CHECKOUT_GRACE_HOURS = 24;
+
     public function __construct(
         private readonly CapabilityResolver $capabilityResolver
     ) {}
@@ -450,6 +458,75 @@ class SubscriptionService
         }
 
         return $expired;
+    }
+
+    /**
+     * Retire Organization-owned checkouts that were started but never paid.
+     *
+     * A `pending_payment` subscription is a self-serve checkout awaiting a
+     * gateway payment. If it is left unpaid past the grace window it is
+     * transitioned to the terminal `abandoned` status so it no longer lingers
+     * as "awaiting payment". Nothing is deleted: the subscription and any
+     * invoice/payment history are preserved, and the Organization is untouched.
+     *
+     * Safety properties:
+     *   • Only `pending_payment` rows are considered — paid, trialing and
+     *     genuinely overdue (`past_due`) subscriptions are never touched, and
+     *     the partial unique index keeps `pending_payment` out of the live slot.
+     *   • Idempotent and concurrency-safe: the transition re-checks the status
+     *     under a row lock (`FOR UPDATE`), so a second sweep, or a sweep racing
+     *     a verified payment, is a no-op — the winner is whichever commits last,
+     *     and a payment always activates the row unconditionally
+     *     (`activateSubscription`), so a paid checkout can never be left abandoned.
+     *   • Cross-tenant safe: `subscriptions` is FORCE ROW LEVEL SECURITY
+     *     protected, so stale rows are discovered through the sanctioned
+     *     privileged connection and each transition runs inside the owning
+     *     Organization's RLS context (mirrors expireDueTrials()).
+     *
+     * @return int number of checkouts transitioned to `abandoned`.
+     */
+    public function expireAbandonedCheckouts(int $graceHours = self::ABANDONED_CHECKOUT_GRACE_HOURS): int
+    {
+        $cutoff = Carbon::now()->subHours($graceHours);
+
+        $stale = Subscription::on(TenantBootstrap::connectionName())
+            ->where('status', Subscription::STATUS_PENDING_PAYMENT)
+            ->where('created_at', '<=', $cutoff)
+            ->get(['id', 'organization_id']);
+
+        $abandoned = 0;
+
+        foreach ($stale as $candidate) {
+            $transitioned = RlsContext::run($candidate->organization_id, function () use ($candidate, $graceHours) {
+                return DB::transaction(function () use ($candidate, $graceHours) {
+                    // Re-check under a row lock: if a verified payment activated
+                    // the checkout (or another sweep already retired it) in the
+                    // meantime, this finds nothing and changes nothing.
+                    $subscription = Subscription::whereKey($candidate->id)
+                        ->where('status', Subscription::STATUS_PENDING_PAYMENT)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$subscription) {
+                        return false;
+                    }
+
+                    $subscription->update(['status' => Subscription::STATUS_ABANDONED]);
+
+                    $this->recordBillingEvent($subscription->id, 'checkout_abandoned', 'Abandoned checkout expired', [
+                        'grace_hours' => $graceHours,
+                    ]);
+
+                    return true;
+                });
+            });
+
+            if ($transitioned) {
+                $abandoned++;
+            }
+        }
+
+        return $abandoned;
     }
 
     public function checkSubscriptionStatus(string $providerId): array

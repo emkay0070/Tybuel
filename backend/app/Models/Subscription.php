@@ -16,10 +16,34 @@ class Subscription extends Model
      *
      * At most one subscription per Organization may be in one of these states
      * at any time — enforced by the `subscriptions_organization_live_unique`
-     * partial index. Terminal statuses (cancelled, expired) are historical and
-     * may accumulate freely, so billing history is preserved.
+     * partial index. Terminal statuses (cancelled, expired, abandoned) are
+     * historical and may accumulate freely, so billing history is preserved.
      */
     public const LIVE_STATUSES = ['trialing', 'active', 'past_due'];
+
+    /**
+     * A self-serve checkout that has been started but not yet paid.
+     *
+     * Deliberately NOT in LIVE_STATUSES: an unpaid checkout is not a live
+     * subscription. It grants no entitlements (CapabilityResolver), does not
+     * occupy the one-live slot (subscriptions_organization_live_unique), and
+     * blocks neither a retry nor the one-time free trial. Only a server-verified
+     * payment transitions it to a paid status — InvoiceService::markAsPaid() →
+     * SubscriptionService::activateSubscription().
+     */
+    public const STATUS_PENDING_PAYMENT = 'pending_payment';
+
+    /**
+     * A `pending_payment` checkout that was never paid within the grace window
+     * and has been retired by the abandon sweep.
+     *
+     * Terminal and historical like cancelled/expired: it is not live, grants no
+     * entitlements, and is excluded from trial-expiry notifications (that sweep
+     * targets `expired` rows with a non-null `trial_ends_at`). It exists purely
+     * to free the checkout from the "awaiting payment" state without deleting
+     * any billing history — the invoice and subscription rows are preserved.
+     */
+    public const STATUS_ABANDONED = 'abandoned';
 
     protected $fillable = [
         'organization_id',

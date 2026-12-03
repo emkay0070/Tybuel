@@ -314,11 +314,16 @@ class MembershipController extends Controller
                 ], 409);
             }
 
-            // Historical (cancelled/expired) subscription: the trial was used.
-            return response()->json([
-                'has_subscription' => false,
-                'message' => 'This organisation has already used its one-time free trial.',
-            ], 409);
+            // An unpaid self-serve checkout (pending_payment) is not a live
+            // subscription and has not consumed the trial, so fall through and
+            // let the durable organization_trials guard decide. A historical
+            // (cancelled/expired) row means the trial was genuinely used.
+            if ($existing->status !== Subscription::STATUS_PENDING_PAYMENT) {
+                return response()->json([
+                    'has_subscription' => false,
+                    'message' => 'This organisation has already used its one-time free trial.',
+                ], 409);
+            }
         }
 
         try {

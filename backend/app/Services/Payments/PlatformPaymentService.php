@@ -55,13 +55,16 @@ class PlatformPaymentService
      * source of ownership — no client-supplied Organization or Provider id is
      * ever trusted here.
      *
-     * The Organization-owned subscription is created in `past_due`: a live but
-     * NOT access-granting state that means "awaiting payment". This satisfies
-     * the invoices.subscription_id invariant (every invoice belongs to a
-     * subscription) and lets the existing lifecycle activate it on verified
-     * payment (InvoiceService::markAsPaid() → activateSubscription()). No access
-     * is granted — and no subscription is ever activated — until the gateway
-     * verifies the payment server-side.
+     * The Organization-owned subscription is created in `pending_payment`: a
+     * NON-live, NOT access-granting state that means "awaiting payment". It is
+     * deliberately not in Subscription::LIVE_STATUSES, so an unpaid checkout
+     * does not occupy the one-live slot, does not block a retry or the one-time
+     * free trial, and cannot be mistaken for the Organization's canonical
+     * subscription. It still satisfies the invoices.subscription_id invariant
+     * (every invoice belongs to a subscription) and lets the existing lifecycle
+     * activate it on verified payment (InvoiceService::markAsPaid() →
+     * activateSubscription()). No access is granted — and no subscription is
+     * ever activated — until the gateway verifies the payment server-side.
      *
      * Everything (subscription, invoice, gateway hand-off) happens in one
      * transaction: if the gateway cannot be reached, nothing is left behind.
@@ -122,7 +125,7 @@ class PlatformPaymentService
             $subscription = $this->subscriptionService->createSubscription([
                 'organization_id' => $organization->id,
                 'plan_id'         => $plan->id,
-                'status'          => 'past_due',
+                'status'          => Subscription::STATUS_PENDING_PAYMENT,
                 'billing_cycle'   => $billingCycle,
                 'starts_at'       => now(),
             ]);

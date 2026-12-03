@@ -189,10 +189,10 @@ class PlatformSubscriptionCheckoutTest extends TestCase
         $this->assertSame($provider->id, $invoice->provider_id);
 
         // The checkout creates an Organization-owned subscription that is
-        // AWAITING PAYMENT (past_due) and grants NO access. It is activated only
-        // after the gateway verifies the payment server-side.
+        // AWAITING PAYMENT (pending_payment) and grants NO access. It is
+        // activated only after the gateway verifies the payment server-side.
         $subscription = Subscription::where('organization_id', $organization->id)->sole();
-        $this->assertSame('past_due', $subscription->status);
+        $this->assertSame('pending_payment', $subscription->status);
         $this->assertFalse($subscription->isActive());
         $this->assertSame($plan->id, $subscription->plan_id);
         $this->assertSame('monthly', $subscription->billing_cycle);
@@ -373,7 +373,7 @@ class PlatformSubscriptionCheckoutTest extends TestCase
 
         // The awaiting-payment subscription is NOT activated and grants no access.
         $subscription = Subscription::where('organization_id', $organization->id)->sole();
-        $this->assertSame('past_due', $subscription->status);
+        $this->assertSame('pending_payment', $subscription->status);
         $this->assertFalse($subscription->isActive());
         $this->assertSame('pending', Invoice::where('metadata->payment_reference', $reference)->sole()->status);
     }
@@ -404,7 +404,7 @@ class PlatformSubscriptionCheckoutTest extends TestCase
 
         // The awaiting-payment subscription is NOT activated and grants no access.
         $subscription = Subscription::where('organization_id', $organization->id)->sole();
-        $this->assertSame('past_due', $subscription->status);
+        $this->assertSame('pending_payment', $subscription->status);
         $this->assertFalse($subscription->isActive());
     }
 
@@ -443,7 +443,7 @@ class PlatformSubscriptionCheckoutTest extends TestCase
         $this->assertSame('failed', $result['status']);
         // The awaiting-payment subscription is NOT activated and grants no access.
         $subscription = Subscription::where('organization_id', $organization->id)->sole();
-        $this->assertSame('past_due', $subscription->status);
+        $this->assertSame('pending_payment', $subscription->status);
         $this->assertFalse($subscription->isActive());
         $this->assertSame('pending', Invoice::where('metadata->payment_reference', $reference)->sole()->status);
     }
@@ -569,7 +569,7 @@ class PlatformSubscriptionCheckoutTest extends TestCase
         // Only Organization A's awaiting-payment subscription exists, and it
         // grants no access — Organization B could not activate it either.
         $subscription = Subscription::where('organization_id', $organizationA->id)->sole();
-        $this->assertSame('past_due', $subscription->status);
+        $this->assertSame('pending_payment', $subscription->status);
         $this->assertFalse($subscription->isActive());
         $this->assertSame('pending', Invoice::where('metadata->payment_reference', $reference)->sole()->status);
     }
@@ -640,11 +640,11 @@ class PlatformSubscriptionCheckoutTest extends TestCase
             'email'         => 'owner@example.test',
         ]);
 
-        // The checkout created only an AWAITING-PAYMENT (past_due) subscription
-        // for the Organization: it grants no access, and the expired trial
-        // subscription is untouched, so access is NOT restored by a pending payment.
+        // The checkout created only an AWAITING-PAYMENT (pending_payment)
+        // subscription for the Organization: it grants no access, and the expired
+        // trial subscription is untouched, so access is NOT restored by a pending payment.
         $pending = Subscription::where('organization_id', $organization->id)
-            ->where('status', 'past_due')
+            ->where('status', 'pending_payment')
             ->sole();
         $this->assertFalse($pending->isActive());
         $this->assertSame(0, Subscription::where('organization_id', $organization->id)->where('status', 'active')->count());
@@ -667,5 +667,90 @@ class PlatformSubscriptionCheckoutTest extends TestCase
 
         $this->assertSame(409, $response->getStatusCode());
         $this->assertSame(1, Subscription::where('organization_id', $organization->id)->count());
+    }
+
+    // ── C. Abandoned-checkout recovery (Option C: pending_payment) ─────────────
+    //
+    // These are the Phase 0 red tests for the Option C design: "awaiting payment"
+    // must NOT be modelled as a live subscription. They fail against a
+    // past_due-at-checkout implementation and pass once checkout writes a
+    // non-live `pending_payment` status.
+
+    public function test_an_unpaid_checkout_is_not_a_live_subscription(): void
+    {
+        $organization = $this->organization();
+        $this->providerFor($organization);
+        $plan = $this->plan();
+        $membership = $this->membership($organization, OrganizationMembership::ROLE_OWNER);
+        $this->expectInitialize();
+
+        $this->checkoutViaController($organization, $membership, [
+            'plan_id'       => $plan->id,
+            'billing_cycle' => 'monthly',
+            'email'         => 'owner@example.test',
+        ]);
+
+        // ROOT CAUSE: an unpaid checkout must not occupy the one-live slot.
+        $this->assertFalse(
+            app(SubscriptionService::class)->hasLiveSubscription($organization->id),
+            'An unpaid checkout must not register as a live subscription.'
+        );
+    }
+
+    public function test_abandoned_checkout_can_be_retried_without_permanently_locking_the_organization(): void
+    {
+        $organization = $this->organization();
+        $this->providerFor($organization);
+        $plan = $this->plan();
+        $membership = $this->membership($organization, OrganizationMembership::ROLE_OWNER);
+        $this->expectInitialize();
+
+        // First checkout is started but abandoned (never paid).
+        $this->checkoutViaController($organization, $membership, [
+            'plan_id'       => $plan->id,
+            'billing_cycle' => 'monthly',
+            'email'         => 'owner@example.test',
+        ]);
+
+        // The Organization must be able to try again after abandoning.
+        $this->checkoutViaController($organization, $membership, [
+            'plan_id'       => $plan->id,
+            'billing_cycle' => 'monthly',
+            'email'         => 'owner@example.test',
+        ]);
+
+        // Abandoned attempts never stack a live subscription.
+        $this->assertSame(
+            0,
+            Subscription::where('organization_id', $organization->id)->whereIn('status', Subscription::LIVE_STATUSES)->count(),
+            'Abandoned checkouts must not leave a live subscription behind.'
+        );
+    }
+
+    public function test_abandoned_checkout_does_not_block_the_one_time_free_trial(): void
+    {
+        $organization = $this->organization();
+        $provider = $this->providerFor($organization);
+        $plan = $this->plan();
+        $membership = $this->membership($organization, OrganizationMembership::ROLE_OWNER);
+        $this->expectInitialize();
+
+        $this->checkoutViaController($organization, $membership, [
+            'plan_id'       => $plan->id,
+            'billing_cycle' => 'monthly',
+            'email'         => 'owner@example.test',
+        ]);
+
+        // The Organization never paid and never consumed its trial, so the
+        // one-time free trial must still be startable.
+        $request = Request::create('/api/v1/membership/start-trial', 'POST', ['plan_id' => $plan->id]);
+        $request->attributes->set('provider_id', $provider->id);
+        $response = app(MembershipController::class)->startTrial($request);
+
+        $this->assertSame(201, $response->getStatusCode());
+        $this->assertSame(
+            1,
+            Subscription::where('organization_id', $organization->id)->where('status', 'trialing')->count()
+        );
     }
 }
