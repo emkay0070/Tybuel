@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
+import { resolveLandingRoute } from '@/lib/organization';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -34,6 +35,21 @@ export default function LoginPage() {
       }
 
       const nextRoute = response.next_route || '/dashboard';
+
+      // Organization owners/admins land in the Console. The login response does
+      // not carry the Organization context, so resolve it from the authenticated
+      // session; fall back to the backend route when it cannot be resolved.
+      if (response.account_type === 'user') {
+        try {
+          const me = await apiClient.getCurrentUser();
+          router.push(resolveLandingRoute(me));
+          return;
+        } catch {
+          router.push(nextRoute);
+          return;
+        }
+      }
+
       router.push(nextRoute);
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } } };

@@ -10,6 +10,7 @@ const SelectValue = SelectPrimitive.Select.Value;
 const SelectTriggerBase = SelectPrimitive.Select.Trigger;
 const SelectContentBase = SelectPrimitive.Select.Content;
 const SelectItemBase = SelectPrimitive.Select.Item;
+const SelectItemText = SelectPrimitive.Select.ItemText;
 const SelectLabelBase = SelectPrimitive.Select.Label;
 const SelectPortal = SelectPrimitive.Select.Portal;
 const SelectViewport = SelectPrimitive.Select.Viewport;
@@ -85,7 +86,7 @@ function SelectItem({
           <Check className="h-4 w-4 text-brand" aria-hidden />
         </SelectIndicator>
       </span>
-      {children}
+      <SelectItemText>{children}</SelectItemText>
     </SelectItemBase>
   );
 }
@@ -102,4 +103,4 @@ function SelectLabel({
   );
 }
 
-export { Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectItem, SelectLabel };
+export { Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectItem, SelectItemText, SelectLabel };

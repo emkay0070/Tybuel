@@ -109,4 +109,33 @@ class OrganizationMembership extends Model
     {
         return $this->status === self::STATUS_ACTIVE;
     }
+
+    /**
+     * Whether this membership's principal is the Organization's designated owner.
+     *
+     * Derived from the Organization's authoritative owner identity columns
+     * (owner_user_id / owner_specialist_account_id), never from the membership
+     * role string. Pass the resolved Organization to avoid an extra query when
+     * it is already in hand.
+     */
+    public function isDesignatedOwner(?Organization $organization = null): bool
+    {
+        $organization ??= $this->organization;
+
+        if (!$organization) {
+            return false;
+        }
+
+        if ($this->isUser()) {
+            return $organization->owner_user_id !== null
+                && (string) $organization->owner_user_id === (string) $this->user_id;
+        }
+
+        if ($this->isSpecialist()) {
+            return $organization->owner_specialist_account_id !== null
+                && (string) $organization->owner_specialist_account_id === (string) $this->specialist_account_id;
+        }
+
+        return false;
+    }
 }

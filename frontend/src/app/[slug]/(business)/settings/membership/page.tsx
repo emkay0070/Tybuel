@@ -1,23 +1,43 @@
 'use client';
 
-import { useEffect, use } from 'react';
+import { useEffect, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
   Crown, CheckCircle2, AlertTriangle, TrendingUp,
-  Calendar, Download, ChevronRight, Sparkles, Shield,
+  Calendar, Download, Sparkles,
   Zap, Users, Building2, HardDrive, MessageSquare,
   ArrowUpRight, ArrowDownRight, Clock, CreditCard, Star, Gift,
   RefreshCw, Lock
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import { formatCurrency } from '@/lib/currency';
 import { motion, AnimatePresence } from 'framer-motion';
 import DashboardLayout from '@/components/DashboardLayout';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
-import { providerRoutes } from '@/lib/routes';
-import { useMembership, useStartTrial } from '@/hooks/useMembership';
-import { formatTrialRemaining } from '@/lib/subscription';
+import {
+  useMembership,
+  useStartTrial,
+  useSubscriptionCheckout,
+  useCheckoutVerification,
+  usePendingCheckout,
+  useResumeCheckout,
+  readPendingCheckout,
+} from '@/hooks/useMembership';
+import {
+  formatTrialRemaining,
+  derivePaymentAvailability,
+  resolveCheckoutIntent,
+  type SubscriptionCheckoutSession,
+} from '@/lib/subscription';
+import {
+  OrganizationCheckoutSection,
+  useOrganizationManualBilling,
+} from '@/components/billing/OrganizationManualCheckoutSection';
+import { PendingCheckoutBanner } from '@/components/billing/PendingCheckoutBanner';
+import { CheckoutMethodModal } from '@/components/billing/CheckoutMethodModal';
+import type { BillingInvoice } from '@/lib/manual-deposit';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -78,6 +98,20 @@ interface TimelineEvent {
   payload: any;
 }
 
+/** Subscription context passed into paid-checkout decisions. */
+interface CheckoutSubscriptionContext {
+  plan_id: string;
+  status: string;
+  billing_cycle?: string | null;
+  ends_at?: string | null;
+  plan?: {
+    id: string;
+    name: string;
+    monthly_price?: number;
+    yearly_price?: number;
+  };
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const planIcons: Record<string, any> = {
@@ -97,15 +131,6 @@ const planColors: Record<string, string> = {
   'premium':      'from-[#FFD700] to-[#C9A227]',
   'enterprise':   'from-violet-400 to-purple-500',
 };
-
-function formatCurrency(amount: number, currency: string = 'UGX'): string {
-  return new Intl.NumberFormat('en-UG', {
-    style: 'currency',
-    currency: currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
 
 function formatDate(dateString: string): string {
   return new Date(dateString).toLocaleDateString('en-UG', {
@@ -310,6 +335,7 @@ function TimelineEvent({ event }: { event: TimelineEvent }) {
 function PlanCard({
   plan,
   isCurrent,
+  billingCycle = 'monthly',
   onSelect,
   disabled = false,
   isStarting = false,
@@ -317,6 +343,7 @@ function PlanCard({
 }: {
   plan: Plan;
   isCurrent: boolean;
+  billingCycle?: 'monthly' | 'yearly';
   onSelect: () => void;
   disabled?: boolean;
   isStarting?: boolean;
@@ -326,6 +353,7 @@ function PlanCard({
   const Icon = planIcons[key] || Star;
   const gradient = planColors[key] || 'from-white/20 to-white/10';
   const isPopular = key === 'professional' || key === 'premium';
+  const activePrice = billingCycle === 'yearly' ? plan.yearly_price : plan.monthly_price;
 
   return (
     <motion.div
@@ -353,11 +381,15 @@ function PlanCard({
       <div className="text-center mb-6">
         <h3 className="text-text-primary text-xl font-bold mb-2">{plan.name}</h3>
         <div className="flex items-baseline justify-center gap-1">
-          <span className="text-3xl font-bold text-text-primary">{formatCurrency(plan.monthly_price)}</span>
-          <span className="text-text-secondary text-sm">/month</span>
+          <span className="text-3xl font-bold text-text-primary">{formatCurrency(activePrice)}</span>
+          <span className="text-text-secondary text-sm">/{billingCycle === 'yearly' ? 'year' : 'month'}</span>
         </div>
-        {plan.yearly_price && (
-          <p className="text-text-secondary text-xs mt-1">{formatCurrency(plan.yearly_price)}/year billed annually</p>
+        {plan.yearly_price && plan.monthly_price && (
+          <p className="text-text-secondary text-xs mt-1">
+            {billingCycle === 'yearly'
+              ? `${formatCurrency(plan.monthly_price)}/month billed monthly`
+              : `${formatCurrency(plan.yearly_price)}/year billed annually`}
+          </p>
         )}
       </div>
 
@@ -392,15 +424,15 @@ function PlanCard({
 
       <button
         onClick={onSelect}
-        disabled={isCurrent || disabled || isStarting}
+        disabled={disabled || isStarting}
         className={`w-full py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
-          isCurrent || disabled || isStarting
+          disabled || isStarting
             ? 'bg-surface text-text-secondary cursor-not-allowed border border-border-medium'
-            : 'bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black hover:opacity-90'
+            : 'bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black hover:opacity-90 cursor-pointer'
         }`}
       >
         {isStarting && <RefreshCw className="w-4 h-4 animate-spin" />}
-        {isCurrent ? 'Current Plan' : isStarting ? 'Starting...' : actionLabel || 'Select Plan'}
+        {isStarting ? 'Preparing...' : actionLabel || (isCurrent ? 'Renew Plan' : 'Select Plan')}
       </button>
     </motion.div>
   );
@@ -411,10 +443,7 @@ function PlanCard({
 export default function SalonMembershipPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const router = useRouter();
-  const { providerId, user, activeProvider, providerSlug, providerTypeContext, providerAccessError, isLoading: isRoleLoading } = useRole();
-  const routes = providerRoutes(providerSlug);
-  const queryClient = useQueryClient();
-  const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
+  const { providerId, user, providerTypeContext, isLoading: isRoleLoading } = useRole();
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   // Verify user is authenticated
@@ -428,6 +457,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
   // Organization-scoped subscription + canonical trial status. Eligibility and
   // trial consumption come from GET /v1/membership — never inferred client-side.
   const {
+    membership,
     subscription,
     experience,
     isLoading: subscriptionLoading,
@@ -435,8 +465,161 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
     refetch: refetchMembership,
   } = useMembership(providerId);
 
+  const manualPaymentMethods = membership?.payment_methods ?? [];
+  const paymentAvailable = membership?.payment_available ?? false;
+  // Backend-authoritative payment availability: gateway channels are only ever
+  // advertised when the backend reports Flutterwave configured.
+  const paymentAvailability = derivePaymentAvailability(membership);
+  const gatewayAvailable = paymentAvailability.gatewayAvailable;
+  const anyPaymentAvailable = paymentAvailability.anyAvailable;
+
+  const manualBilling = useOrganizationManualBilling({
+    openInvoiceFromServer: (membership?.open_invoice as BillingInvoice | null | undefined) ?? null,
+  });
+
   // One-time trial activation (POST /v1/membership/start-trial).
   const trial = useStartTrial(providerId);
+
+  // Backend-backed recovery of an unfinished paid-plan checkout: the backend,
+  // not `sessionStorage`, is the source of truth for "continue payment".
+  const { pendingCheckout } = usePendingCheckout(providerId);
+  const resume = useResumeCheckout();
+  const checkout = useSubscriptionCheckout();
+  const verification = useCheckoutVerification();
+  const [sessionCheckout] = useState<SubscriptionCheckoutSession | null>(() => readPendingCheckout());
+
+  // Recover a payment the buyer may have completed before returning: verify the
+  // known reference server-side once. A confirmed payment flips the membership
+  // queries; otherwise the "Continue payment" surface is shown.
+  const verifyCheckout = verification.verify;
+  const verifiedReference = useRef<string | null>(null);
+  const recoverableReference = pendingCheckout?.reference ?? sessionCheckout?.reference ?? null;
+
+  useEffect(() => {
+    if (!recoverableReference || verifiedReference.current === recoverableReference) return;
+    verifiedReference.current = recoverableReference;
+    verifyCheckout(recoverableReference);
+  }, [recoverableReference, verifyCheckout]);
+
+  // Hand the buyer off to the gateway once a checkout (or resume) link is ready.
+  const checkoutSession = checkout.session;
+  const handoffToGateway = checkout.handoff;
+  useEffect(() => {
+    if (checkoutSession?.paymentLink) {
+      handoffToGateway();
+    }
+  }, [checkoutSession, handoffToGateway]);
+
+  const handleContinuePayment = (phone: string) => {
+    if (!pendingCheckout) return;
+    resume.resume({
+      invoiceId: pendingCheckout.invoice_id,
+      email: user?.email ?? '',
+      customerName: user?.name ?? 'Account owner',
+      customerPhone: phone || user?.phone || undefined,
+    });
+  };
+
+  // Payment-method chooser for a paid checkout (gateway channel vs manual).
+  const [checkoutMethodPlan, setCheckoutMethodPlan] = useState<{
+    plan: { id: string; name: string; monthly_price: number; yearly_price: number };
+    subscription: CheckoutSubscriptionContext | null;
+    isExpired: boolean;
+    cycle: 'monthly' | 'yearly';
+  } | null>(null);
+
+  /**
+   * Start a paid checkout from any plan-selection surface.
+   *
+   * - Scheduled-downgrade renewals are paid here (never re-scheduled).
+   * - Downgrades on a live paid subscription are scheduled (unchanged).
+   * - Otherwise the payment-method chooser opens when Flutterwave is
+   *   available; a manual-only configuration goes straight to the preserved
+   *   manual-deposit flow.
+   */
+  const beginPlanPurchase = (
+    plan: { id: string; name: string; monthly_price: number; yearly_price: number },
+    subscriptionCtx: CheckoutSubscriptionContext | null,
+    isExpired: boolean,
+    cycleOverride?: 'monthly' | 'yearly',
+  ) => {
+    const cycle = cycleOverride ?? manualBilling.billingCycle;
+    const scheduledPlanId = membership?.scheduled_plan?.id ?? null;
+    const isScheduledRenewalPayment = !!scheduledPlanId && plan.id === scheduledPlanId;
+    const liveActive = !!subscriptionCtx && !isExpired && subscriptionCtx.status === 'active';
+
+    if (liveActive && !isScheduledRenewalPayment) {
+      const currentCycle = (subscriptionCtx!.billing_cycle === 'yearly' ? 'yearly' : 'monthly') as
+        | 'monthly'
+        | 'yearly';
+      const currentPrice = Number(
+        currentCycle === 'yearly'
+          ? subscriptionCtx!.plan?.yearly_price ?? 0
+          : subscriptionCtx!.plan?.monthly_price ?? 0,
+      );
+      const targetPrice = Number(cycle === 'yearly' ? plan.yearly_price : plan.monthly_price);
+      const isDowngrade =
+        subscriptionCtx!.plan_id !== plan.id &&
+        targetPrice < currentPrice &&
+        !(currentCycle === 'monthly' && cycle === 'yearly');
+      if (isDowngrade) {
+        manualBilling.selectPlanForPurchase(plan, subscriptionCtx, isExpired, cycleOverride);
+        return;
+      }
+    }
+
+    if (!anyPaymentAvailable) return;
+
+    if (gatewayAvailable) {
+      setCheckoutMethodPlan({ plan, subscription: subscriptionCtx, isExpired, cycle });
+      return;
+    }
+
+    manualBilling.selectPlanForPurchase(
+      plan,
+      subscriptionCtx,
+      isExpired,
+      cycleOverride,
+      // Paying an already-scheduled downgrade renewal must start checkout.
+      isScheduledRenewalPayment,
+    );
+  };
+
+  const handleGatewayChannelSelect = (channel: string, phone?: string) => {
+    if (!checkoutMethodPlan) return;
+    const { plan, subscription: subscriptionCtx, isExpired, cycle } = checkoutMethodPlan;
+    setCheckoutMethodPlan(null);
+    checkout.startCheckout({
+      planId: plan.id,
+      planName: plan.name,
+      billingCycle: cycle,
+      email: user?.email ?? '',
+      customerName: user?.name ?? undefined,
+      customerPhone: phone || user?.phone || undefined,
+      gatewayChannel: channel,
+      intent: resolveCheckoutIntent({
+        planId: plan.id,
+        subscription: subscriptionCtx,
+        isExpired,
+        billingCycle: cycle,
+        currentCycle: subscriptionCtx?.billing_cycle,
+      }),
+    });
+  };
+
+  const handleManualMethodSelect = () => {
+    if (!checkoutMethodPlan) return;
+    const { plan, subscription: subscriptionCtx, isExpired, cycle } = checkoutMethodPlan;
+    setCheckoutMethodPlan(null);
+    manualBilling.selectPlanForPurchase(
+      plan,
+      subscriptionCtx,
+      isExpired,
+      cycle,
+      // A scheduled-downgrade renewal must start checkout, not re-schedule.
+      !!membership?.scheduled_plan && plan.id === membership.scheduled_plan.id,
+    );
+  };
 
   const hasSubscription = !!subscription;
 
@@ -448,11 +631,11 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
     retry: false,
   });
 
-  // Fetch invoices (only if subscription exists)
+  // Fetch invoices (includes initial checkout & reactivation invoices)
   const { data: invoicesData } = useQuery({
     queryKey: ['membership-invoices', providerId],
     queryFn: () => apiClient.getMembershipInvoices(),
-    enabled: !!providerId && hasSubscription,
+    enabled: !!providerId,
     retry: false,
   });
 
@@ -477,16 +660,6 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
       return apiClient.getMembershipPlans(providerType);
     },
     enabled: !!providerType,
-  });
-
-  // Change plan mutation
-  const changePlanMutation = useMutation({
-    mutationFn: (planId: string) => apiClient.changeMembershipPlan(planId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['membership'] });
-      queryClient.invalidateQueries({ queryKey: ['membership-usage'] });
-      setShowUpgradeModal(false);
-    },
   });
 
   const usage = usageData?.usage || [];
@@ -578,23 +751,154 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
               </>
             )}
 
+            <div className="flex justify-center mb-6">
+              <div className="inline-flex items-center p-1 rounded-xl bg-surface border border-border-medium">
+                <button
+                  type="button"
+                  onClick={() => manualBilling.setBillingCycle('monthly')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    manualBilling.billingCycle === 'monthly' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => manualBilling.setBillingCycle('yearly')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    manualBilling.billingCycle === 'yearly' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  Annual
+                </button>
+              </div>
+            </div>
+
+            {!canStartTrial && !anyPaymentAvailable && (
+              <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-300 text-left">
+                No payment method is configured yet. Online payment (Flutterwave) and manual deposit
+                are both unavailable until TYBUEL configures a channel for this organisation.
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {plans.map((plan: Plan) => (
-                <PlanCard
-                  key={plan.id}
-                  plan={plan}
-                  isCurrent={false}
-                  disabled={!canStartTrial}
-                  isStarting={trial.pendingPlanId === plan.id}
-                  actionLabel={canStartTrial ? 'Start Free Trial' : 'Paid plan'}
-                  onSelect={() => {
-                    if (!canStartTrial) return;
-                    trial.startTrial(plan.id);
-                  }}
-                />
-              ))}
+              {plans.map((plan: Plan) => {
+                const paidBlocked = !canStartTrial && (!anyPaymentAvailable || !!manualBilling.activeInvoice);
+                return (
+                  <PlanCard
+                    key={plan.id}
+                    plan={plan}
+                    billingCycle={manualBilling.billingCycle}
+                    isCurrent={false}
+                    disabled={paidBlocked}
+                    isStarting={
+                      canStartTrial
+                        ? trial.pendingPlanId === plan.id
+                        : manualBilling.preparingPlanId === plan.id || checkout.pendingPlanId === plan.id
+                    }
+                    actionLabel={
+                      canStartTrial
+                        ? 'Start Free Trial'
+                        : !anyPaymentAvailable
+                          ? 'Payment Unavailable'
+                          : manualBilling.activeInvoice
+                            ? 'Complete Open Invoice'
+                            : gatewayAvailable
+                              ? 'Select & Pay Online'
+                              : 'Select & Checkout'
+                    }
+                    onSelect={() => {
+                      if (canStartTrial) {
+                        trial.startTrial(plan.id);
+                        return;
+                      }
+                      if (paidBlocked) return;
+                      beginPlanPurchase(plan, null, true);
+                    }}
+                  />
+                );
+              })}
             </div>
           </div>
+
+          {checkout.error && (
+            <div className="bg-red-500/10 border border-red-500/25 rounded-xl p-4 flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-red-400 text-sm font-semibold">We couldn&apos;t start the checkout</p>
+                <p className="text-text-secondary text-sm mt-0.5">{checkout.error.message}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Backend-backed recovery: an unfinished checkout is offered as
+              "Continue payment" instead of a fresh checkout. */}
+          {pendingCheckout && pendingCheckout.reference && (
+            <PendingCheckoutBanner
+              checkout={pendingCheckout}
+              isResuming={resume.isResuming}
+              error={resume.error}
+              defaultPhone={user?.phone}
+              onContinue={handleContinuePayment}
+            />
+          )}
+
+          {(verification.state === 'verifying' || verification.state === 'pending') && (
+            <div className="bg-blue-500/10 border border-blue-500/25 rounded-xl p-4 flex items-center gap-3">
+              <RefreshCw className="w-5 h-5 text-blue-400 flex-shrink-0 animate-spin" />
+              <p className="text-text-secondary text-sm">
+                {verification.message ?? 'Confirming your payment…'}
+              </p>
+            </div>
+          )}
+
+          {(verification.state === 'failed' ||
+            verification.state === 'cancelled' ||
+            verification.state === 'expired') && (
+            <div className="bg-red-500/10 border border-red-500/25 rounded-xl p-4 flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-red-400 text-sm font-semibold">Payment not confirmed</p>
+                <p className="text-text-secondary text-sm mt-0.5">{verification.message}</p>
+              </div>
+            </div>
+          )}
+
+          {manualBilling.checkoutError && (
+            <div className="bg-red-500/10 border border-red-500/25 rounded-xl p-4 text-sm text-red-400">
+              {manualBilling.checkoutError}
+            </div>
+          )}
+
+          <OrganizationCheckoutSection
+            invoice={manualBilling.activeInvoice}
+            invoices={invoices as BillingInvoice[]}
+            paymentMethods={manualPaymentMethods}
+            currentSubscription={null}
+            isSubmitting={manualBilling.isSubmitting}
+            isCancellingId={manualBilling.isCancellingId}
+            submitError={manualBilling.submitError}
+            submitSuccess={manualBilling.submitSuccess}
+            onSubmitDeposit={manualBilling.submitDeposit}
+            onCancelInvoice={manualBilling.cancelInvoice}
+            onSelectInvoice={manualBilling.setSelectedInvoice}
+            onDownloadProof={manualBilling.downloadProof}
+          />
+
+          {checkoutMethodPlan && (
+            <CheckoutMethodModal
+              planName={checkoutMethodPlan.plan.name}
+              billingCycle={checkoutMethodPlan.cycle}
+              gatewayChannels={paymentAvailability.channels}
+              manualAvailable={paymentAvailability.manualAvailable}
+              defaultPhone={user?.phone}
+              isStarting={checkout.isStarting || manualBilling.isPreparing}
+              error={checkout.error?.message ?? manualBilling.checkoutError}
+              onSelectGateway={handleGatewayChannelSelect}
+              onSelectManual={handleManualMethodSelect}
+              onClose={() => setCheckoutMethodPlan(null)}
+            />
+          )}
         </div>
       </DashboardLayout>
     );
@@ -611,6 +915,62 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto space-y-8">
+
+        {/* Backend-backed recovery of an unfinished checkout (e.g. an expired
+            subscription that was being replaced by a paid plan). */}
+        {pendingCheckout && (
+          <PendingCheckoutBanner
+            checkout={pendingCheckout}
+            isResuming={resume.isResuming}
+            error={resume.error}
+            defaultPhone={user?.phone}
+            onContinue={handleContinuePayment}
+          />
+        )}
+
+        {/* Server-side verification of a returned gateway payment: only a
+            confirmed backend response ever flips membership state. */}
+        {verification.state === 'verifying' && (
+          <div className="bg-blue-500/10 border border-blue-500/25 rounded-xl p-4 flex items-center gap-3">
+            <RefreshCw className="w-5 h-5 text-blue-400 flex-shrink-0 animate-spin" />
+            <p className="text-text-secondary text-sm">
+              {verification.message ?? 'Confirming your payment…'}
+            </p>
+          </div>
+        )}
+        {verification.state === 'pending' && (
+          <div className="bg-blue-500/10 border border-blue-500/25 rounded-xl p-4 flex items-center gap-3">
+            <Clock className="w-5 h-5 text-blue-400 flex-shrink-0" />
+            <p className="text-text-secondary text-sm">{verification.message}</p>
+          </div>
+        )}
+        {verification.state === 'succeeded' && (
+          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 flex items-center gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+            <p className="text-text-secondary text-sm">{verification.message}</p>
+          </div>
+        )}
+        {(verification.state === 'failed' ||
+          verification.state === 'cancelled' ||
+          verification.state === 'expired') && (
+          <div className="bg-red-500/10 border border-red-500/25 rounded-xl p-4 flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-red-400 text-sm font-semibold">Payment not confirmed</p>
+              <p className="text-text-secondary text-sm mt-0.5">{verification.message}</p>
+            </div>
+          </div>
+        )}
+
+        {checkout.error && (
+          <div className="bg-red-500/10 border border-red-500/25 rounded-xl p-4 flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-red-400 text-sm font-semibold">We couldn&apos;t start the checkout</p>
+              <p className="text-text-secondary text-sm mt-0.5">{checkout.error.message}</p>
+            </div>
+          </div>
+        )}
 
         {/* ── Trial Activated Confirmation ─────────────────────────────────── */}
         {trial.feedback && (
@@ -643,7 +1003,13 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
                 </p>
                 <p className="text-text-secondary text-sm mt-2">
                   Next step: choose a paid plan below to restore full access. No payment has been
-                  taken and online payment is not available yet.
+                  taken yet — you can pay online with Flutterwave
+                  {gatewayAvailable ? ' (MTN Mobile Money / Airtel Money)' : ''}
+                  {gatewayAvailable && paymentAvailable ? ' or by ' : ''}
+                  {paymentAvailable ? 'manual deposit' : ''}
+                  {!anyPaymentAvailable
+                    ? ', but no payment method is configured yet, so checkout is unavailable until TYBUEL configures a channel.'
+                    : '.'}
                 </p>
               </div>
             </div>
@@ -737,6 +1103,47 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
             </div>
           )}
 
+          {membership?.scheduled_plan && (
+            <div className="mb-6 rounded-xl border border-[#FFD700]/30 bg-[#FFD700]/10 p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+              <div>
+                <p className="font-semibold text-text-primary">
+                  Scheduled downgrade to {membership.scheduled_plan.name} ({membership.scheduled_plan.billing_cycle})
+                </p>
+                <p className="text-xs text-text-secondary mt-0.5">
+                  Takes effect on {membership.scheduled_plan.effective_at ? formatDate(membership.scheduled_plan.effective_at) : 'renewal'}. Pay the renewal now to extend your current plan — your higher-tier features stay active until the paid period ends.
+                </p>
+              </div>
+              {anyPaymentAvailable && (
+                <button
+                  type="button"
+                  disabled={manualBilling.isPreparing || checkout.isStarting}
+                  onClick={() =>
+                    beginPlanPurchase(
+                      {
+                        id: membership.scheduled_plan!.id,
+                        name: membership.scheduled_plan!.name,
+                        monthly_price: 0,
+                        yearly_price: 0,
+                      },
+                      {
+                        plan_id: subscription.plan_id,
+                        status: subscription.status,
+                        billing_cycle: subscription.billing_cycle,
+                        ends_at: subscription.ends_at,
+                        plan: subscription.plan,
+                      },
+                      false,
+                      membership.scheduled_plan!.billing_cycle === 'yearly' ? 'yearly' : 'monthly',
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-[#FFD700] text-black text-xs font-semibold hover:opacity-90 cursor-pointer"
+                >
+                  Pay Scheduled Renewal
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="flex gap-3">
             <button
               onClick={() => setShowUpgradeModal(true)}
@@ -805,25 +1212,21 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
           </div>
         </div>
 
-        {/* ── Invoices ───────────────────────────────────────────────────────── */}
-        <div>
-          <h2 className="text-text-primary text-lg font-semibold mb-4 flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-[#FFD700]" />
-            Invoices
-          </h2>
-          <div className="space-y-3">
-            {invoices.length > 0 ? (
-              invoices.map((invoice: Invoice) => (
-                <InvoiceRow key={invoice.id} invoice={invoice} />
-              ))
-            ) : (
-              <div className="bg-card border border-border-medium rounded-2xl p-8 text-center">
-                <CreditCard className="w-12 h-12 text-text-secondary/30 mx-auto mb-3" />
-                <p className="text-text-secondary text-sm">No invoices yet</p>
-              </div>
-            )}
-          </div>
-        </div>
+        {/* ── Manual Checkout & Invoices ──────────────────────────────────────── */}
+        <OrganizationCheckoutSection
+          invoice={manualBilling.activeInvoice}
+          invoices={invoices as BillingInvoice[]}
+          paymentMethods={manualPaymentMethods}
+          currentSubscription={subscription}
+          isSubmitting={manualBilling.isSubmitting}
+          isCancellingId={manualBilling.isCancellingId}
+          submitError={manualBilling.submitError}
+          submitSuccess={manualBilling.submitSuccess}
+          onSubmitDeposit={manualBilling.submitDeposit}
+          onCancelInvoice={manualBilling.cancelInvoice}
+          onSelectInvoice={manualBilling.setSelectedInvoice}
+          onDownloadProof={manualBilling.downloadProof}
+        />
 
       </div>
 
@@ -849,35 +1252,128 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
               exit={{ opacity: 0, scale: 0.95 }}
               className="relative inset-4 md:inset-auto md:max-w-6xl md:w-full bg-surface border border-border-medium rounded-2xl shadow-2xl overflow-hidden"
             >
-              <div className="p-6 border-b border-border-medium flex items-center justify-between">
+              <div className="p-6 border-b border-border-medium flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-text-primary text-xl font-bold">Choose Your Workspace</h2>
-                  <p className="text-text-secondary text-sm">Select the plan that fits your business</p>
+                  <p className="text-text-secondary text-sm">Select a package and billing cycle to start checkout or schedule renewal changes</p>
                 </div>
-                <button
-                  onClick={() => setShowUpgradeModal(false)}
-                  className="p-2 hover:bg-card rounded-lg transition-colors text-text-secondary hover:text-text-primary"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
+                <div className="flex items-center gap-3">
+                  <div className="inline-flex items-center p-1 rounded-xl bg-card border border-border-medium">
+                    <button
+                      type="button"
+                      onClick={() => manualBilling.setBillingCycle('monthly')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        manualBilling.billingCycle === 'monthly' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      Monthly
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => manualBilling.setBillingCycle('yearly')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        manualBilling.billingCycle === 'yearly' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      Annual
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => setShowUpgradeModal(false)}
+                    className="p-2 hover:bg-card rounded-lg transition-colors text-text-secondary hover:text-text-primary"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
+              {(manualBilling.checkoutError || checkout.error) && (
+                <div className="mx-6 mt-4 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+                  {checkout.error?.message || manualBilling.checkoutError}
+                </div>
+              )}
+
+              {!anyPaymentAvailable && (
+                <div className="mx-6 mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-300">
+                  No payment method is configured yet — neither online payment (Flutterwave) nor
+                  manual deposit. Paid upgrades cannot start checkout until TYBUEL configures a channel.
+                </div>
+              )}
+
               <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 max-h-[60vh] overflow-y-auto">
-                {plans.map((plan: Plan) => (
-                  <PlanCard
-                    key={plan.id}
-                    plan={plan}
-                    isCurrent={plan.id === subscription.plan_id}
-                    onSelect={() => changePlanMutation.mutate(plan.id)}
-                  />
-                ))}
+                {plans.map((plan: Plan) => {
+                  const isCurrentPlan = plan.id === subscription.plan_id;
+                  const sameCycle = (subscription.billing_cycle || 'monthly') === manualBilling.billingCycle;
+                  const activePaid = subscription.status === 'active' && !isExpired;
+                  const currentPrice = Number(
+                    (subscription.billing_cycle || 'monthly') === 'yearly'
+                      ? subscription.plan.yearly_price ?? 0
+                      : subscription.plan.monthly_price ?? 0
+                  );
+                  const targetPrice =
+                    manualBilling.billingCycle === 'yearly' ? plan.yearly_price : plan.monthly_price;
+                  const isDowngrade =
+                    activePaid &&
+                    !isCurrentPlan &&
+                    targetPrice < currentPrice &&
+                    !((subscription.billing_cycle || 'monthly') === 'monthly' && manualBilling.billingCycle === 'yearly');
+
+                  let label = `Pay for ${plan.name}`;
+                  if (activePaid) {
+                    if (isCurrentPlan && sameCycle) label = 'Renew Plan';
+                    else if (isCurrentPlan && !sameCycle) label = `Switch to ${manualBilling.billingCycle === 'yearly' ? 'Annual' : 'Monthly'}`;
+                    else label = isDowngrade ? 'Schedule Downgrade' : 'Upgrade Plan';
+                  } else if (isExpired) {
+                    label = `Reactivate ${plan.name}`;
+                  }
+
+                  return (
+                    <PlanCard
+                      key={plan.id}
+                      plan={plan}
+                      billingCycle={manualBilling.billingCycle}
+                      isCurrent={isCurrentPlan}
+                      disabled={!isDowngrade && !anyPaymentAvailable}
+                      isStarting={
+                        manualBilling.preparingPlanId === plan.id ||
+                        checkout.pendingPlanId === plan.id
+                      }
+                      actionLabel={!isDowngrade && !anyPaymentAvailable ? 'Payment Unavailable' : label}
+                      onSelect={() => {
+                        if (isDowngrade) {
+                          // Downgrades are scheduled for renewal — no payment.
+                          manualBilling.selectPlanForPurchase(plan, subscription, isExpired);
+                          setShowUpgradeModal(false);
+                          return;
+                        }
+                        beginPlanPurchase(plan, subscription, isExpired);
+                        setShowUpgradeModal(false);
+                      }}
+                    />
+                  );
+                })}
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {checkoutMethodPlan && (
+        <CheckoutMethodModal
+          planName={checkoutMethodPlan.plan.name}
+          billingCycle={checkoutMethodPlan.cycle}
+          gatewayChannels={paymentAvailability.channels}
+          manualAvailable={paymentAvailability.manualAvailable}
+          defaultPhone={user?.phone}
+          isStarting={checkout.isStarting || manualBilling.isPreparing}
+          error={checkout.error?.message ?? manualBilling.checkoutError}
+          onSelectGateway={handleGatewayChannelSelect}
+          onSelectManual={handleManualMethodSelect}
+          onClose={() => setCheckoutMethodPlan(null)}
+        />
+      )}
     </DashboardLayout>
   );
 }

@@ -414,4 +414,114 @@ class OrganizationFoundationTest extends TestCase
 
         $forbiddenResponse->assertStatus(403);
     }
+
+    public function test_organization_locations_endpoint_spans_all_providers_and_isolates_tenant(): void
+    {
+        $orgService = app(OrganizationService::class);
+        $type = ProviderType::byKey('salon')->first();
+
+        // Organization A owns two Providers; one has two Locations.
+        $ownerA = User::factory()->create();
+        $orgA = $orgService->createForBusinessOwner($ownerA, ['name' => 'Alpha Salon Group']);
+
+        $providerA1 = Provider::create([
+            'organization_id'  => $orgA->id,
+            'display_name'     => 'Alpha Downtown',
+            'slug'             => 'alpha-downtown-' . uniqid(),
+            'provider_type_id' => $type->id,
+            'status'           => 'active',
+            'active'           => true,
+        ]);
+        $providerA2 = Provider::create([
+            'organization_id'  => $orgA->id,
+            'display_name'     => 'Alpha Uptown',
+            'slug'             => 'alpha-uptown-' . uniqid(),
+            'provider_type_id' => $type->id,
+            'status'           => 'active',
+            'active'           => true,
+        ]);
+
+        $mainA = Location::create([
+            'provider_id' => $providerA1->id,
+            'name'        => 'Alpha Main',
+            'slug'        => 'alpha-main-' . uniqid(),
+            'address'     => '1 Alpha Street',
+            'city'        => 'Kampala',
+            'country'     => 'Uganda',
+            'is_primary'  => true,
+            'is_active'   => true,
+        ]);
+        $annexA = Location::create([
+            'provider_id' => $providerA1->id,
+            'name'        => 'Alpha Annex',
+            'slug'        => 'alpha-annex-' . uniqid(),
+            'is_primary'  => false,
+            'is_active'   => true,
+        ]);
+        $uptownA = Location::create([
+            'provider_id' => $providerA2->id,
+            'name'        => 'Uptown Branch',
+            'slug'        => 'uptown-branch-' . uniqid(),
+            'is_primary'  => true,
+            'is_active'   => false,
+        ]);
+
+        // Organization B is a separate tenant and must never leak.
+        $ownerB = User::factory()->create();
+        $orgB = $orgService->createForBusinessOwner($ownerB, ['name' => 'Beta Salon Group']);
+        $providerB = Provider::create([
+            'organization_id'  => $orgB->id,
+            'display_name'     => 'Beta Salon',
+            'slug'             => 'beta-salon-' . uniqid(),
+            'provider_type_id' => $type->id,
+            'status'           => 'active',
+            'active'           => true,
+        ]);
+        $locationB = Location::create([
+            'provider_id' => $providerB->id,
+            'name'        => 'Beta Main',
+            'slug'        => 'beta-main-' . uniqid(),
+            'is_primary'  => true,
+            'is_active'   => true,
+        ]);
+
+        // Organization owner sees every Location across all of its Providers,
+        // including inactive ones, each carrying its parent business.
+        $response = $this->actingAs($ownerA, 'sanctum')
+            ->getJson('/api/v1/organization/locations');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('organization_id', $orgA->id)
+            ->assertJsonCount(3, 'locations');
+
+        $ids = collect($response->json('locations'))->pluck('id');
+        $this->assertTrue($ids->contains($mainA->id));
+        $this->assertTrue($ids->contains($annexA->id));
+        $this->assertTrue($ids->contains($uptownA->id));
+        $this->assertFalse($ids->contains($locationB->id));
+
+        $mainPayload = collect($response->json('locations'))->firstWhere('id', $mainA->id);
+        $this->assertEquals($providerA1->id, $mainPayload['provider']['id']);
+
+        // The second tenant only ever sees its own Location.
+        $this->actingAs($ownerB, 'sanctum')
+            ->getJson('/api/v1/organization/locations')
+            ->assertStatus(200)
+            ->assertJsonPath('organization_id', $orgB->id)
+            ->assertJsonCount(1, 'locations')
+            ->assertJsonPath('locations.0.id', $locationB->id);
+
+        // A non-admin Organization member is denied the portfolio.
+        $member = User::factory()->create();
+        OrganizationMembership::create([
+            'organization_id' => $orgA->id,
+            'user_id'         => $member->id,
+            'role'            => OrganizationMembership::ROLE_MEMBER,
+            'status'          => OrganizationMembership::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAs($member, 'sanctum')
+            ->getJson('/api/v1/organization/locations')
+            ->assertStatus(403);
+    }
 }

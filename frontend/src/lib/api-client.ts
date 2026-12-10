@@ -1,4 +1,20 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
+import type {
+  OrganizationAddMemberRequest,
+  OrganizationPeopleProviderAccessPayload,
+  OrganizationWorkforcePayload,
+  GrantProviderAccessRequest,
+  UpdateProviderAccessRequest,
+  OrganizationProviderAccessMutationPayload,
+  OrganizationInvitationsPayload,
+  CreateOrganizationInvitationRequest,
+  OrganizationInvitationMutationPayload,
+  OrganizationInvitation,
+  TransferOrganizationOwnershipRequest,
+  TransferOrganizationOwnershipPayload,
+  UpdateOrganizationRequest,
+  UpdateOrganizationPayload,
+} from './organization';
 
 // Extend Axios config to include custom location context option
 interface CustomAxiosRequestConfig extends InternalAxiosRequestConfig {
@@ -217,6 +233,155 @@ class ApiClient {
   // Returns { user, status, current_step, next_route, provider_authorities, provider_type_context }
   async getCurrentUser() {
     const response = await this.client.get('/v1/auth/user');
+    return response.data;
+  }
+
+  // Organization (commercial governance) endpoints.
+  // Ownership/authorization is resolved server-side from the authenticated
+  // membership context — never from a client-supplied Organization id.
+  async getOrganization() {
+    const response = await this.client.get('/v1/organization');
+    return response.data;
+  }
+
+  async updateOrganization(
+    payload: UpdateOrganizationRequest,
+  ): Promise<UpdateOrganizationPayload> {
+    const response = await this.client.patch('/v1/organization', payload);
+    return response.data;
+  }
+
+  async getOrganizationProviders() {
+    const response = await this.client.get('/v1/organization/providers');
+    return response.data;
+  }
+
+  async getOrganizationLocations() {
+    const response = await this.client.get('/v1/organization/locations');
+    return response.data;
+  }
+
+  async getOrganizationMembers() {
+    const response = await this.client.get('/v1/organization/members');
+    return response.data;
+  }
+
+  /**
+   * Read-only Provider operational access and Specialist assignments for
+   * Organization members, keyed by `membership_id`.
+   */
+  async getOrganizationPeopleProviderAccess(): Promise<OrganizationPeopleProviderAccessPayload> {
+    const response = await this.client.get<OrganizationPeopleProviderAccessPayload>('/v1/organization/people/provider-access');
+    return response.data;
+  }
+
+  /**
+   * Unified Organization workforce directory across all owned Providers.
+   */
+  async getOrganizationWorkforce(): Promise<OrganizationWorkforcePayload> {
+    const response = await this.client.get<OrganizationWorkforcePayload>('/v1/organization/people/workforce');
+    return response.data;
+  }
+
+  /**
+   * Grant an active Organization member User operational access to a Provider.
+   */
+  async grantOrganizationProviderAccess(providerId: string, payload: GrantProviderAccessRequest): Promise<OrganizationProviderAccessMutationPayload> {
+    const response = await this.client.post<OrganizationProviderAccessMutationPayload>('/v1/organization/providers/' + providerId + '/users', payload);
+    return response.data;
+  }
+
+  /**
+   * Update a ProviderUser's operational role and/or authority_scope.
+   */
+  async updateOrganizationProviderAccess(providerId: string, providerUserId: string, payload: UpdateProviderAccessRequest): Promise<OrganizationProviderAccessMutationPayload> {
+    const response = await this.client.patch<OrganizationProviderAccessMutationPayload>('/v1/organization/providers/' + providerId + '/users/' + providerUserId, payload);
+    return response.data;
+  }
+
+  /**
+   * Synchronize Location assignments for a location_scoped ProviderUser.
+   */
+  async syncOrganizationProviderAccessLocations(providerId: string, providerUserId: string, locationIds: string[]): Promise<OrganizationProviderAccessMutationPayload> {
+    const response = await this.client.put<OrganizationProviderAccessMutationPayload>('/v1/organization/providers/' + providerId + '/users/' + providerUserId + '/locations', { location_ids: locationIds });
+    return response.data;
+  }
+
+  /**
+   * Revoke a ProviderUser's operational access.
+   */
+  async revokeOrganizationProviderAccess(providerId: string, providerUserId: string): Promise<{ message: string }> {
+    const response = await this.client.delete<{ message: string }>('/v1/organization/providers/' + providerId + '/users/' + providerUserId);
+    return response.data;
+  }
+
+  async getOrganizationInvitations(): Promise<OrganizationInvitationsPayload> {
+    const response = await this.client.get<OrganizationInvitationsPayload>('/v1/organization/invitations');
+    return response.data;
+  }
+
+  async createOrganizationInvitation(payload: CreateOrganizationInvitationRequest): Promise<OrganizationInvitationMutationPayload> {
+    const response = await this.client.post<OrganizationInvitationMutationPayload>('/v1/organization/invitations', payload);
+    return response.data;
+  }
+
+  async resendOrganizationInvitation(invitationId: string): Promise<OrganizationInvitationMutationPayload> {
+    const response = await this.client.post<OrganizationInvitationMutationPayload>('/v1/organization/invitations/' + invitationId + '/resend');
+    return response.data;
+  }
+
+  async revokeOrganizationInvitation(invitationId: string): Promise<{ message: string; invitation: OrganizationInvitation }> {
+    const response = await this.client.delete<{ message: string; invitation: OrganizationInvitation }>('/v1/organization/invitations/' + invitationId);
+    return response.data;
+  }
+
+  async transferOrganizationOwnership(payload: TransferOrganizationOwnershipRequest): Promise<TransferOrganizationOwnershipPayload> {
+    const response = await this.client.post<TransferOrganizationOwnershipPayload>('/v1/organization/transfer-ownership', payload);
+    return response.data;
+  }
+
+  /**
+   * Add an existing User or Specialist to the Organization.
+   *
+   * The backend resolves the principal from `email` (a User is preferred over a
+   * Specialist sharing the same address) and records an active Organization
+   * membership. This adds an **existing** TYBUEL account only — no new account is
+   * created and no invitation is sent. `org_owner` is not assignable here;
+   * ownership changes exclusively through the transferOwnership workflow.
+   */
+  async addOrganizationMember(payload: OrganizationAddMemberRequest) {
+    const response = await this.client.post('/v1/organization/members', payload);
+    return response.data;
+  }
+
+  /**
+   * Change an Organization member's governance role.
+   *
+   * Keyed strictly by the membership UUID (`OrganizationMember.id`) — never a
+   * user_id, specialist_account_id, email or other principal identifier. The
+   * backend resolves the membership within the server-resolved Organization;
+   * `org_owner` is not an assignable role (ownership changes only via transfer).
+   */
+  async updateOrganizationMemberRole(
+    membershipId: string,
+    role: 'org_admin' | 'org_member',
+  ) {
+    const response = await this.client.patch(
+      `/v1/organization/members/${membershipId}/role`,
+      { role },
+    );
+    return response.data;
+  }
+
+  /**
+   * Revoke an Organization membership (hard delete).
+   *
+   * Keyed strictly by the membership UUID (`OrganizationMember.id`). Removes the
+   * Organization membership only — a member's global User or Specialist identity
+   * is untouched.
+   */
+  async removeOrganizationMember(membershipId: string) {
+    const response = await this.client.delete(`/v1/organization/members/${membershipId}`);
     return response.data;
   }
 
@@ -687,8 +852,8 @@ class ApiClient {
     return response.data;
   }
 
-  async changeMembershipPlan(planId: string) {
-    const response = await this.client.post('/v1/membership/change-plan', { plan_id: planId });
+  async changeMembershipPlan(planId: string, billingCycle?: 'monthly' | 'yearly') {
+    const response = await this.client.post('/v1/membership/change-plan', { plan_id: planId, ...(billingCycle ? { billing_cycle: billingCycle } : {}) });
     return response.data;
   }
 
@@ -721,6 +886,8 @@ class ApiClient {
     email: string;
     customer_name?: string;
     customer_phone?: string;
+    intent?: 'upgrade' | 'renewal' | 'cycle_change' | 'reactivation' | 'trial_conversion' | 'initial_paid';
+    gateway_channel?: 'mtn_momo' | 'airtel_money' | string;
   }) {
     const response = await this.client.post('/v1/membership/checkout', payload);
     return response.data;
@@ -762,12 +929,14 @@ class ApiClient {
     email: string;
     customerName: string;
     customerPhone?: string;
+    gatewayChannel?: 'mtn_momo' | 'airtel_money' | string;
   }) {
     const response = await this.client.post('/v1/payments/platform/initialize', {
       invoice_id: payload.invoiceId,
       email: payload.email,
       customer_name: payload.customerName,
       customer_phone: payload.customerPhone,
+      gateway_channel: payload.gatewayChannel,
     });
     return response.data;
   }
@@ -975,7 +1144,7 @@ class ApiClient {
     return response.data;
   }
 
-  async acceptInvitation(token: string, data: { name: string; email: string; password: string }) {
+  async acceptInvitation(token: string, data: { name?: string; email?: string; password?: string }) {
     const response = await this.client.post(`/v1/invitations/${token}/accept`, data);
     return response.data;
   }
@@ -998,13 +1167,91 @@ class ApiClient {
   }
 
   // Platform payments
+  // Admin Platform Payments (MD-3)
   async getPendingInvoices() {
-    const response = await this.client.get('/v1/payments/pending-invoices');
+    const response = await this.client.get('/v1/admin/platform-payments/pending-invoices');
     return response.data;
   }
 
-  async updatePlatformPaymentMethod(id: string, data: any) {
-    const response = await this.client.put(`/v1/payments/methods/${id}`, data);
+  async updatePlatformPaymentMethod(id: string, data: Record<string, unknown>) {
+    const response = await this.client.put(`/v1/admin/platform-payments/payment-methods/${id}`, data);
+    return response.data;
+  }
+
+  async createPlatformPaymentMethod(data: Record<string, unknown>) {
+    const response = await this.client.post('/v1/admin/platform-payments/payment-methods', data);
+    return response.data;
+  }
+
+  async getAdminPlatformOverview() {
+    const response = await this.client.get('/v1/admin/platform-payments/overview');
+    return response.data;
+  }
+
+  async getAdminPaymentQueue(params: {
+    status?: string;
+    domain?: string;
+    payment_method_id?: string;
+    date_from?: string;
+    date_to?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-payments/submissions', { params });
+    return response.data;
+  }
+
+  async getAdminPaymentDetail(domain: string, paymentId: string) {
+    const response = await this.client.get(`/v1/admin/platform-payments/submissions/${domain}/${paymentId}`);
+    return response.data;
+  }
+
+  async approveAdminPayment(
+    domain: string,
+    paymentId: string,
+    payload: {
+      verified_amount: number;
+      confirmed_funds_received: boolean;
+      verification_notes?: string;
+    }
+  ) {
+    const response = await this.client.post(
+      `/v1/admin/platform-payments/submissions/${domain}/${paymentId}/approve`,
+      payload
+    );
+    return response.data;
+  }
+
+  async rejectAdminPayment(
+    domain: string,
+    paymentId: string,
+    payload: {
+      rejection_reason: string;
+      verification_notes?: string;
+    }
+  ) {
+    const response = await this.client.post(
+      `/v1/admin/platform-payments/submissions/${domain}/${paymentId}/reject`,
+      payload
+    );
+    return response.data;
+  }
+
+  async getAdminPaymentAuditLogs(params: {
+    domain?: string;
+    action?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-payments/audit-logs', { params });
+    return response.data;
+  }
+
+  async downloadAdminPaymentProof(domain: string, paymentId: string): Promise<Blob> {
+    const response = await this.client.get(`/v1/admin/platform-payments/proofs/${domain}/${paymentId}`, {
+      responseType: 'blob',
+    });
     return response.data;
   }
 
@@ -1081,7 +1328,7 @@ class ApiClient {
 
   // Platform payment methods
   async getPlatformPaymentMethods() {
-    const response = await this.client.get('/v1/payments/platform-methods');
+    const response = await this.client.get('/v1/admin/platform-payments/payment-methods');
     return response.data;
   }
 
@@ -1159,6 +1406,111 @@ class ApiClient {
   // Specialist capabilities endpoint
   async getSpecialistCapabilities() {
     const response = await this.client.get('/v1/specialist-portal/capabilities');
+    return response.data;
+  }
+
+  async getSpecialistPlans() {
+    const response = await this.client.get('/v1/specialist-portal/plans');
+    return response.data;
+  }
+
+  async getSpecialistPaymentMethods() {
+    const response = await this.client.get('/v1/specialist-portal/payment-methods');
+    return response.data;
+  }
+
+  async startSpecialistCheckout(payload: {
+    plan_id: string;
+    billing_cycle: 'monthly' | 'yearly';
+    intent?: 'renewal' | 'upgrade' | 'cycle_change' | 'reactivation' | 'initial_paid' | 'trial_conversion';
+  }) {
+    const response = await this.client.post('/v1/specialist-portal/checkout', payload);
+    return response.data;
+  }
+
+  async requestSpecialistPlanChange(planId: string, billingCycle?: 'monthly' | 'yearly') {
+    const response = await this.client.post('/v1/specialist-portal/plans/change', {
+      plan_id: planId,
+      ...(billingCycle ? { billing_cycle: billingCycle } : {}),
+    });
+    return response.data;
+  }
+
+  async getSpecialistInvoices() {
+    const response = await this.client.get('/v1/specialist-portal/invoices');
+    return response.data;
+  }
+
+  async submitSpecialistManualDeposit(invoiceId: string, payload: FormData) {
+    const response = await this.client.post(`/v1/specialist-portal/invoices/${invoiceId}/manual-deposit`, payload);
+    return response.data;
+  }
+
+  async cancelSpecialistInvoice(invoiceId: string) {
+    const response = await this.client.post(`/v1/specialist-portal/invoices/${invoiceId}/cancel`);
+    return response.data;
+  }
+
+  async downloadSpecialistPaymentProof(paymentId: string): Promise<Blob> {
+    const response = await this.client.get(`/v1/specialist-portal/payments/${paymentId}/proof`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  }
+
+  // Specialist Flutterwave gateway checkout (FW-2)
+
+  async startSpecialistGatewayCheckout(
+    invoiceId: string,
+    payload: { gateway_channel: string; customer_phone?: string },
+  ) {
+    const response = await this.client.post(
+      `/v1/specialist-portal/invoices/${invoiceId}/gateway-checkout`,
+      payload,
+    );
+    return response.data;
+  }
+
+  async verifySpecialistGatewayPayment(reference?: string) {
+    const response = await this.client.post('/v1/specialist-portal/checkout/verify', {
+      ...(reference ? { reference } : {}),
+    });
+    return response.data;
+  }
+
+  async getSpecialistPendingGatewayCheckout() {
+    const response = await this.client.get('/v1/specialist-portal/checkout/pending');
+    return response.data;
+  }
+
+  async getMembershipPaymentMethods() {
+    const response = await this.client.get('/v1/membership/payment-methods');
+    return response.data;
+  }
+
+  async startMembershipManualCheckout(payload: {
+    plan_id: string;
+    billing_cycle: 'monthly' | 'yearly';
+    intent?: 'renewal' | 'upgrade' | 'cycle_change' | 'reactivation' | 'initial_paid' | 'trial_conversion';
+  }) {
+    const response = await this.client.post('/v1/membership/manual-checkout', payload);
+    return response.data;
+  }
+
+  async submitMembershipManualDeposit(invoiceId: string, payload: FormData) {
+    const response = await this.client.post(`/v1/membership/invoices/${invoiceId}/manual-deposit`, payload);
+    return response.data;
+  }
+
+  async cancelMembershipInvoice(invoiceId: string) {
+    const response = await this.client.post(`/v1/membership/invoices/${invoiceId}/cancel`);
+    return response.data;
+  }
+
+  async downloadMembershipPaymentProof(paymentId: string): Promise<Blob> {
+    const response = await this.client.get(`/v1/membership/payments/${paymentId}/proof`, {
+      responseType: 'blob',
+    });
     return response.data;
   }
 

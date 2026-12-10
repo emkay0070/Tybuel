@@ -6,9 +6,17 @@ use App\Models\BillingEvent;
 use App\Models\Invoice;
 use App\Models\Notification;
 use App\Models\PaymentMethod;
+use App\Models\Plan;
+use App\Models\Specialist;
+use App\Models\SpecialistInvoice;
+use App\Models\SpecialistSubscription;
 use App\Models\Subscription;
 use App\Services\InvoiceService;
 use App\Services\Payments\PaymentManager;
+use App\Services\SpecialistBillingService;
+use App\Services\SubscriptionNotificationService;
+use App\Support\RlsContext;
+use App\Support\TenantBootstrap;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -21,191 +29,242 @@ class ProcessSubscriptionRenewals implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    /**
-     * Number of retry attempts before giving up.
-     */
     public int $tries = 3;
 
     /**
-     * Execute the job.
+     * Process due renewals across Organization and Specialist subscriptions.
      *
-     * Renewal flow (strict order — do not reorder):
-     *   1. Find subscriptions due for renewal
-     *   2. Draft the invoice (calculate: base fee + overage)
-     *   3. Finalize (freeze) the invoice — amount is now immutable
-     *   4. Attempt automatic collection via PaymentManager
-     *       a. Success  → mark invoice paid, activate subscription, log BillingEvent
-     *       b. Failure  → leave invoice pending, notify salon to pay manually
-     *
-     * The invoice is ALWAYS created and frozen before any payment attempt.
-     * This ensures accounting stays clean even if a gateway is offline.
+     * Rules:
+     *  - Scheduled downgrades are applied to the billed renewal plan/cycle.
+     *  - Never duplicate an open renewal invoice for the same billing period.
+     *  - Never auto-debit manual deposit payment methods.
+     *  - Never extend `ends_at` / `renews_at` without verified payment settlement.
      */
-    public function handle(InvoiceService $invoiceService, PaymentManager $paymentManager): void
-    {
+    public function handle(
+        InvoiceService $invoiceService,
+        PaymentManager $paymentManager,
+        SpecialistBillingService $specialistBilling,
+        SubscriptionNotificationService $billingNotifications
+    ): void {
         $now = now();
+        $adminConn = TenantBootstrap::connectionName();
 
-        $dueSubscriptions = Subscription::with(['provider', 'plan', 'invoices'])
+        // 1. Organization subscriptions due for renewal
+        $dueOrgs = Subscription::on($adminConn)
             ->where('status', 'active')
+            ->whereNotNull('renews_at')
             ->where('renews_at', '<=', $now)
-            ->get();
+            ->get(['id', 'organization_id']);
 
-        Log::info('ProcessSubscriptionRenewals: found due subscriptions', [
-            'count' => $dueSubscriptions->count(),
+        Log::info('ProcessSubscriptionRenewals: found due Organization subscriptions', [
+            'count'  => $dueOrgs->count(),
             'run_at' => $now->toIso8601String(),
         ]);
 
-        foreach ($dueSubscriptions as $subscription) {
+        foreach ($dueOrgs as $candidate) {
             try {
-                $this->processRenewal($subscription, $invoiceService, $paymentManager);
+                RlsContext::run($candidate->organization_id, function () use ($candidate, $invoiceService, $paymentManager, $billingNotifications) {
+                    $this->processOrganizationRenewal($candidate->id, $invoiceService, $paymentManager, $billingNotifications);
+                });
             } catch (\Throwable $e) {
-                Log::error('ProcessSubscriptionRenewals: failed for subscription', [
-                    'subscription_id' => $subscription->id,
-                    'provider_id'     => $subscription->provider_id,
+                Log::error('ProcessSubscriptionRenewals: failed for Organization subscription', [
+                    'subscription_id' => $candidate->id,
+                    'organization_id' => $candidate->organization_id,
+                    'error'           => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // 2. Specialist subscriptions due for renewal
+        $dueSpecialists = SpecialistSubscription::on($adminConn)
+            ->where('status', SpecialistSubscription::STATUS_ACTIVE)
+            ->whereNotNull('renews_at')
+            ->where('renews_at', '<=', $now)
+            ->get(['id', 'specialist_id']);
+
+        foreach ($dueSpecialists as $specCandidate) {
+            try {
+                $this->processSpecialistRenewal($specCandidate->id, $specCandidate->specialist_id, $specialistBilling, $billingNotifications, $adminConn);
+            } catch (\Throwable $e) {
+                Log::error('ProcessSubscriptionRenewals: failed for Specialist subscription', [
+                    'subscription_id' => $specCandidate->id,
+                    'specialist_id'   => $specCandidate->specialist_id,
                     'error'           => $e->getMessage(),
                 ]);
             }
         }
     }
 
-    /**
-     * Process a single subscription renewal.
-     */
-    private function processRenewal(
-        Subscription $subscription,
+    private function processOrganizationRenewal(
+        string $subscriptionId,
         InvoiceService $invoiceService,
-        PaymentManager $paymentManager
+        PaymentManager $paymentManager,
+        SubscriptionNotificationService $billingNotifications
     ): void {
-        DB::transaction(function () use ($subscription, $invoiceService, $paymentManager) {
-
-            // ── Step 1: Draft the invoice ─────────────────────────────
-            $invoice = $invoiceService->draftRenewalInvoice($subscription);
-
-            Log::info('ProcessSubscriptionRenewals: invoice drafted', [
-                'subscription_id' => $subscription->id,
-                'invoice_id'      => $invoice->id,
-                'total'           => $invoice->total,
-            ]);
-
-            // ── Step 2: Freeze the invoice — amount is now immutable ──
-            $invoice = $invoiceService->finalizeInvoice($invoice->id);
-
-            Log::info('ProcessSubscriptionRenewals: invoice finalized', [
-                'invoice_id' => $invoice->id,
-                'status'     => $invoice->status,
-            ]);
-
-            // ── Step 3: Attempt automatic collection ──────────────────
-            // Subscriptions are owned by the Organization. Payment methods are
-            // still stored per Provider, so resolve a representative Provider
-            // through the Organization.
-            $paymentMethod = PaymentMethod::where('provider_id', $subscription->representativeProviderId())
-                ->where('is_default', true)
-                ->where('is_active', true)
+        $result = DB::transaction(function () use ($subscriptionId, $invoiceService, $paymentManager) {
+            $subscription = Subscription::with(['provider', 'plan'])
+                ->whereKey($subscriptionId)
+                ->where('status', 'active')
+                ->lockForUpdate()
                 ->first();
 
-            if (!$paymentMethod) {
-                // No saved payment method — notify salon to pay manually
-                $this->notifySalonToPayManually($subscription, $invoice);
-                return;
+            if (!$subscription) {
+                return null;
             }
 
-            $provider = $paymentManager->getProvider($paymentMethod->provider);
+            // Guard against duplicate open renewal/manual invoices
+            $existingOpen = Invoice::where('subscription_id', $subscription->id)
+                ->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_PENDING_VERIFICATION])
+                ->lockForUpdate()
+                ->first();
 
-            if (!$provider) {
-                $this->notifySalonToPayManually($subscription, $invoice);
-                return;
+            if ($existingOpen) {
+                return [
+                    'subscription' => $subscription,
+                    'invoice'      => $existingOpen,
+                    'mode'         => 'manual_existing',
+                ];
             }
 
-            // Check capability before attempting
-            $capabilities = $provider->getCapabilities();
-            $canAutoCharge = ($capabilities['tokenized_charging'] ?? false)
-                          || ($capabilities['momo_push'] ?? false);
+            // Step 1: Draft invoice (automatically uses scheduled_plan_id if present)
+            $invoice = $invoiceService->draftRenewalInvoice($subscription);
 
-            if (!$canAutoCharge) {
-                $this->notifySalonToPayManually($subscription, $invoice);
-                return;
+            // Step 2: Freeze invoice amount before any collection attempt
+            $invoice = $invoiceService->finalizeInvoice($invoice->id);
+
+            // Step 3: Only attempt auto-collection if an explicit non-manual saved recurring method exists
+            $paymentMethod = $subscription->representativeProviderId()
+                ? PaymentMethod::where('provider_id', $subscription->representativeProviderId())
+                    ->where('is_primary', true)
+                    ->where('is_active', true)
+                    ->where('supports_recurring', true)
+                    ->first()
+                : null;
+
+            if ($paymentMethod && !$this->isManualMethod($paymentMethod)) {
+                $provider = $paymentManager->getProvider($paymentMethod->provider);
+                if ($provider) {
+                    $capabilities = $provider->getCapabilities();
+                    $canAutoCharge = ($capabilities['tokenized_charging'] ?? false)
+                        || ($capabilities['momo_push'] ?? false);
+
+                    if ($canAutoCharge) {
+                        $collectResult = $provider->attemptInvoiceCollection($invoice, $paymentMethod);
+
+                        if ($collectResult->success) {
+                            $invoiceService->markAsPaid($invoice->id, $collectResult->transactionId, $paymentMethod->provider);
+
+                            return [
+                                'subscription' => $subscription->fresh('plan'),
+                                'invoice'      => $invoice->fresh(),
+                                'mode'         => 'auto_collected',
+                            ];
+                        }
+
+                        BillingEvent::create([
+                            'subscription_id' => $subscription->id,
+                            'type'            => 'payment_failed',
+                            'description'     => "Auto-collection failed. Invoice #{$invoice->invoice_number} requires manual payment.",
+                            'payload'         => [
+                                'invoice_id' => $invoice->id,
+                                'message'    => $collectResult->message,
+                            ],
+                        ]);
+                    }
+                }
             }
 
-            $result = $provider->attemptInvoiceCollection($invoice, $paymentMethod);
-
-            // ── Step 4a: Success ──────────────────────────────────────
-            if ($result->success) {
-                $invoiceService->markAsPaid($invoice->id, $result->transactionId, $paymentMethod->provider);
-
-                $subscription->update([
-                    'renews_at' => $this->nextRenewalDate($subscription),
-                ]);
-
-                BillingEvent::create([
-                    'subscription_id' => $subscription->id,
-                    'type'            => 'payment_succeeded',
-                    'description'     => "Auto-collected renewal payment. Invoice #{$invoice->invoice_number}.",
-                    'payload'         => [
-                        'invoice_id'       => $invoice->id,
-                        'transaction_id'   => $result->transactionId,
-                        'provider'         => $result->transactionId,
-                        'amount'           => $invoice->total,
-                    ],
-                ]);
-
-                Log::info('ProcessSubscriptionRenewals: auto-collection succeeded', [
-                    'subscription_id' => $subscription->id,
-                    'invoice_id'      => $invoice->id,
-                ]);
-
-                return;
-            }
-
-            // ── Step 4b: Failure — notify salon ──────────────────────
-            BillingEvent::create([
-                'subscription_id' => $subscription->id,
-                'type'            => 'payment_failed',
-                'description'     => "Auto-collection failed. Invoice #{$invoice->invoice_number} is pending.",
-                'payload'         => [
-                    'invoice_id' => $invoice->id,
-                    'message'    => $result->message,
-                ],
-            ]);
-
-            $this->notifySalonToPayManually($subscription, $invoice);
+            // Leave invoice pending for manual deposit & send durable Organization notification
+            return [
+                'subscription' => $subscription,
+                'invoice'      => $invoice,
+                'mode'         => 'manual_created',
+            ];
         });
+
+        if ($result && $result['mode'] !== 'auto_collected') {
+            $billingNotifications->notifyOrganizationRenewalRequired($result['subscription'], $result['invoice']);
+        }
     }
 
-    /**
-     * Send an in-app notification to the salon to pay their invoice manually.
-     */
-    private function notifySalonToPayManually(Subscription $subscription, Invoice $invoice): void
-    {
-        Notification::create([
-            'notifiable_type' => 'provider',
-            'notifiable_id'   => $subscription->representativeProviderId(),
-            'type'            => 'invoice_payment_required',
-            'title'           => 'Subscription Renewal — Payment Required',
-            'body'            => "Your subscription has renewed. Invoice #{$invoice->invoice_number} for {$invoice->currency} " . number_format($invoice->total) . " is due. Please pay to keep your account active.",
-            'data'            => [
-                'invoice_id'     => $invoice->id,
-                'invoice_number' => $invoice->invoice_number,
-                'amount'         => $invoice->total,
-                'currency'       => $invoice->currency,
-                'due_date'       => $invoice->due_date?->toDateString(),
-            ],
-            'read_at'         => null,
-        ]);
+    private function processSpecialistRenewal(
+        string $subscriptionId,
+        string $specialistId,
+        SpecialistBillingService $specialistBilling,
+        SubscriptionNotificationService $billingNotifications,
+        string $conn
+    ): void {
+        $result = DB::connection($conn)->transaction(function () use ($subscriptionId, $specialistId, $specialistBilling, $conn) {
+            DB::connection($conn)->statement(
+                "SELECT set_config('app.current_specialist_id', ?, true)",
+                [$specialistId]
+            );
 
-        Log::info('ProcessSubscriptionRenewals: salon notified for manual payment', [
-            'subscription_id' => $subscription->id,
-            'invoice_id'      => $invoice->id,
-        ]);
+            $subscription = SpecialistSubscription::on($conn)
+                ->with('plan')
+                ->whereKey($subscriptionId)
+                ->where('status', SpecialistSubscription::STATUS_ACTIVE)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$subscription) {
+                return null;
+            }
+
+            $existingOpen = SpecialistInvoice::on($conn)
+                ->where('specialist_id', $specialistId)
+                ->whereIn('status', [
+                    SpecialistInvoice::STATUS_AWAITING_PAYMENT,
+                    SpecialistInvoice::STATUS_PENDING_VERIFICATION,
+                ])
+                ->lockForUpdate()
+                ->first();
+
+            if ($existingOpen) {
+                return ['subscription' => $subscription, 'invoice' => $existingOpen];
+            }
+
+            $specialist = Specialist::on($conn)->find($specialistId);
+            if (!$specialist) {
+                return null;
+            }
+
+            $meta = $subscription->metadata ?? [];
+            $targetPlan = !empty($meta['scheduled_plan_id'])
+                ? Plan::on($conn)->find($meta['scheduled_plan_id'])
+                : $subscription->plan;
+
+            if (!$targetPlan || !$targetPlan->is_active || $targetPlan->provider_type !== 'specialist' || $targetPlan->slug === 'specialist-free') {
+                $targetPlan = $subscription->plan;
+            }
+
+            if (!$targetPlan) {
+                return null;
+            }
+
+            $targetCycle = in_array($meta['scheduled_billing_cycle'] ?? null, ['monthly', 'yearly'], true)
+                ? $meta['scheduled_billing_cycle']
+                : ($subscription->billing_cycle ?: 'monthly');
+
+            $invoice = $specialistBilling->createInvoice(
+                $specialist,
+                $targetPlan,
+                $targetCycle,
+                SpecialistInvoice::PURPOSE_RENEWAL,
+                $subscription,
+                $conn
+            );
+
+            return ['subscription' => $subscription, 'invoice' => $invoice];
+        });
+
+        if ($result) {
+            $billingNotifications->notifySpecialistRenewalRequired($result['subscription'], $result['invoice']);
+        }
     }
 
-    /**
-     * Calculate the next renewal date based on billing cycle.
-     */
-    private function nextRenewalDate(Subscription $subscription): \Carbon\Carbon
+    private function isManualMethod(PaymentMethod $method): bool
     {
-        return match ($subscription->billing_cycle) {
-            'yearly'  => now()->addYear(),
-            default   => now()->addMonth(),
-        };
+        return in_array(strtolower((string) $method->provider), ['manual', 'manual_deposit', 'bank_transfer', 'cash'], true);
     }
 }

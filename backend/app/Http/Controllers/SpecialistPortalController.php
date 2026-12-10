@@ -1859,4 +1859,489 @@ class SpecialistPortalController extends Controller
 
         return response()->json($capabilities);
     }
+
+    /**
+     * Return Specialist subscription status, capabilities, available plans,
+     * configured manual payment methods, and any current open invoice.
+     */
+    public function plans(
+        \App\Services\SpecialistSubscriptionService $subscriptionService,
+        \App\Services\SpecialistBillingService $billingService,
+        \App\Services\Payments\PlatformPaymentService $platformPaymentService
+    ): JsonResponse {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        // Backend-authoritative gateway availability: channels are only ever
+        // advertised when the shared Flutterwave provider is configured.
+        $gatewayAvailable = $platformPaymentService->isFlutterwaveAvailable();
+        $gatewayChannels = $gatewayAvailable ? $platformPaymentService->getGatewayChannels('UGX') : [];
+        $gatewayAvailable = $gatewayAvailable && count($gatewayChannels) > 0;
+
+        $capabilities = $this->capabilityResolver->getCapabilitiesSummary($specialist->id);
+        $plans = $subscriptionService->getAvailablePlans()->map(function ($plan) {
+            $monthly = (float) ($plan->monthly_price ?? 0);
+            $yearly = (float) ($plan->yearly_price ?? 0);
+            $pricingConfigured = $monthly > 0 || $yearly > 0;
+
+            return [
+                'id'                 => $plan->id,
+                'name'               => $plan->name,
+                'slug'               => $plan->slug,
+                'description'        => $plan->description,
+                'currency'           => $plan->currency ?? 'UGX',
+                'monthly_price'      => $pricingConfigured ? $monthly : null,
+                'yearly_price'       => $pricingConfigured ? $yearly : null,
+                'pricing_configured' => $pricingConfigured,
+                'features'           => is_string($plan->features)
+                    ? json_decode($plan->features, true)
+                    : ($plan->features ?? []),
+            ];
+        })->values();
+
+        $paymentMethods = $billingService->getCustomerPaymentMethods('UGX');
+        $paymentAvailable = $paymentMethods->isNotEmpty();
+
+        return response()->json([
+            'capabilities'      => $capabilities,
+            'plans'             => $plans,
+            'payment_available' => $paymentAvailable,
+            'gateway_available' => $gatewayAvailable,
+            'gateway_channels'  => $gatewayChannels,
+            'payment_notice'    => ($paymentAvailable || $gatewayAvailable)
+                ? null
+                : 'Manual deposit payment methods are pending platform configuration.',
+            'payment_methods'   => $paymentMethods->all(),
+            'open_invoice'      => $billingService->getOpenInvoice($specialist),
+        ]);
+    }
+
+    /**
+     * Customer-safe manual deposit payment methods for Specialists, plus the
+     * backend-authoritative Flutterwave gateway channel discovery.
+     */
+    public function paymentMethods(
+        \App\Services\SpecialistBillingService $billingService,
+        \App\Services\Payments\PlatformPaymentService $platformPaymentService
+    ): JsonResponse {
+        $methods = $billingService->getCustomerPaymentMethods('UGX');
+
+        $gatewayAvailable = $platformPaymentService->isFlutterwaveAvailable();
+        $gatewayChannels = $gatewayAvailable ? $platformPaymentService->getGatewayChannels('UGX') : [];
+        $gatewayAvailable = $gatewayAvailable && count($gatewayChannels) > 0;
+
+        return response()->json([
+            'payment_available' => $methods->isNotEmpty(),
+            'payment_methods'   => $methods->all(),
+            'gateway_available' => $gatewayAvailable,
+            'gateway_channels'  => $gatewayChannels,
+        ]);
+    }
+
+    /**
+     * Prepare or retrieve a checkout invoice for any Specialist purchase flow.
+     */
+    public function checkout(
+        Request $request,
+        \App\Services\SpecialistBillingService $billingService
+    ): JsonResponse {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'plan_id'       => 'required|uuid|exists:plans,id',
+            'billing_cycle' => 'required|in:monthly,yearly',
+            'intent'        => 'nullable|in:renewal,upgrade,cycle_change,reactivation,initial_paid,trial_conversion',
+        ]);
+
+        try {
+            $result = $billingService->prepareCheckout(
+                $specialist,
+                $validated['plan_id'],
+                $validated['billing_cycle'],
+                $validated['intent'] ?? null
+            );
+
+            return response()->json($result, ($result['existing'] ?? false) ? 200 : 201);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+    }
+
+    /**
+     * Initialize a Flutterwave gateway charge for the Specialist's own open
+     * invoice (initial paid / trial conversion / upgrade / cycle change /
+     * renewal / reactivation / scheduled-downgrade renewal).
+     *
+     * Server-authoritative: amount, currency, purpose and ownership come from
+     * the stored invoice — never from the request. Reused across channel
+     * switches and resume (SAME invoice, fresh gateway reference). Reuses an
+     * eligible open invoice and NEVER activates paid access on initialization.
+     */
+    public function gatewayCheckout(
+        Request $request,
+        string $invoiceId,
+        \App\Services\Payments\SpecialistGatewayCheckoutService $gatewayService
+    ): JsonResponse {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'gateway_channel' => 'required|in:mtn_momo,airtel_money',
+            'customer_phone'  => 'nullable|string|max:20',
+        ]);
+
+        $phone = trim((string) ($validated['customer_phone'] ?? ''));
+
+        try {
+            $result = $gatewayService->initializeCheckout(
+                $specialist,
+                $invoiceId,
+                $validated['gateway_channel'],
+                $phone !== '' ? $phone : ($specialist->phone ?? $account->phone ?? null),
+                $specialist->name ?? $account->name ?? null,
+                $account->email ?? null
+            );
+
+            return response()->json($result, 201);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+    }
+
+    /**
+     * Server-side verification of a Specialist gateway payment — the ONLY
+     * path that can activate a paid Specialist subscription from the portal.
+     * A redirect or a success query parameter is never treated as proof.
+     *
+     * The authoritative reference is resolved from the Specialist's own stored
+     * invoice association; a client-supplied reference is only accepted when
+     * it matches that stored association.
+     */
+    public function verifyGatewayPayment(
+        Request $request,
+        \App\Services\Payments\SpecialistGatewayCheckoutService $gatewayService
+    ): JsonResponse {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'reference' => 'nullable|string|max:100',
+        ]);
+
+        $reference = trim((string) ($validated['reference'] ?? ''));
+
+        if ($reference !== '') {
+            $owned = \App\Models\SpecialistInvoice::where('specialist_id', $specialist->id)
+                ->where(function ($q) use ($reference) {
+                    $q->where('metadata->payment_reference', $reference)
+                        ->orWhere('metadata->provider_reference', $reference);
+                })
+                ->exists();
+
+            if (!$owned) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This payment reference does not belong to your Specialist account.',
+                ], 403);
+            }
+        } else {
+            $latest = \App\Models\SpecialistInvoice::where('specialist_id', $specialist->id)
+                ->whereNotNull('metadata->payment_reference')
+                ->latest('created_at')
+                ->first();
+
+            $reference = (string) ($latest->metadata['payment_reference'] ?? '');
+
+            if ($reference === '') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No gateway payment found for this Specialist account.',
+                ], 404);
+            }
+        }
+
+        try {
+            $result = $gatewayService->verifyPayment($reference, $specialist->id);
+
+            return response()->json($result);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 403);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 409);
+        } catch (\Exception $e) {
+            \Log::error('Specialist gateway payment verification failed', [
+                'error'     => $e->getMessage(),
+                'reference' => $reference,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Payment verification failed: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * The Specialist's resumable unpaid gateway checkout, if one exists.
+     *
+     * The backend — not browser storage — is the source of truth for an
+     * interrupted checkout, so recovery works after a refresh, a closed tab or
+     * cleared browser data.
+     */
+    public function pendingGatewayCheckout(): JsonResponse
+    {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        $invoice = \App\Models\SpecialistInvoice::where('specialist_id', $specialist->id)
+            ->where('status', \App\Models\SpecialistInvoice::STATUS_AWAITING_PAYMENT)
+            ->whereNotNull('metadata->payment_reference')
+            ->latest('created_at')
+            ->first();
+
+        if (!$invoice) {
+            return response()->json([
+                'has_pending_checkout' => false,
+                'checkout'             => null,
+            ]);
+        }
+
+        return response()->json([
+            'has_pending_checkout' => true,
+            'checkout'             => [
+                'plan'            => $invoice->plan ? [
+                    'id'   => $invoice->plan->id,
+                    'name' => $invoice->plan->name,
+                    'slug' => $invoice->plan->slug,
+                ] : null,
+                'billing_cycle'   => $invoice->billing_cycle,
+                'amount'          => (float) $invoice->total,
+                'currency'        => $invoice->currency,
+                'specialist_id'   => $specialist->id,
+                'invoice_id'      => $invoice->id,
+                'invoice_number'  => $invoice->invoice_number,
+                'reference'       => $invoice->metadata['payment_reference'] ?? null,
+                'payment_link'    => $invoice->metadata['payment_link'] ?? null,
+                'gateway_channel' => $invoice->metadata['gateway_channel'] ?? null,
+            ],
+        ]);
+    }
+
+    /**
+     * List Specialist invoices & manual deposit attempts.
+     */
+    public function invoices(\App\Services\SpecialistBillingService $billingService): JsonResponse
+    {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        return response()->json([
+            'invoices' => $billingService->listInvoices($specialist),
+        ]);
+    }
+
+    /**
+     * Get a single Specialist invoice with ownership enforcement.
+     */
+    public function invoice(string $invoiceId, \App\Services\SpecialistBillingService $billingService): JsonResponse
+    {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        try {
+            return response()->json([
+                'invoice' => $billingService->getInvoiceForSpecialist($specialist, $invoiceId),
+            ]);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        }
+    }
+
+    /**
+     * Submit manual deposit transaction details & optional private proof for verification.
+     */
+    public function submitManualDeposit(
+        Request $request,
+        string $invoiceId,
+        \App\Services\SpecialistBillingService $billingService
+    ): JsonResponse {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'payment_method_id'  => 'required|uuid|exists:platform_payment_methods,id',
+            'payer_name'         => 'required|string|max:120',
+            'external_reference' => 'required|string|min:4|max:120',
+            'payer_contact'      => 'nullable|string|max:50',
+            'customer_notes'     => 'nullable|string|max:1000',
+            'proof'              => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+
+        try {
+            $result = $billingService->submitManualDeposit(
+                $specialist,
+                $invoiceId,
+                $validated,
+                $request->file('proof')
+            );
+
+            return response()->json($result, 201);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+    }
+
+    /**
+     * Cancel an unpaid Specialist invoice (rejected if payment is awaiting verification).
+     */
+    public function cancelInvoice(
+        string $invoiceId,
+        \App\Services\SpecialistBillingService $billingService
+    ): JsonResponse {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        try {
+            return response()->json([
+                'message' => 'Invoice cancelled.',
+                'invoice' => $billingService->cancelInvoice($specialist, $invoiceId),
+            ]);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+    }
+
+    /**
+     * Stream an authorized private proof-of-payment file for a Specialist payment.
+     */
+    public function downloadPaymentProof(
+        string $paymentId,
+        \App\Services\SpecialistBillingService $billingService
+    ) {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        try {
+            return $billingService->streamPaymentProof($specialist, $paymentId);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        }
+    }
+
+    /**
+     * Request a Specialist plan transition (never upgrades without verified payment).
+     */
+    public function requestPlanChange(
+        Request $request,
+        \App\Services\SpecialistSubscriptionService $subscriptionService
+    ): JsonResponse {
+        $account = auth('specialist')->user();
+        $specialist = $account->specialist;
+
+        if (!$specialist) {
+            return response()->json(['message' => 'Specialist not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'plan_id'       => 'required|uuid|exists:plans,id',
+            'billing_cycle' => 'nullable|in:monthly,yearly',
+        ]);
+
+        try {
+            $result = $subscriptionService->requestPlanChange(
+                $specialist,
+                $validated['plan_id'],
+                $validated['billing_cycle'] ?? null
+            );
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+
+        if ($result['action'] === 'payment_required') {
+            return response()->json([
+                'message'          => 'Verified payment is required before activating the selected Specialist package.',
+                'payment_required' => true,
+                'subscription'     => $result['subscription'],
+                'invoice'          => $result['invoice'] ?? null,
+                'target_plan'      => $result['target_plan'],
+                'billing_cycle'    => $result['billing_cycle'],
+                'payable_amount'   => $result['payable_amount'],
+                'currency'         => $result['currency'],
+                'prorated'         => $result['prorated'],
+            ], 202);
+        }
+
+        if ($result['action'] === 'downgrade_cancelled') {
+            return response()->json([
+                'action'              => 'downgrade_cancelled',
+                'message'             => 'Scheduled downgrade cancelled. Your current plan remains active.',
+                'payment_required'    => false,
+                'downgrade_scheduled' => false,
+                'effective_at'        => null,
+                'subscription'        => $result['subscription'],
+            ]);
+        }
+
+        return response()->json([
+            'action'              => $result['action'],
+            'message'             => 'Downgrade scheduled for the end of your current billing period.',
+            'payment_required'    => false,
+            'downgrade_scheduled' => true,
+            'effective_at'        => $result['effective_at'],
+            'subscription'        => $result['subscription'],
+        ]);
+    }
 }

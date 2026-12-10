@@ -3,39 +3,48 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Services\Payments\PlatformPaymentService;
+use App\Models\Invoice;
+use App\Models\InvoicePayment;
+use App\Models\PaymentRequest;
+use App\Models\SpecialistInvoice;
+use App\Models\SpecialistInvoicePayment;
 use App\Services\Payments\BookingPaymentService;
 use App\Services\Payments\FlutterwaveProvider;
 use App\Services\Payments\PaymentManager;
-use Illuminate\Http\Request;
+use App\Services\Payments\PlatformPaymentService;
+use App\Services\Payments\SpecialistGatewayCheckoutService;
+use App\Support\TenantBootstrap;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class WebhookController extends Controller
 {
     private PlatformPaymentService $platformPaymentService;
     private BookingPaymentService $bookingPaymentService;
+    private SpecialistGatewayCheckoutService $specialistGatewayCheckoutService;
     private FlutterwaveProvider $flutterwaveProvider;
     private PaymentManager $paymentManager;
 
     public function __construct(
         PlatformPaymentService $platformPaymentService,
         BookingPaymentService $bookingPaymentService,
+        SpecialistGatewayCheckoutService $specialistGatewayCheckoutService,
         FlutterwaveProvider $flutterwaveProvider,
         PaymentManager $paymentManager
     ) {
         $this->platformPaymentService = $platformPaymentService;
         $this->bookingPaymentService = $bookingPaymentService;
+        $this->specialistGatewayCheckoutService = $specialistGatewayCheckoutService;
         $this->flutterwaveProvider = $flutterwaveProvider;
         $this->paymentManager = $paymentManager;
     }
 
     /**
      * Handle Flutterwave webhook callbacks.
-     * This endpoint handles both platform (subscription) and booking payments.
-     *
-     * @param Request $request
-     * @return JsonResponse
+     * Routes ONLY via trusted stored DB associations (subscription Invoice vs
+     * Specialist invoice vs booking PaymentRequest), never trusting client
+     * metadata alone.
      */
     public function handleFlutterwave(Request $request): JsonResponse
     {
@@ -43,54 +52,65 @@ class WebhookController extends Controller
         $rawBody = $request->getContent();
         $signature = (string) $request->header('flutterwave-signature', '');
 
-        // Validate webhook signature (Flutterwave v4: Base64 HMAC-SHA256 over the raw body)
         if (!$this->flutterwaveProvider->validateWebhookSignature($payload, $signature, $rawBody)) {
             Log::warning('Invalid Flutterwave webhook signature', [
                 'ip' => $request->ip(),
-                'payload' => $payload,
             ]);
             return response()->json(['message' => 'Invalid signature'], 401);
         }
 
         $event = $payload['event'] ?? null;
         $data = $payload['data'] ?? [];
-
-        Log::info('Flutterwave webhook received', [
-            'event' => $event,
-            'reference' => $data['tx_ref'] ?? null,
-        ]);
+        $metaType = $data['metadata']['type'] ?? ($data['meta']['type'] ?? null);
+        $ownership = $this->resolveStoredOwnership($data);
 
         try {
-            // Determine payment type from metadata
-            $paymentType = $data['metadata']['type'] ?? null;
+            if ($ownership === 'subscription') {
+                if (in_array($metaType, ['booking_payment', 'specialist_subscription_payment'], true)) {
+                    Log::warning('Rejected cross-domain metadata claiming subscription invoice', [
+                        'event' => $event,
+                    ]);
+                    return response()->json(['message' => 'Domain mismatch ignored'], 200);
+                }
 
-            if ($paymentType === 'subscription_payment') {
-                // Platform payment (B2B - subscription)
                 $result = $this->platformPaymentService->handleSubscriptionWebhook($payload, $signature);
-            } elseif ($paymentType === 'booking_payment') {
-                // Booking payment (B2C - customer booking)
+            } elseif ($ownership === 'specialist') {
+                if (in_array($metaType, ['booking_payment', 'subscription_payment'], true)) {
+                    Log::warning('Rejected cross-domain metadata claiming specialist invoice', [
+                        'event' => $event,
+                    ]);
+                    return response()->json(['message' => 'Domain mismatch ignored'], 200);
+                }
+
+                $result = $this->specialistGatewayCheckoutService->handleWebhook($payload, $signature);
+            } elseif ($ownership === 'booking') {
+                if (in_array($metaType, ['subscription_payment', 'specialist_subscription_payment'], true)) {
+                    Log::warning('Rejected cross-domain metadata claiming booking payment', [
+                        'event' => $event,
+                    ]);
+                    return response()->json(['message' => 'Domain mismatch ignored'], 200);
+                }
+
                 $result = $this->bookingPaymentService->handleBookingWebhook($payload, $signature);
             } else {
-                // Unknown payment type, log and ignore
-                Log::warning('Unknown payment type in webhook', [
-                    'payment_type' => $paymentType,
-                    'reference' => $data['tx_ref'] ?? null,
+                Log::warning('Unknown or unowned Flutterwave webhook reference ignored', [
+                    'event'     => $event,
+                    'meta_type' => $metaType,
                 ]);
-                return response()->json(['message' => 'Unknown payment type'], 200);
+                return response()->json(['message' => 'Unknown payment reference'], 200);
             }
 
             Log::info('Flutterwave webhook processed successfully', [
-                'event' => $event,
-                'result' => $result,
+                'event'     => $event,
+                'ownership' => $ownership,
+                'status'    => $result['status'] ?? null,
             ]);
 
             return response()->json(['message' => 'Webhook processed successfully'], 200);
-
         } catch (\Exception $e) {
             Log::error('Flutterwave webhook processing failed', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-                'payload' => $payload,
+                'error'     => $e->getMessage(),
+                'ownership' => $ownership,
             ]);
 
             return response()->json(['message' => 'Webhook processing failed'], 500);
@@ -99,10 +119,7 @@ class WebhookController extends Controller
 
     /**
      * Handle platform subscription payment webhooks specifically.
-     * This is a dedicated endpoint for platform payments.
-     *
-     * @param Request $request
-     * @return JsonResponse
+     * Rejects booking payment references cleanly so domains cannot cross-settle.
      */
     public function handlePlatformWebhook(Request $request): JsonResponse
     {
@@ -115,8 +132,17 @@ class WebhookController extends Controller
             return response()->json(['message' => 'Invalid signature'], 401);
         }
 
+        $data = $payload['data'] ?? [];
+        $ownership = $this->resolveStoredOwnership($data);
+        if (in_array($ownership, ['booking', 'specialist'], true)) {
+            Log::warning('Platform webhook ignored non-organization payment reference', [
+                'ownership' => $ownership,
+            ]);
+            return response()->json(['message' => 'Cross-domain reference ignored'], 200);
+        }
+
         try {
-            $result = $this->platformPaymentService->handleSubscriptionWebhook($payload, $signature);
+            $this->platformPaymentService->handleSubscriptionWebhook($payload, $signature);
             return response()->json(['message' => 'Platform webhook processed'], 200);
         } catch (\Exception $e) {
             Log::error('Platform webhook processing failed', [
@@ -128,10 +154,7 @@ class WebhookController extends Controller
 
     /**
      * Handle booking payment webhooks specifically.
-     * This is a dedicated endpoint for booking payments.
-     *
-     * @param Request $request
-     * @return JsonResponse
+     * Rejects subscription invoice references cleanly so domains cannot cross-settle.
      */
     public function handleBookingWebhook(Request $request): JsonResponse
     {
@@ -144,8 +167,17 @@ class WebhookController extends Controller
             return response()->json(['message' => 'Invalid signature'], 401);
         }
 
+        $data = $payload['data'] ?? [];
+        $ownership = $this->resolveStoredOwnership($data);
+        if (in_array($ownership, ['subscription', 'specialist'], true)) {
+            Log::warning('Booking webhook ignored non-booking payment reference', [
+                'ownership' => $ownership,
+            ]);
+            return response()->json(['message' => 'Cross-domain reference ignored'], 200);
+        }
+
         try {
-            $result = $this->bookingPaymentService->handleBookingWebhook($payload, $signature);
+            $this->bookingPaymentService->handleBookingWebhook($payload, $signature);
             return response()->json(['message' => 'Booking webhook processed'], 200);
         } catch (\Exception $e) {
             Log::error('Booking webhook processing failed', [
@@ -156,26 +188,20 @@ class WebhookController extends Controller
     }
 
     /**
-     * Handle MTN MoMo webhook callbacks.
-     *
-     * @param Request $request
-     * @return JsonResponse
+     * Handle MTN MoMo webhook callbacks (B2C booking flow — preserved intact).
      */
     public function handleMTN(Request $request): JsonResponse
     {
-        $payload  = $request->all();
+        $payload = $request->all();
         $signature = $request->header('X-Reference-Id');
 
         Log::info('MTN MoMo webhook received', [
-            'payload'   => $payload,
             'signature' => $signature,
         ]);
 
         try {
-            // Parse and validate webhook via PaymentManager (signature verification included)
             $result = $this->paymentManager->handleWebhook('mtn_momo', $payload, $signature);
 
-            // Distinguish provider-level errors (no event key) from webhook payloads (has event key)
             if (empty($result['event']) && !empty($result['status']) && $result['status'] === 'failed') {
                 Log::warning('MTN webhook rejected by provider', [
                     'message' => $result['message'] ?? 'Unknown error',
@@ -187,51 +213,103 @@ class WebhookController extends Controller
             $reference = $result['reference'] ?? null;
             $status = $result['status'] ?? null;
 
-            // Only process successful payment events
-            if (!in_array($event, ['transaction.updated'])) {
-                Log::warning('MTN webhook event not processed', [
-                    'event' => $event,
-                    'reference' => $reference,
-                ]);
+            if (!in_array($event, ['transaction.updated'], true)) {
                 return response()->json(['message' => 'Event not processed: ' . $event], 200);
             }
 
             if ($status !== 'successful' && $status !== 'completed') {
-                // Failed/expired/cancelled payments: mark the request as failed, no transaction
-                $paymentRequest = \App\Models\PaymentRequest::where('provider_reference', $reference)->first();
+                $paymentRequest = PaymentRequest::where('provider_reference', $reference)->first();
                 if ($paymentRequest) {
                     $paymentRequest->update([
-                        'status' => 'failed',
+                        'status'       => 'failed',
                         'completed_at' => now(),
                     ]);
                 }
                 return response()->json(['message' => 'Payment not successful: ' . $status], 200);
             }
 
-            // Verify and record the payment through BookingPaymentService.
-            // MTN callbacks are not signed — validateWebhookSignature only proves
-            // the reference exists — so the provider API is the source of truth
-            // for the final status. A forged callback must not mint a payment.
             $verifyResult = $this->bookingPaymentService->verifyBookingPayment($reference);
-
-            Log::info('MTN webhook processed successfully', [
-                'reference' => $reference,
-                'result' => $verifyResult,
-            ]);
 
             return response()->json([
                 'message' => 'MTN webhook processed successfully',
-                'result' => $verifyResult,
+                'result'  => $verifyResult,
             ], 200);
-
         } catch (\Exception $e) {
             Log::error('MTN webhook processing failed', [
-                'error'   => $e->getMessage(),
-                'trace'   => $e->getTraceAsString(),
-                'payload' => $payload,
+                'error' => $e->getMessage(),
             ]);
 
             return response()->json(['message' => 'Webhook processing failed'], 500);
         }
+    }
+
+    /**
+     * Resolve payment ownership from trusted persisted database associations
+     * rather than trusting client/webhook metadata alone.
+     */
+    private function resolveStoredOwnership(array $data): ?string
+    {
+        $candidates = array_values(array_unique(array_filter([
+            $data['reference'] ?? null,
+            $data['id'] ?? null,
+            $data['tx_ref'] ?? null,
+        ], fn ($v) => is_string($v) && $v !== '')));
+
+        if (empty($candidates)) {
+            return null;
+        }
+
+        $conn = TenantBootstrap::connectionName();
+
+        $matchesSubscription = Invoice::on($conn)
+            ->where(function ($q) use ($candidates) {
+                foreach ($candidates as $c) {
+                    $q->orWhere('metadata->payment_reference', $c)
+                        ->orWhere('metadata->provider_reference', $c);
+                }
+            })
+            ->exists()
+            || InvoicePayment::on($conn)
+                ->where('payment_gateway', 'flutterwave')
+                ->where(function ($q) use ($candidates) {
+                    $q->whereIn('transaction_id', $candidates)
+                        ->orWhereIn('external_reference', $candidates);
+                })
+                ->exists();
+
+        $matchesSpecialist = SpecialistInvoice::on($conn)
+            ->where(function ($q) use ($candidates) {
+                foreach ($candidates as $c) {
+                    $q->orWhere('metadata->payment_reference', $c)
+                        ->orWhere('metadata->provider_reference', $c);
+                }
+            })
+            ->exists()
+            || SpecialistInvoicePayment::on($conn)
+                ->where('payment_gateway', 'flutterwave')
+                ->where(function ($q) use ($candidates) {
+                    $q->whereIn('transaction_id', $candidates)
+                        ->orWhereIn('external_reference', $candidates);
+                })
+                ->exists();
+
+        $matchesBooking = PaymentRequest::on($conn)
+            ->whereIn('provider_reference', $candidates)
+            ->exists();
+
+        $domains = array_filter([$matchesSubscription, $matchesSpecialist, $matchesBooking]);
+        if (count($domains) !== 1) {
+            return null; // Missing or ambiguous conflict — never auto-settle across domains.
+        }
+
+        if ($matchesSpecialist) {
+            return 'specialist';
+        }
+
+        if ($matchesSubscription) {
+            return 'subscription';
+        }
+
+        return 'booking';
     }
 }

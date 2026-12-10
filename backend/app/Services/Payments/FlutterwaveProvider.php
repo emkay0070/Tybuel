@@ -24,15 +24,75 @@ class FlutterwaveProvider implements PaymentProviderInterface
 
     const TOKEN_URL = 'https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token';
     const TOKEN_REFRESH_BUFFER_SECONDS = 60;
+    const HTTP_TIMEOUT_SECONDS = 15;
 
     public function __construct()
     {
         $this->clientId = config('services.flutterwave.client_id');
         $this->clientSecret = config('services.flutterwave.client_secret');
         $this->publicKey = config('services.flutterwave.public_key');
-        $this->baseUrl = config('services.flutterwave.base_url', 'https://developersandbox-api.flutterwave.com');
+        $this->baseUrl = (string) config('services.flutterwave.base_url', 'https://developersandbox-api.flutterwave.com');
         $this->webhookSecret = config('services.flutterwave.webhook_secret');
         $this->scenarioKey = config('services.flutterwave.scenario_key');
+    }
+
+    /**
+     * Whether Flutterwave v4 API credentials and webhook signing secret are configured.
+     */
+    public function isConfigured(): bool
+    {
+        return !empty($this->clientId)
+            && !empty($this->clientSecret)
+            && !empty($this->webhookSecret)
+            && !empty($this->baseUrl);
+    }
+
+    /**
+     * Whether the configured gateway endpoint targets Flutterwave v4 Sandbox.
+     */
+    public function isSandbox(): bool
+    {
+        return str_contains(strtolower($this->baseUrl), 'sandbox');
+    }
+
+    /**
+     * Authoritative list of Uganda / UGX payment channels supported by this
+     * Flutterwave v4 integration (never advertises unimplemented channels).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getSupportedChannels(string $currency = 'UGX'): array
+    {
+        if (!$this->isConfigured() || strtoupper($currency) !== 'UGX') {
+            return [];
+        }
+
+        return [
+            [
+                'id'              => 'flutterwave_mtn_momo',
+                'gateway'         => 'flutterwave',
+                'channel'         => 'mtn_momo',
+                'name'            => 'MTN Mobile Money (Flutterwave)',
+                'method_category' => 'mtn_momo',
+                'currency'        => 'UGX',
+                'network'         => 'MTN',
+                'requires_phone'  => true,
+                'environment'     => $this->isSandbox() ? 'sandbox' : 'live',
+                'description'     => 'Automated verification via Flutterwave v4 Uganda Mobile Money.',
+            ],
+            [
+                'id'              => 'flutterwave_airtel_money',
+                'gateway'         => 'flutterwave',
+                'channel'         => 'airtel_money',
+                'name'            => 'Airtel Money (Flutterwave)',
+                'method_category' => 'airtel_money',
+                'currency'        => 'UGX',
+                'network'         => 'AIRTEL',
+                'requires_phone'  => true,
+                'environment'     => $this->isSandbox() ? 'sandbox' : 'live',
+                'description'     => 'Automated verification via Flutterwave v4 Uganda Mobile Money.',
+            ],
+        ];
     }
 
     /**
@@ -52,30 +112,42 @@ class FlutterwaveProvider implements PaymentProviderInterface
         $customerEmail = $data['email'] ?? null;
         $customerName = $data['customer_name'] ?? null;
         $customerPhone = $data['phone'] ?? null;
+        $networkOverride = $data['network'] ?? null;
+        $idempotencyKey = !empty($data['idempotency_key'])
+            ? (string) $data['idempotency_key']
+            : str_replace('-', '', uniqid('', true));
         $redirectUrl = $data['redirect_url'] ?? config('app.url') . '/payment/callback';
+
+        if (!$this->isSandbox()) {
+            throw new \Exception('Flutterwave live environment is blocked; only Sandbox endpoints are permitted in this phase.');
+        }
 
         try {
             // Step 1: Create or find Flutterwave customer
             $customerId = $this->getOrCreateCustomer($customerEmail, $customerName, $customerPhone);
 
-            // Step 2: Create a payment method for the customer
-            $paymentMethodId = $this->createPaymentMethod($customerId, $customerPhone);
+            // Step 2: Create a mobile-money payment method for the customer
+            $paymentMethodId = $this->createPaymentMethod($customerId, $customerPhone, $networkOverride);
 
             // Step 3: Create the charge
             $chargePayload = [
-                'amount' => $amount,
-                'currency' => $currency,
-                'reference' => $txRef,
-                'customer_id' => $customerId,
+                'amount'            => $amount,
+                'currency'          => $currency,
+                'reference'         => $txRef,
+                'customer_id'       => $customerId,
                 'payment_method_id' => $paymentMethodId,
-                'redirect_url' => $redirectUrl,
-                'recurring' => false,
+                'redirect_url'      => $redirectUrl,
+                'recurring'         => false,
             ];
 
+            if (!empty($data['metadata']) && is_array($data['metadata'])) {
+                $chargePayload['meta'] = $data['metadata'];
+            }
+
             $chargeHeaders = [
-                'Authorization' => 'Bearer ' . $this->getAccessToken(),
-                'Content-Type' => 'application/json',
-                'X-Idempotency-Key' => str_replace('-', '', uniqid('', true)),
+                'Authorization'     => 'Bearer ' . $this->getAccessToken(),
+                'Content-Type'      => 'application/json',
+                'X-Idempotency-Key' => $idempotencyKey,
             ];
 
             // Sandbox-only: force the mobile-money redirect flow so the customer
@@ -85,14 +157,17 @@ class FlutterwaveProvider implements PaymentProviderInterface
                 $chargeHeaders['X-Scenario-Key'] = $this->scenarioKey;
             }
 
-            $response = Http::withHeaders($chargeHeaders)->post($this->baseUrl . '/charges', $chargePayload);
+            $response = Http::timeout(self::HTTP_TIMEOUT_SECONDS)
+                ->withHeaders($chargeHeaders)
+                ->post($this->baseUrl . '/charges', $chargePayload);
 
             $result = $response->json();
 
             if (!$response->successful()) {
                 Log::error('Flutterwave payment initialization failed', [
-                    'response' => $result,
-                    'payload' => $chargePayload,
+                    'status'    => $response->status(),
+                    'reference' => $txRef,
+                    'error'     => $result['error']['message'] ?? $result['message'] ?? 'Unknown error',
                 ]);
                 throw new \Exception('Payment initialization failed: ' . ($result['error']['message'] ?? $result['message'] ?? 'Unknown error'));
             }
@@ -138,17 +213,23 @@ class FlutterwaveProvider implements PaymentProviderInterface
      */
     public function verifyPayment(string $reference): array
     {
-        $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $this->getAccessToken(),
-            'Content-Type' => 'application/json',
-        ])->get($this->baseUrl . '/charges/' . $reference);
+        if (!$this->isSandbox()) {
+            throw new \Exception('Flutterwave live environment is blocked; only Sandbox endpoints are permitted in this phase.');
+        }
+
+        $response = Http::timeout(self::HTTP_TIMEOUT_SECONDS)
+            ->withHeaders([
+                'Authorization' => 'Bearer ' . $this->getAccessToken(),
+                'Content-Type'  => 'application/json',
+            ])->get($this->baseUrl . '/charges/' . urlencode($reference));
 
         $result = $response->json();
 
         if (!$response->successful()) {
             Log::error('Flutterwave payment verification failed', [
-                'response' => $result,
+                'status'    => $response->status(),
                 'reference' => $reference,
+                'error'     => $result['error']['message'] ?? $result['message'] ?? 'Unknown error',
             ]);
             throw new \Exception('Payment verification failed: ' . ($result['error']['message'] ?? $result['message'] ?? 'Unknown error'));
         }
@@ -158,21 +239,23 @@ class FlutterwaveProvider implements PaymentProviderInterface
         $isSuccessful = $status === 'successful';
 
         return [
-            'success' => $isSuccessful,
-            'status' => $status,
-            'reference' => $data['reference'] ?? $reference,
+            'success'            => $isSuccessful,
+            'status'             => $status,
+            'reference'          => $data['reference'] ?? $reference,
             'provider_reference' => $data['id'] ?? $reference,
-            'amount' => $data['amount'] ?? null,
-            'currency' => $data['currency'] ?? null,
-            'payment_method' => ($data['payment_method_details']['type'] ?? null),
-            'customer' => [
+            'amount'             => $data['amount'] ?? null,
+            'currency'           => $data['currency'] ?? null,
+            'payment_method'     => ($data['payment_method_details']['type'] ?? null),
+            'environment'        => $this->isSandbox() ? 'sandbox' : 'live',
+            'meta'               => $data['meta'] ?? ($data['metadata'] ?? []),
+            'customer'           => [
                 'email' => null, // v4 charge response doesn't include customer email directly
-                'name' => null,
+                'name'  => null,
                 'phone' => null,
             ],
-            'processed_at' => $data['created_datetime'] ?? null,
-            'fees' => 0, // v4 returns fees as an array, not a single value
-            'data' => $data,
+            'processed_at'       => $data['created_datetime'] ?? null,
+            'fees'               => 0, // v4 returns fees as an array, not a single value
+            'data'               => $data,
         ];
     }
 
@@ -361,11 +444,13 @@ class FlutterwaveProvider implements PaymentProviderInterface
             throw new \Exception('Flutterwave client credentials not configured. Set FLUTTERWAVE_CLIENT_ID and FLUTTERWAVE_CLIENT_SECRET.');
         }
 
-        $response = Http::asForm()->post(self::TOKEN_URL, [
-            'client_id' => $this->clientId,
-            'client_secret' => $this->clientSecret,
-            'grant_type' => 'client_credentials',
-        ]);
+        $response = Http::timeout(self::HTTP_TIMEOUT_SECONDS)
+            ->asForm()
+            ->post(self::TOKEN_URL, [
+                'client_id'     => $this->clientId,
+                'client_secret' => $this->clientSecret,
+                'grant_type'    => 'client_credentials',
+            ]);
 
         if (!$response->successful()) {
             Log::error('Flutterwave OAuth token fetch failed', [
@@ -442,13 +527,14 @@ class FlutterwaveProvider implements PaymentProviderInterface
         ];
 
         // Try to find existing customer by email
-        $listResponse = Http::withHeaders($headers)
+        $listResponse = Http::timeout(self::HTTP_TIMEOUT_SECONDS)
+            ->withHeaders($headers)
             ->get($this->baseUrl . '/customers', ['email' => $email]);
 
         if ($listResponse->successful()) {
             $customers = $listResponse->json()['data'] ?? [];
             foreach ($customers as $customer) {
-                if ($customer['email'] ?? '' === $email) {
+                if (strtolower((string) ($customer['email'] ?? '')) === strtolower($email)) {
                     return $customer['id'];
                 }
             }
@@ -456,10 +542,12 @@ class FlutterwaveProvider implements PaymentProviderInterface
 
         // Create new customer
         $headers['X-Idempotency-Key'] = str_replace('-', '', uniqid('', true));
-        $createResponse = Http::withHeaders($headers)->post($this->baseUrl . '/customers', [
-            'email' => $email,
-            'phone_number' => $phone,
-        ]);
+        $createResponse = Http::timeout(self::HTTP_TIMEOUT_SECONDS)
+            ->withHeaders($headers)
+            ->post($this->baseUrl . '/customers', [
+                'email'        => $email,
+                'phone_number' => $phone,
+            ]);
 
         if (!$createResponse->successful()) {
             $result = $createResponse->json();
@@ -492,29 +580,38 @@ class FlutterwaveProvider implements PaymentProviderInterface
      * @return string Payment method ID
      * @throws \Exception
      */
-    private function createPaymentMethod(string $customerId, ?string $phone): string
+    private function createPaymentMethod(string $customerId, ?string $phone, ?string $networkOverride = null): string
     {
         if (empty($phone)) {
             throw new \Exception('Customer phone number is required for Flutterwave mobile money payment');
         }
 
         $localNumber = $this->normalizeUgandaPhone($phone);
+        if (strlen($localNumber) !== 9 || !str_starts_with($localNumber, '7') && !str_starts_with($localNumber, '3') && !str_starts_with($localNumber, '2')) {
+            throw new \Exception('Please enter a valid Uganda mobile money number (e.g. 0772123456 or +256772123456).');
+        }
+
+        $network = in_array(strtoupper((string) $networkOverride), ['MTN', 'AIRTEL'], true)
+            ? strtoupper((string) $networkOverride)
+            : $this->inferUgandaNetwork($localNumber);
 
         $headers = [
-            'Authorization' => 'Bearer ' . $this->getAccessToken(),
-            'Content-Type' => 'application/json',
+            'Authorization'     => 'Bearer ' . $this->getAccessToken(),
+            'Content-Type'      => 'application/json',
             'X-Idempotency-Key' => str_replace('-', '', uniqid('', true)),
         ];
 
-        $response = Http::withHeaders($headers)->post($this->baseUrl . '/payment-methods', [
-            'customer_id' => $customerId,
-            'type' => 'mobile_money',
-            'mobile_money' => [
-                'country_code' => '256',
-                'network' => $this->inferUgandaNetwork($localNumber),
-                'phone_number' => $localNumber,
-            ],
-        ]);
+        $response = Http::timeout(self::HTTP_TIMEOUT_SECONDS)
+            ->withHeaders($headers)
+            ->post($this->baseUrl . '/payment-methods', [
+                'customer_id'  => $customerId,
+                'type'         => 'mobile_money',
+                'mobile_money' => [
+                    'country_code' => '256',
+                    'network'      => $network,
+                    'phone_number' => $localNumber,
+                ],
+            ]);
 
         if (!$response->successful()) {
             $result = $response->json();

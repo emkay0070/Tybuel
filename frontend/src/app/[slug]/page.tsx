@@ -37,7 +37,7 @@ export default function PublicSalonPage() {
   // Reserved app paths that should never be treated as a salon slug
   const RESERVED_SLUGS = new Set([
     'portal', 'login', 'welcome', 'register', 'onboarding',
-    'specialist-portal', 'invite', 'dashboard', 'settings',
+    'specialist-portal', 'invite', 'dashboard', 'settings', 'console',
     'analytics', 'customers', 'bookings', 'staff', 'services',
     'admin', 'api', 'favicon.ico', '_next',
   ]);

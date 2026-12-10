@@ -83,6 +83,12 @@ class SpecialistRegistrationService
             throw new \RuntimeException('Specialist registration did not return an identity.');
         }
 
+        // Grant the newly registered Specialist their one-time 30-day no-card trial.
+        app(SpecialistSubscriptionService::class)->startTrialForNewSpecialist(
+            (string) $row->specialist_id,
+            $connection
+        );
+
         return [
             'specialist_id' => (string) $row->specialist_id,
             'account_id'    => (string) $row->account_id,

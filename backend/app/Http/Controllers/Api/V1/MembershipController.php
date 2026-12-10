@@ -45,11 +45,24 @@ class MembershipController extends Controller
         $this->platformPaymentService = $platformPaymentService;
     }
 
-    public function index(Request $request): JsonResponse
-    {
+    public function index(
+        Request $request,
+        \App\Services\OrganizationBillingCheckoutService $orgCheckout
+    ): JsonResponse {
         $providerId = $request->attributes->get('provider_id');
-        $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
+        $organizationId = $request->attributes->get('organization_id');
+        $this->organizationContext->resolveFromRequest($request);
+        $organization = $this->organizationContext->getOrganization();
+
+        $subscription = $organizationId
+            ? $this->subscriptionService->getSubscriptionByOrganization($organizationId)
+            : ($providerId ? $this->subscriptionService->getSubscriptionByProvider($providerId) : null);
         $status = $this->subscriptionService->checkSubscriptionStatus($providerId);
+
+        $paymentMethods = $orgCheckout->getCustomerPaymentMethods('UGX');
+        $gatewayAvailable = $this->platformPaymentService->isFlutterwaveAvailable();
+        $gatewayChannels = $this->platformPaymentService->getGatewayChannels('UGX');
+        $openInvoice = $organization ? $orgCheckout->getOpenInvoice($organization) : null;
 
         // An Organization without a subscription is a normal, expected state
         // (e.g. before its trial starts). Return a 200 empty state carrying the
@@ -57,20 +70,43 @@ class MembershipController extends Controller
         // error page.
         if (!$subscription) {
             return response()->json([
-                'has_subscription' => false,
-                'subscription' => null,
-                'usage' => null,
-                'status' => $status,
+                'has_subscription'  => false,
+                'subscription'      => null,
+                'usage'             => null,
+                'status'            => $status,
+                'payment_available' => $paymentMethods->isNotEmpty(),
+                'payment_methods'   => $paymentMethods->all(),
+                'gateway_available' => $gatewayAvailable,
+                'gateway_channels'  => $gatewayChannels,
+                'open_invoice'      => $openInvoice,
             ]);
         }
 
         $usage = $this->usageService->getUsageBySubscription($subscription->id);
+        $paidPending = is_array($subscription->metadata['paid_pending_downgrade'] ?? null)
+            ? $subscription->metadata['paid_pending_downgrade']
+            : null;
+        $scheduledPlanId = $paidPending['plan_id'] ?? ($subscription->metadata['scheduled_plan_id'] ?? null);
+        $scheduledPlan = $scheduledPlanId ? $this->planService->getPlanById((string) $scheduledPlanId) : null;
 
         return response()->json([
-            'has_subscription' => true,
-            'subscription' => $subscription->load('plan'),
-            'usage' => $usage,
-            'status' => $status,
+            'has_subscription'  => true,
+            'subscription'      => $subscription->load('plan'),
+            'scheduled_plan'    => $scheduledPlan ? [
+                'id'            => $scheduledPlan->id,
+                'name'          => $scheduledPlan->name,
+                'slug'          => $scheduledPlan->slug,
+                'billing_cycle' => $paidPending['billing_cycle'] ?? $subscription->metadata['scheduled_billing_cycle'] ?? $subscription->billing_cycle ?? 'monthly',
+                'effective_at'  => $paidPending['effective_at'] ?? $subscription->ends_at?->toIso8601String(),
+                'already_paid'  => $paidPending !== null,
+            ] : null,
+            'usage'             => $usage,
+            'status'            => $status,
+            'payment_available' => $paymentMethods->isNotEmpty(),
+            'payment_methods'   => $paymentMethods->all(),
+            'gateway_available' => $gatewayAvailable,
+            'gateway_channels'  => $gatewayChannels,
+            'open_invoice'      => $openInvoice,
         ]);
     }
 
@@ -128,7 +164,10 @@ class MembershipController extends Controller
     public function usage(Request $request): JsonResponse
     {
         $providerId = $request->attributes->get('provider_id');
-        $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
+        $organizationId = $request->attributes->get('organization_id');
+        $subscription = $organizationId
+            ? $this->subscriptionService->getSubscriptionByOrganization($organizationId)
+            : ($providerId ? $this->subscriptionService->getSubscriptionByProvider($providerId) : null);
 
         if (!$subscription) {
             return response()->json([
@@ -151,45 +190,229 @@ class MembershipController extends Controller
         ]);
     }
 
-    public function invoices(Request $request): JsonResponse
-    {
-        $providerId = $request->attributes->get('provider_id');
-        $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
+    public function invoices(
+        Request $request,
+        \App\Services\OrganizationBillingCheckoutService $orgCheckout
+    ): JsonResponse {
+        $this->organizationContext->resolveFromRequest($request);
+        $organization = $this->organizationContext->getOrganization();
 
-        if (!$subscription) {
+        if (!$organization) {
+            $providerId = $request->attributes->get('provider_id');
+            $organizationId = $request->attributes->get('organization_id');
+            $subscription = $organizationId
+                ? $this->subscriptionService->getSubscriptionByOrganization($organizationId)
+                : ($providerId ? $this->subscriptionService->getSubscriptionByProvider($providerId) : null);
+
+            if (!$subscription) {
+                return response()->json([
+                    'has_subscription' => false,
+                    'invoices' => [],
+                ]);
+            }
+
+            $invoices = $this->billingService->getInvoicesBySubscription($subscription->id);
+
             return response()->json([
-                'has_subscription' => false,
-                'invoices' => [],
+                'has_subscription' => true,
+                'invoices' => $invoices->load('payments'),
             ]);
         }
 
-        $invoices = $this->billingService->getInvoicesBySubscription($subscription->id);
+        $subscription = $this->subscriptionService->getSubscriptionByOrganization($organization->id);
 
         return response()->json([
-            'has_subscription' => true,
-            'invoices' => $invoices->load('payments'),
+            'has_subscription' => (bool) $subscription,
+            'invoices'         => $orgCheckout->listOrganizationInvoices($organization),
         ]);
     }
 
-    public function invoice(string $id): JsonResponse
-    {
-        $invoice = $this->billingService->getInvoiceById($id);
+    public function invoice(
+        Request $request,
+        string $id,
+        \App\Services\OrganizationBillingCheckoutService $orgCheckout
+    ): JsonResponse {
+        $this->organizationContext->resolveFromRequest($request);
+        $organization = $this->organizationContext->getOrganization();
 
-        if (!$invoice) {
+        if (!$organization) {
             return response()->json([
-                'message' => 'Invoice not found',
-            ], 404);
+                'message' => 'No organisation resolved for this request.',
+            ], 403);
         }
 
+        try {
+            return response()->json([
+                'invoice' => $orgCheckout->getInvoiceForOrganization($organization, $id),
+            ]);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 403);
+        }
+    }
+
+    /**
+     * Customer-safe manual deposit payment methods configured by TYBUEL.
+     */
+    public function paymentMethods(\App\Services\OrganizationBillingCheckoutService $orgCheckout): JsonResponse
+    {
+        $methods = $orgCheckout->getCustomerPaymentMethods('UGX');
+
         return response()->json([
-            'invoice' => $invoice->load(['subscription.plan', 'payments']),
+            'payment_available' => $methods->isNotEmpty(),
+            'payment_methods'   => $methods->all(),
         ]);
+    }
+
+    /**
+     * Prepare or retrieve a manual-deposit checkout invoice for an Organization.
+     */
+    public function manualCheckout(
+        Request $request,
+        \App\Services\OrganizationBillingCheckoutService $orgCheckout
+    ): JsonResponse {
+        $validated = $request->validate([
+            'plan_id'       => 'required|uuid|exists:plans,id',
+            'billing_cycle' => 'required|in:monthly,yearly',
+            'intent'        => 'nullable|in:renewal,upgrade,cycle_change,reactivation,initial_paid,trial_conversion',
+        ]);
+
+        $this->organizationContext->resolveFromRequest($request);
+        $organization = $this->organizationContext->getOrganization();
+
+        if (!$organization) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No organisation resolved for this request.',
+            ], 409);
+        }
+
+        if (!$this->organizationContext->isOwner() && !$this->organizationContext->isAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only an organisation owner or admin can initiate subscription checkout.',
+            ], 403);
+        }
+
+        try {
+            $result = $orgCheckout->prepareManualCheckout(
+                $organization,
+                $validated['plan_id'],
+                $validated['billing_cycle'],
+                $validated['intent'] ?? null
+            );
+
+            return response()->json($result, ($result['existing'] ?? false) ? 200 : 201);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+    }
+
+    /**
+     * Submit manual deposit reference & optional private proof for an Organization invoice.
+     */
+    public function submitManualDeposit(
+        Request $request,
+        string $invoiceId,
+        \App\Services\OrganizationBillingCheckoutService $orgCheckout
+    ): JsonResponse {
+        $validated = $request->validate([
+            'payment_method_id'  => 'required|uuid|exists:platform_payment_methods,id',
+            'payer_name'         => 'required|string|max:120',
+            'external_reference' => 'required|string|min:4|max:120',
+            'payer_contact'      => 'nullable|string|max:50',
+            'customer_notes'     => 'nullable|string|max:1000',
+            'proof'              => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+
+        $this->organizationContext->resolveFromRequest($request);
+        $organization = $this->organizationContext->getOrganization();
+
+        if (!$organization) {
+            return response()->json(['message' => 'No organisation resolved for this request.'], 409);
+        }
+
+        if (!$this->organizationContext->isOwner() && !$this->organizationContext->isAdmin()) {
+            return response()->json(['message' => 'Only an organisation owner or admin can submit subscription payments.'], 403);
+        }
+
+        try {
+            $result = $orgCheckout->submitManualDeposit(
+                $organization,
+                $invoiceId,
+                $validated,
+                $request->file('proof')
+            );
+
+            return response()->json($result, 201);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+    }
+
+    /**
+     * Cancel an unpaid Organization invoice (never discards submitted pending_verification payments).
+     */
+    public function cancelInvoice(
+        Request $request,
+        string $invoiceId,
+        \App\Services\OrganizationBillingCheckoutService $orgCheckout
+    ): JsonResponse {
+        $this->organizationContext->resolveFromRequest($request);
+        $organization = $this->organizationContext->getOrganization();
+
+        if (!$organization) {
+            return response()->json(['message' => 'No organisation resolved for this request.'], 409);
+        }
+
+        if (!$this->organizationContext->isOwner() && !$this->organizationContext->isAdmin()) {
+            return response()->json(['message' => 'Only an organisation owner or admin can cancel an invoice.'], 403);
+        }
+
+        try {
+            return response()->json([
+                'message' => 'Invoice cancelled.',
+                'invoice' => $orgCheckout->cancelInvoice($organization, $invoiceId),
+            ]);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+    }
+
+    /**
+     * Stream a private proof-of-payment file owned by the caller's Organization.
+     */
+    public function downloadPaymentProof(
+        Request $request,
+        string $paymentId,
+        \App\Services\OrganizationBillingCheckoutService $orgCheckout
+    ) {
+        $this->organizationContext->resolveFromRequest($request);
+        $organization = $this->organizationContext->getOrganization();
+
+        if (!$organization) {
+            return response()->json(['message' => 'No organisation resolved for this request.'], 403);
+        }
+
+        try {
+            return $orgCheckout->streamPaymentProof($organization, $paymentId);
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        }
     }
 
     public function timeline(Request $request): JsonResponse
     {
         $providerId = $request->attributes->get('provider_id');
-        $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
+        $organizationId = $request->attributes->get('organization_id');
+        $subscription = $organizationId
+            ? $this->subscriptionService->getSubscriptionByOrganization($organizationId)
+            : ($providerId ? $this->subscriptionService->getSubscriptionByProvider($providerId) : null);
 
         if (!$subscription) {
             return response()->json([
@@ -208,12 +431,16 @@ class MembershipController extends Controller
 
     public function changePlan(Request $request): JsonResponse
     {
-        $request->validate([
-            'plan_id' => 'required|uuid|exists:plans,id',
+        $validated = $request->validate([
+            'plan_id'       => 'required|uuid|exists:plans,id',
+            'billing_cycle' => 'nullable|in:monthly,yearly',
         ]);
 
         $providerId = $request->attributes->get('provider_id');
-        $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
+        $organizationId = $request->attributes->get('organization_id');
+        $subscription = $organizationId
+            ? $this->subscriptionService->getSubscriptionByOrganization($organizationId)
+            : ($providerId ? $this->subscriptionService->getSubscriptionByProvider($providerId) : null);
 
         if (!$subscription) {
             return $this->subscriptionRequiredResponse();
@@ -221,17 +448,53 @@ class MembershipController extends Controller
 
         $comparison = $this->planService->comparePlans(
             $subscription->plan_id,
-            $request->plan_id
+            $validated['plan_id']
         );
 
-        $subscription = $this->subscriptionService->changePlan(
-            $subscription->id,
-            $request->plan_id
-        );
+        try {
+            $result = $this->subscriptionService->requestPlanChange(
+                $subscription->id,
+                $validated['plan_id'],
+                $validated['billing_cycle'] ?? null
+            );
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 409);
+        }
+
+        if ($result['action'] === 'payment_required') {
+            return response()->json([
+                'message'          => 'Payment verification is required before activating the upgraded plan.',
+                'payment_required' => true,
+                'subscription'     => $result['subscription'],
+                'invoice'          => $result['invoice'],
+                'payable_amount'   => $result['payable_amount'],
+                'currency'         => $result['currency'],
+                'comparison'       => $comparison,
+            ], 202);
+        }
+
+        if ($result['action'] === 'downgrade_cancelled') {
+            return response()->json([
+                'action'              => 'downgrade_cancelled',
+                'message'             => 'Scheduled downgrade cancelled. Your current plan remains active.',
+                'payment_required'    => false,
+                'downgrade_scheduled' => false,
+                'effective_at'        => null,
+                'subscription'        => $result['subscription'],
+                'comparison'          => $comparison,
+            ]);
+        }
 
         return response()->json([
-            'subscription' => $subscription->load('plan'),
-            'comparison' => $comparison,
+            'action'              => $result['action'],
+            'message'             => 'Downgrade scheduled for the end of your current billing period.',
+            'payment_required'    => false,
+            'downgrade_scheduled' => true,
+            'effective_at'        => $result['effective_at'],
+            'subscription'        => $result['subscription'],
+            'comparison'          => $comparison,
         ]);
     }
 
@@ -242,7 +505,10 @@ class MembershipController extends Controller
         ]);
 
         $providerId = $request->attributes->get('provider_id');
-        $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
+        $organizationId = $request->attributes->get('organization_id');
+        $subscription = $organizationId
+            ? $this->subscriptionService->getSubscriptionByOrganization($organizationId)
+            : ($providerId ? $this->subscriptionService->getSubscriptionByProvider($providerId) : null);
 
         if (!$subscription) {
             return $this->subscriptionRequiredResponse();
@@ -262,7 +528,10 @@ class MembershipController extends Controller
     public function resume(Request $request): JsonResponse
     {
         $providerId = $request->attributes->get('provider_id');
-        $subscription = $this->subscriptionService->getSubscriptionByProvider($providerId);
+        $organizationId = $request->attributes->get('organization_id');
+        $subscription = $organizationId
+            ? $this->subscriptionService->getSubscriptionByOrganization($organizationId)
+            : ($providerId ? $this->subscriptionService->getSubscriptionByProvider($providerId) : null);
 
         if (!$subscription) {
             return $this->subscriptionRequiredResponse();
@@ -371,11 +640,13 @@ class MembershipController extends Controller
     public function checkout(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'plan_id' => 'required|uuid|exists:plans,id',
-            'billing_cycle' => 'required|in:monthly,yearly',
-            'email' => 'required|email',
-            'customer_name' => 'nullable|string|max:255',
-            'customer_phone' => 'nullable|string|max:20',
+            'plan_id'         => 'required|uuid|exists:plans,id',
+            'billing_cycle'   => 'required|in:monthly,yearly',
+            'email'           => 'required|email',
+            'customer_name'   => 'nullable|string|max:255',
+            'customer_phone'  => 'nullable|string|max:20',
+            'intent'          => 'nullable|in:renewal,upgrade,cycle_change,reactivation,initial_paid,trial_conversion',
+            'gateway_channel' => 'nullable|in:mtn_momo,airtel_money',
         ]);
 
         $this->organizationContext->resolveFromRequest($request);
@@ -402,7 +673,9 @@ class MembershipController extends Controller
                 $validated['billing_cycle'],
                 $validated['email'],
                 $validated['customer_name'] ?? null,
-                $validated['customer_phone'] ?? null
+                $validated['customer_phone'] ?? null,
+                $validated['intent'] ?? null,
+                $validated['gateway_channel'] ?? null
             );
 
             return response()->json($result, 201);

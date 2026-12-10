@@ -150,7 +150,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
             {navigation.map((item) => {
               const Icon = item.icon;
               const isProFeature = proFeatures.includes(item.name);
-              const hasProAccess = capabilities?.plan?.slug === 'specialist-pro';
+              const hasProAccess = Boolean(capabilities?.has_subscription && capabilities?.plan?.slug === 'specialist-pro');
               const isActive = pathname === item.href || (item.href !== `/${providerSlug}/specialist` && item.href !== '/specialist-portal/workspace' && pathname.startsWith(item.href));
               
               return (
@@ -180,6 +180,40 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
               );
             })}
           </nav>
+
+          {/* Subscription / Package Indicator */}
+          {!sidebarCollapsed && capabilities && (
+            <div className="px-4 pb-3">
+              <Link
+                href="/specialist-portal/plans"
+                className={`block rounded-xl border p-3 transition-colors ${
+                  capabilities.has_subscription
+                    ? 'border-brand/25 bg-brand/10 hover:bg-brand/15'
+                    : 'border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-ink">
+                    {capabilities.has_subscription
+                      ? capabilities.plan?.name ?? 'Active Plan'
+                      : 'Subscription Inactive'}
+                  </span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-brand">
+                    {capabilities.subscription?.is_trialing
+                      ? `${capabilities.subscription.days_remaining ?? 0}d trial`
+                      : capabilities.has_subscription
+                        ? 'Active'
+                        : 'Select Plan'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-ink-soft mt-0.5">
+                  {capabilities.has_subscription
+                    ? 'Manage plan & billing'
+                    : 'Choose Starter or Pro'}
+                </p>
+              </Link>
+            </div>
+          )}
 
           {/* Logout */}
           <div className="p-4 border-t border-edge-soft">

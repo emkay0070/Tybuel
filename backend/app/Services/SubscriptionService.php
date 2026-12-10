@@ -232,11 +232,19 @@ class SubscriptionService
         return $subscription;
     }
 
-    public function activateSubscription(string $subscriptionId): Subscription
+    public function activateSubscription(string $subscriptionId, ?string $connection = null): Subscription
     {
-        return DB::transaction(function () use ($subscriptionId) {
-            $subscription = Subscription::findOrFail($subscriptionId);
-            $plan = $subscription->plan;
+        $conn = $connection ?? DB::getDefaultConnection();
+
+        $fresh = DB::connection($conn)->transaction(function () use ($subscriptionId, $conn) {
+            $subscription = Subscription::on($conn)->whereKey($subscriptionId)->lockForUpdate()->firstOrFail();
+
+            if ($subscription->organization_id) {
+                DB::connection($conn)->statement(
+                    "SELECT set_config('app.current_organization_id', ?, true)",
+                    [$subscription->organization_id]
+                );
+            }
 
             $subscription->update([
                 'status' => 'active',
@@ -254,53 +262,439 @@ class SubscriptionService
             ]);
 
             // Record billing event
-            $this->recordBillingEvent($subscription->id, 'subscription_updated', 'Subscription activated', [
-                'billing_cycle' => $subscription->billing_cycle,
-                'renews_at' => $renewsAt->toIso8601String(),
+            BillingEvent::on($conn)->create([
+                'subscription_id' => $subscription->id,
+                'type' => 'subscription_updated',
+                'description' => 'Subscription activated',
+                'payload' => [
+                    'billing_cycle' => $subscription->billing_cycle,
+                    'renews_at' => $renewsAt->toIso8601String(),
+                ],
             ]);
 
-            return $subscription->fresh();
+            return $subscription->fresh('plan');
         });
+
+        if ($repProviderId = $fresh->representativeProviderId()) {
+            $this->capabilityResolver->clearCache($repProviderId);
+        }
+
+        return $fresh;
     }
 
     public function changePlan(string $subscriptionId, string $newPlanId): Subscription
     {
-        return DB::transaction(function () use ($subscriptionId, $newPlanId) {
-            $subscription = Subscription::findOrFail($subscriptionId);
-            $oldPlanId = $subscription->plan_id;
-            $representativeProviderId = $subscription->representativeProviderId();
+        throw \Illuminate\Validation\ValidationException::withMessages([
+            'plan_id' => ['Direct unpaid plan switching is disabled. Use requestPlanChange() so paid upgrades require verified payment and downgrades schedule at renewal.'],
+        ]);
+    }
 
-            // Check for overage before changing plan
-            if ($representativeProviderId) {
-                $overageDetected = $this->detectDowngradeOverage($subscription->id, $oldPlanId, $newPlanId, $representativeProviderId);
-                
-                if ($overageDetected['has_overage']) {
-                    // Mark subscription as over limit and grandfathered
-                    $subscription->update([
-                        'is_over_limit' => true,
-                        'is_grandfathered' => true,
-                        'grandfathering_metadata' => [
-                            'detected_at' => Carbon::now()->toIso8601String(),
-                            'old_plan_id' => $oldPlanId,
-                            'new_plan_id' => $newPlanId,
-                            'overage_resources' => $overageDetected['overage_resources'],
-                        ],
+    /**
+     * Request a plan transition on an existing Organization subscription.
+     *
+     * - Trial-to-paid, mid-cycle upgrades, and monthly-to-yearly switches NEVER
+     *   mutate the active plan immediately; they generate a pending Invoice and
+     *   keep current entitlements untouched until payment is verified.
+     * - Paid active downgrades are scheduled for the end of the current period.
+     *
+     * @return array{
+     *   action: 'payment_required'|'downgrade_scheduled',
+     *   subscription: Subscription,
+     *   invoice?: \App\Models\Invoice,
+     *   payable_amount?: float,
+     *   currency?: string,
+     *   effective_at?: ?string,
+     * }
+     */
+    public function requestPlanChange(
+        string $subscriptionId,
+        string $newPlanId,
+        ?string $billingCycle = null
+    ): array {
+        return DB::transaction(function () use ($subscriptionId, $newPlanId, $billingCycle): array {
+            $subscription = Subscription::whereKey($subscriptionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $isLive = in_array($subscription->status, Subscription::LIVE_STATUSES, true);
+            $isExpiredTrial = $subscription->status === 'trialing'
+                && ($subscription->trial_ends_at === null || $subscription->trial_ends_at->isPast());
+            $isExpiredActive = $subscription->status === 'active'
+                && $subscription->ends_at !== null
+                && $subscription->ends_at->isPast();
+
+            if (!$isLive || $isExpiredTrial || $isExpiredActive) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'subscription' => ['An active or unexpired trial subscription is required. Please complete checkout to subscribe.'],
+                ]);
+            }
+
+            $currentPlan = Plan::findOrFail($subscription->plan_id);
+            $newPlan = Plan::findOrFail($newPlanId);
+
+            if (!$newPlan->is_active || $newPlan->provider_type !== $currentPlan->provider_type) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'plan_id' => ['The selected plan is not available for this subscription.'],
+                ]);
+            }
+
+            $currentCycle = $subscription->billing_cycle ?: 'monthly';
+            $targetCycle = $billingCycle ?: $currentCycle;
+            if (!in_array($targetCycle, ['monthly', 'yearly'], true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'billing_cycle' => ['Billing cycle must be monthly or yearly.'],
+                ]);
+            }
+
+            if ($subscription->plan_id === $newPlan->id && $currentCycle === $targetCycle) {
+                if (!empty($subscription->metadata['scheduled_plan_id'])) {
+                    $metadata = $subscription->metadata ?? [];
+                    unset($metadata['scheduled_plan_id'], $metadata['scheduled_billing_cycle'], $metadata['scheduled_at']);
+                    $subscription->update(['metadata' => $metadata]);
+
+                    $this->recordBillingEvent($subscription->id, 'downgrade_cancelled', 'Scheduled downgrade cancelled; keeping current plan', [
+                        'plan_id'       => $subscription->plan_id,
+                        'billing_cycle' => $currentCycle,
                     ]);
+
+                    return [
+                        'action'       => 'downgrade_cancelled',
+                        'subscription' => $subscription->fresh('plan'),
+                        'effective_at' => null,
+                    ];
+                }
+
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'plan_id' => ['You are already on this plan and billing cycle.'],
+                ]);
+            }
+
+            $currentPrice = (float) ($currentCycle === 'yearly' ? $currentPlan->yearly_price : $currentPlan->monthly_price);
+            $targetPrice = (float) ($targetCycle === 'yearly' ? $newPlan->yearly_price : $newPlan->monthly_price);
+
+            if ($targetPrice <= 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'plan_id' => ['The selected plan does not have a valid commercial price.'],
+                ]);
+            }
+
+            $isTrial = $subscription->status === 'trialing';
+            $isCycleUpgrade = $currentCycle === 'monthly' && $targetCycle === 'yearly';
+            $isUpgrade = $isTrial || $targetPrice > $currentPrice || $isCycleUpgrade;
+
+            if ($isUpgrade) {
+                if (DB::getDriverName() === 'pgsql') {
+                    DB::statement(
+                        "SELECT pg_advisory_xact_lock(hashtext('org_invoice:' || ?::text))",
+                        [$subscription->organization_id]
+                    );
+                }
+
+                // Auto-expire abandoned awaiting-payment invoices (never expire submitted pending_verification payments)
+                \App\Models\Invoice::where('subscription_id', $subscription->id)
+                    ->where('status', 'pending')
+                    ->whereNotNull('expires_at')
+                    ->where('expires_at', '<=', Carbon::now())
+                    ->whereDoesntHave('payments', function ($q) {
+                        $q->where('status', \App\Models\InvoicePayment::STATUS_PENDING_VERIFICATION);
+                    })
+                    ->update(['status' => \App\Models\Invoice::STATUS_EXPIRED]);
+
+                $existingPending = \App\Models\Invoice::where('subscription_id', $subscription->id)
+                    ->whereIn('status', ['pending', \App\Models\Invoice::STATUS_PENDING_VERIFICATION])
+                    ->where('metadata->kind', 'plan_upgrade')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existingPending) {
+                    throw new \Symfony\Component\HttpKernel\Exception\ConflictHttpException(
+                        'A pending plan upgrade invoice already exists for this subscription.'
+                    );
+                }
+
+                $prorated = false;
+                $payable = $targetPrice;
+
+                if (!$isTrial && $subscription->status === 'active' && $subscription->ends_at && $subscription->ends_at->isFuture()) {
+                    $periodStart = $subscription->starts_at
+                        ?? ($currentCycle === 'yearly'
+                            ? $subscription->ends_at->copy()->subYear()
+                            : $subscription->ends_at->copy()->subMonth());
+                    $totalSeconds = max(1, $periodStart->diffInSeconds($subscription->ends_at));
+                    $remainingSeconds = max(0, Carbon::now()->diffInSeconds($subscription->ends_at, false));
+                    $ratio = min(1.0, $remainingSeconds / $totalSeconds);
+
+                    if ($currentCycle === $targetCycle) {
+                        $payable = max(1.0, round(($targetPrice - $currentPrice) * $ratio, 2));
+                        $prorated = true;
+                    } elseif ($isCycleUpgrade) {
+                        $unusedCredit = round($currentPrice * $ratio, 2);
+                        $payable = max(1.0, round($targetPrice - $unusedCredit, 2));
+                        $prorated = true;
+                    }
+                }
+
+                $invoice = app(InvoiceService::class)->generateInvoice([
+                    'provider_id'     => $subscription->representativeProviderId(),
+                    'subscription_id' => $subscription->id,
+                    'status'          => 'pending',
+                    'billing_purpose' => $isTrial ? 'trial_conversion' : 'upgrade',
+                    'currency'        => $newPlan->currency ?? 'UGX',
+                    'subtotal'        => $payable,
+                    'tax'             => 0,
+                    'discount'        => 0,
+                    'total'           => $payable,
+                    'due_date'        => Carbon::now()->addHours(48),
+                    'expires_at'      => Carbon::now()->addHours(48),
+                    'line_items'      => [[
+                        'description' => ($isTrial ? 'Trial conversion to ' : 'Upgrade to ')
+                            . "{$newPlan->name} ({$targetCycle})"
+                            . ($prorated ? ' [Prorated]' : ''),
+                        'quantity'    => 1,
+                        'unit_price'  => $payable,
+                        'total'       => $payable,
+                    ]],
+                    'metadata'        => [
+                        'kind'            => 'plan_upgrade',
+                        'billing_purpose' => $isTrial ? 'trial_conversion' : 'upgrade',
+                        'organization_id' => $subscription->organization_id,
+                        'subscription_id' => $subscription->id,
+                        'current_plan_id' => $subscription->plan_id,
+                        'target_plan_id'  => $newPlan->id,
+                        'billing_cycle'   => $targetCycle,
+                        'full_plan_price' => $targetPrice,
+                        'prorated'        => $prorated,
+                    ],
+                ]);
+
+                $this->recordBillingEvent($subscription->id, 'upgrade_requested', 'Plan upgrade invoice generated', [
+                    'current_plan_id' => $subscription->plan_id,
+                    'target_plan_id'  => $newPlan->id,
+                    'billing_cycle'   => $targetCycle,
+                    'invoice_id'      => $invoice->id,
+                    'payable_amount'  => $payable,
+                    'prorated'        => $prorated,
+                ]);
+
+                return [
+                    'action'         => 'payment_required',
+                    'subscription'   => $subscription->fresh('plan'),
+                    'invoice'        => $invoice,
+                    'payable_amount' => (float) $invoice->total,
+                    'currency'       => $invoice->currency,
+                ];
+            }
+
+            // Paid active downgrade: schedule for end of current billing period.
+            $metadata = $subscription->metadata ?? [];
+            $metadata['scheduled_plan_id'] = $newPlan->id;
+            $metadata['scheduled_billing_cycle'] = $targetCycle;
+            $metadata['scheduled_at'] = Carbon::now()->toIso8601String();
+
+            $subscription->update([
+                'metadata' => $metadata,
+            ]);
+
+            $this->recordBillingEvent($subscription->id, 'downgrade_scheduled', 'Plan downgrade scheduled for renewal', [
+                'current_plan_id'   => $subscription->plan_id,
+                'scheduled_plan_id' => $newPlan->id,
+                'billing_cycle'     => $targetCycle,
+                'effective_at'      => $subscription->ends_at?->toIso8601String(),
+            ]);
+
+            return [
+                'action'       => 'downgrade_scheduled',
+                'subscription' => $subscription->fresh('plan'),
+                'effective_at' => $subscription->ends_at?->toIso8601String(),
+            ];
+        });
+    }
+
+    /**
+     * Apply a paid plan upgrade ONLY after verified payment of its invoice.
+     */
+    public function applyPaidUpgrade(
+        string $subscriptionId,
+        string $targetPlanId,
+        string $billingCycle = 'monthly',
+        ?string $connection = null
+    ): Subscription {
+        $conn = $connection ?? DB::getDefaultConnection();
+
+        return DB::connection($conn)->transaction(function () use ($subscriptionId, $targetPlanId, $billingCycle, $conn): Subscription {
+            $subscription = Subscription::on($conn)->whereKey($subscriptionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($subscription->organization_id) {
+                DB::connection($conn)->statement(
+                    "SELECT set_config('app.current_organization_id', ?, true)",
+                    [$subscription->organization_id]
+                );
+            }
+
+            $oldPlanId = $subscription->plan_id;
+            $oldStatus = $subscription->status;
+            $oldCycle = $subscription->billing_cycle ?: 'monthly';
+
+            $metadata = $subscription->metadata ?? [];
+            unset(
+                $metadata['scheduled_plan_id'],
+                $metadata['scheduled_billing_cycle'],
+                $metadata['scheduled_at'],
+                $metadata['paid_pending_downgrade']
+            );
+
+            $needsNewCycle = $oldStatus !== 'active'
+                || $oldCycle !== $billingCycle
+                || $subscription->ends_at === null
+                || $subscription->ends_at->isPast();
+
+            $renewsAt = $needsNewCycle
+                ? ($billingCycle === 'yearly' ? Carbon::now()->addYear() : Carbon::now()->addMonth())
+                : $subscription->renews_at;
+            $endsAt = $needsNewCycle ? $renewsAt : $subscription->ends_at;
+
+            $subscription->update([
+                'plan_id'       => $targetPlanId,
+                'status'        => 'active',
+                'billing_cycle' => $billingCycle,
+                'trial_ends_at' => null,
+                'renews_at'     => $renewsAt,
+                'ends_at'       => $endsAt,
+                'metadata'      => $metadata,
+            ]);
+
+            BillingEvent::on($conn)->create([
+                'subscription_id' => $subscription->id,
+                'type'            => 'upgrade_activated',
+                'description'     => 'Paid plan upgrade activated',
+                'payload'         => [
+                    'old_plan_id'   => $oldPlanId,
+                    'new_plan_id'   => $targetPlanId,
+                    'old_status'    => $oldStatus,
+                    'billing_cycle' => $billingCycle,
+                ],
+            ]);
+
+            if ($subscription->organization_id) {
+                $this->capabilityResolver->clearOrganizationCache($subscription->organization_id);
+            } elseif ($repProviderId = $subscription->representativeProviderId()) {
+                $this->capabilityResolver->clearCache($repProviderId);
+            }
+
+            return $subscription->fresh('plan');
+        });
+    }
+
+    /**
+     * Extend (and apply any scheduled downgrade onto) an Organization subscription
+     * for a verified renewal invoice.
+     */
+    public function applyPaidRenewal(
+        string $subscriptionId,
+        string $billingCycle = 'monthly',
+        ?string $targetPlanId = null,
+        ?string $connection = null
+    ): Subscription {
+        $conn = $connection ?? DB::getDefaultConnection();
+
+        return DB::connection($conn)->transaction(function () use ($subscriptionId, $billingCycle, $targetPlanId, $conn): Subscription {
+            $subscription = Subscription::on($conn)->whereKey($subscriptionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($subscription->organization_id) {
+                DB::connection($conn)->statement(
+                    "SELECT set_config('app.current_organization_id', ?, true)",
+                    [$subscription->organization_id]
+                );
+            }
+
+            $oldPlanId = $subscription->plan_id;
+            $metadata = $subscription->metadata ?? [];
+            $scheduledPlanId = $metadata['scheduled_plan_id'] ?? null;
+            $effectivePlanId = $targetPlanId ?: ($scheduledPlanId ?: $oldPlanId);
+
+            if ($effectivePlanId !== $oldPlanId) {
+                $targetPlan = Plan::on($conn)->find($effectivePlanId);
+                if (!$targetPlan || !$targetPlan->is_active) {
+                    $effectivePlanId = $oldPlanId;
                 }
             }
 
+            $now = Carbon::now();
+            $hasRemainingPeriod = $subscription->ends_at && $subscription->ends_at->isFuture();
+            $anchor = $hasRemainingPeriod
+                ? $subscription->ends_at->copy()
+                : $now->copy();
+
+            $nextEndsAt = $billingCycle === 'yearly' ? $anchor->copy()->addYear() : $anchor->copy()->addMonth();
+
+            unset($metadata['scheduled_plan_id'], $metadata['scheduled_billing_cycle'], $metadata['scheduled_at']);
+
+            // Early renewal into a lower-tier scheduled plan: extend paid time from
+            // current ends_at, preserve current higher-tier entitlements until the
+            // purchased period ends, and record deferred transition in metadata.
+            $deferDowngradeUntilPeriodEnd = ($effectivePlanId !== $oldPlanId) && $hasRemainingPeriod;
+
+            if ($deferDowngradeUntilPeriodEnd) {
+                $metadata['paid_pending_downgrade'] = [
+                    'plan_id'       => $effectivePlanId,
+                    'billing_cycle' => $billingCycle,
+                    'effective_at'  => $subscription->ends_at->toIso8601String(),
+                ];
+            } else {
+                unset($metadata['paid_pending_downgrade']);
+            }
+
             $subscription->update([
-                'plan_id' => $newPlanId,
+                'plan_id'       => $deferDowngradeUntilPeriodEnd ? $oldPlanId : $effectivePlanId,
+                'status'        => 'active',
+                'billing_cycle' => $deferDowngradeUntilPeriodEnd ? ($subscription->billing_cycle ?: $billingCycle) : $billingCycle,
+                'trial_ends_at' => null,
+                'renews_at'     => $nextEndsAt,
+                'ends_at'       => $nextEndsAt,
+                'metadata'      => $metadata,
             ]);
 
-            // Record billing event
-            $this->recordBillingEvent($subscription->id, 'subscription_updated', 'Plan changed', [
-                'old_plan_id' => $oldPlanId,
-                'new_plan_id' => $newPlanId,
-                'overage_detected' => $overageDetected['has_overage'] ?? false,
+            BillingEvent::on($conn)->create([
+                'subscription_id' => $subscription->id,
+                'type'            => 'subscription_renewed',
+                'description'     => 'Subscription renewed after verified payment',
+                'payload'         => [
+                    'old_plan_id'   => $oldPlanId,
+                    'new_plan_id'   => $effectivePlanId,
+                    'billing_cycle' => $billingCycle,
+                    'ends_at'       => $nextEndsAt->toIso8601String(),
+                    'deferred_until'=> $deferDowngradeUntilPeriodEnd ? $anchor->toIso8601String() : null,
+                ],
             ]);
 
-            return $subscription->fresh();
+            if ($effectivePlanId !== $oldPlanId) {
+                BillingEvent::on($conn)->create([
+                    'subscription_id' => $subscription->id,
+                    'type'            => $deferDowngradeUntilPeriodEnd ? 'downgrade_scheduled_paid' : 'downgrade_applied',
+                    'description'     => $deferDowngradeUntilPeriodEnd
+                        ? 'Scheduled plan downgrade renewal paid; current higher plan preserved until existing period ends'
+                        : 'Scheduled plan downgrade applied at paid renewal',
+                    'payload'         => [
+                        'old_plan_id'   => $oldPlanId,
+                        'new_plan_id'   => $effectivePlanId,
+                        'billing_cycle' => $billingCycle,
+                        'effective_at'  => $deferDowngradeUntilPeriodEnd ? $anchor->toIso8601String() : $now->toIso8601String(),
+                        'ends_at'       => $nextEndsAt->toIso8601String(),
+                    ],
+                ]);
+            }
+
+            if ($subscription->organization_id) {
+                $this->capabilityResolver->clearOrganizationCache($subscription->organization_id);
+            } elseif ($repProviderId = $subscription->representativeProviderId()) {
+                $this->capabilityResolver->clearCache($repProviderId);
+            }
+
+            return $subscription->fresh('plan');
         });
     }
 
@@ -470,11 +864,180 @@ class SubscriptionService
             });
 
             if ($transitioned) {
+                $this->capabilityResolver->clearOrganizationCache($candidate->organization_id);
                 $expired++;
             }
         }
 
         return $expired;
+    }
+
+    /**
+     * Transition active Organization paid subscriptions whose paid period
+     * (`ends_at`) has closed to `expired`. If a lower plan was scheduled for
+     * the renewal boundary, transition `plan_id` / `billing_cycle` to that
+     * scheduled lower tier and clear scheduled metadata so unpaid reactivation
+     * never retains the higher package.
+     *
+     * @return int number of subscriptions transitioned to `expired`.
+     */
+    public function expireDueSubscriptions(): int
+    {
+        $now = Carbon::now();
+
+        $due = Subscription::on(TenantBootstrap::connectionName())
+            ->where('status', 'active')
+            ->whereNotNull('ends_at')
+            ->where('ends_at', '<=', $now)
+            ->get(['id', 'organization_id']);
+
+        $expired = 0;
+
+        foreach ($due as $candidate) {
+            $transitionedSub = RlsContext::run($candidate->organization_id, function () use ($candidate, $now) {
+                return DB::transaction(function () use ($candidate, $now) {
+                    $subscription = Subscription::whereKey($candidate->id)
+                        ->where('status', 'active')
+                        ->whereNotNull('ends_at')
+                        ->where('ends_at', '<=', $now)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$subscription) {
+                        return null;
+                    }
+
+                    $oldPlanId = $subscription->plan_id;
+                    $meta = $subscription->metadata ?? [];
+                    $scheduledPlanId = $meta['scheduled_plan_id'] ?? null;
+                    $scheduledCycle = $meta['scheduled_billing_cycle'] ?? $subscription->billing_cycle;
+
+                    $nextPlanId = $oldPlanId;
+                    $nextCycle = $subscription->billing_cycle;
+                    $downgradeAppliedOnExpiry = false;
+
+                    if ($scheduledPlanId) {
+                        $scheduledPlan = Plan::find($scheduledPlanId);
+                        if ($scheduledPlan && $scheduledPlan->is_active) {
+                            $nextPlanId = $scheduledPlan->id;
+                            $nextCycle = $scheduledCycle ?: $subscription->billing_cycle;
+                            $downgradeAppliedOnExpiry = ($nextPlanId !== $oldPlanId);
+                        }
+                        unset($meta['scheduled_plan_id'], $meta['scheduled_billing_cycle'], $meta['scheduled_at']);
+                    }
+
+                    $subscription->update([
+                        'status'        => 'expired',
+                        'plan_id'       => $nextPlanId,
+                        'billing_cycle' => $nextCycle,
+                        'renews_at'     => null,
+                        'metadata'      => $meta,
+                    ]);
+
+                    if ($downgradeAppliedOnExpiry) {
+                        $this->recordBillingEvent($subscription->id, 'downgrade_applied', 'Scheduled downgrade transitioned at period end (unpaid)', [
+                            'old_plan_id'   => $oldPlanId,
+                            'new_plan_id'   => $nextPlanId,
+                            'billing_cycle' => $nextCycle,
+                            'ends_at'       => $subscription->ends_at?->toIso8601String(),
+                        ]);
+                    }
+
+                    $this->recordBillingEvent($subscription->id, 'subscription_expired', 'Subscription period ended without verified renewal payment', [
+                        'ends_at' => $subscription->ends_at?->toIso8601String(),
+                        'plan_id' => $nextPlanId,
+                    ]);
+
+                    return $subscription->fresh('plan');
+                });
+            });
+
+            if ($transitionedSub) {
+                app(SubscriptionNotificationService::class)->notifyOrganizationSubscriptionExpired(
+                    $transitionedSub,
+                    TenantBootstrap::connectionName()
+                );
+                $this->capabilityResolver->clearOrganizationCache($candidate->organization_id);
+                $expired++;
+            }
+        }
+
+        return $expired;
+    }
+
+    /**
+     * Apply early-paid scheduled downgrades whose current higher-tier period
+     * (`paid_pending_downgrade.effective_at`) has now elapsed.
+     */
+    public function applyDuePaidDowngrades(): int
+    {
+        $now = Carbon::now();
+        $adminConn = TenantBootstrap::connectionName();
+
+        $candidates = Subscription::on($adminConn)
+            ->where('status', 'active')
+            ->whereNotNull('metadata->paid_pending_downgrade->plan_id')
+            ->get(['id', 'organization_id', 'metadata']);
+
+        $applied = 0;
+
+        foreach ($candidates as $candidate) {
+            $pending = $candidate->metadata['paid_pending_downgrade'] ?? null;
+            if (!is_array($pending) || empty($pending['effective_at'])) {
+                continue;
+            }
+            if (Carbon::parse((string) $pending['effective_at'])->isFuture()) {
+                continue;
+            }
+
+            $transitioned = RlsContext::run($candidate->organization_id, function () use ($candidate, $now): bool {
+                return DB::transaction(function () use ($candidate, $now): bool {
+                    $subscription = Subscription::whereKey($candidate->id)
+                        ->where('status', 'active')
+                        ->lockForUpdate()
+                        ->first();
+
+                    $pending = $subscription?->metadata['paid_pending_downgrade'] ?? null;
+                    if (!$subscription || !is_array($pending) || empty($pending['plan_id']) || empty($pending['effective_at'])) {
+                        return false;
+                    }
+                    if (Carbon::parse((string) $pending['effective_at'])->isFuture()) {
+                        return false;
+                    }
+
+                    $targetPlan = Plan::find($pending['plan_id']);
+                    if (!$targetPlan || !$targetPlan->is_active) {
+                        return false;
+                    }
+
+                    $oldPlanId = $subscription->plan_id;
+                    $meta = $subscription->metadata ?? [];
+                    unset($meta['paid_pending_downgrade']);
+
+                    $subscription->update([
+                        'plan_id'       => $targetPlan->id,
+                        'billing_cycle' => $pending['billing_cycle'] ?? $subscription->billing_cycle,
+                        'metadata'      => $meta,
+                    ]);
+
+                    $this->recordBillingEvent($subscription->id, 'downgrade_applied', 'Early-paid scheduled plan downgrade applied at end of prior period', [
+                        'old_plan_id'   => $oldPlanId,
+                        'new_plan_id'   => $targetPlan->id,
+                        'billing_cycle' => $subscription->billing_cycle,
+                        'applied_at'    => $now->toIso8601String(),
+                    ]);
+
+                    return true;
+                });
+            });
+
+            if ($transitioned) {
+                $this->capabilityResolver->clearOrganizationCache($candidate->organization_id);
+                $applied++;
+            }
+        }
+
+        return $applied;
     }
 
     /**
@@ -579,7 +1142,7 @@ class SubscriptionService
         ];
     }
 
-    private function recordBillingEvent(string $subscriptionId, string $type, string $description, array $payload = []): void
+    public function recordBillingEvent(string $subscriptionId, string $type, string $description, array $payload = []): void
     {
         BillingEvent::create([
             'subscription_id' => $subscriptionId,

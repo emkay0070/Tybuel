@@ -5,12 +5,23 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class SpecialistSubscription extends Model
 {
     use HasFactory, HasUuids;
+
+    public const STATUS_ACTIVE    = 'active';
+    public const STATUS_TRIALING  = 'trialing';
+    public const STATUS_PAST_DUE  = 'past_due';
+    public const STATUS_CANCELLED = 'cancelled';
+    public const STATUS_EXPIRED   = 'expired';
+
+    public const LIVE_STATUSES = [
+        self::STATUS_ACTIVE,
+        self::STATUS_TRIALING,
+        self::STATUS_PAST_DUE,
+    ];
 
     protected $fillable = [
         'specialist_id',
@@ -30,14 +41,14 @@ class SpecialistSubscription extends Model
     ];
 
     protected $casts = [
-        'trial_ends_at' => 'datetime',
-        'starts_at' => 'datetime',
-        'ends_at' => 'datetime',
-        'renews_at' => 'datetime',
-        'cancelled_at' => 'datetime',
-        'metadata' => 'array',
-        'is_over_limit' => 'boolean',
-        'is_grandfathered' => 'boolean',
+        'trial_ends_at'           => 'datetime',
+        'starts_at'               => 'datetime',
+        'ends_at'                 => 'datetime',
+        'renews_at'               => 'datetime',
+        'cancelled_at'            => 'datetime',
+        'metadata'                => 'array',
+        'is_over_limit'           => 'boolean',
+        'is_grandfathered'        => 'boolean',
         'grandfathering_metadata' => 'array',
     ];
 
@@ -53,26 +64,59 @@ class SpecialistSubscription extends Model
 
     public function scopeActive($query)
     {
-        return $query->where('status', 'active');
+        return $query->where('status', self::STATUS_ACTIVE);
     }
 
     public function scopeTrialing($query)
     {
-        return $query->where('status', 'trialing');
+        return $query->where('status', self::STATUS_TRIALING);
+    }
+
+    public function scopeLive($query)
+    {
+        return $query->whereIn('status', self::LIVE_STATUSES);
+    }
+
+    public function scopeCanonical($query)
+    {
+        return $query->orderByRaw("
+            CASE
+                WHEN status = 'active' THEN 0
+                WHEN status = 'trialing' THEN 1
+                WHEN status = 'past_due' THEN 2
+                ELSE 3
+            END ASC
+        ")->orderByDesc('created_at');
     }
 
     public function isActive(): bool
     {
-        return in_array($this->status, ['active', 'trialing']);
+        if ($this->status === self::STATUS_ACTIVE) {
+            return $this->ends_at === null || $this->ends_at->isFuture();
+        }
+
+        if ($this->status === self::STATUS_TRIALING) {
+            return $this->isTrialing();
+        }
+
+        return false;
     }
 
     public function isTrialing(): bool
     {
-        return $this->status === 'trialing' && $this->trial_ends_at?->isFuture();
+        return $this->status === self::STATUS_TRIALING
+            && $this->trial_ends_at !== null
+            && $this->trial_ends_at->isFuture();
+    }
+
+    public function isTrialExpired(): bool
+    {
+        return $this->status === self::STATUS_TRIALING
+            && ($this->trial_ends_at === null || $this->trial_ends_at->isPast());
     }
 
     public function cancelled(): bool
     {
-        return !is_null($this->cancelled_at);
+        return !is_null($this->cancelled_at) || $this->status === self::STATUS_CANCELLED;
     }
 }

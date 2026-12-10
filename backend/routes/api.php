@@ -173,70 +173,25 @@ Route::prefix('v1')->group(function () {
     // from the authenticated SpecialistAccount (Phase 1 self policies).
     Route::middleware(['auth:specialist', 'specialist.db_context'])->group(function () {
         Route::prefix('specialist-portal')->group(function () {
+            // Always accessible: auth context, profile, onboarding, and subscription/plans
             Route::get('/context', [SpecialistPortalController::class, 'context']);
-            Route::get('/dashboard/stats', [SpecialistPortalController::class, 'dashboardStats']);
             Route::post('/logout', [SpecialistPortalController::class, 'logout']);
             Route::get('/profile', [SpecialistPortalController::class, 'getProfile']);
             Route::put('/profile', [SpecialistPortalController::class, 'updateProfile']);
-            Route::get('/customers', [SpecialistPortalController::class, 'getCustomers']);
-            Route::post('/customers/invitations', [SpecialistPortalController::class, 'sendInvitation']);
-            Route::get('/customers/invitations/stats', [SpecialistPortalController::class, 'getInvitationStats']);
-            Route::get('/customers/invitations/pending', [SpecialistPortalController::class, 'getPendingInvitations']);
-            Route::post('/customers/invitations/accept', [SpecialistPortalController::class, 'acceptInvitation']);
-            Route::post('/customers/invitations/decline', [SpecialistPortalController::class, 'declineInvitation']);
-            Route::get('/bookings', [SpecialistPortalController::class, 'getBookings']);
-            Route::get('/calendar', [SpecialistPortalController::class, 'calendarData']);
-            Route::get('/customers/{customerId}/assessment', [SpecialistPortalController::class, 'getCustomerForAssessment']);
-            Route::get('/customers/{customerId}/details', [SpecialistPortalController::class, 'getCustomerDetails']);
-            Route::get('/career', [SpecialistPortalController::class, 'getCareerData']);
-            Route::get('/journey', [SpecialistPortalController::class, 'journey']);
-            Route::get('/craft', [SpecialistPortalController::class, 'getCraftData']);
-            Route::get('/earnings', [SpecialistPortalController::class, 'getEarnings']);
-            Route::get('/availability', [SpecialistPortalController::class, 'getAvailability']);
-            Route::put('/availability', [SpecialistPortalController::class, 'updateAvailability']);
-            
-            // Payment Profiles
-            Route::get('/payment-profiles', [\App\Http\Controllers\Api\V1\SpecialistPaymentProfileController::class, 'index']);
-            Route::post('/payment-profiles', [\App\Http\Controllers\Api\V1\SpecialistPaymentProfileController::class, 'store']);
-            Route::put('/payment-profiles/{id}', [\App\Http\Controllers\Api\V1\SpecialistPaymentProfileController::class, 'update']);
-            Route::delete('/payment-profiles/{id}', [\App\Http\Controllers\Api\V1\SpecialistPaymentProfileController::class, 'destroy']);
-            
-            // Goal CRUD
-            Route::post('/goals', [SpecialistPortalController::class, 'createGoal']);
-            Route::get('/goals/{goalId}', [SpecialistPortalController::class, 'getGoal']);
-            Route::put('/goals/{goalId}', [SpecialistPortalController::class, 'updateGoal']);
-            Route::delete('/goals/{goalId}', [SpecialistPortalController::class, 'deleteGoal']);
-            Route::post('/goals/{goalId}/activate', [SpecialistPortalController::class, 'activateGoal']);
-            Route::post('/goals/{goalId}/pause', [SpecialistPortalController::class, 'pauseGoal']);
-            Route::post('/goals/{goalId}/complete', [SpecialistPortalController::class, 'completeGoal']);
-            // Invitation CRUD
-            Route::post('/invitations', [SpecialistPortalController::class, 'sendInvitation']);
-            // Get Provider services for Specialist to attach (Employee/Contractor flow)
-            Route::get('/craft/services/{providerSlug}', [SpecialistPortalController::class, 'getProviderServices']);
-            // Attach an existing Provider service to the Specialist (Employee/Contractor flow)
-            Route::post('/craft/services', [SpecialistPortalController::class, 'attachService']);
-            // Create a brand new service under a Provider the Specialist controls (Owner/Manager flow)
-            Route::post('/craft/services/create', [SpecialistPortalController::class, 'createAndAttachService']);
-            // Update a service (Owner/Manager only)
-            Route::put('/craft/services/{serviceId}', [SpecialistPortalController::class, 'updateService']);
-            // Expertise CRUD
-            Route::post('/craft/expertise', [SpecialistPortalController::class, 'createExpertise']);
-            Route::put('/craft/expertise/{expertiseId}', [SpecialistPortalController::class, 'updateExpertise']);
-            Route::delete('/craft/expertise/{expertiseId}', [SpecialistPortalController::class, 'deleteExpertise']);
-            
-            // Capabilities (subscription/plan features)
             Route::get('/capabilities', [SpecialistPortalController::class, 'capabilities']);
-            
-            // Verification routes
-            Route::get('/verification/status', [PublicSpecialistController::class, 'verificationStatus']);
-            Route::post('/verification/submit', [PublicSpecialistController::class, 'submitVerification']);
-            
-            // Career events routes
-            Route::get('/career-events', [PublicSpecialistController::class, 'careerEvents']);
-            Route::post('/career-events', [PublicSpecialistController::class, 'createCareerEvent']);
-            
-            // Earnings routes
-            Route::get('/earnings', [PublicSpecialistController::class, 'earnings']);
+            Route::get('/plans', [SpecialistPortalController::class, 'plans']);
+            Route::post('/plans/change', [SpecialistPortalController::class, 'requestPlanChange']);
+            Route::get('/payment-methods', [SpecialistPortalController::class, 'paymentMethods']);
+            Route::post('/checkout', [SpecialistPortalController::class, 'checkout']);
+            Route::get('/invoices', [SpecialistPortalController::class, 'invoices']);
+            Route::get('/invoices/{invoiceId}', [SpecialistPortalController::class, 'invoice']);
+            Route::post('/invoices/{invoiceId}/manual-deposit', [SpecialistPortalController::class, 'submitManualDeposit']);
+            Route::post('/invoices/{invoiceId}/cancel', [SpecialistPortalController::class, 'cancelInvoice']);
+            // FW-2: Flutterwave gateway checkout (initialize / verify / resume)
+            Route::post('/invoices/{invoiceId}/gateway-checkout', [SpecialistPortalController::class, 'gatewayCheckout']);
+            Route::post('/checkout/verify', [SpecialistPortalController::class, 'verifyGatewayPayment']);
+            Route::get('/checkout/pending', [SpecialistPortalController::class, 'pendingGatewayCheckout']);
+            Route::get('/payments/{paymentId}/proof', [SpecialistPortalController::class, 'downloadPaymentProof']);
 
             // Onboarding routes
             Route::prefix('onboarding')->group(function () {
@@ -249,24 +204,94 @@ Route::prefix('v1')->group(function () {
                 Route::post('/complete', [SpecialistOnboardingController::class, 'complete']);
             });
 
-            // Phase 2: Assessments (specialist creates for their clients)
-            Route::post('/customers/{customerId}/assessments', [SpecialistPortalController::class, 'createAssessment']);
-            Route::get('/customers/{customerId}/assessments', [SpecialistPortalController::class, 'getAssessments']);
+            // Starter + Pro: Workspace dashboard
+            Route::middleware('specialist.capability:SPECIALIST_WORKSPACE')->group(function () {
+                Route::get('/dashboard/stats', [SpecialistPortalController::class, 'dashboardStats']);
+            });
 
-            // Phase 2: Notes (specialist creates for their clients)
-            Route::post('/customers/{customerId}/notes', [SpecialistPortalController::class, 'createNote']);
-            Route::get('/customers/{customerId}/notes', [SpecialistPortalController::class, 'getNotes']);
+            // Starter + Pro: Calendar & availability
+            Route::middleware('specialist.capability:SPECIALIST_CALENDAR')->group(function () {
+                Route::get('/calendar', [SpecialistPortalController::class, 'calendarData']);
+                Route::get('/availability', [SpecialistPortalController::class, 'getAvailability']);
+                Route::put('/availability', [SpecialistPortalController::class, 'updateAvailability']);
+            });
 
-            // Phase 3: Appointment status transitions
-            Route::patch('/bookings/{bookingId}/status', [SpecialistPortalController::class, 'updateBookingStatus']);
+            // Starter + Pro: Appointments & live sessions
+            Route::middleware('specialist.capability:SPECIALIST_APPOINTMENTS')->group(function () {
+                Route::get('/bookings', [SpecialistPortalController::class, 'getBookings']);
+                Route::patch('/bookings/{bookingId}/status', [SpecialistPortalController::class, 'updateBookingStatus']);
+                Route::get('/appointments/attention', [SpecialistPortalController::class, 'appointmentsNeedingAttention']);
+                Route::post('/sessions/{bookingServiceId}/start', [\App\Http\Controllers\SessionController::class, 'start']);
+                Route::post('/sessions/{bookingServiceId}/complete', [\App\Http\Controllers\SessionController::class, 'complete']);
+                Route::post('/sessions/{bookingServiceId}/cancel', [\App\Http\Controllers\SessionController::class, 'cancel']);
+            });
 
-            // Live Session Management
-            Route::post('/sessions/{bookingServiceId}/start', [\App\Http\Controllers\SessionController::class, 'start']);
-            Route::post('/sessions/{bookingServiceId}/complete', [\App\Http\Controllers\SessionController::class, 'complete']);
-            Route::post('/sessions/{bookingServiceId}/cancel', [\App\Http\Controllers\SessionController::class, 'cancel']);
+            // Starter + Pro: Basic client directory & invitations
+            Route::middleware('specialist.capability:SPECIALIST_CLIENTS')->group(function () {
+                Route::get('/customers', [SpecialistPortalController::class, 'getCustomers']);
+                Route::get('/customers/{customerId}/details', [SpecialistPortalController::class, 'getCustomerDetails']);
+                Route::post('/customers/invitations', [SpecialistPortalController::class, 'sendInvitation']);
+                Route::get('/customers/invitations/stats', [SpecialistPortalController::class, 'getInvitationStats']);
+                Route::get('/customers/invitations/pending', [SpecialistPortalController::class, 'getPendingInvitations']);
+                Route::post('/customers/invitations/accept', [SpecialistPortalController::class, 'acceptInvitation']);
+                Route::post('/customers/invitations/decline', [SpecialistPortalController::class, 'declineInvitation']);
+                Route::post('/invitations', [SpecialistPortalController::class, 'sendInvitation']);
+            });
 
-            // No-show detection (polling endpoint)
-            Route::get('/appointments/attention', [SpecialistPortalController::class, 'appointmentsNeedingAttention']);
+            // Starter + Pro: Craft & services
+            Route::middleware('specialist.capability:SPECIALIST_CRAFT')->group(function () {
+                Route::get('/craft', [SpecialistPortalController::class, 'getCraftData']);
+                Route::get('/craft/services/{providerSlug}', [SpecialistPortalController::class, 'getProviderServices']);
+                Route::post('/craft/services', [SpecialistPortalController::class, 'attachService']);
+                Route::post('/craft/services/create', [SpecialistPortalController::class, 'createAndAttachService']);
+                Route::put('/craft/services/{serviceId}', [SpecialistPortalController::class, 'updateService']);
+                Route::post('/craft/expertise', [SpecialistPortalController::class, 'createExpertise']);
+                Route::put('/craft/expertise/{expertiseId}', [SpecialistPortalController::class, 'updateExpertise']);
+                Route::delete('/craft/expertise/{expertiseId}', [SpecialistPortalController::class, 'deleteExpertise']);
+            });
+
+            // Starter + Pro: Verification
+            Route::middleware('specialist.capability:SPECIALIST_VERIFICATION')->group(function () {
+                Route::get('/verification/status', [PublicSpecialistController::class, 'verificationStatus']);
+                Route::post('/verification/submit', [PublicSpecialistController::class, 'submitVerification']);
+            });
+
+            // Pro-only: Career & career events
+            Route::middleware('specialist.capability:SPECIALIST_CAREER')->group(function () {
+                Route::get('/career', [SpecialistPortalController::class, 'getCareerData']);
+                Route::get('/career-events', [PublicSpecialistController::class, 'careerEvents']);
+                Route::post('/career-events', [PublicSpecialistController::class, 'createCareerEvent']);
+            });
+
+            // Pro-only: Finance, earnings & payment profiles
+            Route::middleware('specialist.capability:SPECIALIST_FINANCE')->group(function () {
+                Route::get('/earnings', [PublicSpecialistController::class, 'earnings']);
+                Route::get('/payment-profiles', [\App\Http\Controllers\Api\V1\SpecialistPaymentProfileController::class, 'index']);
+                Route::post('/payment-profiles', [\App\Http\Controllers\Api\V1\SpecialistPaymentProfileController::class, 'store']);
+                Route::put('/payment-profiles/{id}', [\App\Http\Controllers\Api\V1\SpecialistPaymentProfileController::class, 'update']);
+                Route::delete('/payment-profiles/{id}', [\App\Http\Controllers\Api\V1\SpecialistPaymentProfileController::class, 'destroy']);
+            });
+
+            // Pro-only: Growth journey & goals
+            Route::middleware('specialist.capability:SPECIALIST_JOURNEY')->group(function () {
+                Route::get('/journey', [SpecialistPortalController::class, 'journey']);
+                Route::post('/goals', [SpecialistPortalController::class, 'createGoal']);
+                Route::get('/goals/{goalId}', [SpecialistPortalController::class, 'getGoal']);
+                Route::put('/goals/{goalId}', [SpecialistPortalController::class, 'updateGoal']);
+                Route::delete('/goals/{goalId}', [SpecialistPortalController::class, 'deleteGoal']);
+                Route::post('/goals/{goalId}/activate', [SpecialistPortalController::class, 'activateGoal']);
+                Route::post('/goals/{goalId}/pause', [SpecialistPortalController::class, 'pauseGoal']);
+                Route::post('/goals/{goalId}/complete', [SpecialistPortalController::class, 'completeGoal']);
+            });
+
+            // Pro-only: Client assessments & notes
+            Route::middleware('specialist.capability:SPECIALIST_CLIENT_INSIGHTS')->group(function () {
+                Route::get('/customers/{customerId}/assessment', [SpecialistPortalController::class, 'getCustomerForAssessment']);
+                Route::post('/customers/{customerId}/assessments', [SpecialistPortalController::class, 'createAssessment']);
+                Route::get('/customers/{customerId}/assessments', [SpecialistPortalController::class, 'getAssessments']);
+                Route::post('/customers/{customerId}/notes', [SpecialistPortalController::class, 'createNote']);
+                Route::get('/customers/{customerId}/notes', [SpecialistPortalController::class, 'getNotes']);
+            });
         });
     });
 
@@ -491,12 +516,20 @@ Route::prefix('v1')->group(function () {
         // =========================================================================
 
         // Admin — Platform Payment Management
-        Route::prefix('admin/platform-payments')->middleware(['platform.role:invoices_view'])->group(function () {
-            Route::get('/pending-invoices', [AdminPlatformPaymentController::class, 'getPendingInvoices']);
-            Route::get('/payment-methods', [AdminPlatformPaymentController::class, 'getPaymentMethods']);
+        Route::prefix('admin/platform-payments')->group(function () {
+            Route::get('/overview', [AdminPlatformPaymentController::class, 'overview'])->middleware('platform.role:invoices_view');
+            Route::get('/submissions', [AdminPlatformPaymentController::class, 'reviewQueue'])->middleware('platform.role:invoices_view');
+            Route::get('/submissions/{domain}/{paymentId}', [AdminPlatformPaymentController::class, 'reviewDetail'])->middleware('platform.role:invoices_view');
+            Route::post('/submissions/{domain}/{paymentId}/approve', [AdminPlatformPaymentController::class, 'approveSubmission'])->middleware('platform.role:invoices_verify_reject');
+            Route::post('/submissions/{domain}/{paymentId}/reject', [AdminPlatformPaymentController::class, 'rejectSubmission'])->middleware('platform.role:invoices_verify_reject');
+            Route::get('/audit-logs', [AdminPlatformPaymentController::class, 'auditLogs'])->middleware('platform.role:invoices_view');
+            Route::get('/pending-invoices', [AdminPlatformPaymentController::class, 'getPendingInvoices'])->middleware('platform.role:invoices_view');
+            Route::get('/payment-methods', [AdminPlatformPaymentController::class, 'getPaymentMethods'])->middleware('platform.role:invoices_view,payment_methods_manage');
+            Route::post('/payment-methods', [AdminPlatformPaymentController::class, 'storePaymentMethod'])->middleware('platform.role:payment_methods_manage');
             Route::get('/payment-methods/{id}/details', [AdminPlatformPaymentController::class, 'getPaymentMethodDetails'])->middleware('platform.role:payment_methods_view_details');
             Route::put('/payment-methods/{id}', [AdminPlatformPaymentController::class, 'updatePaymentMethod'])->middleware('platform.role:payment_methods_manage');
-            Route::get('/invoices/{invoiceId}', [AdminPlatformPaymentController::class, 'getInvoice']);
+            Route::get('/invoices/{invoiceId}', [AdminPlatformPaymentController::class, 'getInvoice'])->middleware('platform.role:invoices_view');
+            Route::get('/proofs/{domain}/{paymentId}', [AdminPlatformPaymentController::class, 'downloadProof'])->middleware('platform.role:invoices_view');
             Route::post('/invoices/{invoiceId}/verify', [AdminPlatformPaymentController::class, 'verifyPayment'])->middleware('platform.role:invoices_verify_reject');
             Route::post('/invoices/{invoiceId}/reject', [AdminPlatformPaymentController::class, 'rejectPayment'])->middleware('platform.role:invoices_verify_reject');
         });
@@ -741,10 +774,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/membership/plans', [MembershipController::class, 'plans']);
         Route::get('/membership/plans/{id}', [MembershipController::class, 'plan']);
         Route::get('/membership/usage', [MembershipController::class, 'usage']);
+        Route::get('/membership/payment-methods', [MembershipController::class, 'paymentMethods']);
         Route::get('/membership/invoices', [MembershipController::class, 'invoices']);
         Route::get('/membership/invoices/{id}', [MembershipController::class, 'invoice']);
+        Route::post('/membership/invoices/{invoiceId}/manual-deposit', [MembershipController::class, 'submitManualDeposit']);
+        Route::post('/membership/invoices/{invoiceId}/cancel', [MembershipController::class, 'cancelInvoice']);
+        Route::get('/membership/payments/{paymentId}/proof', [MembershipController::class, 'downloadPaymentProof']);
         Route::get('/membership/timeline', [MembershipController::class, 'timeline']);
         Route::get('/membership/checkout/pending', [MembershipController::class, 'pendingCheckout']);
+        Route::post('/membership/manual-checkout', [MembershipController::class, 'manualCheckout']);
         Route::post('/membership/change-plan', [MembershipController::class, 'changePlan']);
         Route::post('/membership/cancel', [MembershipController::class, 'cancel']);
         Route::post('/membership/resume', [MembershipController::class, 'resume']);
@@ -826,9 +864,22 @@ Route::prefix('v1')->group(function () {
 // Commercial Organization routes (business owner / organization governance)
 Route::prefix('v1')->middleware(['auth.any', 'organization.context', 'organization.db_context'])->group(function () {
     Route::get('/organization', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'current']);
+    Route::patch('/organization', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'update']);
     Route::get('/organization/providers', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'providers']);
+    Route::get('/organization/locations', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'locations']);
     Route::get('/organization/members', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'members']);
+    Route::get('/organization/people/provider-access', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'peopleProviderAccess']);
+    Route::get('/organization/people/workforce', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'workforce']);
+    Route::post('/organization/providers/{provider}/users', [\App\Http\Controllers\Api\V1\OrganizationProviderAccessController::class, 'store']);
+    Route::patch('/organization/providers/{provider}/users/{providerUser}', [\App\Http\Controllers\Api\V1\OrganizationProviderAccessController::class, 'update']);
+    Route::put('/organization/providers/{provider}/users/{providerUser}/locations', [\App\Http\Controllers\Api\V1\OrganizationProviderAccessController::class, 'syncLocations']);
+    Route::delete('/organization/providers/{provider}/users/{providerUser}', [\App\Http\Controllers\Api\V1\OrganizationProviderAccessController::class, 'destroy']);
+    Route::get('/organization/invitations', [\App\Http\Controllers\Api\V1\OrganizationInvitationController::class, 'index']);
+    Route::post('/organization/invitations', [\App\Http\Controllers\Api\V1\OrganizationInvitationController::class, 'store']);
+    Route::post('/organization/invitations/{invitation}/resend', [\App\Http\Controllers\Api\V1\OrganizationInvitationController::class, 'resend']);
+    Route::delete('/organization/invitations/{invitation}', [\App\Http\Controllers\Api\V1\OrganizationInvitationController::class, 'destroy']);
     Route::post('/organization/members', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'addMember']);
-    Route::delete('/organization/members/{userId}', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'removeMember']);
+    Route::patch('/organization/members/{membershipId}/role', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'updateMemberRole']);
+    Route::delete('/organization/members/{membershipId}', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'removeMember']);
     Route::post('/organization/transfer-ownership', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'transferOwnership']);
 });

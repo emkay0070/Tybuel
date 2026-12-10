@@ -11,17 +11,27 @@ class Invoice extends Model
 {
     use HasUuids;
 
+    public const STATUS_PENDING              = 'pending';
+    public const STATUS_PENDING_VERIFICATION = 'pending_verification';
+    public const STATUS_PAID                 = 'paid';
+    public const STATUS_FAILED               = 'failed';
+    public const STATUS_REJECTED             = 'rejected';
+    public const STATUS_CANCELLED            = 'cancelled';
+    public const STATUS_EXPIRED              = 'expired';
+
     protected $fillable = [
         'provider_id',
         'subscription_id',
         'invoice_number',
         'status',
+        'billing_purpose',
         'currency',
         'subtotal',
         'tax',
         'discount',
         'total',
         'due_date',
+        'expires_at',
         'paid_at',
         'payment_method',
         'line_items',
@@ -34,6 +44,7 @@ class Invoice extends Model
         'discount' => 'decimal:2',
         'total' => 'decimal:2',
         'due_date' => 'datetime',
+        'expires_at' => 'datetime',
         'paid_at' => 'datetime',
         'line_items' => 'array',
         'metadata' => 'array',

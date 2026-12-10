@@ -24,6 +24,7 @@ class NotificationJob extends Model
         'error_message',
         'related_type',
         'related_id',
+        'idempotency_key',
     ];
 
     protected $casts = [

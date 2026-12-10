@@ -268,6 +268,9 @@ class AuthController extends Controller
                 ->resolveFromRequest($request)
                 ->toArray();
 
+            $platformAuth = app(\App\Services\PlatformAuthorizationService::class);
+            $platformRole = $platformAuth->resolvePlatformRole($user);
+
             return response()->json([
                 'user' => $user,
                 'status' => $user->status,
@@ -276,6 +279,12 @@ class AuthController extends Controller
                 'provider_authorities' => $providerAuthorities,
                 'provider_type_context' => $providerTypeContext,
                 'organization_context' => $organizationContext,
+                'platform_capabilities' => $platformRole ? [
+                    'role'                       => $platformRole,
+                    'can_view_invoices'          => $platformAuth->canViewPlatformInvoices($user),
+                    'can_verify_reject'          => $platformAuth->canVerifyOrRejectInvoices($user),
+                    'can_manage_payment_methods' => $platformAuth->canManagePaymentMethods($user),
+                ] : null,
             ]);
         }, $user);
     }
@@ -308,6 +317,17 @@ class AuthController extends Controller
 
     protected function resolveNextRoute(\App\Models\User $user, string $journey = 'business'): string
     {
+        // Verified platform administrators (capability-mapped via
+        // PlatformAuthorizationService: payment_methods_manage ⇒ platform_owner
+        // / platform_super_admin) reach the existing administrative
+        // destination directly. A provider-less Platform Owner must never be
+        // pushed into business onboarding. Unverified or ordinary users
+        // resolve no capability and keep the existing routing below.
+        $platformAuth = app(\App\Services\PlatformAuthorizationService::class);
+        if ($platformAuth->canPerform($user, 'payment_methods_manage')) {
+            return '/dashboard/platform-payments';
+        }
+
         if ($user->isActive()) {
             // Get the user's first provider and use slug-based routing
             $provider = $user->currentProvider();

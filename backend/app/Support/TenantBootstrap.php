@@ -86,6 +86,13 @@ class TenantBootstrap
      * Returns null when the principal has no active membership (onboarding) or
      * belongs to more than one Organization without a preferred id — in both
      * cases no single tenant can be selected implicitly.
+     *
+     * A preferred id is only honoured when it matches one of the principal's own
+     * active memberships. A stale preference (e.g. an organization the principal
+     * has since left, or context restored from a previous account) must not
+     * suppress resolution entirely: it falls through to the single-membership
+     * result, otherwise a principal with exactly one membership would be served
+     * a context-less session (empty providers, next_route "/onboarding").
      */
     public static function resolveOrganizationId(
         User|SpecialistAccount $principal,
@@ -93,12 +100,16 @@ class TenantBootstrap
     ): ?string {
         $memberships = self::activeMemberships($principal);
 
-        if ($preferredOrganizationId !== null && $preferredOrganizationId !== '') {
-            return $memberships->firstWhere('organization_id', $preferredOrganizationId)?->organization_id;
-        }
-
-        return $memberships->count() === 1
+        $single = $memberships->count() === 1
             ? $memberships->first()->organization_id
             : null;
+
+        if ($preferredOrganizationId !== null && $preferredOrganizationId !== '') {
+            $preferred = $memberships->firstWhere('organization_id', $preferredOrganizationId);
+
+            return $preferred ? $preferred->organization_id : $single;
+        }
+
+        return $single;
     }
 }

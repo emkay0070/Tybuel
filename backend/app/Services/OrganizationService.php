@@ -156,9 +156,19 @@ class OrganizationService
     /**
      * Add a principal (User or SpecialistAccount) to an Organization with a specific governance role.
      * Does NOT alter ProviderUser (operational assignment).
+     *
+     * The designated Organization owner can never be demoted through this upsert
+     * path: a non-owner role targeting the designated owner is rejected. The path
+     * remains able to (re)establish the owner membership with the owner role, which
+     * onboarding flows rely on.
      */
     public function addMember(Organization $organization, User|SpecialistAccount $principal, string $role = OrganizationMembership::ROLE_MEMBER): OrganizationMembership
     {
+        if ($role !== OrganizationMembership::ROLE_OWNER
+            && $this->principalIsDesignatedOwner($organization, $principal)) {
+            throw new InvalidArgumentException('Cannot change the designated Organization owner\'s role.');
+        }
+
         $match = [
             'organization_id' => $organization->id,
             'user_id'         => $principal instanceof User ? $principal->id : null,
@@ -173,6 +183,57 @@ class OrganizationService
                 'accepted_at' => now(),
             ]
         );
+    }
+
+    /**
+     * Change the governance role of an existing Organization membership.
+     *
+     * Update-only: mutates the `role` column exclusively. The designated owner
+     * membership is protected, and the `org_owner` role cannot be assigned here
+     * (ownership only changes through transferOwnership()).
+     */
+    public function updateMembershipRole(Organization $organization, OrganizationMembership $membership, string $role): OrganizationMembership
+    {
+        if (!in_array($role, [OrganizationMembership::ROLE_ADMIN, OrganizationMembership::ROLE_MEMBER], true)) {
+            throw new InvalidArgumentException('Unsupported organization role.');
+        }
+
+        if ($membership->isDesignatedOwner($organization)) {
+            throw new InvalidArgumentException('Cannot change the designated Organization owner\'s role.');
+        }
+
+        $membership->update(['role' => $role]);
+
+        return $membership;
+    }
+
+    /**
+     * Revoke an Organization membership (hard delete).
+     *
+     * The designated owner membership can never be revoked. The transaction-local
+     * Organization database context and RLS policies remain in force.
+     */
+    public function revokeMembership(Organization $organization, OrganizationMembership $membership): bool
+    {
+        if ($membership->isDesignatedOwner($organization)) {
+            throw new InvalidArgumentException('Cannot remove the designated Organization owner.');
+        }
+
+        return (bool) $membership->delete();
+    }
+
+    /**
+     * Whether a principal is the Organization's designated owner.
+     */
+    private function principalIsDesignatedOwner(Organization $organization, User|SpecialistAccount $principal): bool
+    {
+        if ($principal instanceof User) {
+            return $organization->owner_user_id !== null
+                && (string) $organization->owner_user_id === (string) $principal->id;
+        }
+
+        return $organization->owner_specialist_account_id !== null
+            && (string) $organization->owner_specialist_account_id === (string) $principal->id;
     }
 
     /**
@@ -257,36 +318,44 @@ class OrganizationService
 
             // Verify current owner matches designated owner
             if ($currentOwner instanceof User) {
-                if ($org->owner_user_id !== $currentOwner->id) {
+                if ((string) $org->owner_user_id !== (string) $currentOwner->id) {
                     throw new InvalidArgumentException('Current owner verification failed.');
                 }
             } else {
-                if ($org->owner_specialist_account_id !== $currentOwner->id) {
+                if ((string) $org->owner_specialist_account_id !== (string) $currentOwner->id) {
                     throw new InvalidArgumentException('Current owner verification failed.');
                 }
             }
 
-            // Verify new owner is an active member
+            // Prevent self-transfer (same principal would be promoted then demoted).
+            $isSamePrincipal = ($currentOwner instanceof User && $newOwner instanceof User && (string) $currentOwner->id === (string) $newOwner->id)
+                || ($currentOwner instanceof SpecialistAccount && $newOwner instanceof SpecialistAccount && (string) $currentOwner->id === (string) $newOwner->id);
+
+            if ($isSamePrincipal) {
+                throw new InvalidArgumentException('Cannot transfer ownership to the current designated owner.');
+            }
+
+            // Verify and lock new owner's active membership
             $newOwnerQuery = $org->memberships()->where('status', OrganizationMembership::STATUS_ACTIVE);
             if ($newOwner instanceof User) {
                 $newOwnerQuery->where('user_id', $newOwner->id);
             } else {
                 $newOwnerQuery->where('specialist_account_id', $newOwner->id);
             }
-            $newMembership = $newOwnerQuery->first();
+            $newMembership = $newOwnerQuery->lockForUpdate()->first();
 
             if (!$newMembership) {
                 throw new InvalidArgumentException('New owner must be an active member of the Organization.');
             }
 
-            // Find current owner's membership
+            // Lock current owner's membership
             $currOwnerQuery = $org->memberships();
             if ($currentOwner instanceof User) {
                 $currOwnerQuery->where('user_id', $currentOwner->id);
             } else {
                 $currOwnerQuery->where('specialist_account_id', $currentOwner->id);
             }
-            $currMembership = $currOwnerQuery->first();
+            $currMembership = $currOwnerQuery->lockForUpdate()->first();
 
             // Update designated owner atomically
             if ($newOwner instanceof User) {
@@ -391,6 +460,51 @@ class OrganizationService
     public function isOwner(Organization $organization, User|SpecialistAccount $principal): bool
     {
         return $organization->hasOwner($principal);
+    }
+
+    /**
+     * Update an Organization's basic profile and contact information.
+     *
+     * Only `name`, `email`, `phone`, and `description` are mutable here;
+     * ownership, membership, slug, type, status, subscription, and Provider
+     * relationships are never modified.
+     */
+    public function updateProfile(Organization $organization, array $data): Organization
+    {
+        $allowed = ['name', 'email', 'phone', 'description'];
+        $updates = array_intersect_key($data, array_flip($allowed));
+
+        if (array_key_exists('name', $updates)) {
+            $trimmedName = trim((string) $updates['name']);
+            if ($trimmedName === '') {
+                throw new \InvalidArgumentException('Organization name cannot be empty.');
+            }
+            $updates['name'] = $trimmedName;
+        }
+
+        foreach (['email', 'phone', 'description'] as $nullableField) {
+            if (array_key_exists($nullableField, $updates)) {
+                $val = $updates[$nullableField];
+                if (is_string($val)) {
+                    $trimmed = trim($val);
+                    $updates[$nullableField] = $trimmed === '' ? null : $trimmed;
+                }
+            }
+        }
+
+        if ($updates === []) {
+            throw new \InvalidArgumentException('At least one Organization profile field must be provided.');
+        }
+
+        return DB::transaction(function () use ($organization, $updates): Organization {
+            $locked = Organization::where('id', $organization->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $locked->update($updates);
+
+            return $locked->fresh(['providers.primaryLocation', 'providers.providerType']);
+        });
     }
 
     /**

@@ -107,6 +107,13 @@ interface RoleContextType {
   hasCapability: (action: string) => boolean;
   /** Resolved provider type context for the selected provider (server-resolved, never client-guessed) */
   providerTypeContext: ProviderTypeContextData | null;
+  /** Platform governance capabilities (only populated for platform administrators) */
+  platformCapabilities: {
+    role: string;
+    can_view_invoices: boolean;
+    can_verify_reject: boolean;
+    can_manage_payment_methods: boolean;
+  } | null;
 }
 
 const RoleContext = createContext<RoleContextType | undefined>(undefined);
@@ -508,6 +515,7 @@ export function RoleProvider({ children, initialSlug }: { children: ReactNode; i
       capabilities,
       hasCapability,
       providerTypeContext,
+      platformCapabilities: rawAuthData?.platform_capabilities ?? null,
     }}>
       {children}
     </RoleContext.Provider>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TenantBootstrap;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,11 +19,20 @@ class Invitation extends Model
     public const ROLE_CUSTOMER = 'customer';
     public const ROLE_ADMIN = 'admin';
 
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_ACCEPTED = 'accepted';
+    public const STATUS_EXPIRED = 'expired';
+    public const STATUS_REVOKED = 'revoked';
+
     protected $fillable = [
+        'organization_id',
         'provider_id',
         'location_id',
+        'location_ids',
         'email',
         'role',
+        'organization_role',
+        'authority_scope',
         'target_id',
         'token',
         'status',
@@ -33,11 +43,12 @@ class Invitation extends Model
     ];
 
     protected $casts = [
-        'expires_at'    => 'datetime',
-        'accepted_at'   => 'datetime',
+        'location_ids' => 'array',
+        'expires_at'   => 'datetime',
+        'accepted_at'  => 'datetime',
     ];
 
-    protected $hidden = [];
+    protected $hidden = ['token'];
 
     // ── Factory ────────────────────────────────────────────────────────
 
@@ -65,11 +76,20 @@ class Invitation extends Model
 
     /**
      * Look up an invitation by raw URL token (hash it first, then query).
+     * Uses TenantBootstrap because the caller has no RLS tenant context yet,
+     * then resets the model's connection so downstream writes respect RLS.
      */
     public static function findByToken(string $rawToken): ?self
     {
-        if (empty($rawToken)) return null;
-        return self::where('token', hash('sha256', $rawToken))->first();
+        if (empty($rawToken)) {
+            return null;
+        }
+
+        $invitation = self::on(TenantBootstrap::connectionName())
+            ->where('token', hash('sha256', $rawToken))
+            ->first();
+
+        return $invitation?->setConnection(null);
     }
 
     // ── Queries ────────────────────────────────────────────────────────
@@ -109,6 +129,11 @@ class Invitation extends Model
             ($this->status === 'pending' && $this->expires_at !== null && $this->expires_at->isPast());
     }
 
+    public function isRevoked(): bool
+    {
+        return $this->status === self::STATUS_REVOKED;
+    }
+
     public function isValid(): bool
     {
         return $this->isPending();
@@ -141,6 +166,11 @@ class Invitation extends Model
     }
 
     // ── Relationships ──────────────────────────────────────────────────
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
 
     public function provider(): BelongsTo
     {

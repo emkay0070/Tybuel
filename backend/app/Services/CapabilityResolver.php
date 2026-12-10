@@ -45,18 +45,19 @@ class CapabilityResolver
         // Subscription eligibility (status + trial window) is evaluated on every
         // call and is deliberately NOT cached, so a trial expiry or status
         // change takes effect immediately. Only the status-independent
-        // entitlement lookup is cached.
+        // entitlement lookup is cached, keyed by the effective plan at `now()`.
         $subscription = $this->getSubscriptionByProvider($providerId);
 
         if (!$this->subscriptionGrantsEntitlements($subscription)) {
             return false;
         }
 
-        $cacheKey = "capability:allows:{$providerId}:{$featureCode}";
+        $effectivePlanId = $this->effectivePlanId($subscription);
+        $cacheKey = "capability:allows:{$providerId}:{$effectivePlanId}:{$featureCode}";
 
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($subscription, $featureCode) {
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($effectivePlanId, $featureCode) {
             // Check if feature is enabled in plan entitlements
-            $entitlement = PlanEntitlement::where('plan_id', $subscription->plan_id)
+            $entitlement = PlanEntitlement::where('plan_id', $effectivePlanId)
                 ->where('resource_code', $featureCode)
                 ->where('is_active', true)
                 ->first();
@@ -82,11 +83,12 @@ class CapabilityResolver
             return 0;
         }
 
-        $cacheKey = "capability:limit:{$providerId}:{$resourceCode}";
+        $effectivePlanId = $this->effectivePlanId($subscription);
+        $cacheKey = "capability:limit:{$providerId}:{$effectivePlanId}:{$resourceCode}";
 
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($providerId, $resourceCode, $subscription) {
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($providerId, $resourceCode, $effectivePlanId) {
             // Get base limit from plan entitlement
-            $entitlement = PlanEntitlement::where('plan_id', $subscription->plan_id)
+            $entitlement = PlanEntitlement::where('plan_id', $effectivePlanId)
                 ->where('resource_code', $resourceCode)
                 ->where('is_active', true)
                 ->first();
@@ -180,11 +182,12 @@ class CapabilityResolver
             return 0;
         }
 
-        $cacheKey = "capability:credits:{$providerId}:{$creditCode}";
+        $effectivePlanId = $this->effectivePlanId($subscription);
+        $cacheKey = "capability:credits:{$providerId}:{$effectivePlanId}:{$creditCode}";
 
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($providerId, $creditCode, $subscription) {
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($providerId, $creditCode, $effectivePlanId) {
             // Get included credits from plan
-            $entitlement = PlanEntitlement::where('plan_id', $subscription->plan_id)
+            $entitlement = PlanEntitlement::where('plan_id', $effectivePlanId)
                 ->where('resource_code', $creditCode)
                 ->where('is_active', true)
                 ->first();
@@ -249,7 +252,10 @@ class CapabilityResolver
             ];
         }
 
-        $plan = $subscription->plan;
+        $effectivePlanId = $this->effectivePlanId($subscription);
+        $plan = ($effectivePlanId !== $subscription->plan_id)
+            ? \App\Models\Plan::find($effectivePlanId) ?? $subscription->plan
+            : $subscription->plan;
 
         // Whether the subscription currently authorizes its paid entitlements.
         // An expired trial, cancelled or expired subscription resolves to false
@@ -259,7 +265,7 @@ class CapabilityResolver
         // Get all feature entitlements
         $features = [];
         if ($eligible) {
-            $featureEntitlements = PlanEntitlement::where('plan_id', $plan->id)
+            $featureEntitlements = PlanEntitlement::where('plan_id', $effectivePlanId)
                 ->whereHas('resource', fn($q) => $q->where('type', 'feature'))
                 ->where('is_active', true)
                 ->get();
@@ -275,7 +281,7 @@ class CapabilityResolver
         foreach ($quotaResources as $resourceCode) {
             $resources[$resourceCode] = [
                 'used' => $this->usage($providerId, $resourceCode),
-                'base_limit' => $this->getBaseLimit($subscription->plan_id, $resourceCode),
+                'base_limit' => $this->getBaseLimit($effectivePlanId, $resourceCode),
                 'addon_limit' => $this->getAddonLimit($providerId, $resourceCode),
                 'effective_limit' => $this->limit($providerId, $resourceCode),
                 'available' => $this->remaining($providerId, $resourceCode),
@@ -288,7 +294,7 @@ class CapabilityResolver
         $credits = [];
         foreach ($creditResources as $creditCode) {
             $credits[$creditCode] = [
-                'included' => $this->getBaseLimit($subscription->plan_id, $creditCode),
+                'included' => $this->getBaseLimit($effectivePlanId, $creditCode),
                 'purchased' => $this->getAddonLimit($providerId, $creditCode),
                 'consumed' => $this->getCreditUsage($providerId, $creditCode),
                 'available' => $this->credits($providerId, $creditCode),
@@ -330,10 +336,46 @@ class CapabilityResolver
             ->merge(['STAFF_SEAT', 'BRANCH', 'STORAGE_GB', 'SMS', 'AI_REQUEST', 'EMAIL', 'WHATSAPP'])
             ->unique();
 
+        $planIds = \App\Models\Plan::query()->pluck('id');
+
         foreach ($resourceCodes as $resourceCode) {
             Cache::forget("capability:allows:{$providerId}:{$resourceCode}");
             Cache::forget("capability:limit:{$providerId}:{$resourceCode}");
             Cache::forget("capability:credits:{$providerId}:{$resourceCode}");
+
+            foreach ($planIds as $planId) {
+                Cache::forget("capability:allows:{$providerId}:{$planId}:{$resourceCode}");
+                Cache::forget("capability:limit:{$providerId}:{$planId}:{$resourceCode}");
+                Cache::forget("capability:credits:{$providerId}:{$planId}:{$resourceCode}");
+            }
+        }
+    }
+
+    /**
+     * Resolve the currently effective plan ID, respecting an early-paid
+     * scheduled downgrade that keeps higher-tier entitlements active until
+     * the existing purchased period ends.
+     */
+    public function effectivePlanId(Subscription $subscription): string
+    {
+        $pending = $subscription->metadata['paid_pending_downgrade'] ?? null;
+        if (is_array($pending) && !empty($pending['plan_id']) && !empty($pending['effective_at'])) {
+            if (\Carbon\Carbon::parse((string) $pending['effective_at'])->isPast()) {
+                return (string) $pending['plan_id'];
+            }
+        }
+
+        return (string) $subscription->plan_id;
+    }
+
+    /**
+     * Clear capability cache for every Provider belonging to an Organization.
+     */
+    public function clearOrganizationCache(string $organizationId): void
+    {
+        $providerIds = Provider::where('organization_id', $organizationId)->pluck('id');
+        foreach ($providerIds as $providerId) {
+            $this->clearCache((string) $providerId);
         }
     }
 
@@ -392,7 +434,7 @@ class CapabilityResolver
         }
 
         return match ($subscription->status) {
-            'active' => true,
+            'active' => $subscription->ends_at === null || $subscription->ends_at->isFuture(),
             'trialing' => (bool) $subscription->trial_ends_at?->isFuture(),
             'past_due' => (bool) $subscription->ends_at?->isFuture(),
             default => false,

@@ -30,10 +30,11 @@ class PlatformPaymentController extends Controller
     public function initializeSubscriptionPayment(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'invoice_id' => 'required|exists:invoices,id',
-            'email' => 'required|email',
-            'customer_name' => 'required|string|max:255',
-            'customer_phone' => 'nullable|string|max:20',
+            'invoice_id'      => 'required|exists:invoices,id',
+            'email'           => 'required|email',
+            'customer_name'   => 'required|string|max:255',
+            'customer_phone'  => 'nullable|string|max:20',
+            'gateway_channel' => 'nullable|in:mtn_momo,airtel_money',
         ]);
 
         // The caller's Organization is resolved server-side (organization.context
@@ -56,17 +57,26 @@ class PlatformPaymentController extends Controller
                 $validated['invoice_id'],
                 $validated['email'],
                 $validated['customer_name'],
-                $validated['customer_phone'] ?? null
+                $validated['customer_phone'] ?? null,
+                $validated['gateway_channel'] ?? null
             );
 
             return response()->json([
-                'success' => true,
-                'payment_link' => $result['payment_link'],
-                'reference' => $result['reference'],
+                'success'            => true,
+                'payment_id'         => $result['payment_id'] ?? null,
+                'payment_link'       => $result['payment_link'],
+                'reference'          => $result['reference'],
                 'provider_reference' => $result['provider_reference'],
-                'access_code' => $result['access_code'] ?? null,
+                'access_code'        => $result['access_code'] ?? null,
             ], 201);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 409);
         } catch (\Exception $e) {
             Log::error('Subscription payment initialization failed', [
                 'error' => $e->getMessage(),
@@ -124,6 +134,11 @@ class PlatformPaymentController extends Controller
                 'success' => false,
                 'message' => $e->getMessage(),
             ], 403);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 409);
         } catch (\Exception $e) {
             Log::error('Subscription payment verification failed', [
                 'error' => $e->getMessage(),
@@ -177,10 +192,19 @@ class PlatformPaymentController extends Controller
      * @param string $invoiceId
      * @return JsonResponse
      */
-    public function getInvoicePaymentStatus(string $invoiceId): JsonResponse
+    public function getInvoicePaymentStatus(Request $request, string $invoiceId): JsonResponse
     {
+        $organizationId = $request->attributes->get('organization_id');
+
         try {
-            $invoice = Invoice::with('payments')->findOrFail($invoiceId);
+            $invoice = Invoice::with(['payments', 'subscription', 'provider'])->findOrFail($invoiceId);
+
+            if ($organizationId && $this->invoiceOrganizationId($invoice) !== $organizationId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This invoice does not belong to your organisation.',
+                ], 403);
+            }
 
             return response()->json([
                 'invoice_id' => $invoice->id,

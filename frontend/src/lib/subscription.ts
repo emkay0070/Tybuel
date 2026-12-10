@@ -68,8 +68,65 @@ export interface OrganizationSubscription {
 export interface MembershipResponse {
   has_subscription: boolean;
   subscription: OrganizationSubscription | null;
+  scheduled_plan?: {
+    id: string;
+    name: string;
+    slug?: string;
+    billing_cycle: 'monthly' | 'yearly' | string;
+    effective_at?: string | null;
+  } | null;
   usage: unknown;
   status: SubscriptionStatusPayload;
+  payment_available?: boolean;
+  payment_methods?: import('@/lib/manual-deposit').ManualPaymentMethod[];
+  /** Backend-authoritative Flutterwave gateway availability (never client-guessed). */
+  gateway_available?: boolean;
+  /** Backend-authoritative supported gateway channels; empty when unavailable. */
+  gateway_channels?: import('@/lib/manual-deposit').GatewayPaymentChannel[];
+  open_invoice?: import('@/lib/manual-deposit').BillingInvoice | null;
+}
+
+/**
+ * Backend-authoritative payment availability derived from GET /v1/membership.
+ *
+ * `gateway_available` and `payment_available` (manual deposit methods) are
+ * computed server-side; the UI must never advertise a channel the backend did
+ * not return.
+ */
+export function derivePaymentAvailability(membership: MembershipResponse | null | undefined): {
+  gatewayAvailable: boolean;
+  manualAvailable: boolean;
+  anyAvailable: boolean;
+  channels: import('@/lib/manual-deposit').GatewayPaymentChannel[];
+} {
+  const channels = membership?.gateway_channels ?? [];
+  const gatewayAvailable = membership?.gateway_available === true && channels.length > 0;
+  const manualAvailable = membership?.payment_available === true;
+  return {
+    gatewayAvailable,
+    manualAvailable,
+    anyAvailable: gatewayAvailable || manualAvailable,
+    channels: gatewayAvailable ? channels : [],
+  };
+}
+
+/**
+ * Intent for a paid checkout, mirroring the manual path: only a same-plan,
+ * same-cycle renewal on a live active subscription is labelled `renewal`
+ * (the gateway invoice resolver requires it to accept that renewal).
+ */
+export function resolveCheckoutIntent(input: {
+  planId: string;
+  subscription: { plan_id: string; status: string } | null;
+  isExpired: boolean;
+  billingCycle: BillingCycle;
+  currentCycle?: string | null;
+}): 'renewal' | undefined {
+  const { planId, subscription, isExpired, billingCycle } = input;
+  if (!subscription || isExpired || subscription.status !== 'active') return undefined;
+  const currentCycle = (input.currentCycle ?? 'monthly') as string;
+  if (subscription.plan_id === planId && currentCycle === billingCycle) return 'renewal';
+  return undefined;
 }
 
 /**

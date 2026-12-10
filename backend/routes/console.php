@@ -20,6 +20,9 @@ Schedule::job(new ProcessSubscriptionRenewals)->hourly();
 // repeatedly; entitlements are revoked server-side by CapabilityResolver.
 Schedule::command('subscriptions:expire-trials')->hourly()->name('subscriptions.expire-trials')->withoutOverlapping();
 
+// Expire unpaid paid periods (`ends_at <= now()`) across Organizations and Specialists.
+Schedule::command('subscriptions:expire-subscriptions')->hourly()->name('subscriptions.expire-subscriptions')->withoutOverlapping();
+
 // Retire self-serve checkouts left unpaid past the grace window. Idempotent and
 // concurrency-safe; only pending_payment rows are affected and nothing is deleted.
 Schedule::command('subscriptions:prune-abandoned-checkouts')->hourly()->name('subscriptions.prune-abandoned-checkouts')->withoutOverlapping();

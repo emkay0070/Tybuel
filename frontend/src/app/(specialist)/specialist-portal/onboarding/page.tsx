@@ -4,10 +4,11 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import {
-  ArrowRight, ArrowLeft, Upload, CheckCircle, Sparkles, Check, FileText,
+  ArrowRight, ArrowLeft, Upload, CheckCircle, Sparkles, Check, FileText, Crown,
 } from 'lucide-react';
 import { useSpecialistAuth } from '@/contexts/SpecialistAuthContext';
 import { apiClient } from '@/lib/api-client';
+import { formatCurrency } from '@/lib/currency';
 import TybuelLogo, { TybuelMark } from '@/components/ui/TybuelLogo';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 
@@ -114,6 +115,27 @@ export default function SpecialistOnboardingPage() {
   const [craftData, setCraftData] = useState({ bio: '', years_experience: 0 });
   const [identityData, setIdentityData] = useState({ name: '', handle: '', headline: '' });
   const [verificationFileName, setVerificationFileName] = useState<string | null>(null);
+  const [plansData, setPlansData] = useState<{
+    capabilities?: {
+      subscription?: {
+        is_trialing?: boolean;
+        days_remaining?: number;
+        trial_days?: number;
+        trial_ends_at?: string | null;
+      };
+    };
+    plans?: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      description?: string | null;
+      currency?: string;
+      monthly_price: number | null;
+      yearly_price: number | null;
+      pricing_configured: boolean;
+      features: string[];
+    }>;
+  } | null>(null);
   const [availabilityData, setAvailabilityData] = useState([
     { day: 'Monday',    active: true,  start: '09:00', end: '17:00' },
     { day: 'Tuesday',   active: true,  start: '09:00', end: '17:00' },
@@ -129,8 +151,12 @@ export default function SpecialistOnboardingPage() {
     Promise.all([
       apiClient.get('/v1/specialist-portal/onboarding/status'),
       apiClient.get('/v1/professions'),
+      apiClient.getSpecialistPlans().catch(() => null),
     ])
-      .then(([statusData, profData]) => {
+      .then(([statusData, profData, specialistPlans]) => {
+        if (specialistPlans) {
+          setPlansData(specialistPlans);
+        }
         if (statusData.completed) {
           router.push('/specialist-portal/workspace');
           return;
@@ -139,11 +165,19 @@ export default function SpecialistOnboardingPage() {
           setProfessions(profData);
         }
         const steps = statusData.steps || {};
+        // Advance sequentially only through completed steps so a default-true
+        // `availability` flag (before an assignment exists) never jumps a new
+        // Specialist straight to Step 4.
         let stepIdx = 0;
-        if (steps.identity) stepIdx = 1;
-        if (steps.craft) stepIdx = 2;
-        if (steps.verification) stepIdx = 3;
-        if (steps.availability) stepIdx = 4;
+        if (steps.craft) {
+          stepIdx = 3;
+          if (steps.identity) {
+            stepIdx = 4;
+            if (steps.verification) {
+              stepIdx = 5;
+            }
+          }
+        }
         setCurrentStep(stepIdx);
       })
       .catch(console.error)
@@ -272,7 +306,7 @@ export default function SpecialistOnboardingPage() {
     }
   };
 
-  const TOTAL_STEPS = 6; // 0-welcome, 1-professions, 2-expertise, 3-identity, 4-verification, 5-availability, 6-launch
+  const TOTAL_STEPS = 7; // 0-welcome, 1-professions, 2-expertise, 3-identity, 4-verification, 5-availability, 6-plans, 7-launch
 
   if (isLoading) {
     return (
@@ -701,16 +735,108 @@ export default function SpecialistOnboardingPage() {
                   disabled={isSubmitting}
                   className="flex-1 bg-brand-gradient hover:brightness-110 text-on-brand px-6 py-3.5 rounded-xl font-semibold transition-all disabled:opacity-50 cursor-pointer shadow-lg shadow-brand/20"
                 >
-                  {isSubmitting ? 'Saving...' : 'Complete Setup'}
+                  {isSubmitting ? 'Saving...' : 'Continue'}
                 </button>
               </div>
             </motion.div>
           )}
 
-          {/* ───────── STEP 6: LAUNCH ───────── */}
+          {/* ───────── STEP 6: PLANS & 30-DAY FREE TRIAL ───────── */}
           {currentStep === 6 && (
+            <motion.div key="step-6" variants={slideVariants} initial="initial" animate="animate" exit="exit" className="space-y-6">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-3">
+                  <Crown className="w-3.5 h-3.5" />
+                  <span>
+                    {plansData?.capabilities?.subscription?.is_trialing
+                      ? `${plansData.capabilities.subscription.trial_days ?? 30}-Day Free Trial Active · No Card Required`
+                      : 'Specialist Packages'}
+                  </span>
+                </div>
+                <h2 className="font-display text-3xl font-bold mb-2 text-ink">Your Specialist Plan</h2>
+                <p className="text-ink-soft text-sm">
+                  You start with full Pro access for 30 days with no card required. After your trial, choose Starter or Pro to continue.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {(plansData?.plans ?? []).map((plan) => {
+                  const isProPlan = plan.slug === 'specialist-pro';
+                  return (
+                    <div
+                      key={plan.id}
+                      className={`rounded-2xl border p-5 space-y-4 ${
+                        isProPlan
+                          ? 'border-brand/40 bg-brand/10'
+                          : 'border-edge bg-panel'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-lg font-bold text-ink">{plan.name}</h3>
+                          {plan.description && (
+                            <p className="text-xs text-ink-soft mt-0.5">{plan.description}</p>
+                          )}
+                        </div>
+                        {isProPlan && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-brand text-on-brand shrink-0">
+                            Trial Active
+                          </span>
+                        )}
+                      </div>
+
+                      <div>
+                        {plan.pricing_configured && plan.monthly_price !== null ? (
+                          <div>
+                            <span className="text-2xl font-bold text-ink">
+                              {formatCurrency(plan.monthly_price, plan.currency)}
+                            </span>
+                            <span className="text-xs text-ink-soft"> /month</span>
+                            {plan.yearly_price !== null && (
+                              <p className="text-[11px] text-ink-soft mt-0.5">
+                                or {formatCurrency(plan.yearly_price, plan.currency)}/year
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-ink-soft">Pricing configured in Plans</p>
+                        )}
+                      </div>
+
+                      {plan.features.length > 0 && (
+                        <ul className="space-y-1.5 text-xs text-ink-soft">
+                          {plan.features.slice(0, 5).map((feat) => (
+                            <li key={feat} className="flex items-start gap-2">
+                              <Check className="w-3.5 h-3.5 text-brand shrink-0 mt-0.5" />
+                              <span>{feat}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex gap-4 pt-2">
+                <button type="button" onClick={prevStep} className={backButtonClass} aria-label="Back">
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={nextStep}
+                  className="flex-1 bg-brand-gradient hover:brightness-110 text-on-brand px-6 py-3.5 rounded-xl font-semibold transition-all cursor-pointer shadow-lg shadow-brand/20"
+                >
+                  Continue with 30-Day Pro Trial
+                </button>
+              </div>
+            </motion.div>
+          )}
+
+          {/* ───────── STEP 7: LAUNCH ───────── */}
+          {currentStep === 7 && (
             <motion.div
-              key="step-6"
+              key="step-7"
               variants={slideVariants}
               initial="initial"
               animate="animate"

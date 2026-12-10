@@ -32,6 +32,8 @@ export function useMembership(providerId: string | null) {
     queryFn: () => apiClient.getMembership(),
     enabled: !!providerId,
     retry: false,
+    staleTime: 15 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   const experience = deriveSubscriptionExperience({
@@ -87,6 +89,9 @@ export function useStartTrial(
       });
       queryClient.invalidateQueries({ queryKey: ['membership'] });
       queryClient.invalidateQueries({ queryKey: ['membership-usage'] });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('tybuel:capabilities-refresh'));
+      }
       options?.onActivated?.();
     },
     onError: (err: unknown) => {
@@ -178,6 +183,10 @@ export interface CheckoutInput {
   email: string;
   customerName?: string;
   customerPhone?: string;
+  /** Backend-authoritative gateway channel code (e.g. mtn_momo, airtel_money). */
+  gatewayChannel?: string | null;
+  /** Billing intent; only `renewal` is meaningful for same-plan renewals. */
+  intent?: 'renewal' | 'upgrade' | 'cycle_change' | 'reactivation' | 'trial_conversion' | 'initial_paid';
 }
 
 /**
@@ -201,6 +210,8 @@ export function useSubscriptionCheckout() {
         email: input.email,
         customer_name: input.customerName,
         customer_phone: input.customerPhone,
+        gateway_channel: input.gatewayChannel ?? undefined,
+        intent: input.intent,
       }),
     onSuccess: (data: any, input: CheckoutInput) => {
       setError(null);
@@ -347,6 +358,8 @@ export interface ResumeCheckoutInput {
   email: string;
   customerName: string;
   customerPhone?: string;
+  /** Optional channel to re-initialise the fresh gateway link with. */
+  gatewayChannel?: string | null;
 }
 
 /**
@@ -365,6 +378,7 @@ export function useResumeCheckout() {
         email: input.email,
         customerName: input.customerName,
         customerPhone: input.customerPhone,
+        gatewayChannel: input.gatewayChannel ?? undefined,
       }),
     onSuccess: (data: { payment_link?: string } | null) => {
       setError(null);

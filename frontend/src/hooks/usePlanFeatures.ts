@@ -87,6 +87,29 @@ export function usePlanFeatures(providerId: string | null): UsePlanFeaturesResul
 
   useEffect(() => {
     fetchCapabilities();
+
+    if (!providerId || typeof window === 'undefined') {
+      return;
+    }
+
+    const handleRefresh = () => {
+      fetchCapabilities();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchCapabilities();
+      }
+    };
+
+    window.addEventListener('focus', handleRefresh);
+    window.addEventListener('tybuel:capabilities-refresh', handleRefresh);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.removeEventListener('focus', handleRefresh);
+      window.removeEventListener('tybuel:capabilities-refresh', handleRefresh);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [providerId]);
 
   /**

@@ -2,10 +2,17 @@
 
 namespace App\Services;
 
+use App\Models\Invoice;
+use App\Models\InvoicePayment;
 use App\Models\NotificationJob;
 use App\Models\Organization;
 use App\Models\OrganizationMembership;
+use App\Models\Plan;
+use App\Models\Specialist;
 use App\Models\SpecialistAccount;
+use App\Models\SpecialistInvoice;
+use App\Models\SpecialistInvoicePayment;
+use App\Models\SpecialistSubscription;
 use App\Models\Subscription;
 use App\Models\SubscriptionNotificationLog;
 use App\Models\User;
@@ -442,11 +449,550 @@ class SubscriptionNotificationService
     private function isUniqueViolation(QueryException $e): bool
     {
         return ($e->errorInfo[0] ?? null) === '23505'
-            || str_contains($e->getMessage(), 'subscription_notification_logs_unique');
+            || str_contains($e->getMessage(), 'subscription_notification_logs_unique')
+            || str_contains($e->getMessage(), 'notification_jobs_idempotency_key_unique');
     }
 
     private function format(?Carbon $moment): string
     {
         return $moment ? $moment->format('M j, Y') : 'n/a';
+    }
+
+    // -------------------------------------------------------------------------
+    // D. Commercial manual-deposit & renewal lifecycle notifications (MD-4)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Queue email at most once per idempotency key on the given connection.
+     * Executes inside the caller's transaction (with savepoint guard on 23505)
+     * so failed/rolled-back transactions never leak notifications.
+     */
+    public function queueBillingEmailOnce(
+        string $idempotencyKey,
+        string $recipient,
+        string $subject,
+        string $message,
+        array $data = [],
+        string $relatedType = self::RELATED_TYPE,
+        ?string $relatedId = null,
+        ?string $connection = null
+    ): bool {
+        if (!filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+
+        $conn = $connection ?? DB::getDefaultConnection();
+
+        if (NotificationJob::on($conn)->where('idempotency_key', $idempotencyKey)->exists()) {
+            return false;
+        }
+
+        try {
+            DB::connection($conn)->transaction(function () use (
+                $conn,
+                $idempotencyKey,
+                $recipient,
+                $subject,
+                $message,
+                $data,
+                $relatedType,
+                $relatedId
+            ): void {
+                NotificationJob::on($conn)->create([
+                    'type'            => 'email',
+                    'recipient'       => $recipient,
+                    'subject'         => $subject,
+                    'message'         => $message,
+                    'data'            => $data,
+                    'status'          => 'pending',
+                    'related_type'    => $relatedType,
+                    'related_id'      => $relatedId,
+                    'idempotency_key' => $idempotencyKey,
+                ]);
+            });
+        } catch (QueryException $e) {
+            if ($this->isUniqueViolation($e)) {
+                return false;
+            }
+            throw $e;
+        }
+
+        return true;
+    }
+
+    public function recipientsForSpecialist(string $specialistId, ?string $connection = null): array
+    {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $emails = [];
+
+        $specialist = Specialist::on($conn)->find($specialistId);
+        $this->pushEmail($emails, $specialist?->email);
+
+        $accountEmails = SpecialistAccount::on($conn)
+            ->where('specialist_id', $specialistId)
+            ->pluck('email');
+
+        foreach ($accountEmails as $email) {
+            $this->pushEmail($emails, $email);
+        }
+
+        return array_values(array_unique($emails));
+    }
+
+    public function notifySpecialistTrialStarted(SpecialistSubscription $subscription, ?string $connection = null): int
+    {
+        if ($subscription->status !== SpecialistSubscription::STATUS_TRIALING || !$subscription->trial_ends_at) {
+            return 0;
+        }
+
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $this->recipientsForSpecialist($subscription->specialist_id, $conn);
+        if (empty($recipients)) {
+            return 0;
+        }
+
+        $planName = $subscription->plan?->name ?? 'Specialist Starter';
+        $subject = 'Your Tybuel Specialist free trial has started';
+        $message = "Hello,\n\n"
+            . "Your 30-day Specialist free trial on {$planName} is now active.\n"
+            . 'Trial ends: ' . $this->format($subscription->trial_ends_at) . "\n\n"
+            . "No card was required. To continue uninterrupted after your trial, choose a plan in Plans & Billing and submit a manual deposit.\n\n"
+            . "The Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "spec_trial_started:{$subscription->id}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                ['trial_ends_at' => $subscription->trial_ends_at->toIso8601String()],
+                'specialist_subscription',
+                $subscription->id,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function sendDueSpecialistTrialReminders(): int
+    {
+        $conn = TenantBootstrap::connectionName();
+        $now = Carbon::now();
+
+        $candidates = SpecialistSubscription::on($conn)
+            ->where('status', SpecialistSubscription::STATUS_TRIALING)
+            ->whereNotNull('trial_ends_at')
+            ->where('trial_ends_at', '>', $now)
+            ->where('trial_ends_at', '<=', $now->copy()->addDays(max(self::REMINDER_STAGES)))
+            ->get();
+
+        $queued = 0;
+        foreach ($candidates as $sub) {
+            $remainingDays = ($sub->trial_ends_at->getTimestamp() - $now->getTimestamp()) / 86400;
+            foreach (self::REMINDER_STAGES as $stage) {
+                if ($remainingDays > ($stage - 1) && $remainingDays <= $stage) {
+                    $unit = $stage === 1 ? 'day' : 'days';
+                    $subject = "Your Tybuel Specialist trial ends in {$stage} {$unit}";
+                    $message = "Hello,\n\nYour Tybuel Specialist free trial ends in {$stage} {$unit} (on " . $this->format($sub->trial_ends_at) . ").\n\nComplete a manual deposit in Plans & Billing to continue without losing access.\n\nThe Tybuel Team";
+                    foreach ($this->recipientsForSpecialist($sub->specialist_id, $conn) as $recipient) {
+                        if ($this->queueBillingEmailOnce(
+                            "spec_trial_expiring_{$stage}:{$sub->id}:{$recipient}",
+                            $recipient,
+                            $subject,
+                            $message,
+                            ['days_remaining' => $stage, 'trial_ends_at' => $sub->trial_ends_at->toIso8601String()],
+                            'specialist_subscription',
+                            $sub->id,
+                            $conn
+                        )) {
+                            $queued++;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifyExpiredSpecialistTrials(): int
+    {
+        $conn = TenantBootstrap::connectionName();
+        $candidates = SpecialistSubscription::on($conn)
+            ->where('status', SpecialistSubscription::STATUS_EXPIRED)
+            ->whereNotNull('trial_ends_at')
+            ->get();
+
+        $queued = 0;
+        foreach ($candidates as $sub) {
+            $queued += $this->notifySpecialistTrialExpired($sub, $conn);
+        }
+
+        return $queued;
+    }
+
+    public function notifySpecialistTrialExpired(SpecialistSubscription $sub, ?string $connection = null): int
+    {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $subject = 'Your Tybuel Specialist free trial has ended';
+        $message = "Hello,\n\nYour 30-day Tybuel Specialist free trial ended on " . $this->format($sub->trial_ends_at) . ".\n\nPaid workspace features are paused until you submit and verify a manual deposit for Starter or Pro.\n\nThe Tybuel Team";
+        $queued = 0;
+
+        foreach ($this->recipientsForSpecialist($sub->specialist_id, $conn) as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "spec_trial_expired:{$sub->id}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                ['trial_ends_at' => $sub->trial_ends_at?->toIso8601String()],
+                'specialist_subscription',
+                $sub->id,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifyOrganizationRenewalRequired(Subscription $subscription, Invoice $invoice, ?string $connection = null): int
+    {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $this->recipientsForOrganization($subscription->organization_id);
+        $planName = Plan::on($conn)->find($invoice->metadata['target_plan_id'] ?? $subscription->plan_id)?->name ?? 'Subscription';
+        $amountLabel = ($invoice->currency ?? 'UGX') . ' ' . number_format((float) $invoice->total, 0);
+        $subject = "Subscription renewal payment required ({$invoice->invoice_number})";
+        $message = "Hello,\n\nYour organization subscription renewal invoice {$invoice->invoice_number} for {$planName} ({$amountLabel}) is ready.\n\nSubmit your manual deposit reference in Billing & Membership to keep your subscription active.\n\nThe Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "org_renewal_required:{$invoice->id}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                ['invoice_id' => $invoice->id, 'invoice_number' => $invoice->invoice_number],
+                self::RELATED_TYPE,
+                $subscription->id,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifySpecialistRenewalRequired(SpecialistSubscription $subscription, SpecialistInvoice $invoice, ?string $connection = null): int
+    {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $this->recipientsForSpecialist($subscription->specialist_id, $conn);
+        $planName = $invoice->plan?->name ?? Plan::on($conn)->find($invoice->plan_id)?->name ?? 'Specialist Plan';
+        $amountLabel = ($invoice->currency ?? 'UGX') . ' ' . number_format((float) $invoice->total, 0);
+        $subject = "Specialist subscription renewal payment required ({$invoice->invoice_number})";
+        $message = "Hello,\n\nYour Specialist renewal invoice {$invoice->invoice_number} for {$planName} ({$amountLabel}) is ready.\n\nSubmit your manual deposit reference in Plans & Billing to continue uninterrupted.\n\nThe Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "spec_renewal_required:{$invoice->id}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                ['invoice_id' => $invoice->id, 'invoice_number' => $invoice->invoice_number],
+                'specialist_subscription',
+                $subscription->id,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifyOrganizationSubscriptionExpired(Subscription $subscription, ?string $connection = null): int
+    {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $this->recipientsForOrganization($subscription->organization_id);
+        $endedKey = $subscription->ends_at?->toIso8601String() ?? 'none';
+        $subject = 'Your Tybuel organization subscription has expired';
+        $message = "Hello,\n\nYour Tybuel organization subscription expired on " . $this->format($subscription->ends_at) . ".\n\nPaid capabilities are paused while your data remains preserved. Submit a manual deposit in Billing & Membership to reactivate.\n\nThe Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "org_sub_expired:{$subscription->id}:{$endedKey}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                ['ends_at' => $subscription->ends_at?->toIso8601String()],
+                self::RELATED_TYPE,
+                $subscription->id,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifySpecialistSubscriptionExpired(SpecialistSubscription $subscription, ?string $connection = null): int
+    {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $this->recipientsForSpecialist($subscription->specialist_id, $conn);
+        $endedKey = $subscription->ends_at?->toIso8601String() ?? 'none';
+        $subject = 'Your Tybuel Specialist subscription has expired';
+        $message = "Hello,\n\nYour Tybuel Specialist subscription expired on " . $this->format($subscription->ends_at) . ".\n\nPaid workspace features are paused while your profile and data remain preserved. Reactivate anytime in Plans & Billing.\n\nThe Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "spec_sub_expired:{$subscription->id}:{$endedKey}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                ['ends_at' => $subscription->ends_at?->toIso8601String()],
+                'specialist_subscription',
+                $subscription->id,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifyPaymentSubmitted(
+        string $domain,
+        string $ownerId,
+        string $paymentId,
+        string $invoiceNumber,
+        float $amount,
+        string $currency,
+        string $reference,
+        ?string $connection = null
+    ): int {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $domain === 'specialist'
+            ? $this->recipientsForSpecialist($ownerId, $conn)
+            : $this->recipientsForOrganization($ownerId);
+
+        $amountLabel = strtoupper($currency) . ' ' . number_format($amount, 0);
+        $subject = "Manual deposit submitted for {$invoiceNumber}";
+        $message = "Hello,\n\nWe received your manual deposit submission ({$amountLabel}, Ref: {$reference}) for invoice {$invoiceNumber}.\n\nYour subscription entitlements remain unchanged until a TYBUEL administrator verifies received funds.\n\nThe Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "billing_payment_submitted:{$domain}:{$paymentId}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                ['invoice_number' => $invoiceNumber, 'reference' => $reference, 'domain' => $domain],
+                'manual_payment',
+                $paymentId,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifyPaymentRejected(
+        string $domain,
+        string $ownerId,
+        string $paymentId,
+        string $invoiceNumber,
+        string $reason,
+        ?string $connection = null
+    ): int {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $domain === 'specialist'
+            ? $this->recipientsForSpecialist($ownerId, $conn)
+            : $this->recipientsForOrganization($ownerId);
+
+        $subject = "Manual deposit rejected for {$invoiceNumber}";
+        $message = "Hello,\n\nYour manual deposit submission for invoice {$invoiceNumber} was not approved.\n\nReason: {$reason}\n\nYour existing subscription remains unchanged. Review the payment instructions and submit a valid transaction reference to retry.\n\nThe Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "billing_payment_rejected:{$domain}:{$paymentId}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                ['invoice_number' => $invoiceNumber, 'reason' => $reason, 'domain' => $domain],
+                'manual_payment',
+                $paymentId,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifyPaymentRequiresManualResolution(
+        string $domain,
+        string $ownerId,
+        string $paymentId,
+        string $invoiceNumber,
+        string $reason,
+        ?string $connection = null
+    ): int {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $domain === 'specialist'
+            ? $this->recipientsForSpecialist($ownerId, $conn)
+            : $this->recipientsForOrganization($ownerId);
+
+        $subject = "Payment received — pending activation review ({$invoiceNumber})";
+        $message = "Hello,\n\nYour deposit for invoice {$invoiceNumber} has been verified as received, but your subscription state changed while the payment was pending review.\n\nNote: {$reason}\n\nA TYBUEL administrator is completing final activation review so no duplicate change occurs.\n\nThe Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "billing_manual_resolution:{$domain}:{$paymentId}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                ['invoice_number' => $invoiceNumber, 'reason' => $reason, 'domain' => $domain],
+                'manual_payment',
+                $paymentId,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifyPaymentVerifiedAndActivated(
+        string $domain,
+        string $ownerId,
+        string $paymentId,
+        string $invoiceId,
+        string $invoiceNumber,
+        string $planName,
+        string $billingCycle,
+        bool $downgradeApplied = false,
+        ?string $connection = null
+    ): int {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $domain === 'specialist'
+            ? $this->recipientsForSpecialist($ownerId, $conn)
+            : $this->recipientsForOrganization($ownerId);
+
+        $subject = $downgradeApplied
+            ? "Subscription renewed onto scheduled {$planName} plan ({$invoiceNumber})"
+            : "Payment verified — {$planName} subscription active ({$invoiceNumber})";
+        $bodyIntro = $downgradeApplied
+            ? "Your payment for invoice {$invoiceNumber} has been verified and your scheduled downgrade to {$planName} ({$billingCycle}) is now active."
+            : "Your payment for invoice {$invoiceNumber} has been verified and your {$planName} ({$billingCycle}) subscription is now active.";
+        $message = "Hello,\n\n{$bodyIntro}\n\nYour updated workspace entitlements are available immediately.\n\nThe Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "billing_payment_verified:{$domain}:{$paymentId}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                [
+                    'invoice_id'         => $invoiceId,
+                    'invoice_number'     => $invoiceNumber,
+                    'plan_name'          => $planName,
+                    'billing_cycle'      => $billingCycle,
+                    'downgrade_applied'  => $downgradeApplied,
+                    'domain'             => $domain,
+                ],
+                'manual_payment',
+                $paymentId,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    public function notifyApproachingRenewals(): int
+    {
+        $conn = TenantBootstrap::connectionName();
+        $now = Carbon::now();
+        $windowEnd = $now->copy()->addDays(3);
+        $queued = 0;
+
+        $orgSubs = Subscription::on($conn)
+            ->with('plan')
+            ->where('status', 'active')
+            ->whereNotNull('renews_at')
+            ->where('renews_at', '>', $now)
+            ->where('renews_at', '<=', $windowEnd)
+            ->get();
+
+        foreach ($orgSubs as $sub) {
+            $renewDate = $this->format($sub->renews_at);
+            $cycleKey = $sub->renews_at->format('Y-m-d');
+            $subject = "Upcoming subscription renewal on {$renewDate}";
+            $message = "Hello,\n\nYour Tybuel organization subscription renews on {$renewDate}. Visit Billing & Membership to prepare your manual deposit in advance.\n\nThe Tybuel Team";
+            foreach ($this->recipientsForOrganization($sub->organization_id) as $recipient) {
+                if ($this->queueBillingEmailOnce(
+                    "org_renewal_approaching:{$sub->id}:{$cycleKey}:{$recipient}",
+                    $recipient,
+                    $subject,
+                    $message,
+                    ['renews_at' => $sub->renews_at->toIso8601String()],
+                    self::RELATED_TYPE,
+                    $sub->id,
+                    $conn
+                )) {
+                    $queued++;
+                }
+            }
+        }
+
+        $specSubs = SpecialistSubscription::on($conn)
+            ->with('plan')
+            ->where('status', SpecialistSubscription::STATUS_ACTIVE)
+            ->whereNotNull('renews_at')
+            ->where('renews_at', '>', $now)
+            ->where('renews_at', '<=', $windowEnd)
+            ->get();
+
+        foreach ($specSubs as $sub) {
+            $renewDate = $this->format($sub->renews_at);
+            $cycleKey = $sub->renews_at->format('Y-m-d');
+            $subject = "Upcoming Specialist subscription renewal on {$renewDate}";
+            $message = "Hello,\n\nYour Tybuel Specialist subscription renews on {$renewDate}. Visit Plans & Billing to prepare your manual deposit in advance.\n\nThe Tybuel Team";
+            foreach ($this->recipientsForSpecialist($sub->specialist_id, $conn) as $recipient) {
+                if ($this->queueBillingEmailOnce(
+                    "spec_renewal_approaching:{$sub->id}:{$cycleKey}:{$recipient}",
+                    $recipient,
+                    $subject,
+                    $message,
+                    ['renews_at' => $sub->renews_at->toIso8601String()],
+                    'specialist_subscription',
+                    $sub->id,
+                    $conn
+                )) {
+                    $queued++;
+                }
+            }
+        }
+
+        return $queued;
     }
 }

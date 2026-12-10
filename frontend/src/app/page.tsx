@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api-client';
+import { resolveLandingRoute } from '@/lib/organization';
 import WelcomePage from './welcome/page';
 import { TybuelMark } from '@/components/ui/TybuelLogo';
 
@@ -30,9 +31,10 @@ export default function RootPage() {
       }
 
       try {
-        // Backend is the single source of truth — it tells us where to go
+        // Backend is the single source of truth — it tells us where to go,
+        // except that Organization owners/admins land in the Console.
         const data = await apiClient.getCurrentUser();
-        router.replace(data.next_route || '/dashboard');
+        router.replace(resolveLandingRoute(data));
       } catch {
         // Token is invalid / expired — clear it and show landing page
         localStorage.removeItem('auth_token');

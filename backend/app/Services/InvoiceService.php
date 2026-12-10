@@ -31,15 +31,17 @@ class InvoiceService
             $invoice = Invoice::create([
                 'provider_id' => $data['provider_id'] ?? null,
                 'subscription_id' => $data['subscription_id'] ?? null,
-                'invoice_number' => $invoiceNumber,
-                'status' => $data['status'] ?? 'pending',
-                'currency' => $data['currency'] ?? 'UGX',
-                'subtotal' => $data['subtotal'] ?? 0,
-                'tax' => $data['tax'] ?? 0,
-                'discount' => $data['discount'] ?? 0,
-                'total' => $data['total'] ?? 0,
-                'due_date' => $data['due_date'] ?? Carbon::now()->addDays(7),
-                'line_items' => $data['line_items'] ?? [],
+                'invoice_number'  => $invoiceNumber,
+                'status'          => $data['status'] ?? 'pending',
+                'billing_purpose' => $data['billing_purpose'] ?? null,
+                'currency'        => $data['currency'] ?? 'UGX',
+                'subtotal'        => $data['subtotal'] ?? 0,
+                'tax'             => $data['tax'] ?? 0,
+                'discount'        => $data['discount'] ?? 0,
+                'total'           => $data['total'] ?? 0,
+                'due_date'        => $data['due_date'] ?? Carbon::now()->addDays(7),
+                'expires_at'      => $data['expires_at'] ?? null,
+                'line_items'      => $data['line_items'] ?? [],
                 'metadata' => $data['metadata'] ?? [],
             ]);
 
@@ -72,6 +74,7 @@ class InvoiceService
                 // representative Provider to satisfy the legacy column.
                 'provider_id' => $subscription->representativeProviderId(),
                 'subscription_id' => $subscription->id,
+                'currency' => $plan->currency ?? 'UGX',
                 'subtotal' => $amount,
                 'tax' => 0,
                 'discount' => 0,
@@ -98,11 +101,30 @@ class InvoiceService
      */
     public function draftRenewalInvoice(Subscription $subscription): Invoice
     {
-        $plan = $subscription->plan;
+        $meta = $subscription->metadata ?? [];
+        $scheduledPlanId = $meta['scheduled_plan_id'] ?? null;
+        $scheduledCycle = $meta['scheduled_billing_cycle'] ?? null;
 
-        $amount = $subscription->billing_cycle === 'yearly'
-            ? $plan->yearly_price
-            : $plan->monthly_price;
+        $billPlan = $subscription->plan;
+        $scheduledApplied = false;
+
+        if ($scheduledPlanId) {
+            $candidatePlan = Plan::find($scheduledPlanId);
+            if ($candidatePlan && $candidatePlan->is_active && $candidatePlan->provider_type !== 'specialist') {
+                $billPlan = $candidatePlan;
+                $scheduledApplied = $candidatePlan->id !== $subscription->plan_id;
+            }
+        }
+
+        $billingCycle = in_array($scheduledCycle, ['monthly', 'yearly'], true)
+            ? $scheduledCycle
+            : ($subscription->billing_cycle ?: 'monthly');
+
+        $amount = $billingCycle === 'yearly'
+            ? $billPlan->yearly_price
+            : $billPlan->monthly_price;
+
+        $now = Carbon::now();
 
         return $this->generateInvoice([
             // Invoices remain provider-keyed; resolve the Organization's
@@ -110,24 +132,33 @@ class InvoiceService
             'provider_id'     => $subscription->representativeProviderId(),
             'subscription_id' => $subscription->id,
             'status'          => 'draft',
+            'billing_purpose' => 'renewal',
+            'currency'        => $billPlan->currency ?? 'UGX',
             'subtotal'        => $amount,
             'tax'             => 0,
             'discount'        => 0,
             'total'           => $amount,
-            'due_date'        => Carbon::now()->addDays(7),
+            'due_date'        => $now->copy()->addHours(48),
+            'expires_at'      => $now->copy()->addHours(48),
             'line_items'      => [
                 [
-                    'description' => "{$plan->name} Plan renewal ({$subscription->billing_cycle})",
+                    'description' => "{$billPlan->name} Plan renewal ({$billingCycle})",
                     'quantity'    => 1,
                     'unit_price'  => $amount,
                     'total'       => $amount,
                 ],
             ],
             'metadata' => [
-                'kind'            => 'renewal',
-                'subscription_id' => $subscription->id,
-                'plan_id'         => $plan->id,
-                'billing_cycle'   => $subscription->billing_cycle,
+                'kind'                        => 'renewal',
+                'billing_purpose'             => 'renewal',
+                'subscription_id'             => $subscription->id,
+                'organization_id'             => $subscription->organization_id,
+                'previous_plan_id'            => $subscription->plan_id,
+                'plan_id'                     => $billPlan->id,
+                'target_plan_id'              => $billPlan->id,
+                'billing_cycle'               => $billingCycle,
+                'full_plan_price'             => (float) $amount,
+                'scheduled_downgrade_applied' => $scheduledApplied,
             ],
         ]);
     }
@@ -213,21 +244,44 @@ class InvoiceService
     public function markAsPaid(string $invoiceId, string $paymentMethod, array $paymentData = []): Invoice
     {
         return DB::transaction(function () use ($invoiceId, $paymentMethod, $paymentData) {
-            $invoice = Invoice::findOrFail($invoiceId);
+            $invoice = Invoice::whereKey($invoiceId)->lockForUpdate()->firstOrFail();
+
+            if ($invoice->status === 'paid') {
+                return $invoice->fresh();
+            }
+
+            $methodModel = !empty($paymentData['platform_payment_method_id'])
+                ? PlatformPaymentMethod::find($paymentData['platform_payment_method_id'])
+                : null;
+            $rawRef = $paymentData['external_reference'] ?? $paymentData['transaction_id'] ?? null;
 
             // Create payment record
             $payment = InvoicePayment::create([
-                'invoice_id' => $invoice->id,
-                'status' => 'completed',
-                'currency' => $invoice->currency,
-                'amount' => $invoice->total,
-                'payment_method' => $paymentMethod,
-                'payment_gateway' => $paymentData['payment_gateway'] ?? null,
-                'transaction_id' => $paymentData['transaction_id'] ?? null,
-                'processed_at' => Carbon::now(),
-                'gateway_response' => $paymentData['gateway_response'] ?? null,
-                'metadata' => $paymentData['metadata'] ?? [],
+                'invoice_id'                 => $invoice->id,
+                'platform_payment_method_id' => $methodModel?->id,
+                'status'                     => InvoicePayment::STATUS_VERIFIED,
+                'currency'                   => $invoice->currency,
+                'amount'                     => $invoice->total,
+                'verified_amount'            => $invoice->total,
+                'verified_at'                => Carbon::now(),
+                'payment_method'             => $paymentMethod,
+                'payment_gateway'            => $paymentData['payment_gateway'] ?? null,
+                'transaction_id'             => $paymentData['transaction_id'] ?? null,
+                'external_reference'         => $rawRef,
+                'processed_at'               => Carbon::now(),
+                'gateway_response'           => $paymentData['gateway_response'] ?? null,
+                'metadata'                   => $paymentData['metadata'] ?? [],
             ]);
+
+            if ($methodModel && !empty($rawRef)) {
+                app(ManualDepositReferenceService::class)->markSettled(
+                    $methodModel,
+                    \App\Models\PlatformPaymentReference::DOMAIN_ORGANIZATION,
+                    $invoice->id,
+                    $payment->id,
+                    (string) $rawRef
+                );
+            }
 
             // Update invoice status
             $invoice->update([
@@ -236,16 +290,50 @@ class InvoiceService
                 'payment_method' => $paymentMethod,
             ]);
 
-            // Activate subscription if exists
+            // Activate subscription or apply paid upgrade
             if ($invoice->subscription_id) {
-                $subscription = $invoice->subscription;
-                if (in_array($subscription->status, ['trialing', 'past_due', Subscription::STATUS_PENDING_PAYMENT], true)) {
-                    app(SubscriptionService::class)->activateSubscription($subscription->id);
-                }
+                $this->activateSubscriptionForPaidInvoice($invoice);
             }
 
             return $invoice->fresh();
         });
+    }
+
+    private function activateSubscriptionForPaidInvoice(Invoice $invoice, ?string $connection = null): void
+    {
+        $subscription = $connection
+            ? Subscription::on($connection)->find($invoice->subscription_id)
+            : $invoice->subscription;
+        if (!$subscription) {
+            return;
+        }
+
+        $metadata = $invoice->metadata ?? [];
+        $kind = $metadata['kind'] ?? null;
+
+        if ($kind === 'plan_upgrade' && !empty($metadata['target_plan_id'])) {
+            app(SubscriptionService::class)->applyPaidUpgrade(
+                $subscription->id,
+                (string) $metadata['target_plan_id'],
+                (string) ($metadata['billing_cycle'] ?? $subscription->billing_cycle ?? 'monthly'),
+                $connection
+            );
+            return;
+        }
+
+        if ($kind === 'renewal' || $invoice->billing_purpose === 'renewal') {
+            app(SubscriptionService::class)->applyPaidRenewal(
+                $subscription->id,
+                (string) ($metadata['billing_cycle'] ?? $subscription->billing_cycle ?? 'monthly'),
+                $metadata['target_plan_id'] ?? $metadata['plan_id'] ?? null,
+                $connection
+            );
+            return;
+        }
+
+        if (in_array($subscription->status, ['trialing', 'past_due', Subscription::STATUS_PENDING_PAYMENT], true)) {
+            app(SubscriptionService::class)->activateSubscription($subscription->id, $connection);
+        }
     }
 
     public function markAsPending(string $invoiceId, string $paymentMethod): Invoice
@@ -277,7 +365,7 @@ class InvoiceService
     public function confirmCashPayment(string $invoiceId, array $confirmationData): Invoice
     {
         return DB::transaction(function () use ($invoiceId, $confirmationData) {
-            $invoice = Invoice::findOrFail($invoiceId);
+            $invoice = Invoice::whereKey($invoiceId)->lockForUpdate()->firstOrFail();
 
             if ($invoice->status === 'paid') {
                 throw new \Exception('Invoice is already paid');
@@ -286,31 +374,64 @@ class InvoiceService
             // Find or create pending payment
             $payment = InvoicePayment::where('invoice_id', $invoiceId)
                 ->where('payment_method', 'cash')
+                ->whereIn('status', ['pending', InvoicePayment::STATUS_PENDING_VERIFICATION])
+                ->lockForUpdate()
                 ->first();
+
+            $cashMethod = $payment?->platform_payment_method_id
+                ? PlatformPaymentMethod::find($payment->platform_payment_method_id)
+                : PlatformPaymentMethod::byType('cash')->first();
 
             if (!$payment) {
                 // Create new payment record for cash
                 $payment = InvoicePayment::create([
-                    'invoice_id' => $invoice->id,
-                    'status' => 'pending',
-                    'currency' => $invoice->currency,
-                    'amount' => $invoice->total,
-                    'payment_method' => 'cash',
-                    'metadata' => [
+                    'invoice_id'                 => $invoice->id,
+                    'platform_payment_method_id' => $cashMethod?->id,
+                    'status'                     => 'pending',
+                    'currency'                   => $invoice->currency,
+                    'amount'                     => $invoice->total,
+                    'payment_method'             => 'cash',
+                    'metadata'                   => [
                         'awaiting_confirmation' => true,
                     ],
                 ]);
             }
 
+            $reference = $confirmationData['reference'] ?? $payment->external_reference ?? null;
+            if (!empty($reference)) {
+                $refMethod = $cashMethod ?? ($payment->platform_payment_method_id ? PlatformPaymentMethod::find($payment->platform_payment_method_id) : null);
+                if ($refMethod) {
+                    app(ManualDepositReferenceService::class)->markSettled(
+                        $refMethod,
+                        \App\Models\PlatformPaymentReference::DOMAIN_ORGANIZATION,
+                        $invoice->id,
+                        $payment->id,
+                        (string) $reference
+                    );
+                }
+            }
+
+            $confirmedBy = $confirmationData['confirmed_by'] ?? null;
+            $verifiedByUserId = is_numeric($confirmedBy)
+                ? (int) $confirmedBy
+                : (is_string($confirmedBy) && filter_var($confirmedBy, FILTER_VALIDATE_EMAIL)
+                    ? \App\Models\User::where('email', $confirmedBy)->value('id')
+                    : null);
+
             // Update payment to completed
             $payment->update([
-                'status' => 'completed',
-                'processed_at' => Carbon::now(),
-                'metadata' => array_merge($payment->metadata ?? [], [
-                    'confirmed_by' => $confirmationData['confirmed_by'] ?? null,
+                'status'             => 'completed',
+                'external_reference' => $reference,
+                'verified_amount'    => $invoice->total,
+                'verified_at'        => Carbon::now(),
+                'verified_by'        => $verifiedByUserId,
+                'verification_notes' => $confirmationData['notes'] ?? null,
+                'processed_at'       => Carbon::now(),
+                'metadata'           => array_merge($payment->metadata ?? [], [
+                    'confirmed_by'      => $confirmationData['confirmed_by'] ?? null,
                     'confirmation_date' => Carbon::now()->toIso8601String(),
-                    'reference' => $confirmationData['reference'] ?? null,
-                    'notes' => $confirmationData['notes'] ?? null,
+                    'reference'         => $reference,
+                    'notes'             => $confirmationData['notes'] ?? null,
                 ]),
             ]);
 
@@ -321,12 +442,9 @@ class InvoiceService
                 'payment_method' => 'cash',
             ]);
 
-            // Activate subscription if exists
+            // Activate subscription or apply paid upgrade
             if ($invoice->subscription_id) {
-                $subscription = $invoice->subscription;
-                if (in_array($subscription->status, ['trialing', 'past_due', Subscription::STATUS_PENDING_PAYMENT], true)) {
-                    app(SubscriptionService::class)->activateSubscription($subscription->id);
-                }
+                $this->activateSubscriptionForPaidInvoice($invoice);
             }
 
             return $invoice->fresh();
@@ -466,19 +584,20 @@ class InvoiceService
     public function verifyManualPayment(string $invoiceId, array $verificationData): Invoice
     {
         return DB::transaction(function () use ($invoiceId, $verificationData) {
-            $invoice = Invoice::findOrFail($invoiceId);
+            $invoice = Invoice::whereKey($invoiceId)->lockForUpdate()->firstOrFail();
 
             if ($invoice->status === 'paid') {
                 throw new \Exception('Invoice is already paid');
             }
 
-            // Find pending payment
+            // Find pending or pending_verification payment
             $payment = InvoicePayment::where('invoice_id', $invoiceId)
-                ->where('status', 'pending')
+                ->whereIn('status', ['pending', InvoicePayment::STATUS_PENDING_VERIFICATION])
+                ->orderByDesc('submitted_at')
+                ->lockForUpdate()
                 ->first();
 
             if (!$payment) {
-                // Create payment record
                 $payment = InvoicePayment::create([
                     'invoice_id' => $invoice->id,
                     'status' => 'pending',
@@ -491,30 +610,54 @@ class InvoiceService
                 ]);
             }
 
+            $reference = $verificationData['reference'] ?? $payment->external_reference ?? null;
+            $methodModel = $payment->platform_payment_method_id
+                ? PlatformPaymentMethod::find($payment->platform_payment_method_id)
+                : ($payment->payment_method ? PlatformPaymentMethod::byType((string) $payment->payment_method)->first() : null);
+
+            if ($methodModel && !empty($reference)) {
+                app(ManualDepositReferenceService::class)->markSettled(
+                    $methodModel,
+                    \App\Models\PlatformPaymentReference::DOMAIN_ORGANIZATION,
+                    $invoice->id,
+                    $payment->id,
+                    (string) $reference
+                );
+            }
+
+            $verifiedBy = $verificationData['verified_by'] ?? null;
+            $verifiedByUserId = is_numeric($verifiedBy)
+                ? (int) $verifiedBy
+                : (is_string($verifiedBy) && filter_var($verifiedBy, FILTER_VALIDATE_EMAIL)
+                    ? \App\Models\User::where('email', $verifiedBy)->value('id')
+                    : null);
+
             // Update payment to completed
             $payment->update([
-                'status' => 'completed',
-                'processed_at' => Carbon::now(),
-                'metadata' => array_merge($payment->metadata ?? [], [
-                    'verified_by' => $verificationData['verified_by'] ?? null,
+                'status'             => InvoicePayment::STATUS_VERIFIED,
+                'external_reference' => $reference,
+                'verified_amount'    => $invoice->total,
+                'verified_at'        => Carbon::now(),
+                'verified_by'        => $verifiedByUserId,
+                'verification_notes' => $verificationData['notes'] ?? null,
+                'processed_at'       => Carbon::now(),
+                'metadata'           => array_merge($payment->metadata ?? [], [
+                    'verified_by'       => $verificationData['verified_by'] ?? null,
                     'verification_date' => Carbon::now()->toIso8601String(),
-                    'reference' => $verificationData['reference'] ?? null,
-                    'notes' => $verificationData['notes'] ?? null,
+                    'reference'         => $reference,
+                    'notes'             => $verificationData['notes'] ?? null,
                 ]),
             ]);
 
             // Mark invoice as paid
             $invoice->update([
-                'status' => 'paid',
+                'status'  => 'paid',
                 'paid_at' => Carbon::now(),
             ]);
 
-            // Activate subscription if exists
+            // Activate subscription or apply paid upgrade
             if ($invoice->subscription_id) {
-                $subscription = $invoice->subscription;
-                if (in_array($subscription->status, ['trialing', 'past_due', Subscription::STATUS_PENDING_PAYMENT], true)) {
-                    app(SubscriptionService::class)->activateSubscription($subscription->id);
-                }
+                $this->activateSubscriptionForPaidInvoice($invoice);
             }
 
             return $invoice->fresh();

@@ -2,198 +2,185 @@
 
 namespace App\Services;
 
-use App\Models\SpecialistSubscription;
 use App\Models\PlanEntitlement;
-use App\Models\Plan;
-use App\Models\Specialist;
+use App\Models\SpecialistSubscription;
+use App\Models\SpecialistTrial;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * SpecialistCapabilityResolver - Single authoritative brain for specialist plan-based capabilities
- * 
- * This service is the ONLY place that should answer specialist capability questions.
- * It combines:
- * - Plan entitlements (from specialist subscription)
- * 
- * Effective capability = Plan entitlement
- * 
- * Free specialists have access to core professional identity tools by default.
- * Pro specialists have access to advanced business intelligence features.
+ * SpecialistCapabilityResolver — authoritative resolver for Specialist plan-based capabilities.
+ *
+ * Commercial model:
+ * - Active, unexpired subscriptions (paid `active` or unexpired `trialing`) grant their plan entitlements.
+ * - Expired trials, cancelled/expired/past_due subscriptions, or missing subscriptions do NOT grant
+ *   a permanent Free plan.
+ * - Account settings & profile viewing (`SPECIALIST_SETTINGS`, `SPECIALIST_PROFILE`) remain accessible
+ *   so the Specialist can view subscription status, billing information, and their own data.
  */
 class SpecialistCapabilityResolver
 {
     private const CACHE_TTL = 300; // 5 minutes
 
     /**
-     * Check if a specialist has access to a specific feature.
-     * 
-     * @param string $specialistId
-     * @param string $featureCode e.g., 'SPECIALIST_INTELLIGENCE', 'SPECIALIST_FINANCE'
-     * @return bool
+     * Capabilities preserved even when no active/unexpired subscription exists,
+     * so the Specialist can manage account settings, view billing/subscription
+     * status, and access their own profile.
      */
+    private const ACCOUNT_PRESERVED_CAPABILITIES = [
+        'SPECIALIST_SETTINGS',
+        'SPECIALIST_PROFILE',
+    ];
+
+    private const ALL_CAPABILITY_CODES = [
+        'SPECIALIST_WORKSPACE',
+        'SPECIALIST_CALENDAR',
+        'SPECIALIST_APPOINTMENTS',
+        'SPECIALIST_PROFILE',
+        'SPECIALIST_CRAFT',
+        'SPECIALIST_CLIENTS',
+        'SPECIALIST_SETTINGS',
+        'SPECIALIST_VERIFICATION',
+        'SPECIALIST_CAREER',
+        'SPECIALIST_INTELLIGENCE',
+        'SPECIALIST_FINANCE',
+        'SPECIALIST_JOURNEY',
+        'SPECIALIST_CLIENT_INSIGHTS',
+    ];
+
     public function allows(string $specialistId, string $featureCode): bool
     {
-        $cacheKey = "specialist_capability:allows:{$specialistId}:{$featureCode}";
-        
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($specialistId, $featureCode) {
-            $subscription = $this->getSubscriptionBySpecialist($specialistId);
-            
-            // If no subscription, use the default Free plan
-            $plan = $subscription ? $subscription->plan : $this->getFreePlan();
-            
-            if (!$plan) {
-                // Fallback: if no plan found, deny Pro features, allow core features
-                $freeCapabilities = [
-                    'SPECIALIST_WORKSPACE',
-                    'SPECIALIST_CALENDAR',
-                    'SPECIALIST_APPOINTMENTS',
-                    'SPECIALIST_PROFILE',
-                    'SPECIALIST_CRAFT',
-                    'SPECIALIST_CLIENTS',
-                    'SPECIALIST_SETTINGS',
-                    'SPECIALIST_VERIFICATION',
-                ];
-                return in_array($featureCode, $freeCapabilities);
-            }
+        if (in_array($featureCode, self::ACCOUNT_PRESERVED_CAPABILITIES, true)) {
+            return true;
+        }
 
-            // Check if feature is enabled in plan entitlements
-            $entitlement = PlanEntitlement::where('plan_id', $plan->id)
+        // Subscription eligibility (active window / trial window) is evaluated
+        // fresh outside the cache so expiry revokes paid capabilities instantly.
+        $subscription = $this->getActiveSubscription($specialistId);
+
+        if (!$subscription || !$subscription->plan) {
+            return false;
+        }
+
+        $cacheKey = "specialist_capability:allows:{$specialistId}:{$subscription->plan->id}:{$featureCode}";
+
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($subscription, $featureCode): bool {
+            $entitlement = PlanEntitlement::where('plan_id', $subscription->plan->id)
                 ->where('resource_code', $featureCode)
                 ->where('is_active', true)
                 ->first();
 
-            // Features have limit = 1 (enabled) or 0 (disabled)
-            return $entitlement && $entitlement->limit > 0;
+            return $entitlement !== null && $entitlement->limit > 0;
         });
     }
 
-    /**
-     * Get comprehensive capability summary for a specialist.
-     * Used by the specialist portal API endpoint.
-     * 
-     * @param string $specialistId
-     * @return array
-     */
     public function getCapabilitiesSummary(string $specialistId): array
     {
-        $subscription = $this->getSubscriptionBySpecialist($specialistId);
-        
-        // If no subscription, use the default Free plan
-        $plan = $subscription ? $subscription->plan : $this->getFreePlan();
-        
-        if (!$plan) {
-            // Fallback if no plan found at all
-            return [
-                'has_subscription' => false,
-                'plan' => [
-                    'id' => null,
-                    'slug' => 'specialist-free',
-                    'name' => 'Free',
-                ],
-                'subscription' => [
-                    'status' => 'none',
-                    'is_trialing' => false,
-                    'trial_ends_at' => null,
-                    'renews_at' => null,
-                ],
-                'features' => $this->getFreeCapabilities(),
-            ];
+        $activeSub = $this->getActiveSubscription($specialistId);
+        $canonicalSub = $activeSub ?? SpecialistSubscription::with('plan')
+            ->where('specialist_id', $specialistId)
+            ->canonical()
+            ->first();
+
+        $trialConsumed = SpecialistTrial::where('specialist_id', $specialistId)->exists();
+
+        if ($activeSub) {
+            $effectiveStatus = $activeSub->status;
+        } elseif ($canonicalSub) {
+            $effectiveStatus = $canonicalSub->isTrialExpired()
+                ? 'trial_expired'
+                : $canonicalSub->status;
+        } else {
+            $effectiveStatus = 'none';
         }
 
-        // Get all feature entitlements from the plan
-        $featureEntitlements = PlanEntitlement::where('plan_id', $plan->id)
-            ->whereHas('resource', fn($q) => $q->where('type', 'feature'))
-            ->where('is_active', true)
-            ->get();
-
-        $features = [];
-        foreach ($featureEntitlements as $entitlement) {
-            $features[$entitlement->resource_code] = $entitlement->limit > 0;
+        $features = array_fill_keys(self::ALL_CAPABILITY_CODES, false);
+        foreach (self::ACCOUNT_PRESERVED_CAPABILITIES as $preserved) {
+            $features[$preserved] = true;
         }
 
-        // Ensure all capability codes are present in the response
-        $allCapabilities = array_merge(
-            $this->getFreeCapabilities(),
-            array_fill_keys([
-                'SPECIALIST_CAREER',
-                'SPECIALIST_INTELLIGENCE',
-                'SPECIALIST_FINANCE',
-                'SPECIALIST_JOURNEY',
-            ], false)
-        );
+        if ($activeSub && $activeSub->plan) {
+            $entitlements = PlanEntitlement::where('plan_id', $activeSub->plan->id)
+                ->whereHas('resource', fn ($q) => $q->where('type', 'feature'))
+                ->where('is_active', true)
+                ->get();
 
-        // Merge with actual entitlements
-        $features = array_merge($allCapabilities, $features);
+            foreach ($entitlements as $entitlement) {
+                $features[$entitlement->resource_code] = $entitlement->limit > 0;
+            }
+        }
+
+        $isTrialing = $activeSub !== null && $activeSub->isTrialing();
+        $daysRemaining = $isTrialing && $activeSub->trial_ends_at
+            ? max(0, (int) now()->startOfDay()->diffInDays($activeSub->trial_ends_at->copy()->startOfDay(), false))
+            : 0;
+
+        $scheduledPlanId = $canonicalSub?->metadata['scheduled_plan_id'] ?? null;
+        $scheduledPlan = $scheduledPlanId ? \App\Models\Plan::find($scheduledPlanId) : null;
 
         return [
-            'has_subscription' => $subscription !== null,
-            'plan' => [
-                'id' => $plan->id,
-                'slug' => $plan->slug,
-                'name' => $plan->name,
-            ],
+            'has_subscription' => $activeSub !== null,
+            'plan' => ($activeSub && $activeSub->plan) ? [
+                'id'   => $activeSub->plan->id,
+                'slug' => $activeSub->plan->slug,
+                'name' => $activeSub->plan->name,
+            ] : null,
             'subscription' => [
-                'status' => $subscription ? $subscription->status : 'none',
-                'is_trialing' => $subscription ? $subscription->isTrialing() : false,
-                'trial_ends_at' => $subscription?->trial_ends_at?->toIso8601String(),
-                'renews_at' => $subscription?->renews_at?->toIso8601String(),
+                'status'           => $effectiveStatus,
+                'is_active'        => $activeSub !== null,
+                'is_trialing'      => $isTrialing,
+                'billing_cycle'    => $canonicalSub?->billing_cycle,
+                'trial_started_at' => $canonicalSub?->starts_at?->toIso8601String(),
+                'trial_ends_at'    => $canonicalSub?->trial_ends_at?->toIso8601String(),
+                'days_remaining'   => $daysRemaining,
+                'renews_at'        => $canonicalSub?->renews_at?->toIso8601String(),
+                'ends_at'          => $canonicalSub?->ends_at?->toIso8601String(),
+                'trial_consumed'   => $trialConsumed,
+                'trial_days'       => SpecialistSubscriptionService::TRIAL_DAYS,
+                'scheduled_plan'   => $scheduledPlan ? [
+                    'id'            => $scheduledPlan->id,
+                    'slug'          => $scheduledPlan->slug,
+                    'name'          => $scheduledPlan->name,
+                    'billing_cycle' => $canonicalSub?->metadata['scheduled_billing_cycle'] ?? $canonicalSub?->billing_cycle ?? 'monthly',
+                    'effective_at'  => $canonicalSub?->ends_at?->toIso8601String(),
+                ] : null,
             ],
             'features' => $features,
         ];
     }
 
-    /**
-     * Clear capability cache for a specialist (call after plan changes, subscription changes, etc.)
-     */
     public function clearCache(string $specialistId): void
     {
-        // Cache keys are per capability. Pattern deletion is not available on
-        // every cache store (array, database, file), so forget the known keys
-        // explicitly. getFreeCapabilities() enumerates every supported code.
-        foreach (array_keys($this->getFreeCapabilities()) as $featureCode) {
+        $planIds = \App\Models\Plan::where('provider_type', 'specialist')->pluck('id');
+
+        foreach (self::ALL_CAPABILITY_CODES as $featureCode) {
             Cache::forget("specialist_capability:allows:{$specialistId}:{$featureCode}");
+            foreach ($planIds as $planId) {
+                Cache::forget("specialist_capability:allows:{$specialistId}:{$planId}:{$featureCode}");
+            }
         }
     }
 
     /**
-     * Get the specialist's current subscription.
-     * Returns null if no active subscription exists (Free tier).
+     * Resolve the Specialist's currently active, unexpired subscription.
+     * Expired trials (trial_ends_at <= now()) and expired active rows return null.
      */
-    private function getSubscriptionBySpecialist(string $specialistId): ?SpecialistSubscription
+    private function getActiveSubscription(string $specialistId): ?SpecialistSubscription
     {
-        return SpecialistSubscription::where('specialist_id', $specialistId)
-            ->whereIn('status', ['active', 'trialing'])
-            ->first();
-    }
+        $candidates = SpecialistSubscription::with('plan')
+            ->where('specialist_id', $specialistId)
+            ->whereIn('status', [
+                SpecialistSubscription::STATUS_ACTIVE,
+                SpecialistSubscription::STATUS_TRIALING,
+            ])
+            ->orderByDesc('created_at')
+            ->get();
 
-    /**
-     * Get the default Free plan for specialists.
-     */
-    private function getFreePlan(): ?Plan
-    {
-        return Plan::where('slug', 'specialist-free')
-            ->where('is_active', true)
-            ->first();
-    }
+        foreach ($candidates as $candidate) {
+            if ($candidate->isActive()) {
+                return $candidate;
+            }
+        }
 
-    /**
-     * Get free capabilities (always available to all specialists).
-     */
-    private function getFreeCapabilities(): array
-    {
-        return [
-            'SPECIALIST_WORKSPACE' => true,
-            'SPECIALIST_CALENDAR' => true,
-            'SPECIALIST_APPOINTMENTS' => true,
-            'SPECIALIST_PROFILE' => true,
-            'SPECIALIST_CRAFT' => true,
-            'SPECIALIST_CLIENTS' => true,
-            'SPECIALIST_SETTINGS' => true,
-            'SPECIALIST_VERIFICATION' => true,
-            'SPECIALIST_CAREER' => false,
-            'SPECIALIST_INTELLIGENCE' => false,
-            'SPECIALIST_FINANCE' => false,
-            'SPECIALIST_JOURNEY' => false,
-        ];
+        return null;
     }
 }

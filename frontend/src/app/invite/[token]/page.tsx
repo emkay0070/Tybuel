@@ -2,24 +2,45 @@
 
 import { use, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, MapPin, User, CheckCircle, XCircle, Building2 } from 'lucide-react';
+import {
+  ArrowRight,
+  MapPin,
+  User,
+  CheckCircle,
+  XCircle,
+  Building2,
+  Shield,
+  AlertCircle,
+} from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import {
+  authorityScopeLabel,
+  organizationRoleLabel,
+  providerRoleLabel,
+} from '@/lib/organization';
 import { motion } from 'framer-motion';
 import TybuelLogo, { TybuelMark } from '@/components/ui/TybuelLogo';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 
 interface InvitationData {
-  salon_name: string;
+  organization_name?: string | null;
+  organization_role?: string | null;
+  provider_name?: string | null;
+  salon_name?: string | null;
+  provider_id?: string | null;
   role: string;
-  location?: string;
-  email: string;
-  invited_by?: string;
-  provider_id: string;
+  authority_scope?: string | null;
+  location?: string | null;
+  locations?: Array<{ id: string; name: string }>;
+  email?: string | null;
+  invited_by?: string | null;
+  is_organization_invitation?: boolean;
 }
 
 export default function StaffInvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const [invitation, setInvitation] = useState<InvitationData | null>(null);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -31,22 +52,78 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
   const router = useRouter();
 
   useEffect(() => {
-    const fetchInvite = async () => {
+    const fetchInviteAndSession = async () => {
       try {
-        const data = await apiClient.getInvitation(token);
+        const data = (await apiClient.getInvitation(token)) as InvitationData;
         setInvitation(data);
         if (data.email) setEmail(data.email);
+
+        // Check if a User is already signed in so matching-email accounts can accept
+        // without re-entering their password (enforced server-side as well).
+        const hasToken =
+          typeof window !== 'undefined' && Boolean(localStorage.getItem('auth_token'));
+        if (hasToken) {
+          try {
+            const me = await apiClient.getCurrentUser();
+            const currentEmail = me?.user?.email;
+            if (typeof currentEmail === 'string' && currentEmail.trim().length > 0) {
+              setSignedInEmail(currentEmail.trim());
+            }
+          } catch {
+            // Not signed in or token expired; fall back to unauthenticated acceptance.
+          }
+        }
+
         setLoading(false);
-      } catch {
-        setError('Invalid or expired invitation link.');
+      } catch (err: unknown) {
+        const apiErr = err as { response?: { data?: { message?: string } } };
+        setError(
+          apiErr?.response?.data?.message || 'Invalid, revoked, or expired invitation link.',
+        );
         setLoading(false);
       }
     };
-    fetchInvite();
+    fetchInviteAndSession();
   }, [token]);
 
-  const handleAccept = () => setShowRegistration(true);
+  const normalizedInviteEmail = (invitation?.email ?? '').trim().toLowerCase();
+  const normalizedSignedInEmail = (signedInEmail ?? '').trim().toLowerCase();
+  const isAuthenticated = normalizedSignedInEmail.length > 0;
+  const authenticatedEmailMatches =
+    isAuthenticated &&
+    (normalizedInviteEmail.length === 0 || normalizedSignedInEmail === normalizedInviteEmail);
+  const authenticatedEmailMismatch =
+    isAuthenticated &&
+    normalizedInviteEmail.length > 0 &&
+    normalizedSignedInEmail !== normalizedInviteEmail;
+
+  const isOrgInvitation = Boolean(invitation?.is_organization_invitation);
+  const orgName = invitation?.organization_name || 'your organization';
+  const providerName = invitation?.provider_name || invitation?.salon_name || null;
+  const primaryTitle = isOrgInvitation ? orgName : providerName || 'TYBUEL';
+
   const handleDecline = () => router.push('/');
+
+  const handleAuthenticatedAccept = async () => {
+    setError('');
+    setSubmitting(true);
+    try {
+      await apiClient.acceptInvitation(token, {});
+      setShowSuccess(true);
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      setError(apiErr?.response?.data?.message || 'Failed to accept invitation.');
+      setSubmitting(false);
+    }
+  };
+
+  const handleAccept = () => {
+    if (authenticatedEmailMatches) {
+      handleAuthenticatedAccept();
+      return;
+    }
+    setShowRegistration(true);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,12 +135,18 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
       setShowSuccess(true);
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } } };
-      setError(apiErr?.response?.data?.message || 'Failed to create account');
+      setError(apiErr?.response?.data?.message || 'Failed to accept invitation.');
       setSubmitting(false);
     }
   };
 
-  const handleContinue = () => router.push('/login');
+  const handleContinue = () => {
+    if (isAuthenticated && isOrgInvitation) {
+      router.push(invitation?.organization_role === 'org_admin' ? '/console' : '/dashboard');
+      return;
+    }
+    router.push('/login');
+  };
 
   if (loading) {
     return (
@@ -76,11 +159,13 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
   if (error && !invitation) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas p-6 relative">
-        <div className="absolute top-6 right-6"><ThemeToggleButton size="sm" /></div>
+        <div className="absolute top-6 right-6">
+          <ThemeToggleButton size="sm" />
+        </div>
         <div className="bg-panel border border-edge rounded-2xl p-8 max-w-md w-full text-center shadow-xl">
           <XCircle className="w-12 h-12 text-bad mx-auto mb-4" />
           <p className="text-bad font-medium mb-2">This invitation is no longer available</p>
-          <p className="text-ink-soft text-sm mb-6">It may have expired, been accepted, or been cancelled.</p>
+          <p className="text-ink-soft text-sm mb-6">{error}</p>
           <button
             onClick={() => router.push('/')}
             className="text-brand hover:underline transition-colors text-sm font-semibold cursor-pointer"
@@ -95,7 +180,9 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
   if (showSuccess) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas p-6 relative">
-        <div className="absolute top-6 right-6"><ThemeToggleButton size="sm" /></div>
+        <div className="absolute top-6 right-6">
+          <ThemeToggleButton size="sm" />
+        </div>
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -107,11 +194,32 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
           </div>
           <h2 className="font-display text-2xl font-bold text-ink mb-2">You&apos;re in.</h2>
           <p className="text-ink-soft text-sm mb-3">
-            Welcome to <span className="text-brand font-semibold">{invitation?.salon_name}</span>.
+            Welcome to <span className="text-brand font-semibold">{primaryTitle}</span>.
           </p>
-          <p className="text-ink-soft text-sm mb-6">
-            Your TYBUEL account is ready and you&apos;ve joined the team as <span className="text-brand font-semibold capitalize">{invitation?.role}</span>.
-          </p>
+          {isOrgInvitation ? (
+            <div className="text-ink-soft text-sm mb-6 space-y-1">
+              <p>
+                Organization role:{' '}
+                <span className="text-brand font-semibold">
+                  {organizationRoleLabel(invitation?.organization_role)}
+                </span>
+              </p>
+              {providerName && (
+                <p>
+                  Provider access at{' '}
+                  <span className="text-ink font-medium">{providerName}</span>:{' '}
+                  <span className="text-brand font-semibold">
+                    {providerRoleLabel(invitation?.role)}
+                  </span>
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-ink-soft text-sm mb-6">
+              Your TYBUEL account is ready and you&apos;ve joined the team as{' '}
+              <span className="text-brand font-semibold capitalize">{invitation?.role}</span>.
+            </p>
+          )}
           <button
             onClick={handleContinue}
             className="w-full bg-brand-gradient text-on-brand font-semibold rounded-xl px-4 py-3.5 hover:brightness-110 transition-all shadow-lg shadow-brand/25 cursor-pointer"
@@ -140,7 +248,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
           <div className="relative z-10 flex flex-col justify-between p-10 w-full">
             <div className="flex items-center justify-between">
               <TybuelLogo size="md" tone="light" animated />
-              <span className="text-[#CDB7F6] text-sm font-medium">{invitation?.salon_name}</span>
+              <span className="text-[#CDB7F6] text-sm font-medium">{primaryTitle}</span>
             </div>
 
             <div>
@@ -153,7 +261,8 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
                   Welcome to TYBUEL
                 </p>
                 <h2 className="font-display text-4xl font-bold text-[#F9F6FF] leading-tight mb-6">
-                  Let&apos;s get your<br />
+                  Let&apos;s get your
+                  <br />
                   <span className="bg-gradient-to-r from-[#D5A2FE] via-[#AD61F9] to-[#7C1CF0] bg-clip-text text-transparent">
                     account ready
                   </span>
@@ -165,16 +274,21 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
 
         <div className="w-full lg:w-[50%] flex flex-col justify-between relative z-10 p-6 sm:p-10 bg-canvas">
           <div className="flex items-center justify-between">
-            <div className="lg:hidden"><TybuelLogo size="sm" /></div>
+            <div className="lg:hidden">
+              <TybuelLogo size="sm" />
+            </div>
             <div className="hidden lg:block" />
             <ThemeToggleButton size="sm" />
           </div>
 
           <div className="max-w-[440px] w-full mx-auto my-auto py-8">
             <div className="mb-8 text-center lg:text-left">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight mb-2">Create Account</h1>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight mb-2">
+                Accept Invitation
+              </h1>
               <p className="text-ink-soft text-sm">
-                Complete your profile to access the {invitation?.salon_name} dashboard and manage your schedule.
+                Create a new account or enter your existing TYBUEL password to join{' '}
+                <span className="text-ink font-medium">{primaryTitle}</span>.
               </p>
             </div>
 
@@ -186,27 +300,32 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft font-mono mb-2">Email</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft font-mono mb-2">
+                  Email
+                </label>
                 <div className="relative">
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    readOnly={Boolean(invitation?.email)}
                     placeholder="jane@example.com"
                     required
                     className={fieldClass}
                   />
-                  {email && (
+                  {invitation?.email && (
                     <div className="mt-1.5 text-ok text-xs flex items-center gap-1">
                       <CheckCircle className="w-3.5 h-3.5" />
-                      <span>Invitation email verified</span>
+                      <span>Invitation email locked to {invitation.email}</span>
                     </div>
                   )}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft font-mono mb-2">Your name</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft font-mono mb-2">
+                  Your name
+                </label>
                 <input
                   type="text"
                   value={name}
@@ -218,7 +337,9 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft font-mono mb-2">Create a password</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft font-mono mb-2">
+                  Password
+                </label>
                 <input
                   type="password"
                   value={password}
@@ -235,7 +356,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
                 disabled={submitting}
                 className="w-full bg-brand-gradient text-on-brand font-semibold rounded-xl px-4 py-3.5 hover:brightness-110 transition-all shadow-lg shadow-brand/25 flex justify-center items-center gap-2 mt-4 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                {submitting ? 'Creating account...' : 'Create account & accept invitation'}
+                {submitting ? 'Submitting...' : 'Accept invitation'}
                 {!submitting && <ArrowRight className="w-4 h-4" />}
               </button>
             </form>
@@ -249,27 +370,28 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
     );
   }
 
-  const getRoleDescription = (role: string) => {
-    switch (role) {
+  const getRoleHeadline = () => {
+    if (isOrgInvitation) {
+      return `You're invited to ${orgName}`;
+    }
+    switch (invitation?.role) {
       case 'manager':
-        return {
-          title: "You're joining as a Manager",
-          benefits: ['Manage team schedules', 'Oversee operations', 'Access business analytics', 'Coordinate with staff'],
-        };
+        return "You're joining as a Manager";
       case 'receptionist':
-        return {
-          title: "You're joining as a Receptionist",
-          benefits: ['Manage appointments', 'Handle customer inquiries', 'Coordinate with specialists', 'Manage front desk activity'],
-        };
+        return "You're joining as a Receptionist";
       default:
-        return {
-          title: "You're invited",
-          benefits: ['Manage appointments', 'View customers', 'Work with your assigned services', 'Use your team workspace'],
-        };
+        return "You're invited";
     }
   };
 
-  const roleInfo = getRoleDescription(invitation?.role || 'staff');
+  const locationLabels: string[] = [];
+  if (invitation?.locations && invitation.locations.length > 0) {
+    for (const loc of invitation.locations) {
+      locationLabels.push(loc.name);
+    }
+  } else if (invitation?.location) {
+    locationLabels.push(invitation.location);
+  }
 
   return (
     <div className="min-h-screen flex overflow-hidden bg-canvas text-ink">
@@ -284,7 +406,9 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <div className="flex items-center justify-between">
             <TybuelLogo size="md" tone="light" animated />
-            <span className="text-[#CDB7F6] text-base font-semibold tracking-tight">{invitation?.salon_name}</span>
+            <span className="text-[#CDB7F6] text-base font-semibold tracking-tight">
+              {primaryTitle}
+            </span>
           </div>
 
           <div>
@@ -297,10 +421,12 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
                 Invitation
               </p>
               <h2 className="font-display text-4xl xl:text-5xl font-bold text-[#F9F6FF] leading-tight mb-5">
-                {roleInfo.title}
+                {getRoleHeadline()}
               </h2>
               <p className="text-[#CDB7F6] text-lg max-w-md">
-                Join the team at {invitation?.salon_name} on TYBUEL and start managing your schedule with ease.
+                {isOrgInvitation
+                  ? `Review your organization role${providerName ? ` and operational access at ${providerName}` : ''} before accepting.`
+                  : `Join the team at ${primaryTitle} on TYBUEL and start managing your schedule with ease.`}
               </p>
             </motion.div>
           </div>
@@ -309,7 +435,9 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
 
       <div className="w-full lg:w-1/2 flex flex-col justify-between relative z-10 p-6 sm:p-8 lg:p-14 bg-canvas">
         <div className="flex items-center justify-between">
-          <div className="lg:hidden"><TybuelLogo size="sm" /></div>
+          <div className="lg:hidden">
+            <TybuelLogo size="sm" />
+          </div>
           <div className="hidden lg:block" />
           <ThemeToggleButton size="sm" />
         </div>
@@ -324,71 +452,127 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
             <div className="w-16 h-16 rounded-2xl bg-panel border border-edge flex items-center justify-center shadow-lg mx-auto mb-4">
               <Building2 className="w-8 h-8 text-brand" />
             </div>
-            <h1 className="font-display text-3xl font-bold text-ink mb-2">{roleInfo.title}</h1>
+            <h1 className="font-display text-3xl font-bold text-ink mb-2">{getRoleHeadline()}</h1>
             <p className="text-ink-soft text-base">
-              Join <span className="text-brand font-semibold">{invitation?.salon_name}</span>
+              Join <span className="text-brand font-semibold">{primaryTitle}</span>
             </p>
           </div>
 
-          <div className="bg-panel border border-edge rounded-3xl p-7 sm:p-8 mb-8 shadow-lg">
-            <div className="grid md:grid-cols-2 gap-6 mb-8">
+          {error && (
+            <div className="mb-6 p-4 bg-bad/10 border border-bad/25 rounded-xl text-bad text-sm">
+              {error}
+            </div>
+          )}
+
+          {authenticatedEmailMismatch && (
+            <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-400 text-sm flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                You are signed in as <span className="font-semibold">{signedInEmail}</span>, but
+                this invitation was sent to{' '}
+                <span className="font-semibold">{invitation?.email}</span>. Sign out or open this
+                link in a private window to accept with the invited account.
+              </span>
+            </div>
+          )}
+
+          <div className="bg-panel border border-edge rounded-3xl p-7 sm:p-8 mb-8 shadow-lg space-y-6">
+            {isOrgInvitation && (
               <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-brand/12 border border-brand/25 flex items-center justify-center flex-shrink-0">
-                  <User className="w-7 h-7 text-brand" />
+                <div className="w-12 h-12 rounded-2xl bg-brand/12 border border-brand/25 flex items-center justify-center flex-shrink-0">
+                  <Shield className="w-6 h-6 text-brand" />
                 </div>
                 <div className="flex-1">
-                  <p className="text-ink-soft font-medium mb-1 text-xs uppercase font-mono">Your role</p>
-                  <p className="text-brand font-display font-bold text-xl capitalize">{invitation?.role}</p>
+                  <p className="text-ink-soft font-medium mb-1 text-xs uppercase font-mono">
+                    Organization membership
+                  </p>
+                  <p className="text-ink font-semibold text-base">{orgName}</p>
+                  <p className="text-brand font-display font-bold text-lg">
+                    {organizationRoleLabel(invitation?.organization_role)}
+                  </p>
                 </div>
               </div>
+            )}
 
-              {invitation?.location && (
-                <div className="flex items-start gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-brand/12 border border-brand/25 flex items-center justify-center flex-shrink-0">
-                    <MapPin className="w-7 h-7 text-brand" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-ink-soft font-medium mb-1 text-xs uppercase font-mono">Location</p>
-                    <p className="text-ink text-lg font-semibold">{invitation.location}</p>
-                  </div>
+            {(providerName || !isOrgInvitation) && (
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-brand/12 border border-brand/25 flex items-center justify-center flex-shrink-0">
+                  <User className="w-6 h-6 text-brand" />
                 </div>
-              )}
-            </div>
+                <div className="flex-1">
+                  <p className="text-ink-soft font-medium mb-1 text-xs uppercase font-mono">
+                    {isOrgInvitation ? 'Provider operational access' : 'Your role'}
+                  </p>
+                  {providerName && (
+                    <p className="text-ink font-semibold text-base">{providerName}</p>
+                  )}
+                  <p className="text-brand font-display font-bold text-lg">
+                    {providerRoleLabel(invitation?.role)}
+                    {invitation?.authority_scope
+                      ? ` · ${authorityScopeLabel(invitation.authority_scope)}`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+            )}
 
-            <div className="border-t border-edge-soft pt-6">
-              <p className="text-ink-mute text-xs mb-5 uppercase tracking-wider font-mono">What you&apos;ll get access to</p>
-              <ul className="grid sm:grid-cols-2 gap-3.5 text-sm text-ink-soft">
-                {roleInfo.benefits.map((benefit, i) => (
-                  <li key={i} className="flex items-center gap-2.5">
-                    <CheckCircle className="w-5 h-5 text-ok flex-shrink-0" />
-                    <span>{benefit}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {(locationLabels.length > 0 || invitation?.authority_scope === 'provider_wide') && (
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-brand/12 border border-brand/25 flex items-center justify-center flex-shrink-0">
+                  <MapPin className="w-6 h-6 text-brand" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-ink-soft font-medium mb-1 text-xs uppercase font-mono">
+                    Location access
+                  </p>
+                  {invitation?.authority_scope === 'provider_wide' ? (
+                    <p className="text-ink text-sm font-semibold">
+                      All locations within this Provider
+                    </p>
+                  ) : (
+                    <p className="text-ink text-sm font-semibold">{locationLabels.join(', ')}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {authenticatedEmailMatches && (
+              <div className="border-t border-edge-soft pt-4 text-xs text-ink-soft flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>
+                  Signed in as <span className="font-medium text-ink">{signedInEmail}</span> — no
+                  password needed to accept.
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-4">
             <button
               onClick={handleAccept}
-              className="flex-1 bg-brand-gradient text-on-brand font-semibold rounded-2xl px-6 py-4 hover:brightness-110 transition-all shadow-lg shadow-brand/25 flex justify-center items-center gap-2.5 text-base cursor-pointer"
+              disabled={submitting || authenticatedEmailMismatch}
+              className="flex-1 bg-brand-gradient text-on-brand font-semibold rounded-2xl px-6 py-4 hover:brightness-110 transition-all shadow-lg shadow-brand/25 flex justify-center items-center gap-2.5 text-base cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Accept invitation
-              <ArrowRight className="w-5 h-5" />
+              {submitting ? 'Accepting...' : 'Accept invitation'}
+              {!submitting && <ArrowRight className="w-5 h-5" />}
             </button>
             <button
               onClick={handleDecline}
-              className="flex-1 bg-panel border border-edge text-ink-soft font-semibold rounded-2xl px-6 py-4 hover:bg-panel-2 hover:text-ink transition-all text-base cursor-pointer"
+              disabled={submitting}
+              className="flex-1 bg-panel border border-edge text-ink-soft font-semibold rounded-2xl px-6 py-4 hover:bg-panel-2 hover:text-ink transition-all text-base cursor-pointer disabled:opacity-50"
             >
               Decline
             </button>
           </div>
 
-          <div className="mt-8 text-center">
-            <p className="text-ink-soft text-sm">
-              This invitation was sent to <span className="text-brand font-semibold">{invitation?.email}</span>
-            </p>
-          </div>
+          {invitation?.email && (
+            <div className="mt-8 text-center">
+              <p className="text-ink-soft text-sm">
+                This invitation was sent to{' '}
+                <span className="text-brand font-semibold">{invitation.email}</span>
+              </p>
+            </div>
+          )}
         </motion.div>
 
         <div className="text-center">

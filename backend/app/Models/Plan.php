@@ -17,6 +17,7 @@ class Plan extends Model
         'description',
         'monthly_price',
         'yearly_price',
+        'currency',
         'features',
         'staff_limit',
         'branches_limit',
@@ -24,6 +25,10 @@ class Plan extends Model
         'support_level',
         'is_active',
         'sort_order',
+    ];
+
+    protected $attributes = [
+        'currency' => 'UGX',
     ];
 
     protected $casts = [

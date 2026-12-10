@@ -38,10 +38,21 @@ class SpecialistCapabilityMiddleware
 
         // Check if specialist has access to the required capability
         if (!$this->capabilityResolver->allows($specialist->id, $capabilityCode)) {
+            $proOnlyCapabilities = [
+                'SPECIALIST_CAREER',
+                'SPECIALIST_INTELLIGENCE',
+                'SPECIALIST_FINANCE',
+                'SPECIALIST_JOURNEY',
+                'SPECIALIST_CLIENT_INSIGHTS',
+            ];
+            $requiredPlan = in_array($capabilityCode, $proOnlyCapabilities, true)
+                ? 'Pro'
+                : 'Starter or Pro';
+
             return response()->json([
-                'message' => 'This feature requires a Pro subscription',
-                'capability' => $capabilityCode,
-                'required_plan' => 'Pro',
+                'message'       => "This feature requires a {$requiredPlan} subscription.",
+                'capability'    => $capabilityCode,
+                'required_plan' => $requiredPlan,
             ], 403);
         }
 

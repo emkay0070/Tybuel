@@ -179,6 +179,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   // Debounce timer ref for autosave
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const slugTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autosaveEnabled = useRef(true);
 
   const scene = SCENES[sceneIndex];
   const totalScenes = SCENES.length;
@@ -189,8 +190,10 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
 
   // Debounced autosave — fires 800ms after the last call
   const autoSave = useCallback((step: string, data: any) => {
+    if (!autosaveEnabled.current) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
+      if (!autosaveEnabled.current) return;
       try {
         setIsSaving(true);
         await apiClient.saveOnboardingDraft(step, data);
@@ -267,11 +270,20 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
 
   const completeOnboarding = useCallback(async () => {
     setLoading(true);
+    autosaveEnabled.current = false;
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+
     try {
       // Final sync of membership plan
       await apiClient.saveOnboardingDraft('membership', { plan_id: selectedPlanId });
       const result = await apiClient.completeOnboarding();
       return result;
+    } catch (error) {
+      autosaveEnabled.current = true;
+      throw error;
     } finally {
       setLoading(false);
     }

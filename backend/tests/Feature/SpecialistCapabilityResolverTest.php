@@ -2,12 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\Specialist;
-use App\Models\SpecialistAccount;
-use App\Models\SpecialistSubscription;
 use App\Models\Plan;
-use App\Models\PlanEntitlement;
-use App\Models\BillingResource;
+use App\Models\Specialist;
+use App\Models\SpecialistSubscription;
 use App\Services\SpecialistCapabilityResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -26,49 +23,32 @@ class SpecialistCapabilityResolverTest extends TestCase
     }
 
     #[Test]
-    public function free_specialist_has_access_to_all_free_capabilities()
+    public function unsubscribed_specialist_has_no_permanent_free_plan_but_retains_account_access()
     {
-        // Create a specialist without subscription (Free tier)
         $specialist = Specialist::factory()->create();
 
-        // Free capabilities should be accessible
-        $freeCapabilities = [
+        // Account settings and profile viewing remain preserved
+        $this->assertTrue($this->resolver->allows($specialist->id, 'SPECIALIST_SETTINGS'));
+        $this->assertTrue($this->resolver->allows($specialist->id, 'SPECIALIST_PROFILE'));
+
+        // Workspace and Pro capabilities are NOT silently granted without a subscription
+        $gatedCapabilities = [
             'SPECIALIST_WORKSPACE',
             'SPECIALIST_CALENDAR',
             'SPECIALIST_APPOINTMENTS',
-            'SPECIALIST_PROFILE',
             'SPECIALIST_CRAFT',
             'SPECIALIST_CLIENTS',
-            'SPECIALIST_SETTINGS',
             'SPECIALIST_VERIFICATION',
-        ];
-
-        foreach ($freeCapabilities as $capability) {
-            $this->assertTrue(
-                $this->resolver->allows($specialist->id, $capability),
-                "Free specialist should have access to {$capability}"
-            );
-        }
-    }
-
-    #[Test]
-    public function free_specialist_does_not_have_access_to_pro_capabilities()
-    {
-        // Create a specialist without subscription (Free tier)
-        $specialist = Specialist::factory()->create();
-
-        // Pro capabilities should NOT be accessible
-        $proCapabilities = [
             'SPECIALIST_CAREER',
             'SPECIALIST_INTELLIGENCE',
             'SPECIALIST_FINANCE',
             'SPECIALIST_JOURNEY',
         ];
 
-        foreach ($proCapabilities as $capability) {
+        foreach ($gatedCapabilities as $capability) {
             $this->assertFalse(
                 $this->resolver->allows($specialist->id, $capability),
-                "Free specialist should NOT have access to {$capability}"
+                "Unsubscribed specialist should NOT receive {$capability}"
             );
         }
     }
@@ -76,17 +56,15 @@ class SpecialistCapabilityResolverTest extends TestCase
     #[Test]
     public function pro_specialist_has_access_to_all_capabilities()
     {
-        // Create specialist and Pro subscription
         $specialist = Specialist::factory()->create();
         $proPlan = Plan::where('slug', 'specialist-pro')->firstOrFail();
-        
+
         SpecialistSubscription::factory()->create([
             'specialist_id' => $specialist->id,
-            'plan_id' => $proPlan->id,
-            'status' => 'active',
+            'plan_id'       => $proPlan->id,
+            'status'        => SpecialistSubscription::STATUS_ACTIVE,
         ]);
 
-        // All capabilities should be accessible
         $allCapabilities = [
             'SPECIALIST_WORKSPACE',
             'SPECIALIST_CALENDAR',
@@ -111,63 +89,63 @@ class SpecialistCapabilityResolverTest extends TestCase
     }
 
     #[Test]
-    public function cancelled_subscription_reverts_to_free_tier()
+    public function cancelled_and_past_due_subscriptions_deny_paid_and_workspace_capabilities()
     {
-        // Create specialist with cancelled subscription
         $specialist = Specialist::factory()->create();
         $proPlan = Plan::where('slug', 'specialist-pro')->firstOrFail();
-        
+
         SpecialistSubscription::factory()->create([
             'specialist_id' => $specialist->id,
-            'plan_id' => $proPlan->id,
-            'status' => 'cancelled',
+            'plan_id'       => $proPlan->id,
+            'status'        => SpecialistSubscription::STATUS_CANCELLED,
         ]);
 
-        // Should behave like Free tier
-        $this->assertFalse(
-            $this->resolver->allows($specialist->id, 'SPECIALIST_INTELLIGENCE'),
-            'Cancelled subscription should not have Pro access'
-        );
+        $this->assertFalse($this->resolver->allows($specialist->id, 'SPECIALIST_INTELLIGENCE'));
+        $this->assertFalse($this->resolver->allows($specialist->id, 'SPECIALIST_CALENDAR'));
+        $this->assertTrue($this->resolver->allows($specialist->id, 'SPECIALIST_SETTINGS'));
 
-        $this->assertTrue(
-            $this->resolver->allows($specialist->id, 'SPECIALIST_CALENDAR'),
-            'Cancelled subscription should still have Free capabilities'
-        );
+        $pastDueSpec = Specialist::factory()->create();
+        SpecialistSubscription::factory()->create([
+            'specialist_id' => $pastDueSpec->id,
+            'plan_id'       => $proPlan->id,
+            'status'        => SpecialistSubscription::STATUS_PAST_DUE,
+        ]);
+
+        $this->assertFalse($this->resolver->allows($pastDueSpec->id, 'SPECIALIST_INTELLIGENCE'));
+        $this->assertFalse($this->resolver->allows($pastDueSpec->id, 'SPECIALIST_CALENDAR'));
+        $this->assertTrue($this->resolver->allows($pastDueSpec->id, 'SPECIALIST_SETTINGS'));
     }
 
     #[Test]
-    public function trialing_specialist_has_pro_access()
+    public function trialing_specialist_has_pro_access_until_expiry()
     {
-        // Create specialist with trial subscription
         $specialist = Specialist::factory()->create();
         $proPlan = Plan::where('slug', 'specialist-pro')->firstOrFail();
-        
+
         SpecialistSubscription::factory()->create([
             'specialist_id' => $specialist->id,
-            'plan_id' => $proPlan->id,
-            'status' => 'trialing',
-            'trial_ends_at' => now()->addDays(14),
+            'plan_id'       => $proPlan->id,
+            'status'        => SpecialistSubscription::STATUS_TRIALING,
+            'trial_ends_at' => now()->addDays(30),
         ]);
 
-        // Should have Pro access during trial
-        $this->assertTrue(
-            $this->resolver->allows($specialist->id, 'SPECIALIST_INTELLIGENCE'),
-            'Trialing specialist should have Pro access'
-        );
+        $this->assertTrue($this->resolver->allows($specialist->id, 'SPECIALIST_INTELLIGENCE'));
+        $this->assertTrue($this->resolver->allows($specialist->id, 'SPECIALIST_CALENDAR'));
     }
 
     #[Test]
-    public function get_capabilities_summary_returns_free_tier_for_no_subscription()
+    public function get_capabilities_summary_returns_none_for_no_subscription()
     {
         $specialist = Specialist::factory()->create();
 
         $summary = $this->resolver->getCapabilitiesSummary($specialist->id);
 
         $this->assertFalse($summary['has_subscription']);
-        $this->assertEquals('specialist-free', $summary['plan']['slug']);
-        $this->assertEquals('Free', $summary['plan']['name']);
+        $this->assertNull($summary['plan']);
+        $this->assertSame('none', $summary['subscription']['status']);
         $this->assertFalse($summary['features']['SPECIALIST_INTELLIGENCE']);
-        $this->assertTrue($summary['features']['SPECIALIST_CALENDAR']);
+        $this->assertFalse($summary['features']['SPECIALIST_CALENDAR']);
+        $this->assertTrue($summary['features']['SPECIALIST_SETTINGS']);
     }
 
     #[Test]
@@ -175,11 +153,11 @@ class SpecialistCapabilityResolverTest extends TestCase
     {
         $specialist = Specialist::factory()->create();
         $proPlan = Plan::where('slug', 'specialist-pro')->firstOrFail();
-        
+
         SpecialistSubscription::factory()->create([
             'specialist_id' => $specialist->id,
-            'plan_id' => $proPlan->id,
-            'status' => 'active',
+            'plan_id'       => $proPlan->id,
+            'status'        => SpecialistSubscription::STATUS_ACTIVE,
         ]);
 
         $summary = $this->resolver->getCapabilitiesSummary($specialist->id);
@@ -196,18 +174,15 @@ class SpecialistCapabilityResolverTest extends TestCase
     {
         $specialist = Specialist::factory()->create();
 
-        // Cache the Free-tier answer first.
         $this->assertFalse($this->resolver->allows($specialist->id, 'SPECIALIST_INTELLIGENCE'));
 
-        // Upgrade to Pro while the Free-tier answer is still cached.
         $proPlan = Plan::where('slug', 'specialist-pro')->firstOrFail();
         SpecialistSubscription::factory()->create([
             'specialist_id' => $specialist->id,
-            'plan_id' => $proPlan->id,
-            'status' => 'active',
+            'plan_id'       => $proPlan->id,
+            'status'        => SpecialistSubscription::STATUS_ACTIVE,
         ]);
 
-        // Without invalidation the stale false answer would be returned.
         $this->resolver->clearCache($specialist->id);
 
         $this->assertTrue($this->resolver->allows($specialist->id, 'SPECIALIST_INTELLIGENCE'));
@@ -216,19 +191,18 @@ class SpecialistCapabilityResolverTest extends TestCase
     #[Test]
     public function capability_lookup_is_scoped_to_the_requested_specialist()
     {
-        $freeSpecialist = Specialist::factory()->create();
+        $unsubscribedSpecialist = Specialist::factory()->create();
         $trialingSpecialist = Specialist::factory()->create();
         $proPlan = Plan::where('slug', 'specialist-pro')->firstOrFail();
 
         SpecialistSubscription::factory()->create([
             'specialist_id' => $trialingSpecialist->id,
-            'plan_id' => $proPlan->id,
-            'status' => 'trialing',
-            'trial_ends_at' => now()->addDays(14),
+            'plan_id'       => $proPlan->id,
+            'status'        => SpecialistSubscription::STATUS_TRIALING,
+            'trial_ends_at' => now()->addDays(30),
         ]);
 
-        // Another specialist's trial must not leak Pro capabilities.
-        $this->assertFalse($this->resolver->allows($freeSpecialist->id, 'SPECIALIST_INTELLIGENCE'));
+        $this->assertFalse($this->resolver->allows($unsubscribedSpecialist->id, 'SPECIALIST_INTELLIGENCE'));
         $this->assertTrue($this->resolver->allows($trialingSpecialist->id, 'SPECIALIST_INTELLIGENCE'));
     }
 }

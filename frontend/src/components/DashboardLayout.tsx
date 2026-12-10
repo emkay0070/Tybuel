@@ -17,7 +17,8 @@ import {
   MoreHorizontal,
   Activity,
   Brain,
-  DollarSign
+  DollarSign,
+  ShieldCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
@@ -48,7 +49,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const { sidebarOpen, setSidebarOpen } = useSidebar();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { provider, colors, isWhiteLabel } = useProviderBranding();
-  const { providerSlug, activeProvider, role } = useRole();
+  const { providerSlug, activeProvider, role, platformCapabilities } = useRole();
   const { terminology, setCategorySlug } = useCategory();
 
   // Seed CategoryContext so terminology.business reflects the provider's category
@@ -122,6 +123,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   };
 
   const navItems = getNavItems();
+  const canAccessPlatformPayments = !!(
+    platformCapabilities &&
+    (platformCapabilities.can_view_invoices || platformCapabilities.can_manage_payment_methods)
+  );
+  const fullNavItems: NavItem[] = canAccessPlatformPayments
+    ? [
+        ...navItems,
+        { icon: ShieldCheck, label: 'Platform Payments', href: '/dashboard/platform-payments' },
+      ]
+    : navItems;
 
   const mobileNavItems: NavItem[] = [
     { icon: LayoutDashboard, label: 'Home', routeKey: 'dashboard', href: '/dashboard' },
@@ -131,7 +142,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   ];
 
   // Convert navItems to use salonRoutes helper
-  const currentNavItems = navItems.map(item => ({
+  const currentNavItems = fullNavItems.map(item => ({
     ...item,
     href: item.routeKey ? routes[item.routeKey] : (item.href || '#')
   }));
