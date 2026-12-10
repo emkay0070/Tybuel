@@ -317,7 +317,12 @@ class BookingPaymentService
 
             $verifiedStatus = strtolower((string) ($verificationResult['status'] ?? ''));
 
-            if (!($verificationResult['success'] ?? false) || !in_array($verifiedStatus, ['successful', 'completed', 'paid', 'succeeded'], true)) {
+            // `paid` is a booking-domain status; all gateway success statuses
+            // are normalised centrally by the Flutterwave adapter.
+            $statusIsSuccessful = $verifiedStatus === 'paid'
+                || FlutterwaveProvider::isSuccessfulStatus($verifiedStatus);
+
+            if (!($verificationResult['success'] ?? false) || !$statusIsSuccessful) {
                 if (in_array($verifiedStatus, ['failed', 'cancelled'], true)) {
                     DB::transaction(function () use ($reference) {
                         $lockedRequest = PaymentRequest::where('provider_reference', $reference)
@@ -610,8 +615,8 @@ class BookingPaymentService
         $event = $webhookData['event'];
         $reference = $webhookData['reference'];
 
-        // Only process successful payment events
-        if (!in_array($event, ['charge.completed', 'transaction.successful'])) {
+        // Only process successful payment events (v4 emits charge.succeeded).
+        if (!in_array($event, ['charge.completed', 'transaction.successful', 'charge.succeeded'], true)) {
             return [
                 'success' => true,
                 'status' => 'ignored',
@@ -619,7 +624,7 @@ class BookingPaymentService
             ];
         }
 
-        if ($webhookData['status'] !== 'successful' && $webhookData['status'] !== 'completed') {
+        if (!FlutterwaveProvider::isSuccessfulStatus($webhookData['status'] ?? null)) {
             return [
                 'success' => true,
                 'status' => 'ignored',

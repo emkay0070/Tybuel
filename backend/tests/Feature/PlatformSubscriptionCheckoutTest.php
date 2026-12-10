@@ -843,4 +843,78 @@ class PlatformSubscriptionCheckoutTest extends TestCase
             Subscription::where('organization_id', $organization->id)->where('status', 'trialing')->count()
         );
     }
+
+    // ── E. Flutterwave v4 `succeeded` status regression ───────────────────────
+
+    /**
+     * Regression: Flutterwave v4 reports terminal success as `succeeded`, not
+     * `successful`. The Organization verification gate must accept it and run
+     * the full authoritative settlement chain (amount, currency, identity,
+     * ownership, idempotency).
+     */
+    public function test_v4_succeeded_status_activates_the_organization_owned_subscription(): void
+    {
+        $organization = $this->organization();
+        $this->providerFor($organization);
+        $plan = $this->plan();
+        $membership = $this->membership($organization, OrganizationMembership::ROLE_OWNER);
+        $this->expectInitialize();
+
+        $this->checkoutViaController($organization, $membership, [
+            'plan_id'       => $plan->id,
+            'billing_cycle' => 'monthly',
+            'email'         => 'owner@example.test',
+        ]);
+
+        $reference = $this->pendingInvoiceReference($organization);
+        $this->expectVerify(50000.0, 'UGX', \App\Services\Payments\FlutterwaveProvider::STATUS_SUCCEEDED);
+
+        $result = $this->service()->verifySubscriptionPayment($reference, $organization->id);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('completed', $result['status']);
+
+        $subscription = Subscription::where('organization_id', $organization->id)->sole();
+        $this->assertSame('active', $subscription->status);
+        $this->assertSame($plan->id, $subscription->plan_id);
+        $this->assertSame($organization->id, $subscription->organization_id);
+
+        $invoice = Invoice::where('metadata->payment_reference', $reference)->sole();
+        $this->assertSame('paid', $invoice->status);
+        $this->assertNotNull($invoice->paid_at);
+    }
+
+    /**
+     * A bare v4 `succeeded` status must never authorise activation on its own:
+     * the exact amount assertion still decides.
+     */
+    public function test_v4_succeeded_status_alone_cannot_bypass_amount_verification(): void
+    {
+        $organization = $this->organization();
+        $this->providerFor($organization);
+        $plan = $this->plan();
+        $membership = $this->membership($organization, OrganizationMembership::ROLE_OWNER);
+        $this->expectInitialize();
+
+        $this->checkoutViaController($organization, $membership, [
+            'plan_id'       => $plan->id,
+            'billing_cycle' => 'monthly',
+            'email'         => 'owner@example.test',
+        ]);
+
+        $reference = $this->pendingInvoiceReference($organization);
+        $this->expectVerify(99999.0, 'UGX', \App\Services\Payments\FlutterwaveProvider::STATUS_SUCCEEDED);
+
+        try {
+            $this->service()->verifySubscriptionPayment($reference, $organization->id);
+            $this->fail('A v4 `succeeded` payment with a mismatched amount must not activate a subscription.');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('amount', strtolower($e->getMessage()));
+        }
+
+        $subscription = Subscription::where('organization_id', $organization->id)->sole();
+        $this->assertSame('pending_payment', $subscription->status);
+        $this->assertFalse($subscription->isActive());
+        $this->assertSame('pending', Invoice::where('metadata->payment_reference', $reference)->sole()->status);
+    }
 }

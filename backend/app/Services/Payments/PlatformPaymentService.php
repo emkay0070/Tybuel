@@ -425,7 +425,7 @@ class PlatformPaymentService
             }
 
             // 2. Failed / cancelled / expired gateway status -> record failure, preserve subscription & invoice.
-            if (!($verificationResult['success'] ?? false) || !in_array($gwStatus, ['successful', 'completed'], true)) {
+            if (!($verificationResult['success'] ?? false) || !FlutterwaveProvider::isSuccessfulStatus($gwStatus)) {
                 $mappedStatus = $gwStatus === 'cancelled' ? 'cancelled' : 'failed';
                 if ($payment && !in_array($payment->status, ['completed', InvoicePayment::STATUS_VERIFIED], true)) {
                     $payment->update([
@@ -469,17 +469,32 @@ class PlatformPaymentService
             }
 
             // 3. Authoritative identity & invoice-association assertions (when already paid OR before paying).
-            $expectedPayRef = $invoice->metadata['payment_reference'] ?? null;
-            $expectedChargeRef = $invoice->metadata['provider_reference'] ?? null;
+            //
+            // The per-attempt payment row (written atomically at initialisation)
+            // is the authoritative source of THIS attempt's references; the
+            // invoice metadata only records the most-recent attempt, so a later
+            // re-initialisation must never invalidate an earlier successful
+            // charge. Both sources are STORED associations — gateway-reported
+            // identifiers alone are never trusted.
             $metaInvoiceId = $verificationResult['meta']['invoice_id'] ?? null;
 
             if ($metaInvoiceId !== null && (string) $metaInvoiceId !== (string) $invoice->id) {
                 throw new \Exception('Gateway transaction invoice metadata does not match target invoice.');
             }
-            if ($expectedPayRef !== null && str_starts_with($gwRef, 'SUB-') && $gwRef !== $expectedPayRef) {
+
+            $storedPayRefs = array_values(array_unique(array_filter(
+                [$invoice->metadata['payment_reference'] ?? null, $payment?->transaction_id],
+                fn ($v) => $v !== null && $v !== ''
+            )));
+            $storedChargeRefs = array_values(array_unique(array_filter(
+                [$invoice->metadata['provider_reference'] ?? null, $payment?->external_reference],
+                fn ($v) => $v !== null && $v !== ''
+            )));
+
+            if (str_starts_with($gwRef, 'SUB-') && $storedPayRefs !== [] && !in_array($gwRef, $storedPayRefs, true)) {
                 throw new \Exception('Gateway transaction reference does not match expected invoice reference.');
             }
-            if ($expectedChargeRef !== null && str_starts_with($gwChargeId, 'chg_') && str_starts_with((string) $expectedChargeRef, 'chg_') && $gwChargeId !== $expectedChargeRef) {
+            if (str_starts_with($gwChargeId, 'chg_') && $storedChargeRefs !== [] && !in_array($gwChargeId, $storedChargeRefs, true)) {
                 throw new \Exception('Gateway charge identifier mismatch.');
             }
 
@@ -786,7 +801,7 @@ class PlatformPaymentService
             ];
         }
 
-        if (!in_array($status, ['successful', 'completed'], true)) {
+        if (!FlutterwaveProvider::isSuccessfulStatus($status)) {
             return [
                 'success' => true,
                 'status'  => 'ignored',

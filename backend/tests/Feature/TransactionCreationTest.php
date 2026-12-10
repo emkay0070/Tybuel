@@ -174,6 +174,61 @@ class TransactionCreationTest extends TestCase
             'status' => 'paid'
         ]);
     }
+
+    /**
+     * Regression: Flutterwave v4 reports terminal success as `succeeded`
+     * (NOT `successful`). The booking verification gate must accept it and
+     * settle the booking payment request / create the transaction.
+     */
+    public function test_verify_v4_succeeded_payment_creates_transaction(): void
+    {
+        PaymentRequest::create([
+            'provider_id' => $this->provider->id,
+            'location_id' => $this->location->id,
+            'booking_id' => $this->booking->id,
+            'customer_id' => $this->customer->id,
+            'payment_method_id' => $this->paymentMethod->id,
+            'amount' => 5000,
+            'status' => 'sent',
+            'provider_reference' => 'FLW-V4-SUCCEEDED',
+            'requested_at' => now(),
+            'expires_at' => now()->addMinutes(15),
+        ]);
+
+        $this->providerMock->shouldReceive('verifyPayment')
+            ->once()
+            ->with('FLW-V4-SUCCEEDED')
+            ->andReturn([
+                'success' => true,
+                'status' => \App\Services\Payments\FlutterwaveProvider::STATUS_SUCCEEDED,
+                'provider_reference' => 'FLW-V4-SUCCEEDED',
+                'amount' => 5000,
+                'currency' => 'UGX',
+                'fees' => 140,
+            ]);
+
+        $result = $this->bookingPaymentService->verifyBookingPayment('FLW-V4-SUCCEEDED');
+
+        $this->assertTrue($result['success']);
+        $this->assertEquals('completed', $result['status']);
+
+        $this->assertDatabaseHas('transactions', [
+            'booking_id' => $this->booking->id,
+            'type' => 'payment',
+            'status' => 'completed',
+            'gross_amount' => 5000,
+        ]);
+
+        $this->assertDatabaseHas('bookings', [
+            'id' => $this->booking->id,
+            'payment_status' => 'paid',
+        ]);
+
+        $this->assertDatabaseHas('payment_requests', [
+            'provider_reference' => 'FLW-V4-SUCCEEDED',
+            'status' => 'paid',
+        ]);
+    }
     
     public function test_verify_idempotent_payment(): void
     {

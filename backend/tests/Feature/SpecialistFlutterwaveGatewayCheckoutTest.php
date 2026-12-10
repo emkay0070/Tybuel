@@ -21,6 +21,7 @@ use App\Services\Payments\Contracts\PaymentProviderInterface;
 use App\Services\Payments\FlutterwaveProvider;
 use App\Services\Payments\PlatformPaymentService;
 use App\Services\PlatformPaymentVerificationService;
+use App\Services\SpecialistCapabilityResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -1148,5 +1149,197 @@ class SpecialistFlutterwaveGatewayCheckoutTest extends TestCase
         $this->assertSame(SpecialistInvoice::STATUS_AWAITING_PAYMENT, SpecialistInvoice::findOrFail($invoice['id'])->status);
         $this->assertSame(0, PlatformPaymentReference::count());
         $this->assertSame(0, SpecialistSubscription::where('specialist_id', $account->specialist_id)->count());
+    }
+
+    // ── 31–33. Flutterwave v4 `succeeded` status regression ──────────────────
+
+    /**
+     * Regression: Flutterwave v4 reports terminal success as `succeeded`
+     * (NOT `successful`). Before the fix the adapter only accepted
+     * `successful`, so a genuinely settled v4 charge could never activate.
+     * Proves the full authoritative settlement chain settles + activates and
+     * grants Starter capabilities using the real v4 status.
+     */
+    public function test_31_v4_succeeded_status_settles_activates_and_grants_starter_capabilities(): void
+    {
+        [$account, $specialist] = $this->specialist();
+        $invoice = $this->checkout($account);
+
+        $this->expectInitialize();
+        $init = $this->initGateway($account, $invoice['id']);
+
+        $this->expectVerify(15000.0, 'UGX', FlutterwaveProvider::STATUS_SUCCEEDED);
+        $response = $this->verifyGateway($account, $init->json('reference'));
+
+        $response->assertStatus(200);
+        $this->assertSame('completed', $response->json('status'));
+        $this->assertTrue($response->json('activated'));
+
+        // Payment status
+        $payment = $this->paymentFor($invoice['id']);
+        $this->assertSame(SpecialistInvoicePayment::STATUS_VERIFIED, $payment->status);
+        $this->assertSame(15000.0, (float) $payment->verified_amount);
+
+        // Invoice status
+        $this->assertSame(SpecialistInvoice::STATUS_PAID, SpecialistInvoice::findOrFail($invoice['id'])->status);
+
+        // Subscription status
+        $subscription = SpecialistSubscription::where('specialist_id', $specialist->id)->sole();
+        $this->assertSame(SpecialistSubscription::STATUS_ACTIVE, $subscription->status);
+        $this->assertSame(Plan::where('slug', 'specialist-starter')->sole()->id, $subscription->plan_id);
+
+        // Specialist Starter capabilities
+        $this->assertTrue(
+            app(SpecialistCapabilityResolver::class)->allows($specialist->id, 'SPECIALIST_WORKSPACE'),
+            'Starter capabilities must be live after a v4 `succeeded` settlement.'
+        );
+
+        // Payment history / shared settlement registry
+        $reference = PlatformPaymentReference::where('invoice_id', $invoice['id'])->sole();
+        $this->assertSame(PlatformPaymentReference::DOMAIN_SPECIALIST, $reference->billing_domain);
+        $this->assertSame(PlatformPaymentReference::STATE_SETTLED, $reference->claim_state);
+    }
+
+    /**
+     * A bare `succeeded` status must NEVER authorise activation on its own: the
+     * exact amount, currency, identity and ownership assertions still decide.
+     * Here the gateway reports `succeeded` for the WRONG amount.
+     */
+    public function test_32_v4_succeeded_status_alone_cannot_bypass_amount_verification(): void
+    {
+        [$account, $specialist] = $this->specialist();
+        $invoice = $this->checkout($account);
+
+        $this->expectInitialize();
+        $init = $this->initGateway($account, $invoice['id']);
+
+        $this->expectVerify(99999.0, 'UGX', FlutterwaveProvider::STATUS_SUCCEEDED);
+        $this->verifyGateway($account, $init->json('reference'))->assertStatus(500);
+
+        $this->assertSame(SpecialistInvoice::STATUS_AWAITING_PAYMENT, SpecialistInvoice::findOrFail($invoice['id'])->status);
+        $this->assertNotSame(SpecialistInvoicePayment::STATUS_VERIFIED, $this->paymentFor($invoice['id'])->status);
+        $this->assertSame(0, SpecialistSubscription::where('specialist_id', $specialist->id)->count());
+        $this->assertSame(0, PlatformPaymentReference::count());
+    }
+
+    /**
+     * The v4 webhook event `charge.succeeded` carrying `status: succeeded` must
+     * route to the Specialist domain and settle exactly like the interactive
+     * verification path.
+     */
+    public function test_33_v4_charge_succeeded_webhook_settles_the_specialist_domain(): void
+    {
+        $secret = $this->useSignedWebhooks();
+
+        [$account, $specialist] = $this->specialist();
+        $invoice = $this->checkout($account);
+
+        $this->expectInitialize();
+        $init = $this->initGateway($account, $invoice['id']);
+        $reference = $init->json('reference');
+
+        $this->expectWebhook([
+            'event'      => 'charge.succeeded',
+            'reference'  => $reference,
+            'status'     => FlutterwaveProvider::STATUS_SUCCEEDED,
+            'successful' => true,
+            'data'       => [],
+        ]);
+        $this->expectVerify(15000.0, 'UGX', FlutterwaveProvider::STATUS_SUCCEEDED);
+
+        $request = $this->v4WebhookRequest('/api/v1/webhooks/flutterwave', [
+            'event' => 'charge.succeeded',
+            'data'  => ['id' => $reference, 'status' => FlutterwaveProvider::STATUS_SUCCEEDED],
+        ], $secret);
+
+        $response = app(WebhookController::class)->handleFlutterwave($request);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(SpecialistInvoice::STATUS_PAID, SpecialistInvoice::findOrFail($invoice['id'])->status);
+        $this->assertSame(SpecialistInvoicePayment::STATUS_VERIFIED, $this->paymentFor($invoice['id'])->status);
+        $this->assertSame(
+            SpecialistSubscription::STATUS_ACTIVE,
+            SpecialistSubscription::where('specialist_id', $specialist->id)->sole()->status
+        );
+    }
+
+    /**
+     * A resumed checkout can leave the invoice-level metadata pointing at a
+     * LATER attempt while an EARLIER attempt is the one the gateway actually
+     * settled. Transaction identity must therefore be resolved against the
+     * stored per-attempt associations — never the most-recent-attempt pointer
+     * alone — so the genuine successful v4 charge still settles against its
+     * original invoice instead of being rejected as a reference mismatch.
+     */
+    public function test_34_an_earlier_successful_attempt_still_settles_against_its_original_invoice(): void
+    {
+        [$account, $specialist] = $this->specialist();
+        $invoice = $this->checkout($account);
+
+        // Two attempts on the SAME invoice; the second supersedes the first in
+        // the invoice-level metadata pointer (real v4 `chg_...` charge ids).
+        $chargeIds = ['chg_resumeA', 'chg_resumeB'];
+        $i = 0;
+        $this->providerMock
+            ->shouldReceive('initializePayment')
+            ->andReturnUsing(function (array $data) use (&$i, $chargeIds) {
+                $chargeId = $chargeIds[min($i, count($chargeIds) - 1)];
+                $i++;
+
+                return [
+                    'success'            => true,
+                    'reference'          => $data['reference'],
+                    'provider_reference' => $chargeId,
+                    'payment_link'       => 'https://pay.example.test/checkout',
+                ];
+            });
+
+        $firstReference = $this->initGateway($account, $invoice['id'])->json('reference');
+        $secondReference = $this->initGateway($account, $invoice['id'])->json('reference');
+
+        // Invoice metadata now records the LATER attempt…
+        $meta = SpecialistInvoice::findOrFail($invoice['id'])->metadata;
+        $this->assertSame($secondReference, $meta['payment_reference']);
+        $this->assertSame('chg_resumeB', $meta['provider_reference']);
+
+        // …but the gateway settled the EARLIER one. Drive the authoritative
+        // service exactly as the portal controller does.
+        $this->providerMock->shouldReceive('verifyPayment')->andReturn([
+            'success'            => true,
+            'status'             => FlutterwaveProvider::STATUS_SUCCEEDED,
+            'reference'          => $firstReference,
+            'provider_reference' => 'chg_resumeA',
+            'amount'             => 15000.0,
+            'currency'           => 'UGX',
+            'payment_method'     => 'mobile_money',
+            'environment'        => 'sandbox',
+            'meta'               => ['invoice_id' => $invoice['id']],
+            'data'               => [],
+        ]);
+
+        $result = app(\App\Services\Payments\SpecialistGatewayCheckoutService::class)
+            ->verifyPayment('chg_resumeA', $specialist->id);
+
+        // Payment status
+        $this->assertSame('completed', $result['status']);
+
+        // Invoice status
+        $this->assertSame(SpecialistInvoice::STATUS_PAID, SpecialistInvoice::findOrFail($invoice['id'])->status);
+
+        // Subscription status
+        $subscription = SpecialistSubscription::where('specialist_id', $specialist->id)->sole();
+        $this->assertSame(SpecialistSubscription::STATUS_ACTIVE, $subscription->status);
+        $this->assertSame(Plan::where('slug', 'specialist-starter')->sole()->id, $subscription->plan_id);
+
+        // Specialist Starter capabilities
+        $this->assertTrue(
+            app(SpecialistCapabilityResolver::class)->allows($specialist->id, 'SPECIALIST_WORKSPACE'),
+            'Starter capabilities must be live after settling the earlier successful attempt.'
+        );
+
+        // Payment history / shared settlement registry
+        $settled = PlatformPaymentReference::where('invoice_id', $invoice['id'])->sole();
+        $this->assertSame(PlatformPaymentReference::DOMAIN_SPECIALIST, $settled->billing_domain);
+        $this->assertSame(PlatformPaymentReference::STATE_SETTLED, $settled->claim_state);
     }
 }

@@ -16,6 +16,11 @@ interface PaymentProviderInterface
 
     /**
      * Verify a payment transaction using the provider reference.
+     *
+     * The returned `success` boolean is the authoritative, provider-normalised
+     * success signal (e.g. Flutterwave v4 returns `succeeded`, normalised
+     * centrally by the adapter). Consumers must not re-derive success from the
+     * raw `status` string; the status is exposed for diagnostics/replay only.
      */
     public function verifyPayment(string $reference): array;
 

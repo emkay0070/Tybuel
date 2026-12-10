@@ -462,6 +462,62 @@ class FlutterwaveProviderTest extends TestCase
         $this->assertEquals('failed', $result['status']);
     }
 
+    /**
+     * Regression: the live Flutterwave v4 charges API reports terminal success
+     * as `succeeded` (NOT `successful`). The adapter must normalise this to a
+     * successful verification so downstream settlement is not permanently
+     * blocked. Uses the ACTUAL v4 succeeded response structure captured from
+     * the Sandbox (processor_response code "00", amount, currency, meta).
+     */
+    public function test_verify_payment_normalizes_v4_succeeded_status(): void
+    {
+        $this->mockV4Flow(
+            'oauth_token_1',
+            'cus_v4_succeeded',
+            'pmd_v4_succeeded',
+            [
+                'id' => 'chg_v4_succeeded',
+                'amount' => 15000,
+                'currency' => 'UGX',
+                'reference' => 'SUB-20261210-ABC123',
+                'status' => 'succeeded',
+                'processor_response' => ['type' => 'approved', 'code' => '00', 'message' => 'Approved'],
+                'created_datetime' => '2026-12-10T10:00:00.000Z',
+                'payment_method_details' => ['type' => 'mobile_money', 'mobile_money' => [], 'id' => 'pmd_v4_succeeded'],
+                'meta' => ['invoice_id' => '01a25f08-26a2-7081-bf55-cb68b42f89ad'],
+            ]
+        );
+
+        $result = $this->provider->verifyPayment('chg_v4_succeeded');
+
+        $this->assertTrue($result['success'], 'v4 `succeeded` must normalise to a successful verification');
+        $this->assertEquals('succeeded', $result['status']);
+        $this->assertEquals('chg_v4_succeeded', $result['provider_reference']);
+        $this->assertEquals(15000, $result['amount']);
+        $this->assertEquals('UGX', $result['currency']);
+        $this->assertEquals('mobile_money', $result['payment_method']);
+    }
+
+    /**
+     * The centralised status normaliser recognises the v4 contract value and
+     * tolerates the documented legacy aliases, while rejecting non-success
+     * states. This is the single source of truth all domain services consult.
+     */
+    public function test_is_successful_status_normalizes_v4_and_legacy_statuses(): void
+    {
+        $this->assertTrue(FlutterwaveProvider::isSuccessfulStatus('succeeded'));
+        $this->assertTrue(FlutterwaveProvider::isSuccessfulStatus('SUCCEEDED'));
+        $this->assertTrue(FlutterwaveProvider::isSuccessfulStatus('successful'));
+        $this->assertTrue(FlutterwaveProvider::isSuccessfulStatus('completed'));
+
+        $this->assertFalse(FlutterwaveProvider::isSuccessfulStatus('pending'));
+        $this->assertFalse(FlutterwaveProvider::isSuccessfulStatus('failed'));
+        $this->assertFalse(FlutterwaveProvider::isSuccessfulStatus('cancelled'));
+        $this->assertFalse(FlutterwaveProvider::isSuccessfulStatus('expired'));
+        $this->assertFalse(FlutterwaveProvider::isSuccessfulStatus(null));
+        $this->assertFalse(FlutterwaveProvider::isSuccessfulStatus(''));
+    }
+
     public function test_verify_payment_api_error(): void
     {
         Http::fake(function ($request) {

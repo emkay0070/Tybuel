@@ -26,6 +26,34 @@ class FlutterwaveProvider implements PaymentProviderInterface
     const TOKEN_REFRESH_BUFFER_SECONDS = 60;
     const HTTP_TIMEOUT_SECONDS = 15;
 
+    /**
+     * Flutterwave v4 terminal-success charge/transaction status.
+     * The live v4 charges API returns `succeeded` (NOT `successful`).
+     */
+    public const STATUS_SUCCEEDED = 'succeeded';
+
+    /**
+     * Recognised successful statuses for this gateway.
+     *
+     * `succeeded` is the v4 contract value. `successful` / `completed` are
+     * retained as legacy aliases that earlier payloads and the internal
+     * provider contract document; they are tolerated but never authoritative.
+     */
+    private const SUCCESS_STATUSES = [self::STATUS_SUCCEEDED, 'successful', 'completed'];
+
+    /**
+     * Centralised Flutterwave status normalisation.
+     *
+     * Every domain service that settles a Flutterwave payment must consult this
+     * single definition instead of duplicating status conditions, so success
+     * semantics live in exactly one place. This only normalises the gateway
+     * status string — it never authorises settlement on its own.
+     */
+    public static function isSuccessfulStatus(?string $status): bool
+    {
+        return in_array(strtolower((string) $status), self::SUCCESS_STATUSES, true);
+    }
+
     public function __construct()
     {
         $this->clientId = config('services.flutterwave.client_id');
@@ -236,7 +264,7 @@ class FlutterwaveProvider implements PaymentProviderInterface
 
         $data = $result['data'] ?? [];
         $status = $data['status'] ?? 'failed';
-        $isSuccessful = $status === 'successful';
+        $isSuccessful = self::isSuccessfulStatus($status);
 
         return [
             'success'            => $isSuccessful,
@@ -288,10 +316,11 @@ class FlutterwaveProvider implements PaymentProviderInterface
         ]);
 
         return [
-            'event'     => $event,
-            'reference' => $reference,
-            'status'    => $status,
-            'data'      => $data,
+            'event'      => $event,
+            'reference'  => $reference,
+            'status'     => $status,
+            'successful' => self::isSuccessfulStatus($status),
+            'data'       => $data,
         ];
     }
 
