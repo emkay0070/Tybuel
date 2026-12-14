@@ -2,7 +2,7 @@
 
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import { useCategory } from '@/contexts/CategoryContext';
-import { Phone, Mail, Clock, DollarSign } from 'lucide-react';
+import { Phone, Mail, Clock, DollarSign, MapPin } from 'lucide-react';
 import SceneLayout from './SceneLayout';
 import LocationPicker from '@/components/shared/LocationPicker';
 import { useCallback } from 'react';
@@ -40,13 +40,28 @@ export default function ProviderContactScene() {
   };
 
   const handleLocationChange = useCallback(
-    (lat: number, lng: number) => {
-      setProviderData({ ...providerData, lat, lng });
+    (lat: number, lng: number, resolvedAddress?: string) => {
+      setProviderData({
+        ...providerData,
+        lat,
+        lng,
+        ...(resolvedAddress && !providerData.address.trim() ? { address: resolvedAddress } : {}),
+      });
     },
     [providerData, setProviderData],
   );
 
-  const isValid = providerData.email && providerData.lat && providerData.lng;
+  const handleAddressSelect = useCallback(
+    (address: string) => {
+      setProviderData({ ...providerData, address });
+    },
+    [providerData, setProviderData],
+  );
+
+  // A primary Location without an address cannot be found or booked by a
+  // customer, so completion requires one (PR-2 D5). Map coordinates are
+  // optional enrichment — never required, never fabricated.
+  const isValid = !!providerData.email && !!providerData.address.trim();
 
   return (
     <SceneLayout nextDisabled={!isValid}>
@@ -63,6 +78,26 @@ export default function ProviderContactScene() {
       </div>
 
       <div className="space-y-4">
+        {/* Address — required so every onboarded business has a valid primary Location */}
+        <div>
+          <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-2 font-mono">
+            Address <span className="text-brand">*</span>
+          </label>
+          <div className="relative">
+            <MapPin className={iconClass} />
+            <input
+              type="text"
+              value={providerData.address}
+              onChange={(e) => update('address', e.target.value)}
+              placeholder="Street, area, city"
+              className={`${inputClass} pl-11`}
+            />
+          </div>
+          <p className="text-ink-mute text-xs mt-1.5">
+            Required — this is how clients find and book your {terminology.business.toLowerCase()}.
+          </p>
+        </div>
+
         {/* Phone */}
         <div>
           <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-2 font-mono">
@@ -97,12 +132,18 @@ export default function ProviderContactScene() {
           </div>
         </div>
 
-        {/* Geolocation Detection & Map */}
-        <LocationPicker
-          lat={providerData.lat}
-          lng={providerData.lng}
-          onLocationChange={handleLocationChange}
-        />
+        {/* Geolocation Detection & Map — optional enrichment only (PR-2 D5) */}
+        <div>
+          <LocationPicker
+            lat={providerData.lat}
+            lng={providerData.lng}
+            onLocationChange={handleLocationChange}
+            onAddressSelect={handleAddressSelect}
+          />
+          <p className="text-ink-mute text-xs mt-1.5">
+            Optional — dropping a pin improves directions, but your address alone is enough.
+          </p>
+        </div>
 
         {/* Timezone + Currency row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

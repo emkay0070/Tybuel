@@ -322,10 +322,15 @@ class CommercialLifecycleIntegrationTest extends TestCase
             ->assertStatus(200);
         $this->assertSame($starter->id, $scheduledMembership->json('scheduled_plan.id'));
 
-        // Step 10: Renewal boundary arrives -> ProcessSubscriptionRenewals bills Starter once without auto-debit or free extension
+        // Step 10: Renewal boundary arrives -> ProcessSubscriptionRenewals bills Starter once without auto-debit or free extension.
+        // renews_at and ends_at are always written together by the paid
+        // activation/upgrade/renewal paths, so the boundary means the paid
+        // period has actually closed. (Leaving ends_at in the future would
+        // exercise the early-renewal deferral covered by
+        // FlutterwaveGatewayCheckoutTest::test_21/test_22 instead.)
         $sub->update([
             'renews_at' => now()->subHour(),
-            'ends_at'   => now()->addDays(2),
+            'ends_at'   => now()->subHour(),
         ]);
 
         app(ProcessSubscriptionRenewals::class)->handle(

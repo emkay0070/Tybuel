@@ -562,12 +562,19 @@ export function memberInitials(name: string): string {
 export interface AuthLandingPayload {
   next_route?: string | null;
   organization_context?: OrganizationContextData | null;
+  platform_capabilities?: {
+    role?: string | null;
+    can_view_invoices?: boolean;
+    can_verify_reject?: boolean;
+    can_manage_payment_methods?: boolean;
+  } | null;
   user?: { organizations?: Array<{ id?: string | null }> } | null;
 }
 
 /**
  * Decide where an authenticated business principal should land.
  *
+ * Verified platform administrators land in the dedicated `/platform` workspace.
  * Organization owners/admins land in the Console. This is gated to an
  * unambiguous, server-authorized Organization context:
  *  - multiple Organization memberships never silently resolve to the first one;
@@ -581,6 +588,11 @@ export function resolveLandingRoute(
   payload: AuthLandingPayload | null | undefined
 ): string {
   const fallback: string = payload?.next_route || '/dashboard';
+
+  if (payload?.platform_capabilities?.role) {
+    return '/platform';
+  }
+
   const context = payload?.organization_context;
 
   if (!isOrganizationAdmin(context)) return fallback;

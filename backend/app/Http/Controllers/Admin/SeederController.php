@@ -98,6 +98,15 @@ class SeederController extends Controller
             return response()->json(['message' => 'Seeder not found'], 404);
         }
 
+        // PO-4: only explicitly registered system operations may be executed.
+        // The registry maps an operation key to a fixed server-side target, so
+        // a caller can never name an arbitrary seeder class.
+        if (!$this->isApprovedExecutionTarget($seederClass)) {
+            return response()->json([
+                'message' => 'Forbidden: this seeder is not part of the approved system operation registry. Use the registered system operations instead.',
+            ], 403);
+        }
+
         $unseed = $request->boolean('unseed', false);
 
         try {
@@ -191,6 +200,11 @@ class SeederController extends Controller
                     continue;
                 }
 
+                if (!$this->isApprovedExecutionTarget($seederClass)) {
+                    $errors[$seederClass] = 'Forbidden: not part of the approved system operation registry.';
+                    continue;
+                }
+
                 $exitCode = Artisan::call('db:seed', [
                     '--class' => $seederClass,
                     '--force' => true,
@@ -239,29 +253,12 @@ class SeederController extends Controller
             return response()->json(['message' => 'Forbidden: Insufficient platform permissions to manage seeders.'], 403);
         }
 
-        $validated = $request->validate([
-            'seeder_class' => 'required|string|unique:seeder_statuses,seeder_class',
-            'display_name' => 'required|string',
-            'description' => 'nullable|string',
-            'category' => 'required|string',
-            'is_required' => 'boolean',
-            'priority' => 'integer',
-        ]);
-
-        $seeder = SeederStatus::create([
-            'id' => \Illuminate\Support\Str::uuid(),
-            'seeder_class' => $validated['seeder_class'],
-            'display_name' => $validated['display_name'],
-            'description' => $validated['description'] ?? null,
-            'category' => $validated['category'],
-            'is_required' => $validated['is_required'] ?? false,
-            'priority' => $validated['priority'] ?? 0,
-        ]);
-
+        // PO-4: registering a caller-supplied seeder class would reopen
+        // arbitrary seeder execution. The approved registry lives in
+        // config('platform.system_operations') and is the only execution path.
         return response()->json([
-            'message' => 'Seeder registered successfully',
-            'data' => $seeder,
-        ], 201);
+            'message' => 'Dynamic seeder registration is disabled. Use the approved system operation registry instead.',
+        ], 410);
     }
 
     /**
@@ -355,78 +352,27 @@ class SeederController extends Controller
             return response()->json(['message' => 'Forbidden: Insufficient platform permissions to manage seeders.'], 403);
         }
 
-        $seedersPath = database_path('seeders');
-        $discovered = [];
-        $registered = 0;
-        $updated = 0;
+        // PO-4: directory discovery auto-registers caller-reachable seeder
+        // classes, which would bypass the approved registry.
+        return response()->json([
+            'message' => 'Seeder discovery is disabled. Use the approved system operation registry instead.',
+        ], 410);
+    }
 
-        if (!is_dir($seedersPath)) {
-            return response()->json([
-                'message' => 'Seeders directory not found',
-                'discovered' => [],
-            ], 404);
-        }
-
-        $files = scandir($seedersPath);
-
-        foreach ($files as $file) {
-            if (pathinfo($file, PATHINFO_EXTENSION) === 'php') {
-                $className = pathinfo($file, PATHINFO_FILENAME);
-
-                // Skip the registration seeder itself
-                if ($className === 'RegisterSeedersSeeder') {
-                    continue;
-                }
-
-                $fullClassName = "Database\\Seeders\\{$className}";
-
-                // Check if class exists
-                if (!class_exists($fullClassName)) {
-                    continue;
-                }
-
-                // Check if it's actually a seeder
-                if (!is_subclass_of($fullClassName, \Illuminate\Database\Seeder::class)) {
-                    continue;
-                }
-
-                $discovered[] = [
-                    'class' => $fullClassName,
-                    'file' => $className,
-                ];
-
-                // Auto-register if not exists
-                $existing = SeederStatus::where('seeder_class', $fullClassName)->first();
-
-                if (!$existing) {
-                    SeederStatus::create([
-                        'id' => \Illuminate\Support\Str::uuid(),
-                        'seeder_class' => $fullClassName,
-                        'display_name' => $this->generateDisplayName($className),
-                        'description' => 'Auto-discovered seeder',
-                        'category' => $this->guessCategory($className),
-                        'is_required' => false,
-                        'priority' => 0,
-                    ]);
-                    $registered++;
-                } else {
-                    // Update display name if it's the default
-                    if ($existing->display_name === $className) {
-                        $existing->update([
-                            'display_name' => $this->generateDisplayName($className),
-                        ]);
-                        $updated++;
-                    }
-                }
+    /**
+     * PO-4: is this execution target present in the approved registry?
+     * Only registry entries whose type is `seeder` are reachable here.
+     */
+    private function isApprovedExecutionTarget(string $seederClass): bool
+    {
+        foreach (config('platform.system_operations', []) as $operation) {
+            if (($operation['type'] ?? null) === 'seeder'
+                && ($operation['target'] ?? null) === $seederClass) {
+                return true;
             }
         }
 
-        return response()->json([
-            'message' => 'Seeder discovery completed',
-            'discovered' => $discovered,
-            'registered' => $registered,
-            'updated' => $updated,
-        ]);
+        return false;
     }
 
     /**

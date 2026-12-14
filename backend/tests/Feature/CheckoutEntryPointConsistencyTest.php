@@ -287,6 +287,9 @@ class CheckoutEntryPointConsistencyTest extends TestCase
             'subscription_id',
             'invoice_id',
             'invoice_number',
+            // The canonical rail also surfaces the InvoicePayment row it just
+            // created so clients can resume/verify that exact attempt.
+            'payment_id',
             'payment_link',
             'reference',
             'provider_reference',
@@ -296,6 +299,9 @@ class CheckoutEntryPointConsistencyTest extends TestCase
         $this->assertSame(201, $platform->getStatusCode());
         $this->assertSame([
             'success',
+            // Both entry points surface the InvoicePayment row they touched so
+            // the client can resume/verify that exact attempt.
+            'payment_id',
             'payment_link',
             'reference',
             'provider_reference',
@@ -346,7 +352,10 @@ class CheckoutEntryPointConsistencyTest extends TestCase
         // Entry point B cannot mint a subscription either — a paid invoice is
         // not re-initialised, and no conflicting subscription appears.
         $platform = $this->initializeViaPlatform($organization, $invoice->id);
-        $this->assertSame(500, $platform->getStatusCode());
+        // Re-initialising a paid invoice is a deliberate conflict, not a server
+        // error: the canonical rail raises ConflictHttpException, which the
+        // controller maps to 409 — the same status entry point A returns.
+        $this->assertSame(409, $platform->getStatusCode());
         $this->assertStringContainsString('already paid', strtolower($platform->getData(true)['message']));
 
         $this->assertSame(1, Subscription::where('organization_id', $organization->id)->count());

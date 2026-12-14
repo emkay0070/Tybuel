@@ -19,6 +19,9 @@ class Staff extends Model
         'name',
         'phone',
         'email',
+        // Business-specific designation ("Senior Stylist"). Display only —
+        // never an authorization role; authority lives in ProviderUser.role.
+        'job_title',
         'photo',
         'active',
         'commission_rate',

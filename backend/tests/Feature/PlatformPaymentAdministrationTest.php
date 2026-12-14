@@ -706,4 +706,121 @@ class PlatformPaymentAdministrationTest extends TestCase
             }
         }
     }
+
+    /**
+     * PO-2 — Unified invoice domain resolution, duplicate-activation prevention and
+     * evidence-only financial reconciliation.
+     */
+    public function test_po2_unified_invoice_domain_resolution_and_duplicate_activation_reconciliation(): void
+    {
+        Storage::fake('local');
+        $method = $this->createMethod();
+        $admin = $this->makeAdmin(PlatformRole::PLATFORM_OWNER);
+
+        // Both billing domains exist
+        [$orgOwner, $org, $provider] = $this->createOrgWithSub('starter', 'active');
+        $enterprise = Plan::where('slug', 'enterprise')->firstOrFail();
+        $orgInv = $this->actingAs($orgOwner, 'sanctum')
+            ->withHeader('X-Provider-Id', $provider->id)
+            ->postJson('/api/v1/membership/manual-checkout', ['plan_id' => $enterprise->id, 'billing_cycle' => 'monthly'])
+            ->json('invoice.id');
+        $orgPayable = (float) Invoice::findOrFail($orgInv)->total;
+
+        [$specAccount] = $this->createSpecialist('none');
+        $starterSpec = Plan::where('slug', 'specialist-starter')->firstOrFail();
+        $specInv = $this->actingAs($specAccount, 'specialist')
+            ->postJson('/api/v1/specialist-portal/checkout', ['plan_id' => $starterSpec->id, 'billing_cycle' => 'monthly'])
+            ->json('invoice.id');
+
+        Sanctum::actingAs($admin, ['*']);
+
+        // Unified directory exposes both billing domains
+        $this->getJson('/api/v1/admin/platform-payments/invoices?domain=all&per_page=50')
+            ->assertStatus(200)
+            ->assertJsonStructure(['items', 'meta' => ['total', 'last_page']]);
+        $this->getJson("/api/v1/admin/platform-payments/invoices/organization/{$orgInv}")
+            ->assertStatus(200)
+            ->assertJsonPath('billing_domain', 'organization');
+        $this->getJson("/api/v1/admin/platform-payments/invoices/specialist/{$specInv}")
+            ->assertStatus(200)
+            ->assertJsonPath('billing_domain', 'specialist');
+
+        // FIX: a Specialist invoice identifier submitted to the Organization detail endpoint
+        // is resolved as 404 NOT FOUND — never an HTTP 500 server error.
+        $this->getJson("/api/v1/admin/platform-payments/invoices/{$specInv}")
+            ->assertStatus(404);
+        $this->getJson("/api/v1/admin/platform-payments/invoices/not-a-domain/{$specInv}")
+            ->assertStatus(404);
+
+        // First genuine payment settles normally and activates the entitlement
+        $pay1 = $this->actingAs($orgOwner, 'sanctum')
+            ->withHeader('X-Provider-Id', $provider->id)
+            ->postJson("/api/v1/membership/invoices/{$orgInv}/manual-deposit", [
+                'payment_method_id'  => $method->id,
+                'payer_name'         => 'Org First',
+                'external_reference' => 'PO2-DUP-001',
+            ])
+            ->assertStatus(201)
+            ->json('payment.id');
+
+        Sanctum::actingAs($admin, ['*']);
+        $this->postJson("/api/v1/admin/platform-payments/submissions/organization/{$pay1}/approve", [
+            'verified_amount'          => $orgPayable,
+            'confirmed_funds_received' => true,
+        ])->assertStatus(200);
+
+        $this->assertSame(Invoice::STATUS_PAID, Invoice::findOrFail($orgInv)->status);
+        $subsAfterFirst = Subscription::where('organization_id', $org->id)->count();
+
+        // A second genuine payment arrives against the already-settled invoice
+        $pay2 = InvoicePayment::create([
+            'invoice_id'                 => $orgInv,
+            'platform_payment_method_id' => $method->id,
+            'status'                     => InvoicePayment::STATUS_PENDING_VERIFICATION,
+            'currency'                   => 'UGX',
+            'amount'                     => $orgPayable,
+            'payment_method'             => 'cash',
+            'payer_name'                 => 'Org Duplicate',
+            'external_reference'         => 'PO2-DUP-002',
+            'submitted_at'               => now(),
+        ])->id;
+
+        $this->postJson("/api/v1/admin/platform-payments/submissions/organization/{$pay2}/approve", [
+            'verified_amount'          => $orgPayable,
+            'confirmed_funds_received' => true,
+        ])
+            ->assertStatus(200)
+            ->assertJsonPath('requires_manual_resolution', true);
+
+        // Duplicate activation prevented: invoice stays settled and no extra subscription was created
+        $this->assertSame(Invoice::STATUS_PAID, Invoice::findOrFail($orgInv)->status);
+        $this->assertSame($subsAfterFirst, Subscription::where('organization_id', $org->id)->count());
+
+        // Genuine received funds preserved (never discarded) and surfaced for reconciliation
+        $pay2Model = InvoicePayment::findOrFail($pay2);
+        $this->assertSame(InvoicePayment::STATUS_VERIFIED, $pay2Model->status);
+        $this->assertSame(PlatformPaymentVerificationService::RESOLUTION_REQUIRED, $pay2Model->resolution_status);
+
+        $queue = $this->getJson('/api/v1/admin/platform-payments/reconciliation?status=outstanding&per_page=20')
+            ->assertStatus(200);
+        $this->assertContains($pay2, collect($queue->json('items'))->pluck('id')->all());
+
+        // Resolution is evidence-only, idempotent-safe and attributable
+        $this->postJson("/api/v1/admin/platform-payments/reconciliation/organization/{$pay2}/resolve", [
+            'resolution_outcome' => 'resolved',
+            'resolution_notes'   => 'Confirmed genuine duplicate deposit; awaiting commercial policy decision.',
+        ])
+            ->assertStatus(200)
+            ->assertJsonPath('idempotent', false);
+
+        $this->assertSame(PlatformPaymentVerificationService::RESOLUTION_RECORDED, InvoicePayment::findOrFail($pay2)->resolution_status);
+        $this->assertTrue(PlatformPaymentAuditLog::where('action', PlatformPaymentAuditLog::ACTION_PAYMENT_RESOLUTION_RECORDED)->exists());
+
+        // Unauthorized (SUPPORT has invoices_view only) cannot resolve reconciliation
+        Sanctum::actingAs($this->makeAdmin(PlatformRole::SUPPORT), ['*']);
+        $this->postJson("/api/v1/admin/platform-payments/reconciliation/organization/{$pay2}/resolve", [
+            'resolution_outcome' => 'dismissed',
+            'resolution_notes'   => 'Must be blocked.',
+        ])->assertStatus(403);
+    }
 }

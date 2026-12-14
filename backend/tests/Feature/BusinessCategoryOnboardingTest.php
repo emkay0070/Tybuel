@@ -51,6 +51,7 @@ class BusinessCategoryOnboardingTest extends TestCase
                 'description' => 'A test salon',
                 'phone' => '+1234567890',
                 'email' => 'test@salon.com',
+                'address' => '1 Test Street',
             ],
         ];
 
@@ -156,6 +157,7 @@ class BusinessCategoryOnboardingTest extends TestCase
                 'business' => [
                     'name'     => 'API Salon',
                     'category' => 'hair_salon',
+                    'address'  => '7 API Avenue',
                 ],
                 'membership' => ['plan_id' => $plan->id],
             ],
@@ -350,7 +352,7 @@ class BusinessCategoryOnboardingTest extends TestCase
         $plan = $this->createPlanWithStaffSeats(5);
 
         $provider = app(OnboardingService::class)->complete($user, [
-            'business'   => ['name' => 'Role Map Studio', 'category' => 'hair_salon'],
+            'business'   => ['name' => 'Role Map Studio', 'category' => 'hair_salon', 'address' => '2 Role Street'],
             'membership' => ['plan_id' => $plan->id],
             'team'       => [
                 ['name' => 'The Owner', 'role' => 'Owner'],
@@ -381,7 +383,7 @@ class BusinessCategoryOnboardingTest extends TestCase
         $plan = $this->createPlanWithStaffSeats(3);
 
         $provider = app(OnboardingService::class)->complete($user, [
-            'business'   => ['name' => 'Triple Seat Studio', 'category' => 'hair_salon'],
+            'business'   => ['name' => 'Triple Seat Studio', 'category' => 'hair_salon', 'address' => '3 Seat Street'],
             'membership' => ['plan_id' => $plan->id],
             'team'       => [
                 ['name' => 'Seat One', 'role' => 'Stylist'],
@@ -412,7 +414,7 @@ class BusinessCategoryOnboardingTest extends TestCase
 
         try {
             app(OnboardingService::class)->complete($user, [
-                'business'   => ['name' => 'Overbooked Studio', 'category' => 'hair_salon'],
+                'business'   => ['name' => 'Overbooked Studio', 'category' => 'hair_salon', 'address' => '4 Overbook Road'],
                 'membership' => ['plan_id' => $plan->id],
                 'team'       => [
                     ['name' => 'First Seat', 'role' => 'Stylist'],
@@ -440,7 +442,7 @@ class BusinessCategoryOnboardingTest extends TestCase
         $plan = $this->createPlanWithStaffSeats(-1);
 
         $provider = app(OnboardingService::class)->complete($user, [
-            'business'   => ['name' => 'Unlimited Studio', 'category' => 'hair_salon'],
+            'business'   => ['name' => 'Unlimited Studio', 'category' => 'hair_salon', 'address' => '5 Unlimited Way'],
             'membership' => ['plan_id' => $plan->id],
             'team'       => [
                 ['name' => 'Member One', 'role' => 'Stylist'],

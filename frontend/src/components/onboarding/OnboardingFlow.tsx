@@ -14,6 +14,7 @@ import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import WelcomeScene from './scenes/WelcomeScene';
 import ProviderIdentityScene from './scenes/ProviderIdentityScene';
 import ProviderStoryScene from './scenes/ProviderStoryScene';
+import BusinessProfileScene from './scenes/BusinessProfileScene';
 import ProviderContactScene from './scenes/ProviderContactScene';
 import TeamScene from './scenes/TeamScene';
 import ServicesScene from './scenes/ServicesScene';
@@ -22,11 +23,13 @@ import LaunchPreviewScene from './scenes/LaunchPreviewScene';
 import MembershipScene from './scenes/MembershipScene';
 import CelebrationScene from './scenes/CelebrationScene';
 import ProviderProfileRenderer from '../provider/ProviderProfileRenderer';
+import { TybuelMark } from '@/components/ui/TybuelLogo';
 
 const sceneComponents: Record<string, ComponentType> = {
   'welcome':           WelcomeScene,
   'provider-identity': ProviderIdentityScene,
   'provider-story':    ProviderStoryScene,
+  'business-profile':  BusinessProfileScene,
   'provider-contact':  ProviderContactScene,
   'team':              TeamScene,
   'services':          ServicesScene,
@@ -45,7 +48,7 @@ export default function OnboardingFlow() {
 }
 
 function OnboardingScenes() {
-  const { scene, progress, isSaving, providerData, setProviderData, services, staff, workspaceData, showMobilePreview, setShowMobilePreview } = useOnboarding();
+  const { scene, progress, isSaving, hydrated, providerData, setProviderData, services, staff, workspaceData, showMobilePreview, setShowMobilePreview } = useOnboarding();
   const { category, setCategorySlug } = useCategory();
   const seededCategory = useRef(false);
 
@@ -54,24 +57,17 @@ function OnboardingScenes() {
   // second time, so resolve it here and seed the provider type — the plan step
   // and the category terminology both depend on it. When the query param is
   // absent (reload/resume) fall back to the business category saved on the draft.
+  //
+  // Waits for `hydrated` so it never races the draft rehydration (a category
+  // restored from the draft must not be clobbered by a stale query param, and
+  // vice versa).
   useEffect(() => {
-    if (seededCategory.current || providerData.category) return;
+    if (!hydrated || seededCategory.current || providerData.category) return;
     if (typeof window === 'undefined') return;
     seededCategory.current = true;
 
     const resolve = async () => {
-      let slug = new URLSearchParams(window.location.search).get('category');
-
-      if (!slug) {
-        try {
-          const session = await apiClient.getOnboardingSession();
-          const draft = session?.draft_data?.business ?? session?.draft_data?.salon;
-          slug = draft?.category ?? null;
-        } catch {
-          // No saved session — fall through to the empty-selection state.
-        }
-      }
-
+      const slug = new URLSearchParams(window.location.search).get('category');
       if (!slug) return;
 
       try {
@@ -90,14 +86,33 @@ function OnboardingScenes() {
     };
 
     void resolve();
-    // Runs once on mount; setProviderData is intentionally not a dependency.
+    // Runs once hydration completes; setProviderData is intentionally not a
+    // dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hydrated]);
+
+  // Render nothing but a quiet loader until the saved draft has been applied:
+  // prevents a flash of the welcome scene (and of scene 1) when resuming a
+  // draft deeper in the wizard (PR-2 D1). Placed after every hook so the
+  // hook order stays unconditional.
 
   // Keep the terminology context in sync with the chosen business category.
   useEffect(() => {
     if (providerData.category) setCategorySlug(providerData.category);
   }, [providerData.category, setCategorySlug]);
+
+  if (!hydrated) {
+    return (
+      <div className="h-screen w-full bg-canvas text-ink flex items-center justify-center">
+        <div className="relative flex items-center justify-center">
+          <div className="w-14 h-14 border-2 border-brand/20 border-t-brand rounded-full animate-spin" />
+          <div className="absolute inset-0 flex items-center justify-center">
+            <TybuelMark size={24} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const CurrentScene = sceneComponents[scene];
   const meta = SCENE_META[scene];

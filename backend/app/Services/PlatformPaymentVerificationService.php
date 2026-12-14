@@ -39,6 +39,7 @@ class PlatformPaymentVerificationService
     public const DOMAIN_ORGANIZATION = PlatformPaymentReference::DOMAIN_ORGANIZATION;
     public const DOMAIN_SPECIALIST   = PlatformPaymentReference::DOMAIN_SPECIALIST;
     public const RESOLUTION_REQUIRED = 'requires_manual_resolution';
+    public const RESOLUTION_RECORDED = 'resolution_recorded';
 
     public function __construct(
         private readonly ManualDepositReferenceService $referenceService,
@@ -82,17 +83,67 @@ class PlatformPaymentVerificationService
                 ->where('resolution_status', self::RESOLUTION_REQUIRED)
                 ->count();
 
+        $pendingGatewayCount = (int) $db->table('invoice_payments')
+            ->whereNotNull('payment_gateway')
+            ->where('status', InvoicePayment::STATUS_AWAITING_PAYMENT)
+            ->count()
+            + (int) $db->table('specialist_invoice_payments')
+                ->whereNotNull('payment_gateway')
+                ->where('status', SpecialistInvoicePayment::STATUS_AWAITING_PAYMENT)
+                ->count();
+
+        $reconciliationResolvedCount = (int) $db->table('invoice_payments')
+            ->where('resolution_status', self::RESOLUTION_RECORDED)
+            ->count()
+            + (int) $db->table('specialist_invoice_payments')
+                ->where('resolution_status', self::RESOLUTION_RECORDED)
+                ->count();
+
+        $isSandboxGateway = str_contains(
+            strtolower((string) config('services.flutterwave.base_url', '')),
+            'sandbox'
+        );
+
         $pendingExpected = $this->aggregateByCurrency($conn, InvoicePayment::STATUS_PENDING_VERIFICATION, SpecialistInvoicePayment::STATUS_PENDING_VERIFICATION, 'amount', 'expected_amount');
-        $verifiedRevenue = $this->aggregateByCurrency($conn, InvoicePayment::STATUS_VERIFIED, SpecialistInvoicePayment::STATUS_VERIFIED, 'COALESCE(verified_amount, amount)', 'COALESCE(verified_amount, expected_amount)');
+        $verifiedRevenue = $this->aggregateByCurrency(
+            $conn,
+            InvoicePayment::STATUS_VERIFIED,
+            SpecialistInvoicePayment::STATUS_VERIFIED,
+            'COALESCE(verified_amount, amount)',
+            'COALESCE(verified_amount, expected_amount)',
+            $isSandboxGateway ? 'exclude_sandbox' : 'all'
+        );
+        $sandboxVerifiedRevenue = $isSandboxGateway
+            ? $this->aggregateByCurrency(
+                $conn,
+                InvoicePayment::STATUS_VERIFIED,
+                SpecialistInvoicePayment::STATUS_VERIFIED,
+                'COALESCE(verified_amount, amount)',
+                'COALESCE(verified_amount, expected_amount)',
+                'only_sandbox'
+            )
+            : [];
 
         return [
-            'pending_count'              => $orgPendingCount + $specPendingCount,
-            'organization_pending_count' => $orgPendingCount,
-            'specialist_pending_count'   => $specPendingCount,
-            'rejected_count'             => $orgRejectedCount + $specRejectedCount,
-            'resolution_required_count'  => $resolutionRequiredCount,
-            'pending_expected_by_currency' => $pendingExpected,
-            'verified_revenue_by_currency' => $verifiedRevenue,
+            'pending_count'                        => $orgPendingCount + $specPendingCount,
+            'organization_pending_count'           => $orgPendingCount,
+            'specialist_pending_count'             => $specPendingCount,
+            'rejected_count'                       => $orgRejectedCount + $specRejectedCount,
+            'resolution_required_count'            => $resolutionRequiredCount,
+            'reconciliation_resolved_count'        => $reconciliationResolvedCount,
+            'pending_gateway_count'                => $pendingGatewayCount,
+            'is_sandbox_gateway'                   => $isSandboxGateway,
+            'gateway_environment'                  => $isSandboxGateway ? 'sandbox' : 'live',
+            'app_environment'                      => app()->environment(),
+            'pending_expected_by_currency'         => $pendingExpected,
+            'verified_revenue_by_currency'         => $verifiedRevenue,
+            'unresolved_funds_by_currency'         => $this->aggregateResolutionByCurrency(
+                $conn,
+                self::RESOLUTION_REQUIRED,
+                'COALESCE(verified_amount, amount)',
+                'COALESCE(verified_amount, expected_amount)'
+            ),
+            'sandbox_verified_revenue_by_currency' => $sandboxVerifiedRevenue,
         ];
     }
 
@@ -108,6 +159,10 @@ class PlatformPaymentVerificationService
         $statusFilter = (string) ($filters['status'] ?? 'pending_verification');
         $domainFilter = (string) ($filters['domain'] ?? 'all');
         $methodFilter = !empty($filters['payment_method_id']) ? (string) $filters['payment_method_id'] : null;
+        $currencyFilter = !empty($filters['currency']) ? strtoupper((string) $filters['currency']) : null;
+        $environmentFilter = !empty($filters['environment']) && $filters['environment'] !== 'all'
+            ? (string) $filters['environment']
+            : null;
         $dateFrom = !empty($filters['date_from']) ? Carbon::parse($filters['date_from'])->startOfDay()->toDateTimeString() : null;
         $dateTo = !empty($filters['date_to']) ? Carbon::parse($filters['date_to'])->endOfDay()->toDateTimeString() : null;
         $search = isset($filters['search']) ? trim((string) $filters['search']) : '';
@@ -146,6 +201,14 @@ class PlatformPaymentVerificationService
                 ip.verified_at AS verified_at,
                 verifier_u.name AS verified_by_name,
                 ip.payment_gateway AS payment_gateway,
+                ip.transaction_id AS transaction_id,
+                CASE
+                    WHEN ip.payment_gateway IS NULL THEN 'manual'
+                    WHEN ip.gateway_response IS NULL THEN 'unclassified'
+                    WHEN LOWER(ip.gateway_response::text) LIKE '%\"mode\": \"test\"%' OR LOWER(ip.gateway_response::text) LIKE '%\"mode\":\"test\"%' OR LOWER(ip.gateway_response::text) LIKE '%\"environment\": \"sandbox\"%' OR LOWER(ip.gateway_response::text) LIKE '%\"environment\":\"sandbox\"%' THEN 'sandbox'
+                    WHEN LOWER(ip.gateway_response::text) LIKE '%\"mode\": \"live\"%' OR LOWER(ip.gateway_response::text) LIKE '%\"mode\":\"live\"%' OR LOWER(ip.gateway_response::text) LIKE '%\"mode\": \"production\"%' OR LOWER(ip.gateway_response::text) LIKE '%\"mode\":\"production\"%' THEN 'production'
+                    ELSE 'unclassified'
+                END AS payment_environment,
                 CASE
                     WHEN ip.payment_gateway IS NOT NULL AND ip.status IN ('completed', 'verified') THEN 'gateway_verified'
                     WHEN ip.payment_gateway IS NOT NULL AND ip.status IN ('pending', 'pending_verification') THEN 'pending_gateway'
@@ -204,6 +267,14 @@ class PlatformPaymentVerificationService
                 sip.verified_at AS verified_at,
                 verifier_u.name AS verified_by_name,
                 sip.payment_gateway AS payment_gateway,
+                sip.transaction_id AS transaction_id,
+                CASE
+                    WHEN sip.payment_gateway IS NULL THEN 'manual'
+                    WHEN sip.gateway_response IS NULL THEN 'unclassified'
+                    WHEN LOWER(sip.gateway_response::text) LIKE '%\"mode\": \"test\"%' OR LOWER(sip.gateway_response::text) LIKE '%\"mode\":\"test\"%' OR LOWER(sip.gateway_response::text) LIKE '%\"environment\": \"sandbox\"%' OR LOWER(sip.gateway_response::text) LIKE '%\"environment\":\"sandbox\"%' THEN 'sandbox'
+                    WHEN LOWER(sip.gateway_response::text) LIKE '%\"mode\": \"live\"%' OR LOWER(sip.gateway_response::text) LIKE '%\"mode\":\"live\"%' OR LOWER(sip.gateway_response::text) LIKE '%\"mode\": \"production\"%' OR LOWER(sip.gateway_response::text) LIKE '%\"mode\":\"production\"%' THEN 'production'
+                    ELSE 'unclassified'
+                END AS payment_environment,
                 CASE
                     WHEN sip.payment_gateway IS NOT NULL AND sip.status IN ('verified') THEN 'gateway_verified'
                     WHEN sip.payment_gateway IS NOT NULL AND sip.status IN ('awaiting_payment', 'pending_verification') THEN 'pending_gateway'
@@ -244,6 +315,14 @@ class PlatformPaymentVerificationService
 
         if ($methodFilter !== null) {
             $baseQuery->where('payment_method_id', $methodFilter);
+        }
+
+        if ($currencyFilter !== null) {
+            $baseQuery->whereRaw('UPPER(currency) = ?', [$currencyFilter]);
+        }
+
+        if ($environmentFilter !== null) {
+            $baseQuery->where('payment_environment', $environmentFilter);
         }
 
         if ($dateFrom !== null) {
@@ -306,6 +385,8 @@ class PlatformPaymentVerificationService
                 'verified_at'             => $row->verified_at ? Carbon::parse($row->verified_at)->toIso8601String() : null,
                 'verified_by_name'        => $row->verified_by_name,
                 'payment_gateway'         => $row->payment_gateway,
+                'transaction_id'          => $row->transaction_id ?? null,
+                'payment_environment'     => $row->payment_environment ?? 'unclassified',
                 'payment_channel_kind'    => $row->payment_gateway ? 'gateway' : 'manual_deposit',
                 'verification_status'     => $row->verification_status,
                 'rejection_reason'        => $row->rejection_reason,
@@ -492,6 +573,731 @@ class PlatformPaymentVerificationService
         }
 
         throw new NotFoundHttpException('Unknown billing domain.');
+    }
+
+    /**
+     * Unified paginated invoice directory across BOTH billing domains.
+     * Organization (`invoices`) and Independent Specialist (`specialist_invoices`)
+     * remain separate ownership models; this is a read-only administrative projection.
+     */
+    public function getInvoiceList(array $filters = []): array
+    {
+        $conn = $this->adminConnection();
+        $db = DB::connection($conn);
+
+        $domainFilter = (string) ($filters['domain'] ?? 'all');
+        $statusFilter = (string) ($filters['status'] ?? 'all');
+        $currencyFilter = !empty($filters['currency']) ? strtoupper((string) $filters['currency']) : null;
+        $search = isset($filters['search']) ? trim((string) $filters['search']) : '';
+        $dateFrom = !empty($filters['date_from']) ? Carbon::parse($filters['date_from'])->startOfDay()->toDateTimeString() : null;
+        $dateTo = !empty($filters['date_to']) ? Carbon::parse($filters['date_to'])->endOfDay()->toDateTimeString() : null;
+        $perPage = max(1, min(50, (int) ($filters['per_page'] ?? 20)));
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $offset = ($page - 1) * $perPage;
+
+        $orgSql = "
+            SELECT
+                inv.id::text AS id,
+                'organization'::text AS billing_domain,
+                inv.invoice_number AS invoice_number,
+                COALESCE(org.id::text, sub.organization_id::text, '') AS owner_id,
+                COALESCE(org.name, prov.display_name, 'Organization') AS owner_name,
+                COALESCE(org.email, owner_u.email, '') AS owner_email,
+                COALESCE(org.slug, '') AS owner_handle,
+                COALESCE(inv.billing_purpose, inv.metadata::jsonb->>'billing_purpose', inv.metadata::jsonb->>'kind', 'subscription_payment') AS billing_purpose,
+                COALESCE(inv.metadata::jsonb->>'billing_cycle', sub.billing_cycle, 'monthly') AS billing_cycle,
+                COALESCE(req_plan.name, curr_plan.name) AS requested_package_name,
+                UPPER(COALESCE(inv.currency, 'UGX')) AS currency,
+                inv.total AS total,
+                inv.status AS status,
+                sub.status AS subscription_status,
+                inv.metadata::jsonb->>'resolution_status' AS resolution_status,
+                (SELECT COUNT(*) FROM invoice_payments p WHERE p.invoice_id = inv.id) AS payment_attempts,
+                (SELECT COUNT(*) FROM invoice_payments p WHERE p.invoice_id = inv.id AND p.status = 'completed') AS verified_payments,
+                CAST(NULL AS timestamp) AS period_starts_at,
+                CAST(NULL AS timestamp) AS period_ends_at,
+                inv.expires_at AS expires_at,
+                inv.paid_at AS paid_at,
+                inv.created_at AS created_at
+            FROM invoices inv
+            LEFT JOIN subscriptions sub ON sub.id = inv.subscription_id
+            LEFT JOIN providers prov ON prov.id = inv.provider_id
+            LEFT JOIN organizations org ON org.id = COALESCE(sub.organization_id, prov.organization_id)
+            LEFT JOIN users owner_u ON owner_u.id = org.owner_user_id
+            LEFT JOIN plans curr_plan ON curr_plan.id = sub.plan_id
+            LEFT JOIN plans req_plan ON req_plan.id::text = COALESCE(inv.metadata::jsonb->>'target_plan_id', inv.metadata::jsonb->>'plan_id')
+        ";
+
+        $specSql = "
+            SELECT
+                sinv.id::text AS id,
+                'specialist'::text AS billing_domain,
+                sinv.invoice_number AS invoice_number,
+                spec.id::text AS owner_id,
+                spec.name AS owner_name,
+                COALESCE(spec.email, '') AS owner_email,
+                COALESCE(spec.handle, '') AS owner_handle,
+                sinv.billing_purpose AS billing_purpose,
+                sinv.billing_cycle AS billing_cycle,
+                req_plan.name AS requested_package_name,
+                UPPER(COALESCE(sinv.currency, 'UGX')) AS currency,
+                sinv.total AS total,
+                sinv.status AS status,
+                ssub.status AS subscription_status,
+                sinv.metadata::jsonb->>'resolution_status' AS resolution_status,
+                (SELECT COUNT(*) FROM specialist_invoice_payments p WHERE p.specialist_invoice_id = sinv.id) AS payment_attempts,
+                (SELECT COUNT(*) FROM specialist_invoice_payments p WHERE p.specialist_invoice_id = sinv.id AND p.status = 'verified') AS verified_payments,
+                sinv.period_starts_at AS period_starts_at,
+                sinv.period_ends_at AS period_ends_at,
+                sinv.expires_at AS expires_at,
+                sinv.paid_at AS paid_at,
+                sinv.created_at AS created_at
+            FROM specialist_invoices sinv
+            INNER JOIN specialists spec ON spec.id = sinv.specialist_id
+            LEFT JOIN specialist_subscriptions ssub ON ssub.id = sinv.specialist_subscription_id
+            LEFT JOIN plans req_plan ON req_plan.id = sinv.plan_id
+        ";
+
+        $unionSql = "({$orgSql}) UNION ALL ({$specSql})";
+        $baseQuery = $db->query()->fromSub($unionSql, 'unified_invoices');
+
+        if ($domainFilter === self::DOMAIN_ORGANIZATION || $domainFilter === self::DOMAIN_SPECIALIST) {
+            $baseQuery->where('billing_domain', $domainFilter);
+        }
+
+        if ($statusFilter !== '' && $statusFilter !== 'all') {
+            $baseQuery->where('status', $statusFilter);
+        }
+
+        if ($currencyFilter !== null) {
+            $baseQuery->where('currency', $currencyFilter);
+        }
+
+        if ($dateFrom !== null) {
+            $baseQuery->where('created_at', '>=', $dateFrom);
+        }
+
+        if ($dateTo !== null) {
+            $baseQuery->where('created_at', '<=', $dateTo);
+        }
+
+        if ($search !== '') {
+            $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $search) . '%';
+            $baseQuery->where(function ($q) use ($like) {
+                $q->where('invoice_number', 'ILIKE', $like)
+                    ->orWhere('owner_name', 'ILIKE', $like)
+                    ->orWhere('owner_email', 'ILIKE', $like);
+            });
+        }
+
+        $total = (clone $baseQuery)->count();
+        $rows = (clone $baseQuery)
+            ->orderByDesc('created_at')
+            ->limit($perPage)
+            ->offset($offset)
+            ->get();
+
+        $items = $rows->map(function ($row) {
+            return [
+                'id'                   => $row->id,
+                'billing_domain'       => $row->billing_domain,
+                'invoice_number'       => $row->invoice_number,
+                'owner_id'             => $row->owner_id,
+                'owner_name'           => $row->owner_name,
+                'owner_email'          => $row->owner_email,
+                'owner_handle'         => $row->owner_handle,
+                'billing_purpose'      => $row->billing_purpose,
+                'billing_cycle'        => $row->billing_cycle,
+                'requested_package_name' => $row->requested_package_name,
+                'currency'             => $row->currency,
+                'total'                => (float) $row->total,
+                'settlement_status'    => $row->status,
+                'resolution_status'    => $row->resolution_status,
+                'activation_status'    => $this->deriveActivationStatus(
+                    (string) $row->status,
+                    (string) ($row->subscription_status ?? ''),
+                    $row->resolution_status
+                ),
+                'payment_attempts'     => (int) $row->payment_attempts,
+                'verified_payments'    => (int) $row->verified_payments,
+                'period_starts_at'     => $row->period_starts_at ? Carbon::parse($row->period_starts_at)->toIso8601String() : null,
+                'period_ends_at'       => $row->period_ends_at ? Carbon::parse($row->period_ends_at)->toIso8601String() : null,
+                'expires_at'           => $row->expires_at ? Carbon::parse($row->expires_at)->toIso8601String() : null,
+                'paid_at'              => $row->paid_at ? Carbon::parse($row->paid_at)->toIso8601String() : null,
+                'created_at'           => $row->created_at ? Carbon::parse($row->created_at)->toIso8601String() : null,
+            ];
+        })->values()->all();
+
+        return [
+            'items' => $items,
+            'meta'  => [
+                'current_page' => $page,
+                'per_page'     => $perPage,
+                'total'        => $total,
+                'last_page'    => max(1, (int) ceil($total / $perPage)),
+            ],
+        ];
+    }
+
+    /**
+     * Explicit domain-aware invoice detail. Resolves the invoice from the correct
+     * billing domain ONLY, returning a 404 (never a server error) when the invoice
+     * identifier does not belong to the requested/expected domain.
+     */
+    public function getInvoiceDetail(string $domain, string $invoiceId): array
+    {
+        $conn = $this->adminConnection();
+
+        if ($domain === self::DOMAIN_ORGANIZATION) {
+            $invoice = Invoice::on($conn)
+                ->with(['subscription.plan', 'subscription.organization.ownerUser', 'provider.organization', 'payments'])
+                ->find($invoiceId);
+
+            if (!$invoice) {
+                throw new NotFoundHttpException('Organization invoice not found for the Organization billing domain.');
+            }
+
+            $sub = $invoice->subscription;
+            $org = $sub?->organization ?? $invoice->provider?->organization;
+            $meta = $invoice->metadata ?? [];
+            $targetPlan = (!empty($meta['target_plan_id']) || !empty($meta['plan_id']))
+                ? Plan::on($conn)->find($meta['target_plan_id'] ?? $meta['plan_id'])
+                : $sub?->plan;
+
+            $attempts = InvoicePayment::on($conn)
+                ->with(['paymentMethod', 'verifier'])
+                ->where('invoice_id', $invoice->id)
+                ->orderByDesc('created_at')
+                ->get()
+                ->map(fn (InvoicePayment $p) => $this->formatOrgAttempt($p))
+                ->values()
+                ->all();
+
+            return [
+                'billing_domain'   => self::DOMAIN_ORGANIZATION,
+                'invoice'          => [
+                    'id'                     => $invoice->id,
+                    'invoice_number'         => $invoice->invoice_number,
+                    'status'                 => $invoice->status,
+                    'billing_purpose'        => $invoice->billing_purpose ?? ($meta['billing_purpose'] ?? $meta['kind'] ?? null),
+                    'billing_cycle'          => $meta['billing_cycle'] ?? $sub?->billing_cycle ?? 'monthly',
+                    'requested_package_name' => $targetPlan?->name,
+                    'currency'               => $invoice->currency,
+                    'subtotal'               => (float) $invoice->subtotal,
+                    'total'                  => (float) $invoice->total,
+                    'period_starts_at'       => null,
+                    'period_ends_at'         => null,
+                    'expires_at'             => $invoice->expires_at?->toIso8601String(),
+                    'paid_at'                => $invoice->paid_at?->toIso8601String(),
+                    'created_at'             => $invoice->created_at?->toIso8601String(),
+                ],
+                'owner'            => [
+                    'id'     => $org?->id,
+                    'name'   => $org?->name ?? $invoice->provider?->display_name ?? 'Organization',
+                    'email'  => $org?->email ?? $org?->ownerUser?->email,
+                    'handle' => $org?->slug,
+                    'type'   => 'organization',
+                ],
+                'settlement_status' => $invoice->status,
+                'resolution_status' => $meta['resolution_status'] ?? null,
+                'resolution_reason' => $meta['resolution_reason'] ?? null,
+                'activation_status' => $this->deriveActivationStatus(
+                    (string) $invoice->status,
+                    (string) ($sub?->status ?? ''),
+                    $meta['resolution_status'] ?? null
+                ),
+                'attempts'         => $attempts,
+                'audit_logs'       => $this->getAuditLogsForInvoice($conn, self::DOMAIN_ORGANIZATION, $invoice->id),
+            ];
+        }
+
+        if ($domain === self::DOMAIN_SPECIALIST) {
+            $invoice = SpecialistInvoice::on($conn)
+                ->with(['specialist', 'plan', 'specialistSubscription.plan', 'payments'])
+                ->find($invoiceId);
+
+            if (!$invoice) {
+                throw new NotFoundHttpException('Specialist invoice not found for the Specialist billing domain.');
+            }
+
+            $specialist = $invoice->specialist;
+            $meta = $invoice->metadata ?? [];
+
+            $attempts = SpecialistInvoicePayment::on($conn)
+                ->with(['paymentMethod', 'verifier'])
+                ->where('specialist_invoice_id', $invoice->id)
+                ->orderByDesc('created_at')
+                ->get()
+                ->map(fn (SpecialistInvoicePayment $p) => $this->formatSpecialistAttempt($p))
+                ->values()
+                ->all();
+
+            return [
+                'billing_domain'   => self::DOMAIN_SPECIALIST,
+                'invoice'          => [
+                    'id'                     => $invoice->id,
+                    'invoice_number'         => $invoice->invoice_number,
+                    'status'                 => $invoice->status,
+                    'billing_purpose'        => $invoice->billing_purpose,
+                    'billing_cycle'          => $invoice->billing_cycle,
+                    'requested_package_name' => $invoice->plan?->name,
+                    'currency'               => $invoice->currency,
+                    'subtotal'               => (float) $invoice->subtotal,
+                    'total'                  => (float) $invoice->total,
+                    'period_starts_at'       => $invoice->period_starts_at?->toIso8601String(),
+                    'period_ends_at'         => $invoice->period_ends_at?->toIso8601String(),
+                    'expires_at'             => $invoice->expires_at?->toIso8601String(),
+                    'paid_at'                => $invoice->paid_at?->toIso8601String(),
+                    'created_at'             => $invoice->created_at?->toIso8601String(),
+                ],
+                'owner'            => [
+                    'id'     => $specialist?->id,
+                    'name'   => $specialist?->name ?? 'Specialist',
+                    'email'  => $specialist?->email,
+                    'handle' => $specialist?->handle,
+                    'type'   => 'specialist',
+                ],
+                'settlement_status' => $invoice->status,
+                'resolution_status' => $meta['resolution_status'] ?? null,
+                'resolution_reason' => $meta['resolution_reason'] ?? null,
+                'activation_status' => $this->deriveActivationStatus(
+                    (string) $invoice->status,
+                    (string) ($invoice->specialistSubscription?->status ?? ''),
+                    $meta['resolution_status'] ?? null
+                ),
+                'attempts'         => $attempts,
+                'audit_logs'       => $this->getAuditLogsForInvoice($conn, self::DOMAIN_SPECIALIST, $invoice->id),
+            ];
+        }
+
+        throw new NotFoundHttpException('Unknown billing domain.');
+    }
+
+    /**
+     * Authoritative reconciliation queue: received funds whose entitlement
+     * activation is blocked or was administratively resolved, plus the reasons
+     * and preserved evidence. Read-only projection over immutable payment records.
+     */
+    public function getReconciliationQueue(array $filters = []): array
+    {
+        $conn = $this->adminConnection();
+        $db = DB::connection($conn);
+
+        $domainFilter = (string) ($filters['domain'] ?? 'all');
+        $statusFilter = (string) ($filters['status'] ?? 'outstanding');
+        $perPage = max(1, min(50, (int) ($filters['per_page'] ?? 20)));
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $offset = ($page - 1) * $perPage;
+
+        $orgSql = "
+            SELECT
+                ip.id::text AS id,
+                'organization'::text AS billing_domain,
+                inv.id::text AS invoice_id,
+                inv.invoice_number AS invoice_number,
+                inv.status AS invoice_status,
+                COALESCE(org.id::text, sub.organization_id::text, '') AS owner_id,
+                COALESCE(org.name, prov.display_name, 'Organization') AS owner_name,
+                COALESCE(org.email, owner_u.email, '') AS owner_email,
+                ip.amount AS expected_amount,
+                ip.verified_amount AS verified_amount,
+                UPPER(COALESCE(ip.currency, 'UGX')) AS currency,
+                ip.platform_payment_method_id::text AS payment_method_id,
+                COALESCE(ip.payment_method_name_snapshot, pm.name, ip.payment_method) AS payment_method_name,
+                COALESCE(ip.method_category_snapshot, pm.method_category) AS method_category,
+                COALESCE(ip.destination_snapshot, pm.destination) AS destination_snapshot,
+                COALESCE(ip.external_reference, ip.transaction_id) AS external_reference,
+                ip.transaction_id AS transaction_id,
+                ip.payment_gateway AS payment_gateway,
+                ip.status AS payment_status,
+                CASE WHEN ip.proof_reference IS NOT NULL AND ip.proof_reference <> '' THEN true ELSE false END AS has_proof,
+                ip.resolution_status AS resolution_status,
+                ip.resolution_reason AS resolution_reason,
+                ip.metadata::jsonb->'reconciliation'->>'outcome' AS reconciliation_outcome,
+                ip.metadata::jsonb->'reconciliation'->>'notes' AS reconciliation_notes,
+                ip.metadata::jsonb->'reconciliation'->>'resolved_at' AS reconciliation_resolved_at,
+                COALESCE(ip.submitted_at, ip.created_at) AS submitted_at,
+                ip.verified_at AS verified_at,
+                verifier_u.name AS resolved_by_name
+            FROM invoice_payments ip
+            INNER JOIN invoices inv ON inv.id = ip.invoice_id
+            LEFT JOIN subscriptions sub ON sub.id = inv.subscription_id
+            LEFT JOIN providers prov ON prov.id = inv.provider_id
+            LEFT JOIN organizations org ON org.id = COALESCE(sub.organization_id, prov.organization_id)
+            LEFT JOIN users owner_u ON owner_u.id = org.owner_user_id
+            LEFT JOIN platform_payment_methods pm ON pm.id = ip.platform_payment_method_id
+            LEFT JOIN users verifier_u ON verifier_u.id = ip.verified_by
+            WHERE ip.resolution_status IN ('requires_manual_resolution', 'resolution_recorded')
+        ";
+
+        $specSql = "
+            SELECT
+                sip.id::text AS id,
+                'specialist'::text AS billing_domain,
+                sinv.id::text AS invoice_id,
+                sinv.invoice_number AS invoice_number,
+                sinv.status AS invoice_status,
+                spec.id::text AS owner_id,
+                spec.name AS owner_name,
+                COALESCE(spec.email, '') AS owner_email,
+                sip.expected_amount AS expected_amount,
+                sip.verified_amount AS verified_amount,
+                UPPER(COALESCE(sip.currency, 'UGX')) AS currency,
+                sip.platform_payment_method_id::text AS payment_method_id,
+                COALESCE(sip.payment_method_name_snapshot, pm.name) AS payment_method_name,
+                COALESCE(sip.method_category_snapshot, pm.method_category) AS method_category,
+                COALESCE(sip.destination_snapshot, pm.destination) AS destination_snapshot,
+                sip.external_reference AS external_reference,
+                sip.transaction_id AS transaction_id,
+                sip.payment_gateway AS payment_gateway,
+                sip.status AS payment_status,
+                CASE WHEN sip.proof_reference IS NOT NULL AND sip.proof_reference <> '' THEN true ELSE false END AS has_proof,
+                sip.resolution_status AS resolution_status,
+                sip.resolution_reason AS resolution_reason,
+                sip.metadata::jsonb->'reconciliation'->>'outcome' AS reconciliation_outcome,
+                sip.metadata::jsonb->'reconciliation'->>'notes' AS reconciliation_notes,
+                sip.metadata::jsonb->'reconciliation'->>'resolved_at' AS reconciliation_resolved_at,
+                COALESCE(sip.submitted_at, sip.created_at) AS submitted_at,
+                sip.verified_at AS verified_at,
+                verifier_u.name AS resolved_by_name
+            FROM specialist_invoice_payments sip
+            INNER JOIN specialist_invoices sinv ON sinv.id = sip.specialist_invoice_id
+            INNER JOIN specialists spec ON spec.id = sip.specialist_id
+            LEFT JOIN platform_payment_methods pm ON pm.id = sip.platform_payment_method_id
+            LEFT JOIN users verifier_u ON verifier_u.id = sip.verified_by
+            WHERE sip.resolution_status IN ('requires_manual_resolution', 'resolution_recorded')
+        ";
+
+        $unionSql = "({$orgSql}) UNION ALL ({$specSql})";
+        $baseQuery = $db->query()->fromSub($unionSql, 'unified_reconciliation');
+
+        if ($domainFilter === self::DOMAIN_ORGANIZATION || $domainFilter === self::DOMAIN_SPECIALIST) {
+            $baseQuery->where('billing_domain', $domainFilter);
+        }
+
+        if ($statusFilter === 'outstanding' || $statusFilter === 'requires_resolution') {
+            $baseQuery->where('resolution_status', self::RESOLUTION_REQUIRED);
+        } elseif ($statusFilter === 'resolved') {
+            $baseQuery->where('resolution_status', self::RESOLUTION_RECORDED);
+        }
+
+        $total = (clone $baseQuery)->count();
+        $rows = (clone $baseQuery)
+            ->orderByDesc('verified_at')
+            ->orderByDesc('submitted_at')
+            ->limit($perPage)
+            ->offset($offset)
+            ->get();
+
+        $items = $rows->map(function ($row) {
+            $amount = $row->verified_amount !== null ? (float) $row->verified_amount : (float) $row->expected_amount;
+            return [
+                'id'                       => $row->id,
+                'billing_domain'           => $row->billing_domain,
+                'invoice_id'               => $row->invoice_id,
+                'invoice_number'           => $row->invoice_number,
+                'invoice_status'           => $row->invoice_status,
+                'owner_id'                 => $row->owner_id,
+                'owner_name'               => $row->owner_name,
+                'owner_email'              => $row->owner_email,
+                'reason'                   => $row->resolution_reason,
+                'resolution_status'        => $row->resolution_status,
+                'resolution_outcome'       => $row->reconciliation_outcome,
+                'resolution_notes'         => $row->reconciliation_notes,
+                'resolved_by_name'         => $row->resolved_by_name,
+                'resolved_at'              => $row->reconciliation_resolved_at,
+                'amount'                   => $amount,
+                'verified_amount'          => $row->verified_amount !== null ? (float) $row->verified_amount : null,
+                'expected_amount'          => (float) $row->expected_amount,
+                'currency'                 => $row->currency,
+                'payment_method_id'        => $row->payment_method_id,
+                'payment_method_name'      => $row->payment_method_name,
+                'method_category'          => $row->method_category,
+                'destination_snapshot'     => $row->destination_snapshot,
+                'external_reference'       => $row->external_reference,
+                'transaction_id'           => $row->transaction_id,
+                'payment_gateway'          => $row->payment_gateway,
+                'payment_channel_kind'     => $row->payment_gateway ? 'gateway' : 'manual_deposit',
+                'payment_status'           => $row->payment_status,
+                'has_proof'                => (bool) $row->has_proof,
+                'proof_download_url'       => $row->has_proof
+                    ? '/api/v1/admin/platform-payments/proofs/' . $row->billing_domain . '/' . $row->id
+                    : null,
+                'submitted_at'             => $row->submitted_at ? Carbon::parse($row->submitted_at)->toIso8601String() : null,
+                'verified_at'              => $row->verified_at ? Carbon::parse($row->verified_at)->toIso8601String() : null,
+            ];
+        })->values()->all();
+
+        return [
+            'items' => $items,
+            'meta'  => [
+                'current_page' => $page,
+                'per_page'     => $perPage,
+                'total'        => $total,
+                'last_page'    => max(1, (int) ceil($total / $perPage)),
+            ],
+        ];
+    }
+
+    /**
+     * Record an administrative financial-resolution outcome for a reconciliation
+     * entry. This NEVER moves money, refunds, credits, or activates entitlements —
+     * it only attributes the decision immutably to the authorized administrator.
+     */
+    public function resolveReconciliation(string $domain, string $paymentId, User $admin, array $payload): array
+    {
+        $outcome = strtolower(trim((string) ($payload['resolution_outcome'] ?? '')));
+        if (!in_array($outcome, ['resolved', 'dismissed'], true)) {
+            throw ValidationException::withMessages([
+                'resolution_outcome' => ['A valid resolution outcome (resolved or dismissed) is required.'],
+            ]);
+        }
+
+        $notes = trim((string) ($payload['resolution_notes'] ?? ''));
+        if ($notes === '') {
+            throw ValidationException::withMessages([
+                'resolution_notes' => ['Resolution notes are required to complete the reconciliation audit record.'],
+            ]);
+        }
+
+        $conn = $this->adminConnection();
+
+        return DB::connection($conn)->transaction(function () use ($domain, $paymentId, $admin, $outcome, $notes, $conn): array {
+            $now = Carbon::now();
+
+            if ($domain === self::DOMAIN_ORGANIZATION) {
+                $payment = InvoicePayment::on($conn)->whereKey($paymentId)->lockForUpdate()->first();
+                if (!$payment) {
+                    throw new NotFoundHttpException('Organization payment submission not found.');
+                }
+                if ($payment->resolution_status === self::RESOLUTION_RECORDED) {
+                    return [
+                        'idempotent' => true,
+                        'message'    => 'Reconciliation outcome has already been recorded.',
+                        'detail'     => $this->getPaymentReviewDetail($domain, $paymentId),
+                    ];
+                }
+                if ($payment->resolution_status !== self::RESOLUTION_REQUIRED) {
+                    throw new ConflictHttpException('This payment is not awaiting financial reconciliation.');
+                }
+
+                $previousReason = $payment->resolution_reason;
+                $payment->update([
+                    'resolution_status' => self::RESOLUTION_RECORDED,
+                    'metadata'          => array_merge($payment->metadata ?? [], [
+                        'reconciliation' => [
+                            'outcome'                    => $outcome,
+                            'notes'                      => $notes,
+                            'resolved_by'                => $admin->id,
+                            'resolved_at'                => $now->toIso8601String(),
+                            'previous_resolution_reason' => $previousReason,
+                        ],
+                    ]),
+                ]);
+
+                $this->recordAuditLog($conn, $admin->id, PlatformPaymentAuditLog::ACTION_PAYMENT_RESOLUTION_RECORDED, self::DOMAIN_ORGANIZATION, 'invoice_payment', $payment->id, $payment->invoice_id, $payment->id, [
+                    'outcome'           => $outcome,
+                    'notes'             => $notes,
+                    'resolution_reason' => $previousReason,
+                ]);
+
+                return [
+                    'idempotent' => false,
+                    'message'    => 'Reconciliation outcome recorded. No entitlement change was performed.',
+                    'detail'     => $this->getPaymentReviewDetail($domain, $paymentId),
+                ];
+            }
+
+            if ($domain === self::DOMAIN_SPECIALIST) {
+                $payment = SpecialistInvoicePayment::on($conn)->whereKey($paymentId)->lockForUpdate()->first();
+                if (!$payment) {
+                    throw new NotFoundHttpException('Specialist payment submission not found.');
+                }
+                if ($payment->resolution_status === self::RESOLUTION_RECORDED) {
+                    return [
+                        'idempotent' => true,
+                        'message'    => 'Reconciliation outcome has already been recorded.',
+                        'detail'     => $this->getPaymentReviewDetail($domain, $paymentId),
+                    ];
+                }
+                if ($payment->resolution_status !== self::RESOLUTION_REQUIRED) {
+                    throw new ConflictHttpException('This payment is not awaiting financial reconciliation.');
+                }
+
+                $previousReason = $payment->resolution_reason;
+                $payment->update([
+                    'resolution_status' => self::RESOLUTION_RECORDED,
+                    'metadata'          => array_merge($payment->metadata ?? [], [
+                        'reconciliation' => [
+                            'outcome'                    => $outcome,
+                            'notes'                      => $notes,
+                            'resolved_by'                => $admin->id,
+                            'resolved_at'                => $now->toIso8601String(),
+                            'previous_resolution_reason' => $previousReason,
+                        ],
+                    ]),
+                ]);
+
+                $this->recordAuditLog($conn, $admin->id, PlatformPaymentAuditLog::ACTION_PAYMENT_RESOLUTION_RECORDED, self::DOMAIN_SPECIALIST, 'specialist_invoice_payment', $payment->id, $payment->specialist_invoice_id, $payment->id, [
+                    'outcome'           => $outcome,
+                    'notes'             => $notes,
+                    'resolution_reason' => $previousReason,
+                ]);
+
+                return [
+                    'idempotent' => false,
+                    'message'    => 'Reconciliation outcome recorded. No entitlement change was performed.',
+                    'detail'     => $this->getPaymentReviewDetail($domain, $paymentId),
+                ];
+            }
+
+            throw new NotFoundHttpException('Unknown billing domain.');
+        });
+    }
+
+    private function deriveActivationStatus(string $invoiceStatus, string $subscriptionStatus, ?string $resolutionStatus): string
+    {
+        if ($resolutionStatus === self::RESOLUTION_REQUIRED) {
+            return 'activation_blocked';
+        }
+
+        if ($invoiceStatus === 'paid') {
+            return in_array(strtolower($subscriptionStatus), ['active', 'trialing'], true)
+                ? 'activated'
+                : 'not_activated';
+        }
+
+        return 'not_activated';
+    }
+
+    /**
+     * Detect genuine received funds for an Organization invoice whose entitlement
+     * activation must be blocked (settled twice, cancelled or expired). Returns the
+     * authoritative reconciliation reason, or null when normal activation may proceed.
+     */
+    private function detectOrganizationActivationBlock(Invoice $invoice): ?string
+    {
+        if ($invoice->status === Invoice::STATUS_PAID) {
+            return 'A second successful payment was received for an invoice that had already been settled. Duplicate entitlement activation was prevented and the received funds were preserved for reconciliation.';
+        }
+
+        if ($invoice->status === Invoice::STATUS_CANCELLED) {
+            return 'Received funds arrived after the invoice was cancelled. Entitlement activation was blocked and the received funds were preserved for reconciliation.';
+        }
+
+        if ($invoice->status === Invoice::STATUS_EXPIRED) {
+            return 'Received funds arrived after the invoice expired. Entitlement activation was blocked and the received funds were preserved for reconciliation.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Detect genuine received funds for a Specialist invoice whose entitlement
+     * activation must be blocked (settled twice, cancelled or expired). Returns the
+     * authoritative reconciliation reason, or null when normal activation may proceed.
+     */
+    private function detectSpecialistActivationBlock(SpecialistInvoice $invoice): ?string
+    {
+        if ($invoice->status === SpecialistInvoice::STATUS_PAID) {
+            return 'A second successful payment was received for an invoice that had already been settled. Duplicate entitlement activation was prevented and the received funds were preserved for reconciliation.';
+        }
+
+        if ($invoice->status === SpecialistInvoice::STATUS_CANCELLED) {
+            return 'Received funds arrived after the invoice was cancelled. Entitlement activation was blocked and the received funds were preserved for reconciliation.';
+        }
+
+        if ($invoice->status === SpecialistInvoice::STATUS_EXPIRED) {
+            return 'Received funds arrived after the invoice expired. Entitlement activation was blocked and the received funds were preserved for reconciliation.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Persist genuinely received funds whose entitlement activation is blocked,
+     * WITHOUT performing duplicate activation. Used for duplicate/second charges,
+     * funds received after invoice expiry, and conflicting transaction references.
+     * The funds are preserved against the payment and surfaced in the reconciliation
+     * queue; the reason is recorded immutably in the audit trail.
+     */
+    private function recordReceivedFundsForResolution(
+        string $conn,
+        InvoicePayment|SpecialistInvoicePayment $payment,
+        string $domain,
+        Invoice|SpecialistInvoice $invoice,
+        ?PlatformPaymentMethod $method,
+        User $admin,
+        float $receivedAmount,
+        ?string $notes,
+        string $reason,
+        string $ownerId
+    ): array {
+        $now = Carbon::now();
+        $rawRef = (string) ($payment->external_reference ?? $payment->transaction_id ?? '');
+        $reasonFinal = $reason;
+
+        if ($method && $rawRef !== '') {
+            if ($this->referenceService->hasSettledConflict($method, $rawRef, $conn)) {
+                $reasonFinal .= ' A conflicting settled transaction reference was detected and preserved for review.';
+            } else {
+                try {
+                    DB::connection($conn)->transaction(function () use ($method, $domain, $invoice, $payment, $rawRef, $conn) {
+                        $this->referenceService->markSettled($method, $domain, $invoice->id, $payment->id, $rawRef, $conn);
+                    });
+                } catch (\Throwable $e) {
+                    $reasonFinal .= ' The transaction reference could not be recorded as settled and requires manual verification.';
+                }
+            }
+        }
+
+        $isOrganization = $domain === self::DOMAIN_ORGANIZATION;
+
+        $payment->update([
+            'status'             => $isOrganization
+                ? InvoicePayment::STATUS_VERIFIED
+                : SpecialistInvoicePayment::STATUS_VERIFIED,
+            'verified_amount'    => $receivedAmount,
+            'verified_at'        => $now,
+            'verified_by'        => $admin->id,
+            'verification_notes' => $notes,
+            'processed_at'       => $now,
+            'resolution_status'  => self::RESOLUTION_REQUIRED,
+            'resolution_reason'  => $reasonFinal,
+        ]);
+
+        $this->recordAuditLog(
+            $conn,
+            $admin->id,
+            PlatformPaymentAuditLog::ACTION_PAYMENT_RESOLUTION_REQ,
+            $domain,
+            $isOrganization ? 'invoice_payment' : 'specialist_invoice_payment',
+            $payment->id,
+            $invoice->id,
+            $payment->id,
+            [
+                'reason'             => $reasonFinal,
+                'received_amount'    => $receivedAmount,
+                'currency'           => $invoice->currency,
+                'external_reference' => $payment->external_reference,
+            ]
+        );
+
+        app(SubscriptionNotificationService::class)->notifyPaymentRequiresManualResolution(
+            $domain,
+            $ownerId,
+            $payment->id,
+            $invoice->invoice_number,
+            $reasonFinal,
+            $conn
+        );
+
+        return [
+            'idempotent'                 => false,
+            'requires_manual_resolution' => true,
+            'resolution_reason'          => $reasonFinal,
+            'message'                    => 'Received funds recorded for financial reconciliation. No duplicate entitlement activation was performed.',
+        ];
     }
 
     /**
@@ -840,14 +1646,6 @@ class PlatformPaymentVerificationService
                 ]);
             }
 
-            if ($invoice->status === Invoice::STATUS_CANCELLED) {
-                throw new ConflictHttpException('Cancelled invoices cannot be verified.');
-            }
-
-            if ($invoice->status === Invoice::STATUS_PAID) {
-                throw new ConflictHttpException('This invoice has already been settled by another payment.');
-            }
-
             // Validate method & currency & exact amount
             $method = $payment->platform_payment_method_id
                 ? PlatformPaymentMethod::on($conn)->find($payment->platform_payment_method_id)
@@ -883,6 +1681,42 @@ class PlatformPaymentVerificationService
                 throw ValidationException::withMessages([
                     'external_reference' => ['Transaction reference is required before settlement.'],
                 ]);
+            }
+
+            // PO-2: genuine received funds whose entitlement activation is blocked
+            // (duplicate second charge, funds after cancellation/expiry) are preserved
+            // and surfaced for financial reconciliation instead of being discarded.
+            $blockedReason = $this->detectOrganizationActivationBlock($invoice);
+            if ($blockedReason !== null) {
+                return $this->recordReceivedFundsForResolution(
+                    $conn,
+                    $payment,
+                    self::DOMAIN_ORGANIZATION,
+                    $invoice,
+                    $method,
+                    $admin,
+                    $verifiedAmount,
+                    $notes,
+                    $blockedReason,
+                    (string) $organization->id
+                );
+            }
+
+            // PO-2: a conflicting settled transaction reference must not silently
+            // discard genuinely received funds.
+            if ($this->referenceService->hasSettledConflict($method, $rawRef, $conn)) {
+                return $this->recordReceivedFundsForResolution(
+                    $conn,
+                    $payment,
+                    self::DOMAIN_ORGANIZATION,
+                    $invoice,
+                    $method,
+                    $admin,
+                    $verifiedAmount,
+                    $notes,
+                    'Received funds could not be matched to a unique settlement reference because a conflicting settled transaction reference was detected.',
+                    (string) $organization->id
+                );
             }
 
             // Atomically claim settlement reference across BOTH billing domains
@@ -1105,14 +1939,6 @@ class PlatformPaymentVerificationService
                 ]);
             }
 
-            if ($invoice->status === SpecialistInvoice::STATUS_CANCELLED) {
-                throw new ConflictHttpException('Cancelled invoices cannot be verified.');
-            }
-
-            if ($invoice->status === SpecialistInvoice::STATUS_PAID) {
-                throw new ConflictHttpException('This invoice has already been settled by another payment.');
-            }
-
             $method = $payment->platform_payment_method_id
                 ? PlatformPaymentMethod::on($conn)->find($payment->platform_payment_method_id)
                 : null;
@@ -1147,6 +1973,48 @@ class PlatformPaymentVerificationService
                 throw ValidationException::withMessages([
                     'external_reference' => ['Transaction reference is required before settlement.'],
                 ]);
+            }
+
+            // PO-2: genuine received funds whose entitlement activation is blocked
+            // (duplicate second charge, funds after cancellation/expiry) are preserved
+            // and surfaced for financial reconciliation instead of being discarded.
+            $blockedReason = $this->detectSpecialistActivationBlock($invoice);
+            if ($blockedReason !== null) {
+                return array_merge(
+                    $this->recordReceivedFundsForResolution(
+                        $conn,
+                        $payment,
+                        self::DOMAIN_SPECIALIST,
+                        $invoice,
+                        $method,
+                        $admin,
+                        $verifiedAmount,
+                        $notes,
+                        $blockedReason,
+                        (string) $specialist->id
+                    ),
+                    ['specialist_id' => $specialist->id]
+                );
+            }
+
+            // PO-2: a conflicting settled transaction reference must not silently
+            // discard genuinely received funds.
+            if ($this->referenceService->hasSettledConflict($method, $rawRef, $conn)) {
+                return array_merge(
+                    $this->recordReceivedFundsForResolution(
+                        $conn,
+                        $payment,
+                        self::DOMAIN_SPECIALIST,
+                        $invoice,
+                        $method,
+                        $admin,
+                        $verifiedAmount,
+                        $notes,
+                        'Received funds could not be matched to a unique settlement reference because a conflicting settled transaction reference was detected.',
+                        (string) $specialist->id
+                    ),
+                    ['specialist_id' => $specialist->id]
+                );
             }
 
             // Atomically claim settlement reference across BOTH billing domains
@@ -1355,10 +2223,9 @@ class PlatformPaymentVerificationService
         return null;
     }
 
-    private function aggregateByCurrency(
+    private function aggregateResolutionByCurrency(
         string $conn,
-        string $orgStatus,
-        string $specStatus,
+        string $resolutionStatus,
         string $orgExpr,
         string $specExpr
     ): array {
@@ -1366,19 +2233,69 @@ class PlatformPaymentVerificationService
 
         $orgRows = $db->table('invoice_payments')
             ->selectRaw("UPPER(COALESCE(currency, 'UGX')) AS currency, COALESCE(SUM({$orgExpr}), 0) AS total")
-            ->where('status', $orgStatus)
-            ->where(function ($q) {
-                $q->whereNotNull('platform_payment_method_id')
-                    ->orWhereNull('payment_gateway')
-                    ->orWhere('status', InvoicePayment::STATUS_VERIFIED);
-            })
+            ->where('resolution_status', $resolutionStatus)
             ->groupByRaw("UPPER(COALESCE(currency, 'UGX'))")
             ->get()
             ->keyBy('currency');
 
         $specRows = $db->table('specialist_invoice_payments')
             ->selectRaw("UPPER(COALESCE(currency, 'UGX')) AS currency, COALESCE(SUM({$specExpr}), 0) AS total")
-            ->where('status', $specStatus)
+            ->where('resolution_status', $resolutionStatus)
+            ->groupByRaw("UPPER(COALESCE(currency, 'UGX'))")
+            ->get()
+            ->keyBy('currency');
+
+        $currencies = $orgRows->keys()->merge($specRows->keys())->unique()->sort()->values();
+
+        return $currencies->map(function (string $currency) use ($orgRows, $specRows) {
+            $orgTotal = (float) ($orgRows->get($currency)->total ?? 0);
+            $specTotal = (float) ($specRows->get($currency)->total ?? 0);
+            return [
+                'currency'           => $currency,
+                'organization_total' => $orgTotal,
+                'specialist_total'   => $specTotal,
+                'total'              => $orgTotal + $specTotal,
+            ];
+        })->all();
+    }
+
+    private function aggregateByCurrency(
+        string $conn,
+        string $orgStatus,
+        string $specStatus,
+        string $orgExpr,
+        string $specExpr,
+        string $gatewayScope = 'all'
+    ): array {
+        $db = DB::connection($conn);
+
+        $orgQuery = $db->table('invoice_payments')
+            ->selectRaw("UPPER(COALESCE(currency, 'UGX')) AS currency, COALESCE(SUM({$orgExpr}), 0) AS total")
+            ->where('status', $orgStatus)
+            ->where(function ($q) {
+                $q->whereNotNull('platform_payment_method_id')
+                    ->orWhereNull('payment_gateway')
+                    ->orWhere('status', InvoicePayment::STATUS_VERIFIED);
+            });
+
+        $specQuery = $db->table('specialist_invoice_payments')
+            ->selectRaw("UPPER(COALESCE(currency, 'UGX')) AS currency, COALESCE(SUM({$specExpr}), 0) AS total")
+            ->where('status', $specStatus);
+
+        if ($gatewayScope === 'exclude_sandbox') {
+            $orgQuery->whereNull('payment_gateway');
+            $specQuery->whereNull('payment_gateway');
+        } elseif ($gatewayScope === 'only_sandbox') {
+            $orgQuery->whereNotNull('payment_gateway');
+            $specQuery->whereNotNull('payment_gateway');
+        }
+
+        $orgRows = $orgQuery
+            ->groupByRaw("UPPER(COALESCE(currency, 'UGX'))")
+            ->get()
+            ->keyBy('currency');
+
+        $specRows = $specQuery
             ->groupByRaw("UPPER(COALESCE(currency, 'UGX'))")
             ->get()
             ->keyBy('currency');

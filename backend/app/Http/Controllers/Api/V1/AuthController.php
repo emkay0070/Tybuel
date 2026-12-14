@@ -280,10 +280,28 @@ class AuthController extends Controller
                 'provider_type_context' => $providerTypeContext,
                 'organization_context' => $organizationContext,
                 'platform_capabilities' => $platformRole ? [
-                    'role'                       => $platformRole,
-                    'can_view_invoices'          => $platformAuth->canViewPlatformInvoices($user),
-                    'can_verify_reject'          => $platformAuth->canVerifyOrRejectInvoices($user),
-                    'can_manage_payment_methods' => $platformAuth->canManagePaymentMethods($user),
+                    'role'                          => $platformRole,
+                    'can_view_invoices'             => $platformAuth->canViewPlatformInvoices($user),
+                    'can_verify_reject'             => $platformAuth->canVerifyOrRejectInvoices($user),
+                    'can_manage_payment_methods'    => $platformAuth->canManagePaymentMethods($user),
+                    'can_view_method_details'       => $platformAuth->canViewPaymentMethodDetails($user),
+                    'can_view_seeders'              => $platformAuth->canViewSeeders($user),
+                    'can_execute_seeders'           => $platformAuth->canExecuteSeeders($user),
+                    'can_manage_schedule_migration' => $platformAuth->canManageScheduleMigration($user),
+                    'can_view_ecosystem'            => $platformAuth->canViewEcosystem($user),
+                    'can_manage_ecosystem'          => $platformAuth->canManageEcosystem($user),
+                    'can_view_plans'                => $platformAuth->canViewPlans($user),
+                    'can_manage_plans'              => $platformAuth->canManagePlans($user),
+                    'can_view_subscriptions'        => $platformAuth->canViewSubscriptions($user),
+                    'can_view_overview'             => $platformAuth->canViewPlatformOverview($user),
+                    'can_view_reconciliation'       => $platformAuth->canViewReconciliation($user),
+                    'can_view_audit_logs'           => $platformAuth->canViewAuditLogs($user),
+                    'can_view_administrators'       => $platformAuth->canViewAdministrators($user),
+                    'can_manage_administrators'     => $platformAuth->canManageAdministrators($user),
+                    'can_view_system_operations'    => $platformAuth->canViewSystemOperations($user),
+                    'can_execute_system_operations' => $platformAuth->canExecuteSystemOperations($user),
+                    'can_view_settings'             => $platformAuth->canViewPlatformSettings($user),
+                    'can_manage_settings'           => $platformAuth->canManagePlatformSettings($user),
                 ] : null,
             ]);
         }, $user);
@@ -317,15 +335,14 @@ class AuthController extends Controller
 
     protected function resolveNextRoute(\App\Models\User $user, string $journey = 'business'): string
     {
-        // Verified platform administrators (capability-mapped via
-        // PlatformAuthorizationService: payment_methods_manage ⇒ platform_owner
-        // / platform_super_admin) reach the existing administrative
-        // destination directly. A provider-less Platform Owner must never be
-        // pushed into business onboarding. Unverified or ordinary users
-        // resolve no capability and keep the existing routing below.
+        // Verified platform administrators (resolved via PlatformAuthorizationService)
+        // land in the dedicated Platform Administration Workspace (/platform).
+        // A provider-less Platform Owner must never be pushed into business
+        // onboarding. Unverified or ordinary users resolve null and keep the
+        // existing business/onboarding routing below.
         $platformAuth = app(\App\Services\PlatformAuthorizationService::class);
-        if ($platformAuth->canPerform($user, 'payment_methods_manage')) {
-            return '/dashboard/platform-payments';
+        if ($platformAuth->resolvePlatformRole($user) !== null) {
+            return '/platform';
         }
 
         if ($user->isActive()) {

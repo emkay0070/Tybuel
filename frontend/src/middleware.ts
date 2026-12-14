@@ -25,6 +25,7 @@ export const config = {
  * can still know which salon the user is operating under.
  */
 const PLATFORM_ROUTES = [
+  '/platform',
   '/console',
   '/dashboard',
   '/bookings',

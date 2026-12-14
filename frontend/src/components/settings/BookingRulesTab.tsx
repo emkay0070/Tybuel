@@ -185,7 +185,7 @@ export default function BookingRulesTab() {
   if (!validProviderId) {
     return (
       <div className="flex flex-col justify-center items-center py-20 text-center space-y-3">
-        <ShieldAlert className="w-10 h-10 text-amber-400" />
+        <ShieldAlert className="w-10 h-10 text-warn" />
         <h3 className="text-lg font-semibold text-text-primary">No salon selected</h3>
         <p className="text-sm text-text-secondary max-w-md">
           Salon context is not available. Please sign out and back in, or complete onboarding.
@@ -215,7 +215,7 @@ export default function BookingRulesTab() {
       </div>
 
       {/* Booking Availability */}
-      <div className="bg-white/[0.02] border border-white/5 rounded-xl p-6">
+      <div className="bg-card border border-border-light rounded-xl p-6">
         <h3 className="text-lg font-medium text-text-primary mb-4">Booking Availability</h3>
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -230,7 +230,7 @@ export default function BookingRulesTab() {
                 max="365"
                 value={config.availability_policy?.max_advance_booking_days || 30}
                 onChange={(e) => handleChange('availability_policy', 'max_advance_booking_days', parseInt(e.target.value))}
-                className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
               />
               <span className="text-sm text-text-secondary">days</span>
             </div>
@@ -248,7 +248,7 @@ export default function BookingRulesTab() {
                 max="168"
                 value={config.availability_policy?.min_notice_hours || 2}
                 onChange={(e) => handleChange('availability_policy', 'min_notice_hours', parseInt(e.target.value))}
-                className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
               />
               <span className="text-sm text-text-secondary">hours</span>
             </div>
@@ -262,11 +262,11 @@ export default function BookingRulesTab() {
             <button
               onClick={() => handleChange('availability_policy', 'allow_same_day', !config.availability_policy?.allow_same_day)}
               className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.availability_policy?.allow_same_day ? 'bg-[#FFD700]' : 'bg-[#1a1a1a] border border-white/10'
+                config.availability_policy?.allow_same_day ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
               }`}
             >
               <div
-                className={`w-5 h-5 rounded-full bg-[#0A0A0A] transition-transform ${
+                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
                   config.availability_policy?.allow_same_day ? 'translate-x-6' : 'translate-x-0.5'
                 }`}
               />
@@ -285,7 +285,7 @@ export default function BookingRulesTab() {
                 max="120"
                 value={config.availability_policy?.buffer_minutes || 15}
                 onChange={(e) => handleChange('availability_policy', 'buffer_minutes', parseInt(e.target.value))}
-                className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
               />
               <span className="text-sm text-text-secondary">minutes</span>
             </div>
@@ -299,11 +299,11 @@ export default function BookingRulesTab() {
             <button
               onClick={() => handleChange('availability_policy', 'allow_walk_ins', !config.availability_policy?.allow_walk_ins)}
               className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.availability_policy?.allow_walk_ins ? 'bg-[#FFD700]' : 'bg-[#1a1a1a] border border-white/10'
+                config.availability_policy?.allow_walk_ins ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
               }`}
             >
               <div
-                className={`w-5 h-5 rounded-full bg-[#0A0A0A] transition-transform ${
+                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
                   config.availability_policy?.allow_walk_ins ? 'translate-x-6' : 'translate-x-0.5'
                 }`}
               />
@@ -313,7 +313,7 @@ export default function BookingRulesTab() {
       </div>
 
       {/* Specialist Selection */}
-      <div className="bg-white/[0.02] border border-white/5 rounded-xl p-6">
+      <div className="bg-card border border-border-light rounded-xl p-6">
         <h3 className="text-lg font-medium text-text-primary mb-4 flex items-center gap-2">
           <UserCheck className="w-5 h-5 text-[#FFD700]" />
           Specialist Selection
@@ -327,7 +327,7 @@ export default function BookingRulesTab() {
             <select
               value={config.assignment_policy?.strategy || 'customer_choice'}
               onChange={(e) => handleChange('assignment_policy', 'strategy', e.target.value)}
-              className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-[#FFD700]"
+              className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-[#FFD700]"
             >
               <option value="customer_choice">Customer chooses</option>
               <option value="auto_assign">Automatically assign</option>
@@ -345,7 +345,7 @@ export default function BookingRulesTab() {
               <select
                 value={config.assignment_policy?.auto_assign_criteria || 'availability'}
                 onChange={(e) => handleChange('assignment_policy', 'auto_assign_criteria', e.target.value)}
-                className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-[#FFD700]"
               >
                 <option value="availability">Availability</option>
                 <option value="rating">Rating</option>
@@ -362,11 +362,11 @@ export default function BookingRulesTab() {
             <button
               onClick={() => handleChange('assignment_policy', 'show_specialist_photos', !config.assignment_policy?.show_specialist_photos)}
               className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.assignment_policy?.show_specialist_photos ? 'bg-[#FFD700]' : 'bg-[#1a1a1a] border border-white/10'
+                config.assignment_policy?.show_specialist_photos ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
               }`}
             >
               <div
-                className={`w-5 h-5 rounded-full bg-[#0A0A0A] transition-transform ${
+                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
                   config.assignment_policy?.show_specialist_photos ? 'translate-x-6' : 'translate-x-0.5'
                 }`}
               />
@@ -381,11 +381,11 @@ export default function BookingRulesTab() {
             <button
               onClick={() => handleChange('assignment_policy', 'show_specialist_ratings', !config.assignment_policy?.show_specialist_ratings)}
               className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.assignment_policy?.show_specialist_ratings ? 'bg-[#FFD700]' : 'bg-[#1a1a1a] border border-white/10'
+                config.assignment_policy?.show_specialist_ratings ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
               }`}
             >
               <div
-                className={`w-5 h-5 rounded-full bg-[#0A0A0A] transition-transform ${
+                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
                   config.assignment_policy?.show_specialist_ratings ? 'translate-x-6' : 'translate-x-0.5'
                 }`}
               />
@@ -400,11 +400,11 @@ export default function BookingRulesTab() {
             <button
               onClick={() => handleChange('assignment_policy', 'allow_specialist_change', !config.assignment_policy?.allow_specialist_change)}
               className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.assignment_policy?.allow_specialist_change ? 'bg-[#FFD700]' : 'bg-[#1a1a1a] border border-white/10'
+                config.assignment_policy?.allow_specialist_change ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
               }`}
             >
               <div
-                className={`w-5 h-5 rounded-full bg-[#0A0A0A] transition-transform ${
+                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
                   config.assignment_policy?.allow_specialist_change ? 'translate-x-6' : 'translate-x-0.5'
                 }`}
               />
@@ -414,7 +414,7 @@ export default function BookingRulesTab() {
       </div>
 
       {/* Booking Approval */}
-      <div className="bg-white/[0.02] border border-white/5 rounded-xl p-6">
+      <div className="bg-card border border-border-light rounded-xl p-6">
         <h3 className="text-lg font-medium text-text-primary mb-4 flex items-center gap-2">
           <CheckCircle className="w-5 h-5 text-[#FFD700]" />
           Booking Confirmation
@@ -433,7 +433,7 @@ export default function BookingRulesTab() {
                 handleChange('approval_policy', 'require_approval', value !== 'instant');
                 handleChange('approval_policy', 'consultation_required', value === 'consultation');
               }}
-              className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-[#FFD700]"
+              className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-[#FFD700]"
             >
               <option value="instant">Confirm immediately</option>
               <option value="manual">Require approval</option>
@@ -454,7 +454,7 @@ export default function BookingRulesTab() {
                 max="120"
                 value={config.approval_policy?.consultation_duration_minutes || 15}
                 onChange={(e) => handleChange('approval_policy', 'consultation_duration_minutes', parseInt(e.target.value))}
-                className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
               />
               <span className="text-sm text-text-secondary">minutes</span>
             </div>
@@ -464,7 +464,7 @@ export default function BookingRulesTab() {
       </div>
 
       {/* Booking Reminders */}
-      <div className="bg-white/[0.02] border border-white/5 rounded-xl p-6">
+      <div className="bg-card border border-border-light rounded-xl p-6">
         <h3 className="text-lg font-medium text-text-primary mb-4 flex items-center gap-2">
           <Clock className="w-5 h-5 text-[#FFD700]" />
           Booking Reminders
@@ -473,17 +473,17 @@ export default function BookingRulesTab() {
         
         <div className="space-y-3">
           {config.booking_policy?.reminders?.map((reminder: ReminderRule) => (
-            <div key={reminder.id} className="bg-black/30 border border-white/5 rounded-lg p-4 space-y-3">
+            <div key={reminder.id} className="bg-card border border-border-light rounded-lg p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <button
                     onClick={() => toggleReminder(reminder.id)}
                     className={`w-10 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                      reminder.enabled ? 'bg-[#FFD700]' : 'bg-[#1a1a1a] border border-white/10'
+                      reminder.enabled ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
                     }`}
                   >
                     <div
-                      className={`w-5 h-5 rounded-full bg-[#0A0A0A] transition-transform ${
+                      className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
                         reminder.enabled ? 'translate-x-4' : 'translate-x-0.5'
                       }`}
                     />
@@ -492,14 +492,14 @@ export default function BookingRulesTab() {
                 </div>
                 <button
                   onClick={() => removeReminder(reminder.id)}
-                  className="text-text-secondary hover:text-red-400 transition-colors"
+                  className="text-text-secondary hover:text-bad transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
               
               {reminder.enabled && (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-3 border-t border-white/5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-3 border-t border-border-light">
                   <div className="flex-1">
                     <label className="block text-xs font-medium text-text-secondary mb-1">When should we remind customers?</label>
                     <div className="flex items-center gap-2">
@@ -509,7 +509,7 @@ export default function BookingRulesTab() {
                         max="10080"
                         value={reminder.lead_minutes}
                         onChange={(e) => updateReminder(reminder.id, 'lead_minutes', parseInt(e.target.value))}
-                        className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-20 text-center focus:outline-none focus:border-[#FFD700]"
+                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-20 text-center focus:outline-none focus:border-[#FFD700]"
                       />
                       <select
                         value={reminder.lead_minutes >= 60 ? (reminder.lead_minutes >= 1440 ? 'days' : 'hours') : 'minutes'}
@@ -522,7 +522,7 @@ export default function BookingRulesTab() {
                           else if (unit === 'days') newMinutes = current >= 1440 ? current : 1440;
                           updateReminder(reminder.id, 'lead_minutes', newMinutes);
                         }}
-                        className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-28 focus:outline-none focus:border-[#FFD700]"
+                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-28 focus:outline-none focus:border-[#FFD700]"
                       >
                         <option value="minutes">minutes</option>
                         <option value="hours">hours</option>
@@ -536,7 +536,7 @@ export default function BookingRulesTab() {
                     <select
                       value={reminder.channel}
                       onChange={(e) => updateReminder(reminder.id, 'channel', e.target.value)}
-                      className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-full focus:outline-none focus:border-[#FFD700]"
+                      className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-full focus:outline-none focus:border-[#FFD700]"
                     >
                       <option value="sms">SMS</option>
                       <option value="email">Email</option>
@@ -550,7 +550,7 @@ export default function BookingRulesTab() {
           
           <button
             onClick={addReminder}
-            className="flex items-center gap-2 px-4 py-3 bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 rounded-lg text-text-primary transition-colors"
+            className="flex items-center gap-2 px-4 py-3 bg-panel-2 hover:bg-panel-2/70 border border-border-light rounded-lg text-text-primary transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span className="text-sm font-medium">Add reminder</span>
@@ -559,7 +559,7 @@ export default function BookingRulesTab() {
       </div>
 
       {/* Cancellation Policy */}
-      <div className="bg-white/[0.02] border border-white/5 rounded-xl p-6">
+      <div className="bg-card border border-border-light rounded-xl p-6">
         <h3 className="text-lg font-medium text-text-primary mb-4">Cancellation Policy</h3>
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -574,7 +574,7 @@ export default function BookingRulesTab() {
                 max="168"
                 value={config.cancellation_policy?.free_cancellation_hours || 24}
                 onChange={(e) => handleChange('cancellation_policy', 'free_cancellation_hours', parseInt(e.target.value))}
-                className="bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
               />
               <span className="text-sm text-text-secondary">hours</span>
             </div>
@@ -583,12 +583,12 @@ export default function BookingRulesTab() {
       </div>
       
       {updateMutation.isSuccess && (
-        <div className="text-green-400 text-sm text-right mt-2">
+        <div className="text-ok text-sm text-right mt-2">
           Booking rules successfully updated!
         </div>
       )}
       {updateMutation.isError && (
-        <div className="text-red-400 text-sm text-right mt-2">
+        <div className="text-bad text-sm text-right mt-2">
           Failed to update booking rules. Please try again.
         </div>
       )}

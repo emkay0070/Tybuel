@@ -290,20 +290,57 @@ class LocationPrimaryIntegrityTest extends TestCase
         $this->assertSame(1, $provider->locations()->where('is_primary', true)->count());
     }
 
-    public function test_onboarding_without_address_or_coordinates_creates_no_location()
+    /**
+     * PR-2 D5: a primary Location is mandatory before completion, so an
+     * onboarding that reaches completion without an address is rejected
+     * outright — no Provider, Organization or Location may be created.
+     */
+    public function test_onboarding_without_address_is_rejected_and_creates_no_location()
+    {
+        $this->seed(BusinessCategorySeeder::class);
+
+        $user = User::factory()->create();
+
+        try {
+            app(OnboardingService::class)->complete($user, [
+                'business' => [
+                    'name' => 'Zero Location Onboarding Provider',
+                    'category' => 'hair_salon',
+                ],
+            ]);
+            $this->fail('Expected onboarding to reject completion without a primary-location address.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('salon.address', $exception->errors());
+        }
+
+        $this->assertSame(0, Provider::count());
+        $this->assertSame(0, \App\Models\Location::count());
+        $this->assertSame(0, \App\Models\Organization::count());
+    }
+
+    /**
+     * PR-2 D5: coordinates stay optional and are never fabricated — an
+     * address-only completion still creates the mandatory primary Location
+     * with null coordinates.
+     */
+    public function test_onboarding_with_address_but_no_coordinates_creates_location_with_null_coordinates()
     {
         $this->seed(BusinessCategorySeeder::class);
 
         $user = User::factory()->create();
         $provider = app(OnboardingService::class)->complete($user, [
             'business' => [
-                'name' => 'Zero Location Onboarding Provider',
+                'name' => 'Address Only Onboarding Provider',
                 'category' => 'hair_salon',
+                'address' => '5 Unmeasured Lane',
             ],
         ]);
 
-        $this->assertSame(0, $provider->locations()->count());
-        $this->assertNull($provider->fresh()->primaryLocation);
+        $locations = $provider->locations()->get();
+        $this->assertCount(1, $locations);
+        $this->assertTrue($locations->first()->is_primary);
+        $this->assertNull($locations->first()->lat);
+        $this->assertNull($locations->first()->lng);
     }
 
     public function test_independent_workspace_provisioning_creates_the_workspace_as_primary()

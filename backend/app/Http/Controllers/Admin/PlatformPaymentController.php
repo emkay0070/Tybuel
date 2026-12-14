@@ -305,30 +305,131 @@ class PlatformPaymentController extends Controller
     }
 
     /**
-     * Get invoice details
+     * Get invoice details (Organization billing domain).
+     *
+     * Explicitly domain-aware: a Specialist invoice identifier submitted here is
+     * resolved as NOT FOUND (404) rather than producing a server error.
      */
-    public function getInvoice(Request $request, string $invoiceId): JsonResponse
-    {
+    public function getInvoice(
+        Request $request,
+        string $invoiceId,
+        PlatformPaymentVerificationService $verificationService
+    ): JsonResponse {
         if (!$this->authService->canViewPlatformInvoices($request->user())) {
             return response()->json(['message' => 'Forbidden: Insufficient platform permissions to view invoice.'], 403);
         }
 
         try {
-            $invoice = Invoice::with('subscription.plan', 'subscription.provider', 'payments')
-                ->findOrFail($invoiceId);
+            return response()->json(
+                $verificationService->getInvoiceDetail(
+                    PlatformPaymentVerificationService::DOMAIN_ORGANIZATION,
+                    $invoiceId
+                )
+            );
+        } catch (NotFoundHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 404);
+        }
+    }
 
-            return response()->json([
-                'invoice' => $invoice,
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Failed to get invoice', [
-                'error' => $e->getMessage(),
-                'invoice_id' => $invoiceId,
-            ]);
+    /**
+     * Get invoice details for an explicit billing domain (organization|specialist).
+     * Domain-aware resolution returns 404 for unknown domains or mismatched identifiers
+     * instead of a server error.
+     */
+    public function getInvoiceDomain(
+        Request $request,
+        string $domain,
+        string $invoiceId,
+        PlatformPaymentVerificationService $verificationService
+    ): JsonResponse {
+        if (!$this->authService->canViewPlatformInvoices($request->user())) {
+            return response()->json(['message' => 'Forbidden: Insufficient platform permissions to view invoice.'], 403);
+        }
 
-            return response()->json([
-                'message' => 'Failed to get invoice',
-            ], 500);
+        if (!in_array($domain, [PlatformPaymentVerificationService::DOMAIN_ORGANIZATION, PlatformPaymentVerificationService::DOMAIN_SPECIALIST], true)) {
+            return response()->json(['message' => 'Invalid billing domain.'], 404);
+        }
+
+        try {
+            return response()->json($verificationService->getInvoiceDetail($domain, $invoiceId));
+        } catch (NotFoundHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 404);
+        }
+    }
+
+    /**
+     * Unified administrative invoice directory across BOTH billing domains.
+     */
+    public function listInvoices(
+        Request $request,
+        PlatformPaymentVerificationService $verificationService
+    ): JsonResponse {
+        if (!$this->authService->canViewPlatformInvoices($request->user())) {
+            return response()->json(['message' => 'Forbidden: Insufficient platform permissions to view invoices.'], 403);
+        }
+
+        $validated = $request->validate([
+            'domain'   => 'nullable|in:organization,specialist,all',
+            'status'   => 'nullable|string|max:32',
+            'currency' => 'nullable|string|max:8',
+            'search'   => 'nullable|string|max:120',
+            'date_from' => 'nullable|date',
+            'date_to'   => 'nullable|date',
+            'page'     => 'nullable|integer|min:1',
+            'per_page' => 'nullable|integer|min:1|max:50',
+        ]);
+
+        return response()->json($verificationService->getInvoiceList($validated));
+    }
+
+    /**
+     * Reconciliation queue: received funds whose entitlement activation is blocked
+     * or was administratively resolved.
+     */
+    public function reconciliationQueue(
+        Request $request,
+        PlatformPaymentVerificationService $verificationService
+    ): JsonResponse {
+        if (!$this->authService->canViewPlatformInvoices($request->user())) {
+            return response()->json(['message' => 'Forbidden: Insufficient platform permissions to view the reconciliation queue.'], 403);
+        }
+
+        $validated = $request->validate([
+            'domain'   => 'nullable|in:organization,specialist,all',
+            'status'   => 'nullable|in:outstanding,requires_resolution,resolved,all',
+            'page'     => 'nullable|integer|min:1',
+            'per_page' => 'nullable|integer|min:1|max:50',
+        ]);
+
+        return response()->json($verificationService->getReconciliationQueue($validated));
+    }
+
+    /**
+     * Record an administrative financial-resolution outcome. Evidence-only:
+     * never moves money, refunds, credits or activates entitlements.
+     */
+    public function resolveReconciliation(
+        Request $request,
+        string $domain,
+        string $paymentId,
+        PlatformPaymentVerificationService $verificationService
+    ): JsonResponse {
+        $admin = $request->user();
+        if (!$this->authService->canVerifyOrRejectInvoices($admin)) {
+            return response()->json(['message' => 'Forbidden: Insufficient platform permissions to resolve reconciliation entries.'], 403);
+        }
+
+        $validated = $request->validate([
+            'resolution_outcome' => 'required|string|in:resolved,dismissed',
+            'resolution_notes'   => 'required|string|max:2000',
+        ]);
+
+        try {
+            return response()->json($verificationService->resolveReconciliation($domain, $paymentId, $admin, $validated));
+        } catch (NotFoundHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 404);
+        } catch (ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
         }
     }
 
@@ -451,6 +552,8 @@ class PlatformPaymentController extends Controller
             'status'            => 'nullable|in:pending_verification,verified,rejected,requires_resolution,all',
             'domain'            => 'nullable|in:organization,specialist,all',
             'payment_method_id' => 'nullable|uuid',
+            'currency'          => 'nullable|string|max:8',
+            'environment'       => 'nullable|in:manual,sandbox,production,unclassified,all',
             'date_from'         => 'nullable|date',
             'date_to'           => 'nullable|date',
             'search'            => 'nullable|string|max:120',

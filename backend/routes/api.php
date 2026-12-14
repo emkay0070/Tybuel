@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SpecialistFollowController;
 use App\Http\Controllers\Api\V1\WebsiteConfigurationController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\PlatformAuthController;
 use App\Http\Controllers\ReferenceDataController;
 use App\Http\Controllers\Api\V1\SettlementController;
 use App\Http\Controllers\Api\V1\MembershipController;
@@ -60,7 +61,15 @@ use App\Http\Controllers\ProviderController;
 use App\Http\Controllers\Api\V1\LocationServiceController;
 use App\Http\Controllers\Api\V1\AddOnPurchaseController;
 use App\Http\Controllers\Admin\PlatformPaymentController as AdminPlatformPaymentController;
+use App\Http\Controllers\Admin\PlatformEcosystemController;
+use App\Http\Controllers\Admin\PlatformPlanController;
+use App\Http\Controllers\Admin\PlatformSubscriptionController;
 use App\Http\Controllers\Admin\SeederController;
+use App\Http\Controllers\Admin\PlatformAdministratorController;
+use App\Http\Controllers\Admin\PlatformAuditLogController;
+use App\Http\Controllers\Admin\PlatformSettingsController;
+use App\Http\Controllers\Admin\PlatformSystemOperationController;
+use App\Http\Controllers\Api\V1\PlatformAdministratorInvitationController;
 use App\Http\Controllers\Api\V1\BookingContextController;
 use App\Http\Controllers\Api\V1\TransactionController;
 // use App\Http\Controllers\Api\V1\SalonScheduleController; // Replaced with ProviderScheduleController
@@ -352,6 +361,13 @@ Route::prefix('v1')->group(function () {
     // Authentication routes
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/login', [AuthController::class, 'login']);
+
+    // Dedicated TYBUEL Platform Administration authentication gate. Stricter
+    // than the ordinary business login: it additionally requires a verified
+    // email and an authorized platform governance role before issuing a token,
+    // and it applies its own rate limiting. The generic /auth/login journey for
+    // business users, customers and specialists is left untouched.
+    Route::post('/platform/login', [PlatformAuthController::class, 'login']);
     
     // Portal account routes (public)
     Route::post('/portal/create', [PortalAccountController::class, 'store']);
@@ -487,6 +503,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('onboarding')->group(function () {
             Route::get('/', [OnboardingController::class, 'show']);
             Route::post('/draft', [OnboardingController::class, 'updateDraft']);
+            Route::post('/scene', [OnboardingController::class, 'scene']);
             Route::post('/complete', [OnboardingController::class, 'complete']);
         });
 
@@ -499,6 +516,11 @@ Route::prefix('v1')->group(function () {
         Route::patch('/me', [UserController::class, 'updateMe']);
         Route::post('/me/profile-photo', [UserController::class, 'uploadProfilePhoto']);
         Route::delete('/me/profile-photo', [UserController::class, 'removeProfilePhoto']);
+
+        // PO-4 — Accept a platform administrator invitation. Not gated by
+        // `platform.role`: the invitee holds no platform authority yet.
+        Route::get('/platform-administrators/invitation', [PlatformAdministratorInvitationController::class, 'pending']);
+        Route::post('/platform-administrators/accept', [PlatformAdministratorInvitationController::class, 'accept']);
 
         // Resources (uses provider authorization, not salon context)
         Route::apiResource('resources', ResourceController::class);
@@ -528,10 +550,80 @@ Route::prefix('v1')->group(function () {
             Route::post('/payment-methods', [AdminPlatformPaymentController::class, 'storePaymentMethod'])->middleware('platform.role:payment_methods_manage');
             Route::get('/payment-methods/{id}/details', [AdminPlatformPaymentController::class, 'getPaymentMethodDetails'])->middleware('platform.role:payment_methods_view_details');
             Route::put('/payment-methods/{id}', [AdminPlatformPaymentController::class, 'updatePaymentMethod'])->middleware('platform.role:payment_methods_manage');
+            Route::get('/invoices', [AdminPlatformPaymentController::class, 'listInvoices'])->middleware('platform.role:invoices_view');
             Route::get('/invoices/{invoiceId}', [AdminPlatformPaymentController::class, 'getInvoice'])->middleware('platform.role:invoices_view');
+            Route::get('/invoices/{domain}/{invoiceId}', [AdminPlatformPaymentController::class, 'getInvoiceDomain'])->middleware('platform.role:invoices_view');
+            Route::get('/reconciliation', [AdminPlatformPaymentController::class, 'reconciliationQueue'])->middleware('platform.role:reconciliation_view');
+            Route::post('/reconciliation/{domain}/{paymentId}/resolve', [AdminPlatformPaymentController::class, 'resolveReconciliation'])->middleware('platform.role:invoices_verify_reject');
             Route::get('/proofs/{domain}/{paymentId}', [AdminPlatformPaymentController::class, 'downloadProof'])->middleware('platform.role:invoices_view');
             Route::post('/invoices/{invoiceId}/verify', [AdminPlatformPaymentController::class, 'verifyPayment'])->middleware('platform.role:invoices_verify_reject');
             Route::post('/invoices/{invoiceId}/reject', [AdminPlatformPaymentController::class, 'rejectPayment'])->middleware('platform.role:invoices_verify_reject');
+        });
+
+        // Admin — PO-3 Ecosystem directories (Organizations / Specialists / Customers)
+        Route::prefix('admin/platform-ecosystem')->group(function () {
+            Route::get('/overview', [PlatformEcosystemController::class, 'overview'])->middleware('platform.role:ecosystem_view');
+
+            Route::get('/organizations', [PlatformEcosystemController::class, 'organizations'])->middleware('platform.role:ecosystem_view');
+            Route::get('/organizations/{id}', [PlatformEcosystemController::class, 'organization'])->middleware('platform.role:ecosystem_view');
+            Route::patch('/organizations/{id}/status', [PlatformEcosystemController::class, 'updateOrganizationStatus'])->middleware('platform.role:ecosystem_manage');
+
+            Route::get('/specialists', [PlatformEcosystemController::class, 'specialists'])->middleware('platform.role:ecosystem_view');
+            Route::get('/specialists/{id}', [PlatformEcosystemController::class, 'specialist'])->middleware('platform.role:ecosystem_view');
+            Route::patch('/specialists/{id}/verification', [PlatformEcosystemController::class, 'updateSpecialistVerification'])->middleware('platform.role:ecosystem_manage');
+            Route::patch('/specialists/{id}/account-status', [PlatformEcosystemController::class, 'updateSpecialistAccountStatus'])->middleware('platform.role:ecosystem_manage');
+
+            Route::get('/customers', [PlatformEcosystemController::class, 'customers'])->middleware('platform.role:ecosystem_view');
+            Route::get('/customers/{id}', [PlatformEcosystemController::class, 'customer'])->middleware('platform.role:ecosystem_view');
+        });
+
+        // Admin — PO-3 Commercial package catalogue
+        Route::prefix('admin/platform-plans')->group(function () {
+            Route::get('/catalogues', [PlatformPlanController::class, 'catalogues'])->middleware('platform.role:plans_view');
+            Route::get('/plans', [PlatformPlanController::class, 'index'])->middleware('platform.role:plans_view');
+            Route::get('/plans/{id}', [PlatformPlanController::class, 'show'])->middleware('platform.role:plans_view');
+            Route::post('/plans', [PlatformPlanController::class, 'store'])->middleware('platform.role:plans_manage');
+            Route::patch('/plans/{id}', [PlatformPlanController::class, 'update'])->middleware('platform.role:plans_manage');
+            Route::patch('/plans/{id}/availability', [PlatformPlanController::class, 'updateAvailability'])->middleware('platform.role:plans_manage');
+        });
+
+        // Admin — PO-3 Unified subscription visibility (strictly read-only)
+        Route::prefix('admin/platform-subscriptions')->group(function () {
+            Route::get('/', [PlatformSubscriptionController::class, 'index'])->middleware('platform.role:subscriptions_view');
+            Route::get('/{domain}/{id}', [PlatformSubscriptionController::class, 'show'])->middleware('platform.role:subscriptions_view');
+        });
+
+        // Admin — PO-4 Administrators & Permissions
+        Route::prefix('admin/platform-administrators')->group(function () {
+            Route::get('/catalogue', [PlatformAdministratorController::class, 'catalogue'])->middleware('platform.role:administrators_view');
+            Route::get('/overview', [PlatformAdministratorController::class, 'overview'])->middleware('platform.role:overview_view');
+            Route::get('/', [PlatformAdministratorController::class, 'index'])->middleware('platform.role:administrators_view');
+            Route::post('/', [PlatformAdministratorController::class, 'store'])->middleware('platform.role:administrators_manage');
+            Route::get('/{userId}', [PlatformAdministratorController::class, 'show'])->middleware('platform.role:administrators_view');
+            Route::patch('/{userId}/role', [PlatformAdministratorController::class, 'updateRole'])->middleware('platform.role:administrators_manage');
+            Route::patch('/{userId}/permissions', [PlatformAdministratorController::class, 'updatePermissions'])->middleware('platform.role:administrators_manage');
+            Route::post('/{userId}/suspend', [PlatformAdministratorController::class, 'suspend'])->middleware('platform.role:administrators_manage');
+            Route::post('/{userId}/reinstate', [PlatformAdministratorController::class, 'reinstate'])->middleware('platform.role:administrators_manage');
+            Route::post('/{userId}/revoke', [PlatformAdministratorController::class, 'revoke'])->middleware('platform.role:administrators_manage');
+        });
+
+        // Admin — PO-4 Registered system operations (controlled registry)
+        Route::prefix('admin/platform-system')->group(function () {
+            Route::get('/', [PlatformSystemOperationController::class, 'index'])->middleware('platform.role:system_operations_view');
+            Route::get('/history', [PlatformSystemOperationController::class, 'history'])->middleware('platform.role:system_operations_view');
+            Route::post('/{key}/execute', [PlatformSystemOperationController::class, 'execute'])->middleware('platform.role:system_operations_execute');
+        });
+
+        // Admin — PO-4 Centralised audit visibility (read-only)
+        Route::prefix('admin/platform-audit')->group(function () {
+            Route::get('/', [PlatformAuditLogController::class, 'index'])->middleware('platform.role:audit_logs_view');
+            Route::get('/{domain}/{id}', [PlatformAuditLogController::class, 'show'])->middleware('platform.role:audit_logs_view');
+        });
+
+        // Admin — PO-4 Platform settings
+        Route::prefix('admin/platform-settings')->group(function () {
+            Route::get('/', [PlatformSettingsController::class, 'index'])->middleware('platform.role:platform_settings_view');
+            Route::patch('/{key}', [PlatformSettingsController::class, 'update'])->middleware('platform.role:platform_settings_manage');
         });
 
         // Admin — Seeder Management
@@ -867,6 +959,7 @@ Route::prefix('v1')->middleware(['auth.any', 'organization.context', 'organizati
     Route::patch('/organization', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'update']);
     Route::get('/organization/providers', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'providers']);
     Route::get('/organization/locations', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'locations']);
+    Route::post('/organization/locations', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'storeLocation']);
     Route::get('/organization/members', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'members']);
     Route::get('/organization/people/provider-access', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'peopleProviderAccess']);
     Route::get('/organization/people/workforce', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'workforce']);

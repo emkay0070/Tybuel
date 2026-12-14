@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Building2, MapPin, ArrowUpRight, Users } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Building2, MapPin, ArrowUpRight, Users, Plus, X, Loader2, AlertCircle } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { providerRoutes } from '@/lib/routes';
 import {
@@ -15,14 +15,22 @@ import {
 } from '@/lib/organization';
 
 /**
- * Read-only Organization-wide Location portfolio.
+ * Organization-wide Location portfolio plus the post-onboarding
+ * "Add location" (branch) action (PR-2 D7).
  *
  * Sourced from `GET /v1/organization/locations`, which returns every Location
  * of every Provider owned by the resolved Organization (scoped server-side by
  * the Organization's Providers and by the `locations` RLS policy). Locations
  * are grouped by their parent business so ownership is unambiguous.
+ *
+ * Creation goes through `POST /v1/organization/locations`, which enforces
+ * Organization ownership, administrative authority, the plan's BRANCH
+ * entitlement (under the Provider row lock) and primary-Location integrity —
+ * this page never bypasses those checks.
  */
 export default function ConsoleLocationsPage() {
+  const [isAddOpen, setIsAddOpen] = useState(false);
+
   const { data, isLoading, isError } = useQuery({
     queryKey: ['organization', 'locations'],
     queryFn: () => apiClient.getOrganizationLocations(),
@@ -85,11 +93,21 @@ export default function ConsoleLocationsPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-2xl font-bold text-ink">Locations</h1>
-        <p className="text-ink-soft text-sm mt-1">
-          Every location across your organization&apos;s businesses.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-ink">Locations</h1>
+          <p className="text-ink-soft text-sm mt-1">
+            Every location across your organization&apos;s businesses.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsAddOpen(true)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-gradient text-on-brand text-sm font-semibold shadow-lg shadow-brand/20 hover:brightness-110 active:scale-[0.97] transition cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          Add location
+        </button>
       </header>
 
       {isLoading ? (
@@ -157,6 +175,235 @@ export default function ConsoleLocationsPage() {
           })}
         </div>
       )}
+
+      {isAddOpen && <AddLocationModal onClose={() => setIsAddOpen(false)} />}
+    </div>
+  );
+}
+
+/**
+ * Add-location form. On capacity exhaustion the typed 403 is rendered with
+ * the authoritative numbers and upgrade/add-on guidance while the entered
+ * details are preserved — nothing is discarded and no capacity is granted.
+ */
+function AddLocationModal({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient();
+
+  const { data: providersData } = useQuery({
+    queryKey: ['organization', 'providers'],
+    queryFn: () => apiClient.getOrganizationProviders(),
+    retry: false,
+  });
+  const providers: OrganizationProvider[] = providersData?.providers ?? [];
+
+  const [form, setForm] = useState({
+    provider_id: '',
+    name: '',
+    address: '',
+    city: '',
+    phone: '',
+  });
+  const [serverError, setServerError] = useState<{
+    message: string;
+    capacity?: { limit: number; current: number; remaining: number };
+  } | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      apiClient.createLocation({
+        provider_id: form.provider_id,
+        name: form.name.trim(),
+        address: form.address.trim(),
+        city: form.city.trim() || undefined,
+        phone: form.phone.trim() || undefined,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['organization', 'locations'] });
+      onClose();
+    },
+    onError: (err: unknown) => {
+      const data = (err as {
+        response?: {
+          data?: {
+            error?: string;
+            limit?: number;
+            current?: number;
+            remaining?: number;
+            message?: string;
+            errors?: unknown;
+          };
+        };
+      })?.response?.data;
+      if (data?.error === 'BRANCH_LIMIT_EXCEEDED') {
+        setServerError({
+          message:
+            'Branch limit reached for the current package. Your details are kept below — ' +
+            'nothing was created and nothing was charged.',
+          capacity: {
+            limit: data.limit ?? 0,
+            current: data.current ?? 0,
+            remaining: data.remaining ?? 0,
+          },
+        });
+      } else {
+        setServerError({
+          message:
+            (Array.isArray(data?.errors)
+              ? data.errors.join(' ')
+              : data?.errors && typeof data.errors === 'object'
+                ? Object.values(data.errors as Record<string, string[]>).flat().join(' ')
+                : '') ||
+            data?.message ||
+            'Could not create the location. Please try again.',
+        });
+      }
+    },
+  });
+
+  const inputClass =
+    'w-full px-4 py-3 rounded-xl bg-field border border-field-border hover:border-field-border-hover text-ink placeholder:text-ink-mute text-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all duration-200';
+  const canSubmit =
+    !!form.provider_id && !!form.name.trim() && !!form.address.trim() && !mutation.isPending;
+
+  return (
+    <div className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4">
+      <div className="bg-panel border border-edge rounded-3xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h2 className="font-display text-lg font-bold text-ink">Add location</h2>
+            <p className="text-ink-mute text-xs mt-0.5">
+              A new branch of an existing business — never a new business.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-xl text-ink-soft hover:text-ink hover:bg-panel-2 transition-all cursor-pointer"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-1.5">
+              Business <span className="text-brand">*</span>
+            </label>
+            <select
+              value={form.provider_id}
+              onChange={(e) => setForm({ ...form, provider_id: e.target.value })}
+              className={`${inputClass} appearance-none cursor-pointer`}
+            >
+              <option value="" className="bg-panel text-ink">
+                Select a business…
+              </option>
+              {providers.map((p) => (
+                <option key={p.id} value={p.id} className="bg-panel text-ink">
+                  {p.display_name || p.slug || 'Business'}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-1.5">
+              Location name <span className="text-brand">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Main Street"
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-1.5">
+              Address <span className="text-brand">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+              placeholder="Street, area, city"
+              className={inputClass}
+            />
+            <p className="text-ink-mute text-xs mt-1">
+              Required — a location without an address cannot accept bookings.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-1.5">
+                City
+              </label>
+              <input
+                type="text"
+                value={form.city}
+                onChange={(e) => setForm({ ...form, city: e.target.value })}
+                placeholder="City"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-1.5">
+                Phone
+              </label>
+              <input
+                type="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="+256 700 000 000"
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          {serverError && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.07] px-3.5 py-3">
+              <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              <div className="text-xs text-ink-soft leading-relaxed">
+                <p className="font-semibold text-ink mb-1">{serverError.message}</p>
+                {serverError.capacity && (
+                  <p>
+                    This package includes{' '}
+                    <span className="font-medium text-ink">{serverError.capacity.limit}</span>{' '}
+                    {serverError.capacity.limit === 1 ? 'location' : 'locations'} (
+                    {serverError.capacity.current} in use,{' '}
+                    {serverError.capacity.remaining} remaining). Upgrade the plan or add the
+                    EXTRA_BRANCH add-on in Settings → Membership to create more.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex gap-3 mt-5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-3 rounded-xl border border-edge text-ink-soft text-sm font-semibold hover:bg-panel-2 transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!canSubmit}
+            onClick={() => {
+              setServerError(null);
+              mutation.mutate();
+            }}
+            className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-brand-gradient text-on-brand text-sm font-semibold shadow-lg shadow-brand/20 hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+            Create location
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

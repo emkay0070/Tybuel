@@ -152,6 +152,39 @@ class ManualDepositReferenceService
     }
 
     /**
+     * Read-only check for an existing settled claim that would collide with the
+     * given reference. Used to detect conflicting transaction references BEFORE
+     * attempting settlement, so a genuine received payment can be recorded for
+     * reconciliation instead of being rejected inside an aborted transaction.
+     */
+    public function hasSettledConflict(
+        PlatformPaymentMethod $method,
+        string $rawReference,
+        ?string $connection = null
+    ): bool {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $normalized = $this->normalizeReference($method, $rawReference);
+        $destination = $this->normalizeDestination($method);
+        $category = $method->method_category ?: $method->type;
+
+        return PlatformPaymentReference::on($conn)
+            ->where('claim_state', PlatformPaymentReference::STATE_SETTLED)
+            ->where('normalized_reference', $normalized)
+            ->where(function ($q) use ($method, $category, $destination) {
+                $q->where('platform_payment_method_id', $method->id);
+                if ($destination !== '') {
+                    $q->orWhere(function ($destQ) use ($category, $destination) {
+                        $destQ->where('destination_snapshot', $destination);
+                        if ($category) {
+                            $destQ->where('method_category', $category);
+                        }
+                    });
+                }
+            })
+            ->exists();
+    }
+
+    /**
      * Atomically acquire settled ownership for a verified deposit across both billing systems.
      *
      * @throws ConflictHttpException

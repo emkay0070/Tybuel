@@ -69,7 +69,7 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
     city: initialLocation?.city || '',
     country: initialLocation?.country || '',
   });
-  const [mapStyle, setMapStyle] = useState('streets-v12');
+  const [mapStyle, setMapStyle] = useState('mapbox://styles/mapbox/streets-v12');
   const [showStyleSelector, setShowStyleSelector] = useState(false);
   const [mapError, setMapError] = useState(false);
 
@@ -158,20 +158,20 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
 
   if (!MAPBOX_TOKEN) {
     return (
-      <div className="bg-black/50 backdrop-blur-xl border border-white/10 rounded-2xl p-6">
-        <p className="text-red-400">Mapbox Token is missing in environment variables.</p>
+      <div className="bg-card border border-border-light rounded-2xl p-6">
+        <p className="text-bad">Mapbox Token is missing in environment variables.</p>
       </div>
     );
   }
 
   if (mapError) {
     return (
-      <div className="bg-[#1c1c1e] rounded-3xl overflow-hidden shadow-2xl p-6">
+      <div className="bg-card border border-border-light rounded-3xl overflow-hidden shadow-2xl p-6">
         <div className="text-center space-y-4">
-          <p className="text-white/70">Map unavailable due to connection error</p>
+          <p className="text-text-secondary">Map unavailable due to connection error</p>
           <button
             onClick={() => setMapError(false)}
-            className="px-4 py-2 bg-[#007AFF] rounded-xl text-white font-semibold hover:bg-[#5856D6] transition-colors"
+            className="px-4 py-2 bg-brand rounded-xl text-on-brand font-semibold hover:bg-brand-2 transition-colors"
           >
             Retry
           </button>
@@ -181,23 +181,23 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
   }
 
   return (
-    <div className="bg-[#1c1c1e] rounded-3xl overflow-hidden shadow-2xl">
+    <div className="bg-card border border-border-light rounded-3xl overflow-hidden shadow-2xl">
       {/* Header */}
-      <div className="p-4 bg-[#2c2c2e] border-b border-[#3a3a3c]">
-        <h3 className="text-lg font-semibold text-white mb-1">Select Location</h3>
-        <p className="text-sm text-[#8e8e93]">Search for an address or tap on the map</p>
+      <div className="p-4 bg-panel-2 border-b border-border-light">
+        <h3 className="text-lg font-semibold text-text-primary mb-1">Select Location</h3>
+        <p className="text-sm text-text-secondary">Search for an address or tap on the map</p>
       </div>
 
-      {/* Search Bar - iOS Style */}
-      <div className="p-4 bg-[#2c2c2e]">
+      {/* Search Bar */}
+      <div className="p-4 bg-panel-2 border-b border-border-light">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8e8e93]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
           <input
             type="text"
             placeholder="Search places..."
             value={searchQuery}
             onChange={(e) => handleSearch(e.target.value)}
-            className="w-full pl-10 pr-10 py-3 bg-[#1c1c1e] rounded-xl text-white placeholder-[#8e8e93] focus:outline-none focus:ring-2 transition-all text-sm font-medium"
+            className="w-full pl-10 pr-10 py-3 bg-field border border-field-border rounded-xl text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 transition-all text-sm font-medium"
             style={{ '--tw-ring-color': colors.primary } as React.CSSProperties}
           />
           {searchQuery && (
@@ -206,35 +206,35 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
                 setSearchQuery('');
                 setSearchResults([]);
               }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8e8e93] hover:text-white transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        {/* Search Results - iOS Bottom Sheet Style */}
+        {/* Search Results */}
         <AnimatePresence>
           {searchResults.length > 0 && (
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="mt-3 bg-[#2c2c2e] rounded-2xl overflow-hidden shadow-xl"
+              className="mt-3 bg-card border border-border-light rounded-2xl overflow-hidden shadow-xl"
             >
               {searchResults.map((place, index) => (
                 <button
                   key={place.place_name}
                   onClick={() => handleSelectPlace(place)}
-                  className={`w-full text-left px-4 py-3 hover:bg-[#3a3a3c] transition-colors ${
-                    index !== searchResults.length - 1 ? 'border-b border-[#3a3a3c]' : ''
+                  className={`w-full text-left px-4 py-3 hover:bg-panel-2 transition-colors ${
+                    index !== searchResults.length - 1 ? 'border-b border-border-light' : ''
                   }`}
                 >
                   <div className="flex items-start gap-3">
                     <MapPin className="w-4 h-4 mt-0.5 shrink-0" style={{ color: colors.primary }} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-white font-medium truncate">{place.place_name.split(',')[0]}</p>
-                      <p className="text-xs text-[#8e8e93] truncate">{place.place_name}</p>
+                      <p className="text-sm text-text-primary font-medium truncate">{place.place_name.split(',')[0]}</p>
+                      <p className="text-xs text-text-secondary truncate">{place.place_name}</p>
                     </div>
                   </div>
                 </button>
@@ -245,8 +245,8 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
       </div>
 
       {/* Map */}
-      <div className="h-[50vh] min-h-[400px] max-h-[600px] relative bg-[#1c1c1e]">
-        {/* Map Style Selector - iOS Style */}
+      <div className="h-[50vh] min-h-[400px] max-h-[600px] relative bg-panel">
+        {/* Map Style Selector */}
         <div className="absolute top-4 left-4 z-10">
           <AnimatePresence>
             {showStyleSelector && (
@@ -254,7 +254,7 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
                 initial={{ opacity: 0, scale: 0.9, y: -10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9, y: -10 }}
-                className="bg-[#2c2c2e]/95 backdrop-blur-xl rounded-2xl p-2 shadow-xl border border-[#3a3a3c] mb-2"
+                className="bg-card/95 backdrop-blur-xl rounded-2xl p-2 shadow-xl border border-border-light mb-2"
               >
                 {[
                   { id: 'streets-v12', name: 'Streets', url: 'mapbox://styles/mapbox/streets-v12' },
@@ -272,7 +272,7 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
                     className={`w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium transition-colors mb-1 last:mb-0 ${
                       mapStyle === style.url
                         ? 'text-white'
-                        : 'text-white hover:bg-[#3a3a3c]'
+                        : 'text-text-primary hover:bg-panel-2'
                     }`}
                     style={mapStyle === style.url ? { backgroundColor: colors.primary } : {}}
                   >
@@ -284,9 +284,9 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
           </AnimatePresence>
           <button
             onClick={() => setShowStyleSelector(!showStyleSelector)}
-            className="bg-[#2c2c2e]/95 backdrop-blur-xl rounded-2xl p-3 shadow-lg border border-[#3a3a3c] hover:bg-[#3a3a3c] transition-colors"
+            className="bg-card/95 backdrop-blur-xl rounded-2xl p-3 shadow-lg border border-border-light hover:bg-panel-2 transition-colors"
           >
-            <Layers className="w-5 h-5 text-white" />
+            <Layers className="w-5 h-5 text-text-primary" />
           </button>
         </div>
 
@@ -335,25 +335,25 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
         </Map>
       </div>
 
-      {/* Selected Location Info - iOS Card Style */}
+      {/* Selected Location Info */}
       <AnimatePresence>
         {markerPosition && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="p-4 bg-[#2c2c2e] border-t border-[#3a3a3c]"
+            className="p-4 bg-panel-2 border-t border-border-light"
           >
-            <div className="bg-[#1c1c1e] rounded-2xl p-4 space-y-3">
+            <div className="bg-card border border-border-light rounded-2xl p-4 space-y-3">
               <div className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 mt-0.5 shrink-0" style={{ color: colors.primary }} />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-white font-medium truncate">{selectedAddress.address || 'Selected Location'}</p>
-                  <p className="text-xs text-[#8e8e93]">{selectedAddress.city}, {selectedAddress.country}</p>
+                  <p className="text-sm text-text-primary font-medium truncate">{selectedAddress.address || 'Selected Location'}</p>
+                  <p className="text-xs text-text-secondary">{selectedAddress.city}, {selectedAddress.country}</p>
                 </div>
               </div>
-              <div className="pt-2 border-t border-[#3a3a3c]">
-                <p className="text-xs text-[#8e8e93] font-mono">
+              <div className="pt-2 border-t border-border-light">
+                <p className="text-xs text-text-muted font-mono">
                   {markerPosition.lat.toFixed(6)}, {markerPosition.lng.toFixed(6)}
                 </p>
               </div>
@@ -362,11 +362,11 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
         )}
       </AnimatePresence>
 
-      {/* Actions - iOS Style */}
-      <div className="p-4 bg-[#2c2c2e] border-t border-[#3a3a3c] flex gap-3">
+      {/* Actions */}
+      <div className="p-4 bg-panel-2 border-t border-border-light flex gap-3">
         <button
           onClick={onCancel}
-          className="flex-1 py-3.5 bg-[#1c1c1e] rounded-xl text-sm font-semibold text-[#007AFF] hover:bg-[#2c2c2e] transition-colors"
+          className="flex-1 py-3.5 bg-field border border-field-border rounded-xl text-sm font-semibold text-brand hover:bg-card transition-colors"
         >
           Cancel
         </button>

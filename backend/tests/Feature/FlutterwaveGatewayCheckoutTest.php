@@ -1010,6 +1010,140 @@ class FlutterwaveGatewayCheckoutTest extends TestCase
         $queue = $verification->getReviewQueue(['status' => 'requires_resolution', 'domain' => 'organization']);
         $this->assertNotNull(collect($queue['items'])->firstWhere('id', $payment->id));
     }
+
+    // ── §14.24–14.25 — Outstanding earlier attempts (requirement #6) ──────────
+
+    /**
+     * Requirement #6: an earlier outstanding attempt that ACTUALLY receives funds
+     * must still settle against its original invoice even when the invoice-level
+     * metadata pointer was superseded by a later re-initialisation. The stored
+     * transaction reference and charge id must both belong to the SAME
+     * authoritative attempt (never mixed with the superseded one).
+     */
+    public function test_24_an_earlier_successful_attempt_still_settles_against_its_original_invoice(): void
+    {
+        $organization = $this->organization();
+        $this->providerFor($organization);
+        $plan = $this->plan();
+
+        // Two attempts on the SAME invoice; the second supersedes the first in the
+        // invoice-level metadata pointer (real v4 `chg_...` charge ids).
+        $chargeIds = ['chg_resumeA', 'chg_resumeB'];
+        $i = 0;
+        $this->providerMock
+            ->shouldReceive('initializePayment')
+            ->andReturnUsing(function (array $data) use (&$i, $chargeIds) {
+                $chargeId = $chargeIds[min($i, count($chargeIds) - 1)];
+                $i++;
+
+                return [
+                    'success'            => true,
+                    'reference'          => $data['reference'],
+                    'provider_reference' => $chargeId,
+                    'payment_link'       => 'https://pay.example.test/checkout',
+                ];
+            });
+
+        $result = $this->service()->startSubscriptionCheckout($organization, $plan->id, 'monthly', 'owner@example.test');
+        $invoiceId = $result['invoice_id'];
+        $this->service()->initializeSubscriptionPayment($invoiceId, 'owner@example.test', 'Owner');
+
+        // Invoice metadata now records the LATER attempt…
+        $meta = Invoice::findOrFail($invoiceId)->fresh()->metadata;
+        $this->assertSame('chg_resumeB', $meta['provider_reference']);
+
+        // …but the gateway settled the EARLIER one.
+        $this->providerMock->shouldReceive('verifyPayment')->andReturn([
+            'success'            => true,
+            'status'             => FlutterwaveProvider::STATUS_SUCCEEDED,
+            'reference'          => 'chg_resumeA',
+            'provider_reference' => 'chg_resumeA',
+            'amount'             => 50000.0,
+            'currency'           => 'UGX',
+            'payment_method'     => 'mobile_money',
+            'environment'        => 'sandbox',
+            'meta'               => ['invoice_id' => $invoiceId],
+            'data'               => [],
+        ]);
+
+        $verification = $this->service()->verifySubscriptionPayment('chg_resumeA', $organization->id);
+
+        $this->assertSame('completed', $verification['status']);
+
+        $this->assertSame(Invoice::STATUS_PAID, Invoice::findOrFail($invoiceId)->status);
+        $this->assertSame('active', Subscription::where('organization_id', $organization->id)->sole()->status);
+
+        // Transaction reference and charge id both belong to the SAME authoritative
+        // attempt (chg_resumeA), never the superseded chg_resumeB.
+        $settledPayment = InvoicePayment::where('invoice_id', $invoiceId)->where('status', 'completed')->sole();
+        $this->assertSame('chg_resumeA', $settledPayment->transaction_id);
+        $this->assertSame('chg_resumeA', $settledPayment->external_reference);
+
+        // Exactly one settlement claim; the superseded attempt stays unclaimed.
+        $this->assertSame(1, PlatformPaymentReference::where('invoice_id', $invoiceId)
+            ->where('claim_state', PlatformPaymentReference::STATE_SETTLED)->count());
+        $this->assertSame(1, Subscription::where('organization_id', $organization->id)->count());
+    }
+
+    /**
+     * Requirement #6: a second, DIFFERENT gateway transaction cannot settle an
+     * invoice that is already settled — no duplicate activation. The original
+     * authoritative settlement record is preserved intact for reconciliation.
+     */
+    public function test_25_a_second_different_gateway_transaction_cannot_settle_an_already_settled_invoice(): void
+    {
+        $organization = $this->organization();
+        $this->providerFor($organization);
+        $plan = $this->plan();
+
+        $result = $this->startCheckout($organization, $plan);
+        $invoiceId = $result['invoice_id'];
+
+        $this->providerMock->shouldReceive('verifyPayment')->andReturnUsing(function (string $ref) use ($result, $invoiceId) {
+            $isFirst = ($ref === $result['reference']);
+
+            return [
+                'success'            => true,
+                'status'             => FlutterwaveProvider::STATUS_SUCCEEDED,
+                'reference'          => $ref,
+                'provider_reference' => $isFirst ? 'FLW-CHG-0001' : 'chg_second0001',
+                'amount'             => 50000.0,
+                'currency'           => 'UGX',
+                'payment_method'     => 'mobile_money',
+                'environment'        => 'sandbox',
+                'meta'               => ['invoice_id' => $invoiceId],
+                'data'               => [],
+            ];
+        });
+
+        $first = $this->service()->verifySubscriptionPayment($result['reference'], $organization->id);
+        $this->assertSame('completed', $first['status']);
+
+        // A DIFFERENT gateway transaction now claims the same (already settled) invoice.
+        $meta = Invoice::findOrFail($invoiceId)->metadata;
+        $meta['payment_reference'] = 'SUB-SECOND000001';
+        $meta['provider_reference'] = 'chg_second0001';
+        Invoice::findOrFail($invoiceId)->update(['metadata' => $meta]);
+
+        try {
+            $this->service()->verifySubscriptionPayment('chg_second0001', $organization->id);
+            $this->fail('A second gateway transaction must not settle an already-settled invoice.');
+        } catch (ConflictHttpException $e) {
+            $this->assertStringContainsString('already been settled', $e->getMessage());
+        }
+
+        // No duplicate activation, no second settlement claim, no second payment row.
+        $this->assertSame(Invoice::STATUS_PAID, Invoice::findOrFail($invoiceId)->status);
+        $this->assertSame(1, Subscription::where('organization_id', $organization->id)
+            ->where('status', 'active')->count());
+        $this->assertSame(1, PlatformPaymentReference::where('invoice_id', $invoiceId)
+            ->where('claim_state', PlatformPaymentReference::STATE_SETTLED)->count());
+        $this->assertSame(1, InvoicePayment::where('invoice_id', $invoiceId)->count());
+
+        // The original authoritative settlement record is preserved intact.
+        $completed = InvoicePayment::where('invoice_id', $invoiceId)->where('status', 'completed')->sole();
+        $this->assertSame('FLW-CHG-0001', $completed->transaction_id);
+    }
 }
 
 /**

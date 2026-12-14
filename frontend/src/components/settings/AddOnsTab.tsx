@@ -114,15 +114,15 @@ export default function AddOnsTab() {
         <p className="text-text-secondary mb-8 max-w-xl">Purchase additional credits and features to unlock more capabilities, reach more customers, and optimize your operations.</p>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
-          <div className="bg-card/50 backdrop-blur-sm border border-white/10 rounded-xl p-5">
+          <div className="bg-card/50 backdrop-blur-sm border border-border-light rounded-xl p-5">
             <p className="text-text-secondary text-sm mb-1">SMS Credits</p>
             <p className="text-3xl font-bold text-[#FFD700]">{smsUsage ? smsUsage.remaining : '0'}</p>
           </div>
-          <div className="bg-card/50 backdrop-blur-sm border border-white/10 rounded-xl p-5">
+          <div className="bg-card/50 backdrop-blur-sm border border-border-light rounded-xl p-5">
             <p className="text-text-secondary text-sm mb-1">Featured Days</p>
             <p className="text-3xl font-bold text-[#FFD700]">{featuredUsage ? featuredUsage.remaining : '0'}</p>
           </div>
-          <div className="bg-card/50 backdrop-blur-sm border border-white/10 rounded-xl p-5">
+          <div className="bg-card/50 backdrop-blur-sm border border-border-light rounded-xl p-5">
             <p className="text-text-secondary text-sm mb-1">WhatsApp Messages</p>
             <p className="text-3xl font-bold text-text-primary">Unlimited</p>
           </div>

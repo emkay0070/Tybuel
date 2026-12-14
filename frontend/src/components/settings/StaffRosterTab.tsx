@@ -9,19 +9,41 @@ import {
 } from 'lucide-react';
 import { useRole } from '@/contexts/RoleContext';
 
-const ROLE_LABELS: Record<string, string> = {
-  owner: 'Owner',
-  manager: 'Manager',
-  staff: 'Staff',
-  receptionist: 'Receptionist',
-};
+// Provider-scoped assignment roles — the canonical set stored in
+// specialist_assignments.role. Legacy lowercase values from older drafts
+// (staff / receptionist) are normalised for display only.
+const ROLE_OPTIONS = [
+  { value: 'OWNER', label: 'Owner' },
+  { value: 'MANAGER', label: 'Manager' },
+  { value: 'SENIOR_SPECIALIST', label: 'Senior Specialist' },
+  { value: 'SPECIALIST', label: 'Specialist' },
+  { value: 'TRAINEE', label: 'Trainee' },
+] as const;
+
+const ROLE_LABELS: Record<string, string> = Object.fromEntries(
+  ROLE_OPTIONS.map((r) => [r.value, r.label]),
+);
 
 const ROLE_COLORS: Record<string, string> = {
-  owner: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
-  manager: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-  staff: 'bg-green-500/20 text-green-300 border-green-500/30',
-  receptionist: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+  OWNER: 'bg-purple-500/20 text-purple-600 border-purple-500/30',
+  MANAGER: 'bg-blue-500/20 text-blue-600 border-blue-500/30',
+  SENIOR_SPECIALIST: 'bg-emerald-500/20 text-emerald-600 border-emerald-500/30',
+  SPECIALIST: 'bg-green-500/20 text-green-600 border-green-500/30',
+  TRAINEE: 'bg-orange-500/20 text-orange-600 border-orange-500/30',
 };
+
+/** Map any stored role (canonical or legacy lowercase) to the canonical set. */
+function normalizeRole(role?: string | null): string {
+  const key = (role ?? '').toUpperCase();
+  if (ROLE_LABELS[key]) return key;
+
+  const legacy: Record<string, string> = {
+    STAFF: 'SPECIALIST',
+    RECEPTIONIST: 'SPECIALIST',
+  };
+
+  return legacy[key] ?? 'SPECIALIST';
+}
 
 const DAYS_OF_WEEK = [
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
@@ -101,9 +123,9 @@ function SpecialistScheduleDrawer({
       <div className="fixed inset-0 bg-black/60 z-40" onClick={onClose} />
 
       {/* Drawer */}
-      <div className="fixed right-0 top-0 h-full w-full max-w-md bg-[#0d0d0d] border-l border-white/10 z-50 flex flex-col shadow-2xl">
+      <div className="fixed right-0 top-0 h-full w-full max-w-md bg-card border-l border-border-light z-50 flex flex-col shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-white/10">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-border-light">
           <div>
             <h3 className="text-text-primary font-semibold flex items-center gap-2">
               <Clock className="w-4 h-4 text-[#FFD700]" />
@@ -111,7 +133,7 @@ function SpecialistScheduleDrawer({
             </h3>
             <p className="text-text-secondary text-xs mt-0.5">{name}</p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/5 text-text-secondary">
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-panel-2 text-text-secondary">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -135,7 +157,7 @@ function SpecialistScheduleDrawer({
                       className={`flex items-start gap-2 p-3 rounded-xl border text-left transition-all ${
                         scheduleMode === mode
                           ? 'border-[#FFD700] bg-[#FFD700]/10'
-                          : 'border-white/10 bg-white/[0.02] hover:border-white/20'
+                          : 'border-border-light bg-panel-2 hover:border-border-medium'
                       }`}
                     >
                       {mode === 'INHERIT'
@@ -157,7 +179,7 @@ function SpecialistScheduleDrawer({
                 </div>
 
                 {scheduleMode === 'INHERIT' && (
-                  <div className="px-4 py-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-blue-300">
+                  <div className="px-4 py-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-blue-500">
                     {name} will follow the salon operating hours. Switch to Custom to set personal hours.
                   </div>
                 )}
@@ -165,36 +187,36 @@ function SpecialistScheduleDrawer({
 
               {/* Day schedule editor */}
               {scheduleMode === 'CUSTOM' && (
-                <div className="bg-white/[0.02] border border-white/5 rounded-xl overflow-hidden">
+                <div className="bg-card border border-border-light rounded-xl overflow-hidden">
                   {schedules.map((s, i) => (
-                    <div key={s.day_of_week} className={`p-3 ${i !== schedules.length - 1 ? 'border-b border-white/5' : ''}`}>
+                    <div key={s.day_of_week} className={`p-3 ${i !== schedules.length - 1 ? 'border-b border-border-light' : ''}`}>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-text-primary text-sm font-medium">{s.day_of_week}</span>
                         <button
                           onClick={() => toggle(s.day_of_week)}
                           className={`w-10 h-5 rounded-full transition-colors flex items-center p-0.5 ${
-                            !s.is_closed ? 'bg-[#FFD700]' : 'bg-[#1a1a1a] border border-white/10'
+                            !s.is_closed ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
                           }`}
                         >
-                          <div className={`w-4 h-4 rounded-full bg-[#0A0A0A] transition-transform ${!s.is_closed ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                          <div className={`w-4 h-4 rounded-full bg-foreground transition-transform ${!s.is_closed ? 'translate-x-5' : 'translate-x-0.5'}`} />
                         </button>
                       </div>
                       {s.is_closed ? (
-                        <div className="text-center text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg py-1.5">Closed</div>
+                        <div className="text-center text-xs text-bad bg-red-500/10 border border-red-500/20 rounded-lg py-1.5">Closed</div>
                       ) : (
                         <div className="flex items-center gap-2">
                           <input
                             type="time"
                             value={s.open_time}
                             onChange={e => changeTime(s.day_of_week, 'open_time', e.target.value)}
-                            className="flex-1 bg-black border border-white/10 rounded-lg px-2 py-1.5 text-text-primary text-xs focus:outline-none focus:border-[#FFD700]"
+                            className="flex-1 bg-field border border-field-border rounded-lg px-2 py-1.5 text-text-primary text-xs focus:outline-none focus:border-[#FFD700]"
                           />
                           <span className="text-text-secondary text-xs">–</span>
                           <input
                             type="time"
                             value={s.close_time}
                             onChange={e => changeTime(s.day_of_week, 'close_time', e.target.value)}
-                            className="flex-1 bg-black border border-white/10 rounded-lg px-2 py-1.5 text-text-primary text-xs focus:outline-none focus:border-[#FFD700]"
+                            className="flex-1 bg-field border border-field-border rounded-lg px-2 py-1.5 text-text-primary text-xs focus:outline-none focus:border-[#FFD700]"
                           />
                         </div>
                       )}
@@ -207,9 +229,9 @@ function SpecialistScheduleDrawer({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-white/10 space-y-2">
-          {saveMutation.isSuccess && <p className="text-green-400 text-xs text-center">Schedule saved!</p>}
-          {saveMutation.isError && <p className="text-red-400 text-xs text-center">Failed to save. Try again.</p>}
+        <div className="px-6 py-4 border-t border-border-light space-y-2">
+          {saveMutation.isSuccess && <p className="text-ok text-xs text-center">Schedule saved!</p>}
+          {saveMutation.isError && <p className="text-bad text-xs text-center">Failed to save. Try again.</p>}
           <button
             onClick={() => saveMutation.mutate()}
             disabled={saveMutation.isPending}
@@ -291,15 +313,15 @@ export default function StaffRosterTab() {
       ) : (
         <div className="space-y-3">
           {specialists.map((specialist: any) => {
-            const role = specialist.pivot?.role ?? 'staff';
+            const role = normalizeRole(specialist.pivot?.role);
             const isActive = specialist.pivot?.active !== false;
             const isEditing = editingId === specialist.id;
 
             return (
               <div
                 key={specialist.id}
-                className={`bg-white/[0.02] border rounded-xl p-4 transition-all ${
-                  isActive ? 'border-white/5' : 'border-white/5 opacity-50'
+                className={`bg-card border rounded-xl p-4 transition-all ${
+                  isActive ? 'border-border-light' : 'border-border-light opacity-50'
                 }`}
               >
                 <div className="flex items-center gap-4">
@@ -334,10 +356,10 @@ export default function StaffRosterTab() {
                       <select
                         value={newRole}
                         onChange={(e) => setNewRole(e.target.value)}
-                        className="bg-black border border-[#FFD700]/40 rounded-lg px-2 py-1 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                        className="bg-field border border-[#FFD700]/40 rounded-lg px-2 py-1 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
                       >
-                        {Object.entries(ROLE_LABELS).map(([val, label]) => (
-                          <option key={val} value={val}>{label}</option>
+                        {ROLE_OPTIONS.map(({ value, label }) => (
+                          <option key={value} value={value}>{label}</option>
                         ))}
                       </select>
                       <button
@@ -365,19 +387,19 @@ export default function StaffRosterTab() {
                     <div className="relative">
                       <button
                         onClick={() => setOpenMenuId(openMenuId === specialist.id ? null : specialist.id)}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/5 text-text-secondary transition-colors"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-panel-2 text-text-secondary transition-colors"
                       >
                         <MoreVertical className="w-4 h-4" />
                       </button>
                       {openMenuId === specialist.id && (
-                        <div className="absolute right-0 top-full mt-1 w-48 bg-[#111] border border-white/10 rounded-xl shadow-xl z-10 overflow-hidden">
+                        <div className="absolute right-0 top-full mt-1 w-48 bg-card border border-border-light rounded-xl shadow-xl z-10 overflow-hidden">
                           <button
                             onClick={() => {
                               setEditingId(specialist.id);
                               setNewRole(role);
                               setOpenMenuId(null);
                             }}
-                            className="w-full text-left px-4 py-2.5 text-sm text-text-primary hover:bg-white/5 flex items-center gap-2"
+                            className="w-full text-left px-4 py-2.5 text-sm text-text-primary hover:bg-panel-2 flex items-center gap-2"
                           >
                             <Shield className="w-3.5 h-3.5 text-text-secondary" />
                             Change Role
@@ -387,7 +409,7 @@ export default function StaffRosterTab() {
                               setScheduleDrawerSpecialist(specialist);
                               setOpenMenuId(null);
                             }}
-                            className="w-full text-left px-4 py-2.5 text-sm text-text-primary hover:bg-white/5 flex items-center gap-2"
+                            className="w-full text-left px-4 py-2.5 text-sm text-text-primary hover:bg-panel-2 flex items-center gap-2"
                           >
                             <Clock className="w-3.5 h-3.5 text-text-secondary" />
                             Manage Hours
@@ -397,7 +419,7 @@ export default function StaffRosterTab() {
                               updateMutation.mutate({ id: specialist.id, data: { active: !isActive } });
                               setOpenMenuId(null);
                             }}
-                            className="w-full text-left px-4 py-2.5 text-sm text-text-primary hover:bg-white/5 flex items-center gap-2"
+                            className="w-full text-left px-4 py-2.5 text-sm text-text-primary hover:bg-panel-2 flex items-center gap-2"
                           >
                             <ChevronDown className="w-3.5 h-3.5 text-text-secondary" />
                             {isActive ? 'Deactivate' : 'Activate'}
@@ -409,7 +431,7 @@ export default function StaffRosterTab() {
                               }
                               setOpenMenuId(null);
                             }}
-                            className="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2"
+                            className="w-full text-left px-4 py-2.5 text-sm text-bad hover:bg-red-500/10 flex items-center gap-2"
                           >
                             <UserX className="w-3.5 h-3.5" />
                             Remove

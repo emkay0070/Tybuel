@@ -49,9 +49,13 @@ class ResolveProviderContext
                 if ($request->is('api/v1/onboarding/*')) {
                     return $next($request);
                 }
-                
+
+                // ONBOARDING_REQUIRED: the only condition that may bounce the
+                // caller back into the wizard. Typed so clients can act on it
+                // instead of guessing from a bare 403.
                 return response()->json([
                     'message' => 'Onboarding required',
+                    'code' => 'ONBOARDING_REQUIRED',
                     'status' => $user->status,
                     'redirect' => '/onboarding',
                 ], 403);
@@ -69,8 +73,17 @@ class ResolveProviderContext
                         ->first();
 
                     if (!$currentProvider) {
+                        // Distinguish "that provider does not exist at all"
+                        // (invalid context) from "it exists but is not yours"
+                        // (unauthorized access). Neither may redirect the
+                        // caller into someone else's workspace.
+                        $exists = \App\Models\Provider::query()->whereKey($requestedProviderId)->exists();
+
                         return response()->json([
-                            'message' => 'You do not have access to this provider',
+                            'message' => $exists
+                                ? 'You do not have access to this provider'
+                                : 'Provider context is invalid',
+                            'code' => $exists ? 'PROVIDER_ACCESS_DENIED' : 'PROVIDER_CONTEXT_INVALID',
                         ], 403);
                     }
                 } else {
@@ -78,8 +91,13 @@ class ResolveProviderContext
                 }
 
                 if (!$currentProvider) {
+                    // PROVIDER_CONTEXT_MISSING: the account is active but has
+                    // no workspace yet — recovery is to finish provisioning,
+                    // which is exactly what the onboarding flow does.
                     return response()->json([
                         'message' => 'User is not associated with a provider',
+                        'code' => 'PROVIDER_CONTEXT_MISSING',
+                        'redirect' => '/onboarding',
                     ], 403);
                 }
                 

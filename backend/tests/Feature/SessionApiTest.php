@@ -11,6 +11,9 @@ use App\Models\Service;
 use App\Models\Specialist;
 use App\Models\SpecialistAccount;
 use App\Models\SpecialistAssignment;
+use App\Models\SpecialistSubscription;
+use App\Models\Plan;
+use App\Services\SpecialistCapabilityResolver;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -34,6 +37,26 @@ class SessionApiTest extends TestCase
             'password' => bcrypt('password'),
             'is_active' => true,
         ]);
+
+        $this->grantStarterEntitlements($this->specialist);
+    }
+
+    /**
+     * The specialist-portal session routes sit behind
+     * specialist.capability:SPECIALIST_APPOINTMENTS. Because there is no
+     * permanent Free package, a specialist without an active/trialing paid
+     * subscription is refused with 403 before reaching the controller, so the
+     * fixture must carry the Starter entitlements these tests exercise.
+     */
+    private function grantStarterEntitlements(Specialist $specialist): void
+    {
+        SpecialistSubscription::factory()->create([
+            'specialist_id' => $specialist->id,
+            'plan_id'       => Plan::where('slug', 'specialist-starter')->firstOrFail()->id,
+            'status'        => SpecialistSubscription::STATUS_ACTIVE,
+        ]);
+
+        app(SpecialistCapabilityResolver::class)->clearCache($specialist->id);
     }
 
     private function createBookingWithSession(): array
@@ -269,6 +292,7 @@ class SessionApiTest extends TestCase
             'password' => bcrypt('password'),
             'is_active' => true,
         ]);
+        $this->grantStarterEntitlements($wrongSpecialist);
 
         $response = $this->actingAs($wrongAccount, 'specialist')
             ->postJson("/api/v1/specialist-portal/sessions/{$bookingService->id}/start");
@@ -293,6 +317,7 @@ class SessionApiTest extends TestCase
             'password' => bcrypt('password'),
             'is_active' => true,
         ]);
+        $this->grantStarterEntitlements($wrongSpecialist);
 
         $response = $this->actingAs($wrongAccount, 'specialist')
             ->postJson("/api/v1/specialist-portal/sessions/{$bookingService->id}/complete");
@@ -385,6 +410,7 @@ class SessionApiTest extends TestCase
             'password' => bcrypt('password'),
             'is_active' => true,
         ]);
+        $this->grantStarterEntitlements($wrongSpecialist);
 
         $response = $this->actingAs($wrongAccount, 'specialist')
             ->postJson("/api/v1/specialist-portal/sessions/{$bookingService->id}/cancel");

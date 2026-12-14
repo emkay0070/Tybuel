@@ -50,6 +50,32 @@ class LocationService
     }
 
     /**
+     * Create an additional Location (a branch) for a Provider, enforcing the
+     * plan's BRANCH entitlement.
+     *
+     * The entitlement check runs inside the same transaction that holds the
+     * Provider row lock, so two concurrent creations for one Provider cannot
+     * both observe free capacity and overshoot the Organization's branch
+     * limit. The first Location of a Provider is still created as primary by
+     * createForLockedProvider(); this path is for subsequent branches.
+     *
+     * @return Location|null null when the BRANCH entitlement is exhausted
+     */
+    public function addBranch(Provider $provider, array $attributes): ?Location
+    {
+        return DB::transaction(function () use ($provider, $attributes) {
+            $lockedProvider = $this->lockProvider($provider);
+
+            $resolver = app(CapabilityResolver::class);
+            if (! $resolver->canAdd($lockedProvider->getKey(), 'BRANCH')) {
+                return null;
+            }
+
+            return $this->createForLockedProvider($lockedProvider, $attributes);
+        });
+    }
+
+    /**
      * Make the given Location the Provider's primary Location.
      *
      * The Provider row is locked, ownership is verified, the previous primary

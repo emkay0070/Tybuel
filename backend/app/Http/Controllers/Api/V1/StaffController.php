@@ -153,7 +153,13 @@ class StaffController extends Controller
                 'availability' => 'nullable',
                 'photo' => 'nullable|image|max:2048',
                 'active' => 'sometimes|boolean',
-                'role' => 'nullable|string',
+                // Staff has no authority column by design (authority belongs
+                // to ProviderUser.role). Reject an access-role submission
+                // outright instead of accepting and silently dropping it.
+                'role' => 'prohibited',
+                'job_title' => 'nullable|string|max:80',
+                // Profession comes from the canonical registry only (PR-2 D6).
+                'profession_id' => 'nullable|uuid|exists:professions,id',
                 'location_id' => 'nullable|uuid|exists:locations,id',
             ]);
 
@@ -166,6 +172,9 @@ class StaffController extends Controller
             if (!isset($data['active'])) {
                 $data['active'] = true;
             }
+
+            $professionId = $data['profession_id'] ?? null;
+            unset($data['profession_id']);
 
             if ($request->hasFile('photo')) {
                 $media = $this->mediaService->upload($request->file('photo'), [
@@ -187,6 +196,38 @@ class StaffController extends Controller
             }
 
             $staffMember = Staff::create($data);
+
+            // Profession (PR-2 D6): a supplied profession from the canonical
+            // registry creates the real Specialist identity + assignment that
+            // onboarding creates — no fake User, no access role granted. The
+            // assignment carries the canonical SPECIALIST relationship role;
+            // authority remains exclusively in ProviderUser.role. Runs inside
+            // the same locked transaction as the STAFF_SEAT check above, so
+            // seat capacity cannot be overshoot by concurrent requests.
+            if ($professionId) {
+                $specialist = \App\Models\Specialist::create([
+                    'name'       => $data['name'],
+                    'phone'      => $data['phone'] ?? null,
+                    'email'      => $data['email'] ?? null,
+                    'specialties'=> [],
+                    'active'     => true,
+                ]);
+                $specialist->professions()->attach($professionId, ['is_primary' => true]);
+
+                \App\Models\SpecialistAssignment::create([
+                    'specialist_id'   => $specialist->id,
+                    'staff_id'        => $staffMember->id,
+                    'provider_id'     => $provider->id,
+                    'location_id'     => $staffMember->location_id,
+                    'role'            => 'SPECIALIST',
+                    'employment_type' => 'EMPLOYEE',
+                    'commission_rate' => $staffMember->commission_rate ?? 0,
+                    'is_primary'      => true,
+                    'status'          => 'ACTIVE',
+                    'starts_at'       => now(),
+                ]);
+            }
+
             return response()->json($staffMember->load(['provider', 'location']), 201);
         });
     }
@@ -302,7 +343,9 @@ class StaffController extends Controller
             'availability' => 'nullable',
             'photo' => 'nullable|image|max:2048',
             'active' => 'sometimes|boolean',
-            'role' => 'nullable|string',
+            // See StaffController::store(): authority is never stored on Staff.
+            'role' => 'prohibited',
+            'job_title' => 'nullable|string|max:80',
         ]);
 
         $data = $validated;

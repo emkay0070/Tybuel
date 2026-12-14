@@ -18,8 +18,15 @@ export interface AdminOverviewMetrics {
   specialist_pending_count: number;
   rejected_count: number;
   resolution_required_count: number;
+  reconciliation_resolved_count?: number;
+  pending_gateway_count?: number;
+  is_sandbox_gateway?: boolean;
+  gateway_environment?: 'sandbox' | 'live' | string;
+  app_environment?: string;
   pending_expected_by_currency: CurrencyBreakdown[];
   verified_revenue_by_currency: CurrencyBreakdown[];
+  sandbox_verified_revenue_by_currency?: CurrencyBreakdown[];
+  unresolved_funds_by_currency?: CurrencyBreakdown[];
 }
 
 export interface AdminPaymentMethod {
@@ -74,6 +81,127 @@ export interface AdminReviewQueueItem {
   verification_notes: string | null;
   resolution_status: string | null;
   resolution_reason: string | null;
+  /** PO-2: authoritative payment environment classification. */
+  payment_environment?: 'manual' | 'sandbox' | 'production' | 'unclassified' | string;
+  transaction_id?: string | null;
+}
+
+/** PO-2: unified invoice directory item across both billing domains. */
+export interface AdminInvoiceListItem {
+  id: string;
+  billing_domain: 'organization' | 'specialist';
+  invoice_number: string;
+  owner_id: string;
+  owner_name: string;
+  owner_email: string;
+  owner_handle: string;
+  billing_purpose: string | null;
+  billing_cycle: string | null;
+  requested_package_name: string | null;
+  currency: string;
+  total: number;
+  settlement_status: string;
+  resolution_status: string | null;
+  activation_status: 'activation_blocked' | 'activated' | 'not_activated' | string;
+  payment_attempts: number;
+  verified_payments: number;
+  period_starts_at: string | null;
+  period_ends_at: string | null;
+  expires_at: string | null;
+  paid_at: string | null;
+  created_at: string | null;
+}
+
+export interface AdminInvoiceDetail {
+  billing_domain: 'organization' | 'specialist';
+  invoice: {
+    id: string;
+    invoice_number: string;
+    status: string;
+    billing_purpose: string | null;
+    billing_cycle: string | null;
+    requested_package_name: string | null;
+    currency: string;
+    subtotal: number;
+    total: number;
+    period_starts_at: string | null;
+    period_ends_at: string | null;
+    expires_at: string | null;
+    paid_at: string | null;
+    created_at: string | null;
+  };
+  owner: {
+    id: string | null;
+    name: string;
+    email: string | null;
+    handle: string | null;
+    type: string;
+  };
+  settlement_status: string;
+  resolution_status: string | null;
+  resolution_reason: string | null;
+  activation_status: string;
+  attempts: Array<{
+    id: string;
+    status: string;
+    payment_gateway?: string | null;
+    payment_channel_kind?: string;
+    expected_amount: number;
+    verified_amount: number | null;
+    currency: string;
+    payment_method_name: string | null;
+    external_reference: string | null;
+    has_proof: boolean;
+    proof_download_url?: string | null;
+    submitted_at: string | null;
+    verified_at: string | null;
+    verified_by_name: string | null;
+    rejection_reason: string | null;
+    resolution_status?: string | null;
+    resolution_reason?: string | null;
+  }>;
+  audit_logs: Array<{
+    id: string;
+    action: string;
+    actor_name: string | null;
+    metadata: Record<string, unknown> | null;
+    created_at: string | null;
+  }>;
+}
+
+/** PO-2: reconciliation queue entry for received funds separate from activation. */
+export interface AdminReconciliationItem {
+  id: string;
+  billing_domain: 'organization' | 'specialist';
+  invoice_id: string;
+  invoice_number: string;
+  invoice_status: string;
+  owner_id: string;
+  owner_name: string;
+  owner_email: string;
+  reason: string | null;
+  resolution_status: 'requires_manual_resolution' | 'resolution_recorded' | string;
+  resolution_outcome: string | null;
+  resolution_notes: string | null;
+  resolved_by_name: string | null;
+  resolved_at: string | null;
+  amount: number;
+  verified_amount: number | null;
+  expected_amount: number;
+  currency: string;
+  payment_method_id: string | null;
+  payment_method_name: string | null;
+  method_category: string | null;
+  destination_snapshot: string | null;
+  external_reference: string | null;
+  transaction_id: string | null;
+  payment_gateway: string | null;
+  payment_channel_kind: string;
+  payment_status: string;
+  has_proof: boolean;
+  proof_download_url: string | null;
+  submitted_at: string | null;
+  verified_at: string | null;
 }
 
 export interface AdminPaymentDetailPayload {

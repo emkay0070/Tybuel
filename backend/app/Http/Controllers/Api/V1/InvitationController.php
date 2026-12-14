@@ -170,7 +170,9 @@ class InvitationController extends Controller
                             'id' => $target->id,
                             'name' => $target->name,
                             'email' => $target->email,
-                            'role' => $target->role,
+                            // Display-only designation; the invitation's own
+                            // `role` above is the access role being granted.
+                            'job_title' => $target->job_title,
                         ];
                     }
                 }

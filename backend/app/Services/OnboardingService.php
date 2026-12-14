@@ -37,11 +37,30 @@ class OnboardingService
     }
 
     /**
-     * Complete onboarding by creating all provider + location records in a transaction.
+     * Complete onboarding by creating all provider + location records in a
+     * transaction.
+     *
+     * Idempotent and duplicate-safe (PR-2 D4): the principal row is locked for
+     * the duration of the transaction, so concurrent completion requests are
+     * serialized. A repeated request observes the records the first one
+     * created and returns them instead of minting a second Organization,
+     * Provider, primary Location, membership, subscription or trial record.
      */
     public function complete(User $user, array $onboardingData): Provider
     {
         return DB::transaction(function () use ($user, $onboardingData) {
+            // Serialize completion for this principal. The lock is taken first
+            // so a second, concurrent request cannot pass the checks below
+            // while the first is still creating records.
+            $lockedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->first() ?? $user;
+
+            $existingProvider = $lockedUser->providers()->first();
+            if ($existingProvider) {
+                // Already completed (or a concurrent request just finished):
+                // replay the existing workspace, create nothing.
+                return $existingProvider->load(['assignments.specialist', 'subscription', 'organization']);
+            }
+
             $this->validateOnboardingData($onboardingData);
 
             \Log::info('Onboarding data:', $onboardingData);
@@ -65,6 +84,18 @@ class OnboardingService
             // onboardable through a direct API request.
             if (!BusinessCategory::isLaunchEnabled($categorySlug)) {
                 throw new Exception('Business category is not enabled for launch: ' . ($categorySlug ?? 'none'));
+            }
+
+            // Primary-location integrity (PR-2 D5). Every successfully
+            // onboarded business must have a valid primary Location, so the
+            // address is required up-front. Coordinates stay optional and are
+            // never fabricated: they only enrich a location whose address the
+            // owner actually supplied.
+            $address = trim((string) ($businessData['address'] ?? ''));
+            if ($address === '') {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'salon.address' => 'A primary location address is required before onboarding can be completed.',
+                ]);
             }
 
             // Upload logo
@@ -101,16 +132,24 @@ class OnboardingService
                 ));
             }
 
-            // Establish commercial Organization first (governance layer)
+            // Establish commercial Organization first (governance layer).
+            // Duplicate protection: a principal that already owns an
+            // Organization reuses it instead of minting a second one (each
+            // Organization carries its own subscription and trial).
             $orgService = app(\App\Services\OrganizationService::class);
+            $organization = \App\Models\Organization::query()
+                ->where('owner_user_id', $lockedUser->id)
+                ->whereNull('owner_specialist_account_id')
+                ->first();
+
             if ($providerType === 'independent_specialist') {
-                $organization = $orgService->createPersonalForSpecialistPrincipal($user, [
+                $organization = $organization ?? $orgService->createPersonalForSpecialistPrincipal($user, [
                     'name'  => $businessData['name'] ?? 'Independent Specialist',
                     'email' => $businessData['email'] ?? $user->email,
                     'phone' => $businessData['phone'] ?? $user->phone,
                 ]);
             } else {
-                $organization = $orgService->createForBusinessOwner($user, [
+                $organization = $organization ?? $orgService->createForBusinessOwner($user, [
                     'name'        => $businessData['name'] ?? 'New Organization',
                     'email'       => $businessData['email'] ?? $user->email,
                     'phone'       => $businessData['phone'] ?? $user->phone,
@@ -139,35 +178,35 @@ class OnboardingService
                 $logoMedia->update(['provider_id' => $provider->id]);
             }
 
-            // Create primary Location - always create if we have address OR coordinates
-            $location = null;
-            if (!empty($businessData['address']) || (!empty($businessData['lat']) && !empty($businessData['lng']))) {
-                $locationSlug = Str::slug(($businessData['name'] ?? 'location') . '-' . ($businessData['city'] ?? 'location'));
-                if (DB::table('locations')->where('provider_id', $provider->id)->where('slug', $locationSlug)->count() > 0) {
-                    $locationSlug .= '-' . time();
-                }
-
-                $location = $this->locationService->createLocation($provider, [
-                    'name'          => $businessData['name'] ?? 'Primary Location',
-                    'slug'          => $locationSlug,
-                    'address'       => $businessData['address'] ?? null,
-                    'city'          => $businessData['city'] ?? null,
-                    'country'       => $businessData['country'] ?? null,
-                    'lat'           => $businessData['lat'] ?? null,
-                    'lng'           => $businessData['lng'] ?? null,
-                    'phone'         => $businessData['phone'] ?? null,
-                    'email'         => $businessData['email'] ?? null,
-                    'is_active'     => true,
-                    'opening_hours' => !empty($walletData['openingHours']) ? $walletData['openingHours'] : null,
-                    'timezone'      => $businessData['timezone'] ?? 'Africa/Kampala',
-                ]);
-
-                // Create canonical LocationSchedule records from opening_hours
-                $this->createLocationSchedules($location, $walletData['openingHours'] ?? []);
-
-                // Create canonical ProviderSchedule records for provider-level scheduling
-                $this->createProviderSchedules($provider, $walletData['openingHours'] ?? []);
+            // Create the primary Location. The address was required above, so
+            // a successfully onboarded business always has exactly one valid
+            // primary Location; coordinates remain optional enrichment and are
+            // never fabricated.
+            $locationSlug = Str::slug(($businessData['name'] ?? 'location') . '-' . ($businessData['city'] ?? 'location'));
+            if (DB::table('locations')->where('provider_id', $provider->id)->where('slug', $locationSlug)->count() > 0) {
+                $locationSlug .= '-' . time();
             }
+
+            $location = $this->locationService->createLocation($provider, [
+                'name'          => $businessData['name'] ?? 'Primary Location',
+                'slug'          => $locationSlug,
+                'address'       => $address,
+                'city'          => $businessData['city'] ?? null,
+                'country'       => $businessData['country'] ?? null,
+                'lat'           => $businessData['lat'] ?? null,
+                'lng'           => $businessData['lng'] ?? null,
+                'phone'         => $businessData['phone'] ?? null,
+                'email'         => $businessData['email'] ?? null,
+                'is_active'     => true,
+                'opening_hours' => !empty($walletData['openingHours']) ? $walletData['openingHours'] : null,
+                'timezone'      => $businessData['timezone'] ?? 'Africa/Kampala',
+            ]);
+
+            // Create canonical LocationSchedule records from opening_hours
+            $this->createLocationSchedules($location, $walletData['openingHours'] ?? []);
+
+            // Create canonical ProviderSchedule records for provider-level scheduling
+            $this->createProviderSchedules($provider, $walletData['openingHours'] ?? []);
 
             // Create Provider booking config
             $bookingConfig = \App\Models\ProviderBookingConfig::firstOrCreate(
@@ -293,22 +332,34 @@ class OnboardingService
                         'name'            => $teamMember['name'] ?? 'Team Member',
                         'phone'           => $teamMember['phone'] ?? null,
                         'email'           => $teamMember['email'] ?? null,
+                        // Business-specific designation (display only); never
+                        // an authorization role.
+                        'job_title'       => $teamMember['job_title'] ?? null,
                         'photo'           => $photoMediaId,
                         'active'          => true,
                         'commission_rate' => $teamMember['commission_rate'] ?? 0,
                     ]);
 
                     // SpecialistAssignment = canonical relationship + local link.
-                    // The UI role label (e.g. "Stylist", "Manager") is a craft /
-                    // display value, never an authorization role: it is mapped to
-                    // the canonical assignment-role set here, exactly as
-                    // SpecialistController::updateAssignment does.
+                    // Two independent inputs are honoured:
+                    //   • assignment_role — an explicit, canonical assignment
+                    //     role chosen in the wizard. Validated strictly: an
+                    //     unknown value is a contract error, never silently
+                    //     reinterpreted.
+                    //   • role — the legacy craft / display label (e.g.
+                    //     "Stylist"), mapped to the canonical set exactly as
+                    //     SpecialistController::updateAssignment does. Kept for
+                    //     drafts saved before the explicit field existed.
+                    $assignmentRole = array_key_exists('assignment_role', $teamMember)
+                        ? $this->canonicalAssignmentRole($teamMember['assignment_role'])
+                        : $this->normalizeAssignmentRole($teamMember['role'] ?? null);
+
                     SpecialistAssignment::create([
                         'specialist_id'   => $specialist->id,
                         'staff_id'        => $staff->id,
                         'provider_id'     => $provider->id,
                         'location_id'     => $location?->id,
-                        'role'            => $this->normalizeAssignmentRole($teamMember['role'] ?? null),
+                        'role'            => $assignmentRole,
                         'employment_type' => 'EMPLOYEE',
                         'commission_rate' => $teamMember['commission_rate'] ?? 0,
                         'is_primary'      => true,
@@ -438,6 +489,28 @@ class OnboardingService
         ];
 
         return $roleMap[$normalized] ?? 'SPECIALIST';
+    }
+
+    /**
+     * Validate an explicitly submitted assignment role against the canonical
+     * set. Used when the caller states the role deliberately (the wizard's
+     * "role in the business" select): anything else is rejected instead of
+     * being silently normalised into a different authority level.
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    private function canonicalAssignmentRole(mixed $role): string
+    {
+        $canonical = ['OWNER', 'MANAGER', 'SENIOR_SPECIALIST', 'SPECIALIST', 'TRAINEE'];
+        $normalized = strtoupper(trim((string) $role));
+
+        if (!in_array($normalized, $canonical, true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'team.role' => 'Invalid assignment role.',
+            ]);
+        }
+
+        return $normalized;
     }
 
     /**

@@ -68,11 +68,14 @@ class ApiClient {
       (config: CustomAxiosRequestConfig) => {
         let token = localStorage.getItem('auth_token');
         const specialistToken = localStorage.getItem('specialist_auth_token');
-        
+        const isPlatformAdminRequest = !!config.url?.includes('/v1/admin/');
+        const isOnPlatformRoute =
+          typeof window !== 'undefined' && window.location.pathname.startsWith('/platform');
+
         // If the request explicitly targets the specialist portal, use the specialist token instead
         if (config.url?.includes('/specialist-portal/')) {
           token = specialistToken || token;
-        } else if (!token && specialistToken) {
+        } else if (!token && specialistToken && !isPlatformAdminRequest && !isOnPlatformRoute) {
           // Fallback to specialist token if no main auth token exists (e.g., for media uploads during onboarding)
           token = specialistToken;
         }
@@ -83,10 +86,10 @@ class ApiClient {
 
         // --- Context headers propagation (TYBUEL Phase 1) ---
         // Commercial establishment owner requests: attach Organization, Provider, and Location headers
-        // Specialist portal requests are completely isolated and untouched
+        // Specialist portal and Platform Administration requests are completely isolated and untouched
         const isSpecialistPortalRequest = config.url?.includes('/specialist-portal/');
 
-        if (!isSpecialistPortalRequest) {
+        if (!isSpecialistPortalRequest && !isPlatformAdminRequest) {
           // 1. Organization Context (governance layer)
           const organizationId = localStorage.getItem('organization_id');
           if (organizationId && isValidIdSegment(organizationId)) {
@@ -158,13 +161,46 @@ class ApiClient {
             } else {
               // Otherwise, it was a staff/admin request that failed
               localStorage.removeItem('auth_token');
-              // Don't interrupt if they are browsing the customer portal or specialist portal
-              if (!window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/portal') && !window.location.pathname.startsWith('/specialist-portal')) {
-                window.location.href = '/login';
+              const path = window.location.pathname;
+              const isAuthEntry =
+                path.startsWith('/login') ||
+                path.startsWith('/portal') ||
+                path.startsWith('/specialist-portal') ||
+                path.startsWith('/platform/login');
+              // Don't interrupt if they are already on an authentication entry point.
+              if (!isAuthEntry) {
+                // Platform workspace failures return to the dedicated Platform
+                // Gate; every other journey keeps the existing business login.
+                window.location.href = path.startsWith('/platform')
+                  ? '/platform/login'
+                  : '/login';
               }
             }
           }
         }
+
+        // ── Typed provider-context 403s (PR-2 D3) ──────────────────────────
+        // ResolveProviderContext distinguishes four conditions with a `code`.
+        // Two of them have an unambiguous recovery path (finish provisioning)
+        // and are routed there exactly once; the two access/invalid-context
+        // codes are deliberately NOT redirected here — they must surface the
+        // page's own access-denied state and can never bounce the caller into
+        // another workspace. The pathname guard prevents any redirect loop.
+        if (error.response?.status === 403 && typeof window !== 'undefined') {
+          const body = error.response.data as { code?: string; redirect?: string } | undefined;
+          const code = body?.code;
+          const path = window.location.pathname;
+          const isRecoveryCode =
+            code === 'ONBOARDING_REQUIRED' || code === 'PROVIDER_CONTEXT_MISSING';
+          const alreadyThere = path.startsWith('/onboarding') || path.startsWith('/login');
+
+          if (isRecoveryCode && !alreadyThere) {
+            window.location.replace(body?.redirect && body.redirect.startsWith('/')
+              ? body.redirect
+              : '/onboarding');
+          }
+        }
+
         return Promise.reject(error);
       }
     );
@@ -176,6 +212,22 @@ class ApiClient {
     const { token } = response.data;
     localStorage.setItem('auth_token', token);
     // Return full payload so callers can use next_route, status, etc.
+    return response.data;
+  }
+
+  /**
+   * Dedicated TYBUEL Platform Administration sign-in.
+   *
+   * Backed by a stricter endpoint than the ordinary business login: the
+   * identity must have a verified email and an authorized platform governance
+   * role, otherwise the server rejects the attempt (403/422) and no token is
+   * issued. Reuses the same `auth_token` store because the principal is the
+   * same User identity.
+   */
+  async platformLogin(email: string, password: string) {
+    const response = await this.client.post('/v1/platform/login', { email, password });
+    const { token } = response.data;
+    localStorage.setItem('auth_token', token);
     return response.data;
   }
 
@@ -973,8 +1025,41 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * Persist the canonical wizard scene so a refresh resumes on the same
+   * scene (PR-2 D9). The cursor is independent of draft_data.
+   */
+  async saveOnboardingScene(scene: string) {
+    const response = await this.client.post('/v1/onboarding/scene', { scene });
+    return response.data;
+  }
+
   async completeOnboarding() {
     const response = await this.client.post('/v1/onboarding/complete');
+    return response.data;
+  }
+
+  /**
+   * Create an additional Location (branch) for a Provider through the
+   * Organization Console (PR-2 D7). Enforces Organization ownership, admin
+   * authority and the plan's BRANCH entitlement server-side; on capacity
+   * exhaustion the 403 carries `error: 'BRANCH_LIMIT_EXCEEDED'` plus the
+   * authoritative limit/usage numbers and the entered details stay in the
+   * caller's form.
+   */
+  async createLocation(data: {
+    provider_id: string;
+    name: string;
+    address: string;
+    city?: string;
+    country?: string;
+    lat?: number;
+    lng?: number;
+    phone?: string;
+    email?: string;
+    timezone?: string;
+  }) {
+    const response = await this.client.post('/v1/organization/locations', data);
     return response.data;
   }
 
@@ -1192,6 +1277,8 @@ class ApiClient {
     status?: string;
     domain?: string;
     payment_method_id?: string;
+    currency?: string;
+    environment?: string;
     date_from?: string;
     date_to?: string;
     search?: string;
@@ -1252,6 +1339,338 @@ class ApiClient {
     const response = await this.client.get(`/v1/admin/platform-payments/proofs/${domain}/${paymentId}`, {
       responseType: 'blob',
     });
+    return response.data;
+  }
+
+  // PO-2: Unified invoice management (both billing domains)
+  async getAdminInvoices(params: {
+    domain?: string;
+    status?: string;
+    currency?: string;
+    search?: string;
+    date_from?: string;
+    date_to?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-payments/invoices', { params });
+    return response.data;
+  }
+
+  async getAdminInvoiceDetail(domain: string, invoiceId: string) {
+    const response = await this.client.get(
+      `/v1/admin/platform-payments/invoices/${domain}/${invoiceId}`
+    );
+    return response.data;
+  }
+
+  // PO-2: Financial reconciliation queue (received funds separate from activation)
+  async getAdminReconciliationQueue(params: {
+    domain?: string;
+    status?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-payments/reconciliation', { params });
+    return response.data;
+  }
+
+  async resolveAdminReconciliation(
+    domain: string,
+    paymentId: string,
+    payload: { resolution_outcome: 'resolved' | 'dismissed'; resolution_notes: string }
+  ) {
+    const response = await this.client.post(
+      `/v1/admin/platform-payments/reconciliation/${domain}/${paymentId}/resolve`,
+      payload
+    );
+    return response.data;
+  }
+
+  // ── PO-3: Ecosystem & Commercial Management ────────────────────────────────
+
+  async getPlatformEcosystemOverview() {
+    const response = await this.client.get('/v1/admin/platform-ecosystem/overview');
+    return response.data.data;
+  }
+
+  async getPlatformOrganizations(params: {
+    search?: string;
+    status?: string;
+    type?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-ecosystem/organizations', { params });
+    return response.data;
+  }
+
+  async getPlatformOrganization(id: string) {
+    const response = await this.client.get(`/v1/admin/platform-ecosystem/organizations/${id}`);
+    return response.data.data;
+  }
+
+  async updatePlatformOrganizationStatus(id: string, payload: { status: string; reason: string }) {
+    const response = await this.client.patch(
+      `/v1/admin/platform-ecosystem/organizations/${id}/status`,
+      payload
+    );
+    return response.data;
+  }
+
+  async getPlatformSpecialists(params: {
+    search?: string;
+    verification_status?: string;
+    account_status?: string;
+    independent_only?: boolean;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-ecosystem/specialists', { params });
+    return response.data;
+  }
+
+  async getPlatformSpecialist(id: string) {
+    const response = await this.client.get(`/v1/admin/platform-ecosystem/specialists/${id}`);
+    return response.data.data;
+  }
+
+  async updatePlatformSpecialistVerification(id: string, payload: { status: string; reason: string }) {
+    const response = await this.client.patch(
+      `/v1/admin/platform-ecosystem/specialists/${id}/verification`,
+      payload
+    );
+    return response.data;
+  }
+
+  async updatePlatformSpecialistAccountStatus(id: string, payload: { is_active: boolean; reason: string }) {
+    const response = await this.client.patch(
+      `/v1/admin/platform-ecosystem/specialists/${id}/account-status`,
+      payload
+    );
+    return response.data;
+  }
+
+  async getPlatformCustomers(params: {
+    search?: string;
+    account_status?: string;
+    identity?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-ecosystem/customers', { params });
+    return response.data;
+  }
+
+  async getPlatformCustomer(id: string) {
+    const response = await this.client.get(`/v1/admin/platform-ecosystem/customers/${id}`);
+    return response.data.data;
+  }
+
+  async getPlatformPlanCatalogues() {
+    const response = await this.client.get('/v1/admin/platform-plans/catalogues');
+    return response.data.data;
+  }
+
+  async getPlatformPlans(params: {
+    search?: string;
+    billing_domain?: string;
+    provider_type?: string;
+    is_active?: boolean | string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-plans/plans', { params });
+    return response.data;
+  }
+
+  async getPlatformPlan(id: string) {
+    const response = await this.client.get(`/v1/admin/platform-plans/plans/${id}`);
+    return response.data.data;
+  }
+
+  async createPlatformPlan(payload: Record<string, unknown>) {
+    const response = await this.client.post('/v1/admin/platform-plans/plans', payload);
+    return response.data;
+  }
+
+  async updatePlatformPlan(id: string, payload: Record<string, unknown>) {
+    const response = await this.client.patch(`/v1/admin/platform-plans/plans/${id}`, payload);
+    return response.data;
+  }
+
+  async updatePlatformPlanAvailability(id: string, payload: { is_active: boolean; reason: string }) {
+    const response = await this.client.patch(
+      `/v1/admin/platform-plans/plans/${id}/availability`,
+      payload
+    );
+    return response.data;
+  }
+
+  async getPlatformSubscriptions(params: {
+    domain?: string;
+    status?: string;
+    plan_id?: string;
+    subscriber_id?: string;
+    search?: string;
+    only_live?: boolean;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-subscriptions', { params });
+    return response.data;
+  }
+
+  async getPlatformSubscription(domain: 'organization' | 'specialist', id: string) {
+    const response = await this.client.get(`/v1/admin/platform-subscriptions/${domain}/${id}`);
+    return response.data.data;
+  }
+
+  // ── PO-4: Administrative Delegation & Governance ───────────────────────────
+
+  async getPlatformAdministratorOverview() {
+    const response = await this.client.get('/v1/admin/platform-administrators/overview');
+    return response.data.data;
+  }
+
+  async getPlatformPermissionCatalogue() {
+    const response = await this.client.get('/v1/admin/platform-administrators/catalogue');
+    return response.data.data;
+  }
+
+  async getPlatformAdministrators(params: {
+    search?: string;
+    role?: string;
+    status?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-administrators', { params });
+    return response.data;
+  }
+
+  async getPlatformAdministrator(userId: string) {
+    const response = await this.client.get(`/v1/admin/platform-administrators/${userId}`);
+    return response.data.data;
+  }
+
+  async invitePlatformAdministrator(payload: {
+    email: string;
+    role: string;
+    reason: string;
+    granted_permissions?: string[];
+    revoked_permissions?: string[];
+  }) {
+    const response = await this.client.post('/v1/admin/platform-administrators', payload);
+    return response.data;
+  }
+
+  async updatePlatformAdministratorRole(
+    userId: string,
+    payload: { role: string; reason: string }
+  ) {
+    const response = await this.client.patch(
+      `/v1/admin/platform-administrators/${userId}/role`,
+      payload
+    );
+    return response.data;
+  }
+
+  async updatePlatformAdministratorPermissions(
+    userId: string,
+    payload: { granted_permissions: string[]; revoked_permissions: string[]; reason: string }
+  ) {
+    const response = await this.client.patch(
+      `/v1/admin/platform-administrators/${userId}/permissions`,
+      payload
+    );
+    return response.data;
+  }
+
+  async suspendPlatformAdministrator(userId: string, payload: { reason: string }) {
+    const response = await this.client.post(
+      `/v1/admin/platform-administrators/${userId}/suspend`,
+      payload
+    );
+    return response.data;
+  }
+
+  async reinstatePlatformAdministrator(userId: string, payload: { reason: string }) {
+    const response = await this.client.post(
+      `/v1/admin/platform-administrators/${userId}/reinstate`,
+      payload
+    );
+    return response.data;
+  }
+
+  async revokePlatformAdministrator(userId: string, payload: { reason: string }) {
+    const response = await this.client.post(
+      `/v1/admin/platform-administrators/${userId}/revoke`,
+      payload
+    );
+    return response.data;
+  }
+
+  async getPlatformSystemOperations() {
+    const response = await this.client.get('/v1/admin/platform-system');
+    return response.data;
+  }
+
+  async getPlatformSystemOperationHistory(params: {
+    operation?: string;
+    status?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-system/history', { params });
+    return response.data;
+  }
+
+  async executePlatformSystemOperation(
+    key: string,
+    payload: { confirmation: string; reason: string }
+  ) {
+    const response = await this.client.post(
+      `/v1/admin/platform-system/${encodeURIComponent(key)}/execute`,
+      payload
+    );
+    return response.data;
+  }
+
+  async getPlatformAuditLogs(params: {
+    domain?: string;
+    action?: string;
+    search?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const response = await this.client.get('/v1/admin/platform-audit', { params });
+    return response.data;
+  }
+
+  async getPlatformAuditLog(domain: string, id: string) {
+    const response = await this.client.get(
+      `/v1/admin/platform-audit/${encodeURIComponent(domain)}/${encodeURIComponent(id)}`
+    );
+    return response.data.data;
+  }
+
+  async getPlatformSettings() {
+    const response = await this.client.get('/v1/admin/platform-settings');
+    return response.data.data;
+  }
+
+  async updatePlatformSetting(
+    key: string,
+    payload: { value: string | boolean | null; reason: string }
+  ) {
+    const response = await this.client.patch(
+      `/v1/admin/platform-settings/${encodeURIComponent(key)}`,
+      payload
+    );
     return response.data;
   }
 

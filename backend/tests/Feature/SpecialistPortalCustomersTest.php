@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Models\Specialist;
 use App\Models\SpecialistAccount;
 use App\Models\SpecialistAssignment;
+use App\Models\SpecialistSubscription;
+use App\Models\Plan;
+use App\Services\SpecialistCapabilityResolver;
 use App\Models\Customer;
 use App\Models\Booking;
 use App\Models\Provider;
@@ -61,6 +64,26 @@ class SpecialistPortalCustomersTest extends TestCase
         // Create customers
         $this->customer1 = Customer::factory()->create(['name' => 'Customer 1']);
         $this->customer2 = Customer::factory()->create(['name' => 'Customer 2']);
+
+        $this->grantStarterEntitlements($this->specialist);
+    }
+
+    /**
+     * specialist-portal/customers sits behind
+     * specialist.capability:SPECIALIST_CLIENTS. With no permanent Free
+     * package, a specialist without an active paid subscription is refused
+     * with 403 before any workspace logic runs, so the fixture carries the
+     * Starter entitlements this suite exercises.
+     */
+    private function grantStarterEntitlements(Specialist $specialist): void
+    {
+        SpecialistSubscription::factory()->create([
+            'specialist_id' => $specialist->id,
+            'plan_id'       => Plan::where('slug', 'specialist-starter')->firstOrFail()->id,
+            'status'        => SpecialistSubscription::STATUS_ACTIVE,
+        ]);
+
+        app(SpecialistCapabilityResolver::class)->clearCache($specialist->id);
     }
 
     public function test_provider_isolation(): void

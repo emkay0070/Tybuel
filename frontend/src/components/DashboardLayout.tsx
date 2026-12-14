@@ -130,7 +130,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const fullNavItems: NavItem[] = canAccessPlatformPayments
     ? [
         ...navItems,
-        { icon: ShieldCheck, label: 'Platform Payments', href: '/dashboard/platform-payments' },
+        { icon: ShieldCheck, label: 'Platform Workspace', href: '/platform' },
       ]
     : navItems;
 

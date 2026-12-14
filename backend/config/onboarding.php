@@ -25,4 +25,30 @@ return [
         'barbershop' => 'Barbershop',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Canonical wizard scenes
+    |--------------------------------------------------------------------------
+    |
+    | The ordered scene identifiers the onboarding wizard renders. This is the
+    | single stable vocabulary used to persist resume position
+    | (onboarding_sessions.current_scene); the legacy six-value `current_step`
+    | vocabulary is kept only for existing drafts and the checklist.
+    |
+    | The frontend SCENES array must stay in sync with this list.
+    */
+    'scenes' => [
+        'welcome',
+        'provider-identity',
+        'provider-story',
+        'provider-contact',
+        'business-profile',
+        'services',
+        'team',
+        'workspace',
+        'launch-preview',
+        'membership',
+        'celebration',
+    ],
+
 ];

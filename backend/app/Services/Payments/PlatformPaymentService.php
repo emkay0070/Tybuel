@@ -214,7 +214,11 @@ class PlatformPaymentService
             ]);
         }
 
-        return DB::transaction(function () use ($invoiceId, $customerEmail, $customerName, $customerPhone, $gatewayChannel) {
+        // Flutterwave rejects localhost/HTTP redirects, so the resume/channel-switch
+        // path must honour the same configured tunnel as startSubscriptionCheckout().
+        $redirectUrl = config('services.flutterwave.redirect_url') ?: (config('app.url') . '/billing/payment/callback');
+
+        return DB::transaction(function () use ($invoiceId, $customerEmail, $customerName, $customerPhone, $gatewayChannel, $redirectUrl) {
             $invoice = Invoice::whereKey($invoiceId)->lockForUpdate()->firstOrFail();
 
             return $this->initializeInvoicePayment(
@@ -226,7 +230,7 @@ class PlatformPaymentService
                     'organization_id' => $this->resolveInvoiceOrganizationId($invoice),
                     'gateway_channel' => $gatewayChannel,
                 ],
-                null,
+                $redirectUrl,
                 $gatewayChannel
             );
         });
@@ -750,11 +754,21 @@ class PlatformPaymentService
 
         if (($txResult['status'] ?? null) === 'completed' && !empty($txResult['subscription'])) {
             $activated = $txResult['subscription'];
-            event(new \App\Events\SubscriptionRenewed(
-                $activated->representativeProviderId(),
-                $activated->id,
-                $txResult['invoice']->id
-            ));
+
+            // The SubscriptionRenewed event is provider-scoped (its listener writes a
+            // provider-keyed notification). An Organization-owned subscription can have
+            // no representative Provider, so only dispatch when one actually exists.
+            // Organization-domain settlement notifications are handled separately by
+            // SubscriptionNotificationService::notifyPaymentVerifiedAndActivated().
+            $representativeProviderId = $activated->representativeProviderId();
+
+            if ($representativeProviderId !== null) {
+                event(new \App\Events\SubscriptionRenewed(
+                    $representativeProviderId,
+                    $activated->id,
+                    $txResult['invoice']->id
+                ));
+            }
         }
 
         unset($txResult['organization_id']);

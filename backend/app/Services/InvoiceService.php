@@ -371,10 +371,14 @@ class InvoiceService
                 throw new \Exception('Invoice is already paid');
             }
 
-            // Find or create pending payment
+            // Settle the invoice's EXISTING pending payment attempt rather than
+            // minting a second row: a checkout already created a pending
+            // (usually gateway) attempt, and a duplicate pending row would let
+            // the same invoice be recorded twice.
             $payment = InvoicePayment::where('invoice_id', $invoiceId)
-                ->where('payment_method', 'cash')
                 ->whereIn('status', ['pending', InvoicePayment::STATUS_PENDING_VERIFICATION])
+                ->orderByRaw("CASE WHEN payment_method = 'cash' THEN 0 ELSE 1 END")
+                ->orderByDesc('submitted_at')
                 ->lockForUpdate()
                 ->first();
 
@@ -421,6 +425,7 @@ class InvoiceService
             // Update payment to completed
             $payment->update([
                 'status'             => 'completed',
+                'payment_method'     => 'cash',
                 'external_reference' => $reference,
                 'verified_amount'    => $invoice->total,
                 'verified_at'        => Carbon::now(),

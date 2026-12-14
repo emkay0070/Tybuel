@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import { apiClient } from '@/lib/api-client';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, X, User, Phone, Briefcase, Upload, Loader2 } from 'lucide-react';
+import { Plus, X, User, Phone, Briefcase, Upload, Loader2, ShieldCheck } from 'lucide-react';
 import SceneLayout from './SceneLayout';
 
 // The craft options are the canonical professions reference from the database
@@ -19,9 +19,20 @@ interface Profession {
 export default function TeamScene() {
   const { staff, setStaff } = useOnboarding();
   const [showForm, setShowForm] = useState(false);
-  const [draft, setDraft] = useState({ name: '', professionId: '', phone: '', photo: '' });
+  const [draft, setDraft] = useState({ name: '', professionId: '', phone: '', photo: '', jobTitle: '', assignmentRole: 'SPECIALIST' });
   const [professions, setProfessions] = useState<Profession[]>([]);
   const [loadingProfessions, setLoadingProfessions] = useState(true);
+
+  // Canonical assignment roles offered in the wizard. These are relationship
+  // roles on the SpecialistAssignment (server-validated); they are NOT login
+  // access roles (ProviderUser.role) and NOT the profession. INVITATIONS ARE
+  // OPTIONAL/DEFERRED — nobody is sent an invite from this step.
+  const ASSIGNMENT_ROLES = [
+    { value: 'MANAGER',            label: 'Manager' },
+    { value: 'SENIOR_SPECIALIST',  label: 'Senior specialist' },
+    { value: 'SPECIALIST',         label: 'Specialist' },
+    { value: 'TRAINEE',            label: 'Trainee' },
+  ];
 
   useEffect(() => {
     let active = true;
@@ -49,15 +60,18 @@ export default function TeamScene() {
         {
           id: Date.now().toString(),
           name: draft.name,
-          // Display label for the profile card; the profession is what the
-          // backend persists and maps to the canonical assignment role.
+          // Display label for the profile card only (the profession name).
+          // The persisted identity is profession_id; authority is
+          // assignment_role; job_title is a free-text designation.
           role: profession.name,
           profession_id: profession.id,
+          assignment_role: draft.assignmentRole,
+          job_title: draft.jobTitle.trim() || undefined,
           phone: draft.phone,
           photo: draft.photo,
         },
       ]);
-      setDraft({ name: '', professionId: '', phone: '', photo: '' });
+      setDraft({ name: '', professionId: '', phone: '', photo: '', jobTitle: '', assignmentRole: 'SPECIALIST' });
       setShowForm(false);
     }
   };
@@ -116,6 +130,9 @@ export default function TeamScene() {
               )}
               <div className="text-sm font-semibold text-ink truncate">{m.name}</div>
               <div className="text-xs text-ink-soft truncate">{m.role}</div>
+              {m.job_title && (
+                <div className="text-xs text-ink-mute truncate">{m.job_title}</div>
+              )}
             </motion.div>
           ))}
         </AnimatePresence>
@@ -204,6 +221,30 @@ export default function TeamScene() {
                 </div>
 
                 <div className="relative">
+                  <Briefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute pointer-events-none" />
+                  <input
+                    type="text"
+                    value={draft.jobTitle}
+                    onChange={(e) => setDraft({ ...draft, jobTitle: e.target.value })}
+                    placeholder="Job title (e.g. Senior Stylist) — optional"
+                    className={`${inputClass} pl-10`}
+                  />
+                </div>
+
+                <div className="relative">
+                  <ShieldCheck className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute pointer-events-none" />
+                  <select
+                    value={draft.assignmentRole}
+                    onChange={(e) => setDraft({ ...draft, assignmentRole: e.target.value })}
+                    className={`${inputClass} pl-10 appearance-none cursor-pointer`}
+                  >
+                    {ASSIGNMENT_ROLES.map((r) => (
+                      <option key={r.value} value={r.value} className="bg-panel text-ink">{r.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="relative">
                   <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute pointer-events-none" />
                   <input
                     type="tel"
@@ -213,6 +254,12 @@ export default function TeamScene() {
                     className={`${inputClass} pl-10`}
                   />
                 </div>
+
+                <p className="text-ink-mute text-xs leading-relaxed">
+                  Profession is their craft, the role is their responsibility in your{' '}
+                  {`business`}, and the job title is your own wording. Invitations are
+                  optional — you can invite them later.
+                </p>
               </div>
 
               <button

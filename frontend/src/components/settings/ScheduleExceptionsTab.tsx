@@ -223,7 +223,7 @@ export default function ScheduleExceptionsTab() {
   if (!validProviderId) {
     return (
       <div className="flex flex-col justify-center items-center py-20 text-center space-y-3">
-        <CalendarClock className="w-10 h-10 text-amber-400" />
+        <CalendarClock className="w-10 h-10 text-warn" />
         <h3 className="text-lg font-semibold text-text-primary">No salon selected</h3>
         <p className="text-sm text-text-secondary max-w-md">
           Salon context is not available. Please sign out and back in, or complete onboarding.
@@ -256,7 +256,7 @@ export default function ScheduleExceptionsTab() {
       </div>
 
       {/* Scope tabs - contextually flexible based on business structure */}
-      <div className="flex flex-wrap gap-3 p-1 bg-white/[0.02] border border-white/5 rounded-xl w-fit">
+      <div className="flex flex-wrap gap-3 p-1 bg-panel-2 border border-border-light rounded-xl w-fit">
         {(() => {
           const options = hasMultipleLocations
             ? [
@@ -287,14 +287,14 @@ export default function ScheduleExceptionsTab() {
       </div>
 
       {scope === 'assignment' && (
-        <div className="sm:w-80 bg-white/[0.02] border border-white/5 rounded-xl px-4 py-3">
+        <div className="sm:w-80 bg-panel-2 border border-border-light rounded-xl px-4 py-3">
           <label className="block text-xs font-mono uppercase tracking-wider text-text-secondary mb-2">
             Specialist
           </label>
           <select
             value={assignmentId ?? ''}
             onChange={(e) => setAssignmentId(e.target.value || undefined)}
-            className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-[#FFD700]"
+            className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-[#FFD700]"
           >
             <option value="">Pick a specialist…</option>
             {(specialists ?? []).map((s: any) => (
@@ -311,8 +311,8 @@ export default function ScheduleExceptionsTab() {
       )}
 
       {!isLoading && rows.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center">
-          <CalendarX2 className="w-10 h-10 text-white/20 mx-auto mb-3" />
+        <div className="rounded-2xl border border-dashed border-border-light px-6 py-16 text-center">
+          <CalendarX2 className="w-10 h-10 text-text-secondary/30 mx-auto mb-3" />
           <p className="text-text-primary font-medium">No {scope} exceptions yet.</p>
           <p className="text-text-secondary text-sm mt-1">
             Add a public holiday or closure to override the weekly schedule.
@@ -332,24 +332,24 @@ export default function ScheduleExceptionsTab() {
             return (
               <li
                 key={e.id}
-                className="group flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border border-white/5 bg-white/[0.02] hover:border-white/10 transition-colors"
+                className="group flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border border-border-light bg-card hover:border-border-medium transition-colors"
               >
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                  e.is_closed ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-300'
+                  e.is_closed ? 'bg-red-500/10 text-bad' : 'bg-amber-500/10 text-warn'
                 }`}>
                   <Icon className="w-5 h-5" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="font-medium text-text-primary truncate">{e.title}</p>
-                    <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-md bg-white/5 text-text-secondary">
+                    <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-md bg-panel-2 text-text-secondary">
                       {meta.label}
                     </span>
                     <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-md bg-[#FFD700]/10 text-[#FFD700]/80">
                       {e.scope_level}
                     </span>
                     {e.recurring_yearly && (
-                      <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300">
+                      <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-ok">
                         Yearly
                       </span>
                     )}
@@ -360,7 +360,7 @@ export default function ScheduleExceptionsTab() {
                 <div className="flex items-center gap-2 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                   <button
                     onClick={() => openEdit(e)}
-                    className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/5"
+                    className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-panel-2"
                     aria-label="Edit"
                   >
                     <Pencil className="w-4 h-4" />
@@ -368,7 +368,7 @@ export default function ScheduleExceptionsTab() {
                   <button
                     onClick={() => { if (confirm('Delete this exception?')) deleteMutation.mutate(e.id); }}
                     disabled={deleteMutation.isPending}
-                    className="p-2 rounded-lg text-red-400/80 hover:text-red-400 hover:bg-red-500/5 disabled:opacity-50"
+                    className="p-2 rounded-lg text-bad/80 hover:text-bad hover:bg-red-500/5 disabled:opacity-50"
                     aria-label="Delete"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -382,12 +382,12 @@ export default function ScheduleExceptionsTab() {
 
       {editorOpen && (
         <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 bg-[#0c0c0c]">
-            <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/5 bg-[#0c0c0c]">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-border-light bg-card">
+            <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-border-light bg-card">
               <h3 className="font-semibold text-text-primary">{editing ? 'Edit exception' : 'Add exception'}</h3>
               <button
                 onClick={resetEditor}
-                className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/5"
+                className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-panel-2"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -402,7 +402,7 @@ export default function ScheduleExceptionsTab() {
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                     placeholder="e.g. Christmas Day"
-                    className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
                   />
                 </div>
                 <div>
@@ -410,7 +410,7 @@ export default function ScheduleExceptionsTab() {
                   <select
                     value={form.type}
                     onChange={(e) => setForm({ ...form, type: e.target.value as ExceptionType })}
-                    className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-[#FFD700]"
+                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-[#FFD700]"
                   >
                     {TYPE_OPTIONS.map(opt => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -426,7 +426,7 @@ export default function ScheduleExceptionsTab() {
                     type="date"
                     value={form.start_date}
                     onChange={(e) => setForm({ ...form, start_date: e.target.value })}
-                    className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
                   />
                 </div>
                 <div>
@@ -435,12 +435,12 @@ export default function ScheduleExceptionsTab() {
                     type="date"
                     value={form.end_date ?? ''}
                     onChange={(e) => setForm({ ...form, end_date: e.target.value || null })}
-                    className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-6 bg-white/[0.02] border border-white/5 rounded-xl px-4 py-3">
+              <div className="flex flex-wrap items-center gap-6 bg-panel-2 border border-border-light rounded-xl px-4 py-3">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -469,7 +469,7 @@ export default function ScheduleExceptionsTab() {
                       type="time"
                       value={form.open_time ?? ''}
                       onChange={(e) => setForm({ ...form, open_time: e.target.value || null })}
-                      className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
                     />
                   </div>
                   <div>
@@ -478,7 +478,7 @@ export default function ScheduleExceptionsTab() {
                       type="time"
                       value={form.close_time ?? ''}
                       onChange={(e) => setForm({ ...form, close_time: e.target.value || null })}
-                      className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
                     />
                   </div>
                   <div>
@@ -487,7 +487,7 @@ export default function ScheduleExceptionsTab() {
                       type="time"
                       value={form.break_start ?? ''}
                       onChange={(e) => setForm({ ...form, break_start: e.target.value || null })}
-                      className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
                     />
                   </div>
                   <div>
@@ -496,7 +496,7 @@ export default function ScheduleExceptionsTab() {
                       type="time"
                       value={form.break_end ?? ''}
                       onChange={(e) => setForm({ ...form, break_end: e.target.value || null })}
-                      className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
                     />
                   </div>
                 </div>
@@ -509,15 +509,15 @@ export default function ScheduleExceptionsTab() {
                   value={form.notes ?? ''}
                   onChange={(e) => setForm({ ...form, notes: e.target.value || null })}
                   placeholder="Optional – explain the reason."
-                  className="w-full bg-black border border-white/10 rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700] resize-none"
+                  className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700] resize-none"
                 />
               </div>
             </div>
 
-            <div className="sticky bottom-0 flex items-center justify-end gap-3 px-6 py-4 border-t border-white/5 bg-[#0c0c0c]">
+            <div className="sticky bottom-0 flex items-center justify-end gap-3 px-6 py-4 border-t border-border-light bg-card">
               <button
                 onClick={resetEditor}
-                className="px-4 py-2 text-sm font-medium rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/5"
+                className="px-4 py-2 text-sm font-medium rounded-lg text-text-secondary hover:text-text-primary hover:bg-panel-2"
               >
                 Cancel
               </button>

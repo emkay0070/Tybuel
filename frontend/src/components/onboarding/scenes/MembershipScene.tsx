@@ -6,8 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { motion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
-import { Check, Star, Loader2, Zap, Building2, Crown, Gift } from 'lucide-react';
+import { Check, Star, Loader2, Zap, Building2, Crown, Gift, Sparkles, AlertCircle } from 'lucide-react';
 import SceneLayout from './SceneLayout';
+import { BRANCHES_HINT, TEAM_SIZE_HINT } from './BusinessProfileScene';
 
 const planIcons: Record<string, LucideIcon> = {
   'free-trial': Gift,
@@ -62,7 +63,50 @@ export default function MembershipScene() {
     enabled: !!providerData.providerType,
   });
 
-  const plans = plansData?.plans || [];
+  const plans: MembershipPlan[] = plansData?.plans || [];
+
+  // ── Advisory plan recommendation (PR-2 D5) ────────────────────────────────
+  // Derived from the LIVE plan catalogue (canonical branches_limit /
+  // staff_limit columns) against the stated intent from the business-profile
+  // scene. Advisory only: it never pre-selects, never activates, and never
+  // charges anything — the owner still picks a plan explicitly.
+  const intendedBranches = BRANCHES_HINT[providerData.branches] ?? 1;
+  const intendedStaff = TEAM_SIZE_HINT[providerData.teamSize] ?? 1;
+
+  const fitsIntent = (plan: MembershipPlan) => {
+    const branchFits =
+      plan.branches_limit === null || plan.branches_limit === undefined ||
+      plan.branches_limit === -1 || plan.branches_limit >= intendedBranches;
+    const staffFits =
+      plan.staff_limit === null || plan.staff_limit === undefined ||
+      plan.staff_limit === -1 || plan.staff_limit >= intendedStaff;
+    return branchFits && staffFits;
+  };
+
+  const recommendedPlan =
+    plans
+      .filter(fitsIntent)
+      .sort((a, b) => (a.monthly_price ?? 0) - (b.monthly_price ?? 0))[0] ?? null;
+
+  const selectedPlan: MembershipPlan | undefined =
+    plans.find((p) => p.id === selectedPlanId);
+
+  // Over-capacity messaging: what the SELECTED plan cannot hold, stated
+  // without blocking anyone and without discarding the stated intent.
+  const selectedBranchLimit = selectedPlan?.branches_limit;
+  const exceedsBranches =
+    selectedPlan &&
+    selectedBranchLimit !== null &&
+    selectedBranchLimit !== undefined &&
+    selectedBranchLimit !== -1 &&
+    intendedBranches > selectedBranchLimit;
+  const selectedStaffLimit = selectedPlan?.staff_limit;
+  const exceedsStaff =
+    selectedPlan &&
+    selectedStaffLimit !== null &&
+    selectedStaffLimit !== undefined &&
+    selectedStaffLimit !== -1 &&
+    intendedStaff > selectedStaffLimit;
 
   return (
     <SceneLayout
@@ -91,13 +135,29 @@ export default function MembershipScene() {
       ) : plans.length === 0 ? (
         <div className="text-center py-8 text-ink-soft">No plans available</div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-6">
+        <>
+          {recommendedPlan && (
+            <div className="flex items-start gap-2.5 mb-4 rounded-2xl border border-brand/30 bg-brand/[0.07] px-4 py-3">
+              <Sparkles className="w-4 h-4 text-brand flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-ink-soft leading-relaxed">
+                <span className="font-semibold text-ink">Suggested for you: </span>
+                {recommendedPlan.name} — fits {intendedBranches}{' '}
+                {intendedBranches === 1 ? 'location' : 'locations'} and up to {intendedStaff}{' '}
+                {intendedStaff === 1 ? 'person' : 'people'} from the live plan catalogue. It&apos;s
+                advice only: nothing is activated or charged until you pick a plan and start your
+                trial.
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-6">
           {plans.map((plan: MembershipPlan, i: number) => {
             const key = plan.slug || plan.name.toLowerCase();
             const Icon = planIcons[key] || Star;
             const gradient = planColors[key] || 'from-[#7C1CF0] to-[#3A0299]';
             const isSelected = selectedPlanId === plan.id;
             const isPopular = key === 'professional' || key === 'premium';
+            const isRecommended = recommendedPlan?.id === plan.id;
 
             return (
               <motion.button
@@ -113,8 +173,14 @@ export default function MembershipScene() {
                     : 'border-edge bg-panel hover:border-brand/45 hover:bg-panel-2'
                 }`}
               >
+                {/* Advisory recommendation badge — never auto-selected */}
+                {isRecommended && (
+                  <div className="absolute -top-2.5 left-4 bg-ok/90 text-white px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 shadow">
+                    <Sparkles className="w-2.5 h-2.5" /> Recommended
+                  </div>
+                )}
                 {/* Popular badge */}
-                {isPopular && !isSelected && (
+                {isPopular && !isSelected && !isRecommended && (
                   <div className="absolute -top-2.5 left-4 bg-brand-gradient text-on-brand px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 shadow">
                     <Star className="w-2.5 h-2.5" /> Popular
                   </div>
@@ -187,7 +253,34 @@ export default function MembershipScene() {
               </motion.button>
             );
           })}
-        </div>
+          </div>
+
+          {(exceedsBranches || exceedsStaff) && (
+            <div className="flex items-start gap-2.5 mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] px-4 py-3">
+              <AlertCircle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-ink-soft leading-relaxed">
+                {exceedsBranches && (
+                  <>
+                    <span className="font-semibold text-ink">{selectedPlan?.name}</span> includes{' '}
+                    {selectedBranchLimit}{' '}
+                    {selectedBranchLimit === 1 ? 'location' : 'locations'}. Your remaining{' '}
+                    {intendedBranches - (selectedBranchLimit ?? 0)}{' '}
+                    {intendedBranches - (selectedBranchLimit ?? 0) === 1 ? 'location stays' : 'locations stay'}{' '}
+                    pending setup until you upgrade or add the EXTRA_BRANCH add-on — nothing is
+                    discarded and nothing is charged automatically.{' '}
+                  </>
+                )}
+                {exceedsStaff && (
+                  <>
+                    <span className="font-semibold text-ink">{selectedPlan?.name}</span> includes{' '}
+                    {selectedStaffLimit} staff {selectedStaffLimit === 1 ? 'seat' : 'seats'} — extra
+                    team members wait until you upgrade or add EXTRA_STAFF_SEAT capacity.
+                  </>
+                )}
+              </p>
+            </div>
+          )}
+        </>
       )}
     </SceneLayout>
   );

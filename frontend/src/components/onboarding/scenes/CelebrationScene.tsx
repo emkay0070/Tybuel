@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import { useCategory } from '@/contexts/CategoryContext';
+import { resolveLandingRoute } from '@/lib/organization';
+import { apiClient } from '@/lib/api-client';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Crown, CheckCircle2, ArrowRight, Loader2, Copy, Check } from 'lucide-react';
 import BringingProviderToLife from '../BringingProviderToLife';
@@ -16,16 +18,20 @@ export default function CelebrationScene() {
   const [isBringingToLife, setIsBringingToLife] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  // Authoritative workspace slug, taken from the completion RESPONSE (the
+  // server generates it). Never derived from client draft state (PR-2 D2).
+  const [completedSlug, setCompletedSlug] = useState<string | null>(null);
 
   // Resolve the domain dynamically based on current window location
   const getSalonLink = () => {
+    const slug = completedSlug || providerData.draftSlug || 'your-space';
     if (typeof window !== 'undefined') {
       const origin = window.location.origin; // e.g. http://localhost:3000
       // Strip protocol to match the display aesthetic
       const cleanDomain = origin.replace(/https?:\/\//, '');
-      return `${cleanDomain}/${providerData.draftSlug || 'your-space'}`;
+      return `${cleanDomain}/${slug}`;
     }
-    return `tybuel.com/${providerData.draftSlug || 'your-space'}`;
+    return `tybuel.com/${slug}`;
   };
 
   const providerLink = getSalonLink();
@@ -48,13 +54,51 @@ export default function CelebrationScene() {
     setError('');
     setIsBringingToLife(true);
     try {
-      await completeOnboarding();
+      // Completion is idempotent server-side: a repeated or interrupted click
+      // replays the existing workspace instead of creating a duplicate (D4).
+      const result = await completeOnboarding();
+      const slug: string =
+        (typeof result?.slug === 'string' && result.slug) ||
+        (typeof result?.salon?.slug === 'string' && result.salon.slug) ||
+        '';
+      setCompletedSlug(slug || null);
+
+      // Route through the canonical landing resolver — the same decision used
+      // by login/home — with the server-returned slug as the workspace
+      // fallback. Never build a route from client draft state (PR-2 D2).
+      let destination = slug ? `/${slug}/dashboard` : '/dashboard';
+      try {
+        const payload = await apiClient.getCurrentUser();
+        const landing = resolveLandingRoute(payload);
+        if (landing && landing !== '/dashboard' && landing !== '/onboarding' && landing !== '/') {
+          destination = landing;
+        }
+      } catch {
+        // Keep the slug-based workspace route; a failed payload fetch must
+        // never strand the user on the celebration screen.
+      }
+
+      // The delay is a visual flourish only — navigation uses replace() so the
+      // completed wizard never sits in history, and if the navigation is
+      // interrupted the onboarding gate routes a completed session correctly.
       setTimeout(() => {
         resetOnboarding();
-        router.push(`/${providerData.draftSlug}/dashboard`);
+        router.replace(destination);
       }, 4000);
     } catch (err) {
-      setError('Something went wrong. Please try again.');
+      // Surface the server's actual contract message (e.g. the 422 for a
+      // missing primary-location address) instead of a generic string.
+      const data = (err as {
+        response?: { data?: { errors?: Record<string, string[]>; message?: string } };
+      })?.response?.data;
+      const validationMessages = data?.errors
+        ? Object.values(data.errors).flat().join(' ')
+        : '';
+      setError(
+        validationMessages ||
+        data?.message ||
+        'Something went wrong. Please try again.'
+      );
       setIsBringingToLife(false);
     }
   };

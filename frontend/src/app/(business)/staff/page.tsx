@@ -579,24 +579,30 @@ export default function StaffPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [addError, setAddError] = useState('');
-  const [staffForm, setStaffForm] = useState({ name: '', role: '', email: '', phone: '' });
+  const [staffForm, setStaffForm] = useState({ name: '', professionId: '', jobTitle: '', email: '', phone: '' });
   const [invitationLink, setInvitationLink] = useState('');
   const [isCopyLinkModalOpen, setIsCopyLinkModalOpen] = useState(false);
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ name: '', role: '', email: '', phone: '' });
+  const [editForm, setEditForm] = useState({ name: '', jobTitle: '', email: '', phone: '' });
 
   const handleEditStaff = () => {
     if (!selectedStaff) return;
     setEditForm({
       name: selectedStaff.name,
-      role: selectedStaff.role,
+      jobTitle: selectedStaff.role || '',
       email: selectedStaff.email || '',
       phone: selectedStaff.phone || '',
     });
     setIsEditModalOpen(true);
   };
 
+  // The three staff concepts are independent (PR-2 D6):
+  //   • profession — canonical registry entry, creates a real Specialist +
+  //     assignment server-side (never an access role);
+  //   • job title  — free-text designation stored on staff.job_title;
+  //   • access role — never collected or sent from this page; it lives in
+  //     ProviderUser.role and is managed through provider access, not here.
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -604,7 +610,8 @@ export default function StaffPage() {
     try {
       const newMember = await apiClient.createStaffMember({
         name: staffForm.name,
-        role: staffForm.role,
+        job_title: staffForm.jobTitle.trim() || undefined,
+        profession_id: staffForm.professionId || undefined,
         email: staffForm.email || undefined,
         phone: staffForm.phone || undefined,
         provider_id: providerId,
@@ -615,7 +622,9 @@ export default function StaffPage() {
         id: String(newMember.id),
         photo: newMember.photo_url ?? null,
         name: newMember.name,
-        role: newMember.role || staffForm.role || 'Stylist',
+        // Display label only — sourced from the free-text job title, never
+        // from an authorization role (the API no longer returns one).
+        role: newMember.job_title || staffForm.jobTitle || 'Team member',
         email: newMember.email,
         phone: newMember.phone,
         active: true,
@@ -631,9 +640,10 @@ export default function StaffPage() {
       };
       setStaff(prev => [mapped, ...prev]);
       setIsAddModalOpen(false);
-      setStaffForm({ name: '', role: '', email: '', phone: '' });
+      setStaffForm({ name: '', professionId: '', jobTitle: '', email: '', phone: '' });
 
-      // Auto-generate invitation link if email provided
+      // Invitation is optional/deferred (PR-2 D6): generated only when an
+      // email was supplied, always with the canonical 'staff' access role.
       if (staffForm.email) {
         try {
           const result = await apiClient.createInvitation({
@@ -647,8 +657,9 @@ export default function StaffPage() {
           // Invitation generation failed silently — staff was still created
         }
       }
-    } catch (err: any) {
-      setAddError(err?.response?.data?.message || 'Failed to add staff member. Please try again.');
+    } catch (err) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setAddError(message || 'Failed to add staff member. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -659,15 +670,16 @@ export default function StaffPage() {
     if (!selectedStaff) return;
     setIsSubmitting(true);
     try {
+      // No `role` key: the endpoint rejects access-role submissions outright.
       await apiClient.updateStaffMember(selectedStaff.id, editForm);
       setStaff(prev => prev.map(s => 
         s.id === selectedStaff.id 
-          ? { ...s, ...editForm }
+          ? { ...s, ...editForm, role: editForm.jobTitle || s.role }
           : s
       ));
       setIsEditModalOpen(false);
       setSelectedStaff(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to update staff:', err);
       alert('Failed to update staff member. Please try again.');
     } finally {
@@ -680,6 +692,16 @@ export default function StaffPage() {
     queryFn: () => apiClient.getStaff({ provider_id: providerId }),
     enabled: !!providerId,
   });
+
+  // Canonical professions registry for the profession select (PR-2 D6).
+  const { data: professionsData } = useQuery({
+    queryKey: ['professions'],
+    queryFn: () => apiClient.getProfessions(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const professions: { id: string; name: string }[] = Array.isArray(professionsData)
+    ? professionsData
+    : (professionsData?.data ?? []);
 
   // Use capability system to check staff quota
   const { getQuota, can } = usePlanFeatures(providerId);
@@ -733,7 +755,9 @@ export default function StaffPage() {
           id: String(s.id),
           photo: s.photo_url ?? s.photo ?? null,
           name: s.name,
-          role: s.role || 'Stylist',
+          // Display label from the free-text job title (staff.role no longer
+          // exists server-side — PR-2 D6).
+          role: s.job_title || s.role || 'Team member',
           email: s.email,
           phone: s.phone,
           active: s.active,
@@ -1012,17 +1036,37 @@ export default function StaffPage() {
                   />
                 </div>
 
-                {/* Role */}
+                {/* Profession — canonical registry (creates the Specialist identity) */}
                 <div>
-                  <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Role / Title *</label>
+                  <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Profession</label>
+                  <select
+                    value={staffForm.professionId}
+                    onChange={e => setStaffForm({ ...staffForm, professionId: e.target.value })}
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm cursor-pointer"
+                  >
+                    <option value="" className="bg-[#161616]">Select profession…</option>
+                    {professions.map(p => (
+                      <option key={p.id} value={p.id} className="bg-[#161616]">{p.name}</option>
+                    ))}
+                  </select>
+                  <p className="text-white/30 text-xs mt-1.5">
+                    Their craft from the profession list — never a login or access role.
+                  </p>
+                </div>
+
+                {/* Job title — free text, display only */}
+                <div>
+                  <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Job title <span className="text-white/30 normal-case font-normal">(optional)</span></label>
                   <input
                     type="text"
-                    required
-                    value={staffForm.role}
-                    onChange={e => setStaffForm({ ...staffForm, role: e.target.value })}
+                    value={staffForm.jobTitle}
+                    onChange={e => setStaffForm({ ...staffForm, jobTitle: e.target.value })}
                     className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
                     placeholder="e.g. Senior Stylist, Barber"
                   />
+                  <p className="text-white/30 text-xs mt-1.5">
+                    Your own wording for the profile — not an authorization role.
+                  </p>
                 </div>
 
                 {/* Email */}
@@ -1138,14 +1182,17 @@ export default function StaffPage() {
                 </div>
 
                 <div>
-                  <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Role / Title *</label>
+                  <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Job title</label>
                   <input
                     type="text"
-                    required
-                    value={editForm.role}
-                    onChange={e => setEditForm({ ...editForm, role: e.target.value })}
+                    value={editForm.jobTitle}
+                    onChange={e => setEditForm({ ...editForm, jobTitle: e.target.value })}
                     className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                    placeholder="e.g. Senior Stylist, Barber"
                   />
+                  <p className="text-white/30 text-xs mt-1.5">
+                    Display wording only — access roles are managed under provider access.
+                  </p>
                 </div>
 
                 <div>

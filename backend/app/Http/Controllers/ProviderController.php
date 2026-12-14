@@ -76,16 +76,14 @@ class ProviderController extends Controller
         // Check if $id is a valid UUID format
         $isUuid = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $id);
 
+        // NOTE: specialists are deliberately NOT eager-loaded through the
+        // `specialists` relation — that relation is a hasMany keyed on the
+        // legacy `specialists.provider_id` column, which stays NULL under the
+        // Specialist Global Identity architecture (membership is expressed
+        // only through SpecialistAssignment). Resolving them that way made
+        // every provider created through onboarding show an empty roster.
         $query = Provider::with([
             'providerType',
-            'specialists' => function ($query) {
-                // Use ONLY the assignments relationship (canonical domain model)
-                $query->where('active', true)
-                      ->whereHas('assignments', function ($assignmentQuery) {
-                          // Central eligibility predicate (case-insensitive + dates)
-                          $assignmentQuery->eligible();
-                      });
-            },
             'services' => function ($query) {
                 $query->where('active', true);
             },
@@ -138,6 +136,39 @@ class ProviderController extends Controller
             ]);
         }
 
+        // Resolve the roster through the ONE canonical membership predicate:
+        // an active Specialist holding an eligible SpecialistAssignment for
+        // THIS provider. Global specialist identities carry no provider_id,
+        // so anything keyed on that legacy column returns nothing for
+        // onboarding-created teams. The assignment is also surfaced as
+        // `pivot` (mirroring SpecialistController::updateAssignment) so
+        // consumers can read the provider-scoped role/status.
+        $specialists = \App\Models\Specialist::where('active', true)
+            ->whereHas('assignments', function ($assignmentQuery) use ($provider) {
+                $assignmentQuery->where('provider_id', $provider->id)
+                    ->eligible();
+            })
+            ->with(['assignments' => function ($assignmentQuery) use ($provider) {
+                $assignmentQuery->where('provider_id', $provider->id)
+                    ->eligible();
+            }])
+            ->get()
+            ->map(function ($specialist) {
+                $assignment = $specialist->assignments->first();
+                if ($assignment) {
+                    $specialist->setAttribute('pivot', [
+                        'id'            => $assignment->id,
+                        'assignment_id' => $assignment->id,
+                        'role'          => $assignment->role,
+                        'status'        => $assignment->status,
+                        'active'        => strtoupper((string) $assignment->status) === 'ACTIVE',
+                        'location_id'   => $assignment->location_id,
+                    ]);
+                }
+
+                return $specialist;
+            });
+
         // Get operating hours
         $operatingHours = [];
         for ($day = 0; $day <= 6; $day++) {
@@ -187,7 +218,7 @@ class ProviderController extends Controller
             'active' => $provider->active,
             'operating_hours' => $operatingHours,
             'first_available_slot' => $firstAvailable,
-            'specialists' => $provider->specialists,
+            'specialists' => $specialists,
             'services' => $provider->services,
             'reviews' => $provider->reviews,
         ]);

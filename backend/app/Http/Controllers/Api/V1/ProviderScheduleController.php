@@ -55,6 +55,10 @@ class ProviderScheduleController extends Controller
         $hasAny = $schedules->count() > 0;
 
         return response()->json([
+            // Echoed so clients that gate a follow-up fetch on the resolved
+            // provider id (Settings → Operating Hours) can proceed without a
+            // second endpoint call.
+            'provider_id' => $providerId,
             'data' => $formattedSchedules,
             'publish_status' => !$hasAny ? 'EMPTY' : ($allActive ? 'ACTIVE' : 'DRAFT'),
         ]);

@@ -597,7 +597,7 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [addError, setAddError] = useState('');
-  const [staffForm, setStaffForm] = useState({ name: '', role: '', email: '', phone: '', photo_media_id: '' });
+  const [staffForm, setStaffForm] = useState({ name: '', professionId: '', jobTitle: '', email: '', phone: '', photo_media_id: '' });
   const [invitationLink, setInvitationLink] = useState('');
   const [isCopyLinkModalOpen, setIsCopyLinkModalOpen] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -637,6 +637,11 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
     }
   };
 
+  // The three staff concepts are independent (PR-2 D6): profession (canonical
+  // registry → real Specialist + assignment), job title (free text on
+  // staff.job_title), and access role (never collected here — it lives in
+  // ProviderUser.role). The generated invitation always carries the canonical
+  // 'staff' access role.
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -644,7 +649,8 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
     try {
       const newMember = await apiClient.createStaffMember({
         name: staffForm.name,
-        role: staffForm.role,
+        job_title: staffForm.jobTitle.trim() || undefined,
+        profession_id: staffForm.professionId || undefined,
         email: staffForm.email || undefined,
         phone: staffForm.phone || undefined,
         provider_id: providerId,
@@ -656,7 +662,9 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
         id: String(newMember.id),
         photo: newMember.photo_url ?? null,
         name: newMember.name,
-        role: newMember.role || staffForm.role || 'Stylist',
+        // Display label only — from the free-text job title, never an
+        // authorization role (the API no longer returns one).
+        role: newMember.job_title || staffForm.jobTitle || 'Team member',
         email: newMember.email,
         phone: newMember.phone,
         active: true,
@@ -672,7 +680,7 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
       };
       setStaff(prev => [mapped, ...prev]);
       setIsAddModalOpen(false);
-      setStaffForm({ name: '', role: '', email: '', phone: '', photo_media_id: '' });
+      setStaffForm({ name: '', professionId: '', jobTitle: '', email: '', phone: '', photo_media_id: '' });
 
       // Auto-generate invitation link if email provided
       if (staffForm.email) {
@@ -688,8 +696,9 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
           // Invitation generation failed silently — staff was still created
         }
       }
-    } catch (err: any) {
-      setAddError(err?.response?.data?.message || `Failed to add ${terminology.specialist.toLowerCase()}. Please try again.`);
+    } catch (err) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setAddError(message || `Failed to add ${terminology.specialist.toLowerCase()}. Please try again.`);
     } finally {
       setIsSubmitting(false);
     }
@@ -703,6 +712,16 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
     queryFn: () => apiClient.getStaff({ provider_id: providerId || undefined }),
     enabled: isContextReady,
   });
+
+  // Canonical professions registry for the profession select (PR-2 D6).
+  const { data: professionsData } = useQuery({
+    queryKey: ['professions'],
+    queryFn: () => apiClient.getProfessions(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const professions: { id: string; name: string }[] = Array.isArray(professionsData)
+    ? professionsData
+    : (professionsData?.data ?? []);
 
   useEffect(() => {
     setMounted(true);
@@ -752,7 +771,9 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
           id: String(s.id),
           photo: s.photo_url ?? s.photo ?? null,
           name: s.name,
-          role: s.role || 'Stylist',
+          // Display label from the free-text job title (staff.role no longer
+          // exists server-side — PR-2 D6).
+          role: s.job_title || s.role || 'Team member',
           email: s.email,
           phone: s.phone,
           active: s.active,
@@ -1070,15 +1091,33 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-text-secondary mb-1.5">Role *</label>
+                        <label className="block text-xs font-medium text-text-secondary mb-1.5">Profession</label>
+                        <select
+                          value={staffForm.professionId}
+                          onChange={(e) => setStaffForm({ ...staffForm, professionId: e.target.value })}
+                          className="w-full px-3 py-2 bg-card border border-border-light rounded-lg text-text-primary text-sm focus:outline-none focus:border-[rgba(255,215,0,0.4)] cursor-pointer"
+                        >
+                          <option value="" className="bg-[#161616]">Select profession…</option>
+                          {professions.map(p => (
+                            <option key={p.id} value={p.id} className="bg-[#161616]">{p.name}</option>
+                          ))}
+                        </select>
+                        <p className="text-text-secondary text-xs mt-1">
+                          Their craft from the profession list — never a login or access role.
+                        </p>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-text-secondary mb-1.5">Job title <span className="normal-case font-normal text-text-secondary/70">(optional)</span></label>
                         <input
                           type="text"
-                          required
-                          value={staffForm.role}
-                          onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
+                          value={staffForm.jobTitle}
+                          onChange={(e) => setStaffForm({ ...staffForm, jobTitle: e.target.value })}
                           placeholder="e.g., Stylist, Barber"
                           className="w-full px-3 py-2 bg-card border border-border-light rounded-lg text-text-primary text-sm focus:outline-none focus:border-[rgba(255,215,0,0.4)]"
                         />
+                        <p className="text-text-secondary text-xs mt-1">
+                          Your own wording for the profile — not an authorization role.
+                        </p>
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-text-secondary mb-1.5">Email</label>

@@ -171,6 +171,148 @@ class OrganizationController extends Controller
     }
 
     /**
+     * Create an additional Location (branch) for a Provider in this
+     * Organization — the post-onboarding "Add branch" path (PR-2 D7).
+     *
+     * Enforced in this order:
+     *   • Organization ownership (resolved from the caller's context) and
+     *     explicit Provider association inside that Organization;
+     *   • administrative Organization authority;
+     *   • the BRANCH capability (plan limit + purchased add-on capacity),
+     *     checked under the Provider row lock so concurrent creations cannot
+     *     overshoot capacity;
+     *   • primary-Location integrity (LocationService decides primary vs.
+     *     non-primary; a caller-supplied flag is never trusted);
+     *   • tenant isolation (organization.db_context + the locations RLS
+     *     policy scope every row to this Organization).
+     *
+     * Never creates a Provider: a branch is a Location of an existing
+     * Provider, exactly as the Organization → Providers → Locations model
+     * defines it.
+     */
+    public function storeLocation(Request $request): JsonResponse
+    {
+        $this->organizationContext->resolveFromRequest($request);
+        $org = $this->organizationContext->getOrganization();
+
+        if (!$org) {
+            return response()->json(['message' => 'No organization found.'], 404);
+        }
+
+        if (!$this->organizationContext->isAdmin()) {
+            return response()->json(['message' => 'Insufficient organization authority.'], 403);
+        }
+
+        $validated = $request->validate([
+            'provider_id' => 'required|uuid|exists:providers,id',
+            'name'        => 'required|string|max:120',
+            // Address is required: a branch without one cannot be located by
+            // a customer and would not satisfy the same primary-location
+            // integrity rule enforced during onboarding.
+            'address'     => 'required|string|max:255',
+            'city'        => 'nullable|string|max:120',
+            'country'     => 'nullable|string|max:120',
+            'lat'         => 'nullable|numeric|between:-90,90',
+            'lng'         => 'nullable|numeric|between:-180,180',
+            'phone'       => 'nullable|string|max:40',
+            'email'       => 'nullable|email',
+            'timezone'    => 'nullable|string|max:64',
+        ]);
+
+        // Explicit Provider association within the active Organization: a
+        // Provider belonging to another Organization can never be targeted.
+        $provider = $org->providers()->whereKey($validated['provider_id'])->first();
+
+        if (!$provider) {
+            return response()->json(['message' => 'Provider not found in organization.'], 422);
+        }
+
+        $slug = $this->generateLocationSlug($provider->id, $validated['name'], $validated['city'] ?? null);
+
+        $location = app(\App\Services\LocationService::class)->addBranch($provider, [
+            'name'      => $validated['name'],
+            'slug'      => $slug,
+            'address'   => $validated['address'],
+            'city'      => $validated['city'] ?? null,
+            'country'   => $validated['country'] ?? null,
+            'lat'       => $validated['lat'] ?? null,
+            'lng'       => $validated['lng'] ?? null,
+            'phone'     => $validated['phone'] ?? $provider->phone,
+            'email'     => $validated['email'] ?? $provider->email,
+            'timezone'  => $validated['timezone'] ?? 'Africa/Kampala',
+            'is_active' => true,
+        ]);
+
+        if (!$location) {
+            $resolver = app(\App\Services\CapabilityResolver::class);
+
+            // Capacity exhausted: report the authoritative numbers and change
+            // nothing. The intended branch is not provisioned and no
+            // unauthorized capacity is granted; the caller keeps the entered
+            // details and offers the existing add-on / upgrade options.
+            return response()->json([
+                'message'   => 'Branch limit reached for the current package.',
+                'error'     => 'BRANCH_LIMIT_EXCEEDED',
+                'limit'     => $resolver->limit($provider->id, 'BRANCH'),
+                'current'   => $resolver->usage($provider->id, 'BRANCH'),
+                'remaining' => $resolver->remaining($provider->id, 'BRANCH'),
+            ], 403);
+        }
+
+        // Give the new branch the same weekly schedule as the primary
+        // Location so it can accept bookings immediately instead of reading
+        // as permanently closed.
+        $this->copyPrimarySchedules($provider, $location);
+
+        return response()->json([
+            'message'  => 'Location created successfully',
+            'location' => $location->fresh(),
+        ], 201);
+    }
+
+    /**
+     * Unique Location slug within the Provider (mirrors onboarding).
+     */
+    private function generateLocationSlug(string $providerId, string $name, ?string $city): string
+    {
+        $base = Str::slug(trim($name . ' ' . ($city ?? ''))) ?: 'location';
+        $slug = $base;
+        $counter = 1;
+
+        while (Location::query()->where('provider_id', $providerId)->where('slug', $slug)->exists()) {
+            $slug = $base . '-' . $counter++;
+        }
+
+        return $slug;
+    }
+
+    /**
+     * Copy the primary Location's weekly schedule onto a newly created branch.
+     */
+    private function copyPrimarySchedules(\App\Models\Provider $provider, Location $location): void
+    {
+        $primary = $provider->locations()->where('is_primary', true)->whereKeyNot($location->id)->first();
+
+        if (!$primary) {
+            return;
+        }
+
+        foreach (\App\Models\LocationSchedule::where('location_id', $primary->id)->get() as $schedule) {
+            \App\Models\LocationSchedule::updateOrCreate(
+                [
+                    'location_id' => $location->id,
+                    'day_of_week' => $schedule->day_of_week,
+                ],
+                [
+                    'open_time' => $schedule->open_time,
+                    'close_time' => $schedule->close_time,
+                    'is_closed' => $schedule->is_closed,
+                ]
+            );
+        }
+    }
+
+    /**
      * Get all members of this Organization (requires admin authority).
      */
     public function members(Request $request): JsonResponse

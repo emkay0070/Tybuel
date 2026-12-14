@@ -70,13 +70,23 @@ class MembershipJourneyApiTest extends TestCase
         return app(MembershipController::class);
     }
 
+    /**
+     * index() and invoices() receive the checkout service as a second
+     * argument. Under HTTP the container injects it; this test invokes the
+     * controllers directly, so it must be supplied here.
+     */
+    private function orgCheckout(): \App\Services\OrganizationBillingCheckoutService
+    {
+        return app(\App\Services\OrganizationBillingCheckoutService::class);
+    }
+
     // ── Consistent empty state ────────────────────────────────────────────────
 
     public function test_index_returns_empty_state_with_trial_eligibility_when_no_subscription(): void
     {
         $provider = Provider::factory()->forOrganization($this->organization())->create();
 
-        $response = $this->controller()->index($this->request($provider->id));
+        $response = $this->controller()->index($this->request($provider->id), $this->orgCheckout());
 
         $this->assertSame(200, $response->getStatusCode());
 
@@ -98,7 +108,7 @@ class MembershipJourneyApiTest extends TestCase
         $this->assertFalse($usage->getData(true)['has_subscription']);
         $this->assertNull($usage->getData(true)['usage']);
 
-        $invoices = $this->controller()->invoices($this->request($provider->id));
+        $invoices = $this->controller()->invoices($this->request($provider->id), $this->orgCheckout());
         $this->assertSame(200, $invoices->getStatusCode());
         $this->assertSame([], $invoices->getData(true)['invoices']);
 
@@ -205,7 +215,7 @@ class MembershipJourneyApiTest extends TestCase
         );
 
         // A different Provider beneath the same Organization shares authority.
-        $response = $this->controller()->index($this->request($providerB->id));
+        $response = $this->controller()->index($this->request($providerB->id), $this->orgCheckout());
 
         $this->assertTrue($response->getData(true)['has_subscription']);
         $this->assertSame('trialing', $response->getData(true)['subscription']['status']);
@@ -259,7 +269,7 @@ class MembershipJourneyApiTest extends TestCase
         // removed, so the API still reports the Organization as ineligible.
         Subscription::where('organization_id', $org->id)->delete();
 
-        $status = $this->controller()->index($this->request($providerB->id))->getData(true);
+        $status = $this->controller()->index($this->request($providerB->id), $this->orgCheckout())->getData(true);
         $this->assertFalse($status['has_subscription']);
         $this->assertTrue($status['status']['trial_consumed']);
         $this->assertFalse($status['status']['can_start_trial']);

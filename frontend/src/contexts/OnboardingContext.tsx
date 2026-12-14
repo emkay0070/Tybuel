@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useCallback, useRef, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from 'react';
 import { apiClient } from '@/lib/api-client';
 
 interface ProviderData {
@@ -28,13 +28,18 @@ interface ProviderData {
 interface StaffMember {
   id: string;
   name: string;
-  // Craft / display label captured in the team step (e.g. "Stylist"). The
-  // backend normalizes it to the canonical assignment role; it is never an
-  // authorization role.
+  // Craft / display label captured in the team step (e.g. the profession
+  // name). Purely a display value — never an authorization role.
   role: string;
   // The chosen profession from the DB-backed professions reference
   // (/api/v1/professions). Persisted to the specialist record on completion.
   profession_id?: string;
+  // Explicit canonical assignment role (OWNER | MANAGER | SENIOR_SPECIALIST |
+  // SPECIALIST | TRAINEE) chosen in the wizard. Server-validated strictly;
+  // absent on drafts saved before this field existed.
+  assignment_role?: string;
+  // Free-text business-specific designation ("Senior Stylist"). Display only.
+  job_title?: string;
   phone: string;
   // Optional throughout the contract: the backend persists email as nullable
   // and onboarding never requires it.
@@ -61,11 +66,16 @@ interface WorkspaceData {
 // All flat scenes in order. The business type is chosen before the account is
 // created (register screen) and carried in as `?category=<slug>`, so there is
 // no second, in-onboarding category step here.
+//
+// This list is the canonical scene vocabulary and MUST stay in sync with
+// config('onboarding.scenes') on the backend: `current_scene` is validated
+// against that list when persisted (PR-2 D9).
 export const SCENES = [
   'welcome',
   'provider-identity',
   'provider-story',
   'provider-contact',
+  'business-profile',
   'services',
   'team',
   'workspace',
@@ -80,6 +90,7 @@ export type Scene = typeof SCENES[number];
 const SCENE_TO_DRAFT_STEP: Partial<Record<Scene, string>> = {
   'provider-identity': 'salon',
   'provider-story': 'salon',
+  'business-profile': 'salon',
   'provider-contact': 'salon',
   'services': 'services',
   'team': 'team',
@@ -88,18 +99,31 @@ const SCENE_TO_DRAFT_STEP: Partial<Record<Scene, string>> = {
   'membership': 'membership',
 };
 
+// Fallback resume position for sessions persisted before `current_scene`
+// existed: the legacy six-value `current_step` vocabulary is coarser than the
+// scene list, so it maps to the first scene of that draft section (PR-2 D9 —
+// legacy draft compatibility).
+const LEGACY_STEP_TO_SCENE: Partial<Record<string, Scene>> = {
+  'salon': 'provider-identity',
+  'services': 'services',
+  'team': 'team',
+  'wallet': 'workspace',
+  'membership': 'membership',
+};
+
 // Scene metadata for progress header
 export const SCENE_META: Record<Scene, { label: string; group: string }> = {
-  'welcome':           { label: 'Welcome',      group: 'Start' },
-  'provider-identity': { label: 'Your brand',   group: 'Space' },
-  'provider-story':    { label: 'Your story',   group: 'Space' },
-  'provider-contact':  { label: 'Contact',      group: 'Space' },
-  'services':          { label: 'Services',     group: 'Services' },
-  'team':              { label: 'Your team',    group: 'Team' },
-  'workspace':         { label: 'Workspace',    group: 'Workspace' },
-  'launch-preview':    { label: 'Preview',      group: 'Launch' },
-  'membership':        { label: 'Plan',         group: 'Plan' },
-  'celebration':       { label: 'Done!',        group: 'Done' },
+  'welcome':           { label: 'Welcome',         group: 'Start' },
+  'provider-identity': { label: 'Your brand',      group: 'Space' },
+  'provider-story':    { label: 'Your story',      group: 'Space' },
+  'business-profile':  { label: 'Business profile', group: 'Space' },
+  'provider-contact':  { label: 'Contact',         group: 'Space' },
+  'services':          { label: 'Services',        group: 'Services' },
+  'team':              { label: 'Your team',       group: 'Team' },
+  'workspace':         { label: 'Workspace',       group: 'Workspace' },
+  'launch-preview':    { label: 'Preview',         group: 'Launch' },
+  'membership':        { label: 'Plan',            group: 'Plan' },
+  'celebration':       { label: 'Done!',           group: 'Done' },
 };
 
 interface OnboardingContextType {
@@ -112,6 +136,10 @@ interface OnboardingContextType {
   services: Service[];
   workspaceData: WorkspaceData;
   selectedPlanId: string | null;
+  // True once the saved server-side draft has been fetched and applied (or
+  // the fetch has definitively failed). Until then autosave is suspended so
+  // the empty initial state can never overwrite a saved draft (PR-2 D1).
+  hydrated: boolean;
   loading: boolean;
   isSaving: boolean;
   goNext: () => void;
@@ -172,6 +200,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const [services, setServicesState] = useState<Service[]>([]);
   const [workspaceData, setWorkspaceDataState] = useState<WorkspaceData>(defaultWorkspaceData);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showMobilePreview, setShowMobilePreview] = useState(false);
@@ -179,14 +208,120 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   // Debounce timer ref for autosave
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const slugTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const autosaveEnabled = useRef(true);
+  // Autosave stays disabled until the saved draft has been hydrated, so the
+  // empty initial state can never overwrite a persisted draft (PR-2 D1).
+  const autosaveEnabled = useRef(false);
+  const hydratedRef = useRef(false);
 
   const scene = SCENES[sceneIndex];
   const totalScenes = SCENES.length;
   // Exclude welcome and celebration from progress calculation
   const progressScenes = SCENES.filter(s => s !== 'welcome' && s !== 'celebration');
-  const progressIndex = progressScenes.indexOf(scene as any);
+  const progressIndex = progressScenes.indexOf(scene as (typeof progressScenes)[number]);
   const progress = progressIndex < 0 ? 0 : Math.round(((progressIndex + 1) / progressScenes.length) * 100);
+
+  // ── Server-side rehydration (PR-2 D1 / D9) ────────────────────────────────
+  // On mount, restore the saved draft (scene, all draft slices, identity,
+  // location, team) BEFORE autosave is enabled. Autosave is gated on
+  // `hydrated` so this empty initial state can never overwrite the saved
+  // draft while the fetch is still in flight. An interrupted or failed fetch
+  // still enables autosave (a fresh user must be able to start saving), and
+  // any single failed save is retried on the next interaction by autoSave().
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const session = await apiClient.getOnboardingSession();
+        if (cancelled) return;
+
+        if (session && !session.completed) {
+          const draft = session.draft_data ?? {};
+
+          // 1. Provider/identity/location slice (legacy 'salon' key, newer
+          //    drafts may use 'business').
+          const salon = draft.salon ?? draft.business ?? null;
+          if (salon && typeof salon === 'object') {
+            const restored: Partial<ProviderData> = {};
+            const keys: (keyof ProviderData)[] = [
+              'name', 'logo', 'logo_url', 'phone', 'email', 'address', 'lat',
+              'lng', 'timezone', 'currency', 'description', 'vibe',
+              'businessType', 'teamSize', 'branches', 'draftSlug',
+            ];
+            const salonRecord = salon as Record<string, unknown>;
+            for (const key of keys) {
+              if (salonRecord[key] !== undefined) {
+                (restored as Record<string, unknown>)[key] = salonRecord[key];
+              }
+            }
+            // Never let an empty persisted value clobber a live selection
+            // (e.g. ?category=… resolved before hydration finished).
+            if (typeof salon.category === 'string' && salon.category) {
+              restored.category = salon.category;
+            }
+            if (typeof salon.providerType === 'string' && salon.providerType) {
+              restored.providerType = salon.providerType;
+            }
+
+            setProviderDataState(prev => {
+              const merged = { ...prev, ...restored };
+              // Slug availability is a live check, never restored.
+              merged.slugAvailable = null;
+              return merged;
+            });
+          }
+
+          // 2. Team, services, workspace (opening hours) slices.
+          if (Array.isArray(draft.team)) setStaffState(draft.team);
+          if (Array.isArray(draft.services)) setServicesState(draft.services);
+          if (draft.wallet && typeof draft.wallet === 'object') {
+            setWorkspaceDataState(prev => ({ ...prev, ...draft.wallet }));
+          }
+
+          // 3. Membership selection.
+          if (draft.membership && typeof draft.membership === 'object') {
+            const planId = (draft.membership as { plan_id?: string }).plan_id;
+            if (planId) setSelectedPlanId(planId);
+          }
+
+          // 4. Resume position: canonical scene id first; fall back to the
+          //    legacy step vocabulary for drafts saved before it existed.
+          const sceneId = typeof session.current_scene === 'string'
+            ? session.current_scene
+            : LEGACY_STEP_TO_SCENE[session.current_step as string];
+          if (sceneId) {
+            const idx = (SCENES as readonly string[]).indexOf(sceneId);
+            if (idx >= 0) setSceneIndex(idx);
+          }
+        }
+      } catch {
+        // No saved session (or the request failed): start fresh. Autosave is
+        // still enabled below so a brand-new user can begin immediately.
+      } finally {
+        if (!cancelled) {
+          hydratedRef.current = true;
+          setHydrated(true);
+          autosaveEnabled.current = true;
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // ── Resume cursor persistence (PR-2 D9) ───────────────────────────────────
+  // Every scene change is persisted server-side so a refresh resumes on the
+  // same scene. Fire-and-forget: a failed cursor write only costs the exact
+  // resume position on the next refresh, never draft data.
+  useEffect(() => {
+    if (!hydrated) return;
+    const sceneId = SCENES[sceneIndex];
+    apiClient.saveOnboardingScene(sceneId).catch(() => {
+      // Silent — see above; draft autosave is independent of the cursor.
+    });
+  }, [sceneIndex, hydrated]);
 
   // Debounced autosave — fires 800ms after the last call
   const autoSave = useCallback((step: string, data: any) => {
@@ -207,7 +342,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
 
   // Setters with autosave built in
   const setProviderData = useCallback((data: ProviderData) => {
-    let nextData = { ...data };
+    const nextData = { ...data };
     
     // Check if name changed to derive slug
     if (nextData.name !== providerData.name) {
@@ -301,6 +436,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         services,
         workspaceData,
         selectedPlanId,
+        hydrated,
         loading,
         isSaving,
         goNext,

@@ -113,6 +113,24 @@ interface RoleContextType {
     can_view_invoices: boolean;
     can_verify_reject: boolean;
     can_manage_payment_methods: boolean;
+    can_view_method_details?: boolean;
+    can_view_seeders?: boolean;
+    can_execute_seeders?: boolean;
+    can_manage_schedule_migration?: boolean;
+    can_view_ecosystem?: boolean;
+    can_manage_ecosystem?: boolean;
+    can_view_plans?: boolean;
+    can_manage_plans?: boolean;
+    can_view_subscriptions?: boolean;
+    can_view_overview?: boolean;
+    can_view_reconciliation?: boolean;
+    can_view_audit_logs?: boolean;
+    can_view_administrators?: boolean;
+    can_manage_administrators?: boolean;
+    can_view_system_operations?: boolean;
+    can_execute_system_operations?: boolean;
+    can_view_settings?: boolean;
+    can_manage_settings?: boolean;
   } | null;
 }
 
@@ -376,16 +394,21 @@ export function RoleProvider({ children, initialSlug }: { children: ReactNode; i
           data.provider_authorities || [],
           data.organization_context || null
         );
-
-        if (!data.user.providers || data.user.providers.length === 0) {
-          setNextRoute('/onboarding/create-provider');
-        }
       } else {
         console.error('[RoleContext] No user in response data:', data);
       }
 
+      // Recovery fallback for an active principal with no workspace yet: the
+      // only existing onboarding entry. (The dead '/onboarding/create-provider'
+      // route was removed — PR-2 D8.)
+      const noProviderFallback =
+        !data.platform_capabilities &&
+        (!data.user?.providers || data.user.providers.length === 0)
+          ? '/onboarding'
+          : null;
+
       setUserStatus(data?.status ?? null);
-      setNextRoute(data?.next_route ?? null);
+      setNextRoute(data?.next_route ?? noProviderFallback);
       setCurrentStep(data?.current_step ?? null);
       setProviderTypeContext(data?.provider_type_context ?? null);
     } catch (error: any) {

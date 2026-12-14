@@ -16,6 +16,7 @@ class PlatformPaymentAuditLog extends Model
     public const ACTION_PAYMENT_VERIFIED         = 'payment_verified';
     public const ACTION_PAYMENT_REJECTED         = 'payment_rejected';
     public const ACTION_PAYMENT_RESOLUTION_REQ   = 'payment_resolution_required';
+    public const ACTION_PAYMENT_RESOLUTION_RECORDED = 'payment_resolution_recorded';
     public const ACTION_INVOICE_SETTLED          = 'invoice_settled';
     public const ACTION_SUBSCRIPTION_ACTIVATED   = 'subscription_activated';
     public const ACTION_GATEWAY_INITIALIZED      = 'gateway_payment_initialized';
