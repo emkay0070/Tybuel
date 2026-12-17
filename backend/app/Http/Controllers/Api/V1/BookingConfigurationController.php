@@ -18,6 +18,68 @@ class BookingConfigurationController extends Controller
     }
 
     /**
+     * CE-4 — tenant ownership: the caller's provider_users membership for the
+     * provider that owns the targeted resource, or null when there is none.
+     */
+    private function membershipOrNull(Request $request, string $providerId): ?\App\Models\ProviderUser
+    {
+        $user = $request->user();
+
+        if (!$user) {
+            return null;
+        }
+
+        return \App\Models\ProviderUser::query()
+            ->where('user_id', $user->id)
+            ->where('provider_id', $providerId)
+            ->first();
+    }
+
+    /**
+     * CE-4 — ownership guard for booking-config reads: the caller must be
+     * attached to the provider that owns the resource. Returns a 403
+     * response when they are not.
+     */
+    private function denyUnlessMember(Request $request, string $providerId): ?JsonResponse
+    {
+        if ($this->membershipOrNull($request, $providerId)) {
+            return null;
+        }
+
+        return response()->json([
+            'message' => 'You do not have access to this provider',
+        ], 403);
+    }
+
+    /**
+     * CE-4 — ownership + existing role permissions for booking-config
+     * writes/resets: booking configuration is provider settings, so on top
+     * of tenant ownership the caller must hold the existing `manage_settings`
+     * role permission (owner/manager). Returns a 403 response otherwise.
+     */
+    private function denyUnlessCanManageSettings(Request $request, string $providerId): ?JsonResponse
+    {
+        $membership = $this->membershipOrNull($request, $providerId);
+
+        if (!$membership) {
+            return response()->json([
+                'message' => 'You do not have access to this provider',
+            ], 403);
+        }
+
+        $canManage = app(\App\Services\ProviderUserAuthorityService::class)
+            ->canPerformAction($membership, 'manage_settings');
+
+        if (!$canManage) {
+            return response()->json([
+                'message' => 'You do not have permission to perform this action',
+            ], 403);
+        }
+
+        return null;
+    }
+
+    /**
      * Get effective booking configuration for a service at a salon
      */
     public function getConfiguration(Request $request): JsonResponse
@@ -26,6 +88,19 @@ class BookingConfigurationController extends Controller
             'service_id' => 'required|uuid|exists:services,id',
             'location_id' => 'required|uuid|exists:locations,id',
         ]);
+
+        // CE-4: both resources must belong to providers the caller is
+        // attached to — no cross-tenant effective-config reads.
+        $providerIds = array_unique(array_filter([
+            \App\Models\Service::whereKey($validated['service_id'])->value('provider_id'),
+            \App\Models\Location::whereKey($validated['location_id'])->value('provider_id'),
+        ]));
+
+        foreach ($providerIds as $providerId) {
+            if ($denied = $this->denyUnlessMember($request, $providerId)) {
+                return $denied;
+            }
+        }
 
         try {
             $config = $this->configService->getConfiguration(
@@ -49,6 +124,11 @@ class BookingConfigurationController extends Controller
      */
     public function getProviderConfig(Request $request, string $providerId): JsonResponse
     {
+        // CE-4: tenant ownership — only attached members may read.
+        if ($denied = $this->denyUnlessMember($request, $providerId)) {
+            return $denied;
+        }
+
         $config = \App\Models\ProviderBookingConfig::where('provider_id', $providerId)->first();
 
         if (!$config) {
@@ -75,6 +155,11 @@ class BookingConfigurationController extends Controller
      */
     public function updateProviderConfig(Request $request, string $providerId): JsonResponse
     {
+        // CE-4: tenant ownership + existing role permissions (manage_settings).
+        if ($denied = $this->denyUnlessCanManageSettings($request, $providerId)) {
+            return $denied;
+        }
+
         $validated = $request->validate([
             'availability_policy' => 'nullable|array',
             'assignment_policy' => 'nullable|array',
@@ -141,6 +226,11 @@ class BookingConfigurationController extends Controller
      */
     public function resetProviderConfig(Request $request, string $providerId): JsonResponse
     {
+        // CE-4: tenant ownership + existing role permissions (manage_settings).
+        if ($denied = $this->denyUnlessCanManageSettings($request, $providerId)) {
+            return $denied;
+        }
+
         try {
             \App\Models\ProviderBookingConfig::where('provider_id', $providerId)->delete();
 
@@ -179,6 +269,12 @@ class BookingConfigurationController extends Controller
         $location = \App\Models\Location::find($locationId);
         if (!$location) {
             return response()->json(['message' => 'Location not found'], 404);
+        }
+
+        // CE-4: tenant ownership + existing role permissions (manage_settings)
+        // on the provider that owns the targeted location.
+        if ($denied = $this->denyUnlessCanManageSettings($request, $location->provider_id)) {
+            return $denied;
         }
 
         // Map override keys back to standard keys for provider update
@@ -224,6 +320,17 @@ class BookingConfigurationController extends Controller
      */
     public function resetLocationConfig(Request $request, string $locationId): JsonResponse
     {
+        // CE-4: ownership/role checks apply even though the write itself is
+        // deprecated — an unauthorized caller never reaches the handler.
+        $location = \App\Models\Location::find($locationId);
+        if (!$location) {
+            return response()->json(['message' => 'Location not found'], 404);
+        }
+
+        if ($denied = $this->denyUnlessCanManageSettings($request, $location->provider_id)) {
+            return $denied;
+        }
+
         // Deprecated - no-op for now to not break UI
         return response()->json([
             'message' => 'Location configuration reset is deprecated',
@@ -235,6 +342,14 @@ class BookingConfigurationController extends Controller
      */
     public function getServiceConfig(Request $request, string $serviceId): JsonResponse
     {
+        // CE-4: tenant ownership — only attached members of the owning
+        // provider may read (a nonexistent service keeps its legacy
+        // empty-config response below).
+        $serviceProviderId = \App\Models\Service::whereKey($serviceId)->value('provider_id');
+        if ($serviceProviderId && ($denied = $this->denyUnlessMember($request, $serviceProviderId))) {
+            return $denied;
+        }
+
         $config = \App\Models\ServiceBookingConfig::where('service_id', $serviceId)->first();
 
         if (!$config) {
@@ -262,6 +377,17 @@ class BookingConfigurationController extends Controller
      */
     public function updateServiceConfig(Request $request, string $serviceId): JsonResponse
     {
+        // CE-4: tenant ownership + existing role permissions (manage_settings)
+        // on the provider that owns the targeted service.
+        $serviceProviderId = \App\Models\Service::whereKey($serviceId)->value('provider_id');
+        if (!$serviceProviderId) {
+            return response()->json(['message' => 'Service not found'], 404);
+        }
+
+        if ($denied = $this->denyUnlessCanManageSettings($request, $serviceProviderId)) {
+            return $denied;
+        }
+
         $validated = $request->validate([
             'availability_policy_override' => 'nullable|array',
             'assignment_policy_override' => 'nullable|array',
@@ -303,6 +429,17 @@ class BookingConfigurationController extends Controller
      */
     public function resetServiceConfig(Request $request, string $serviceId): JsonResponse
     {
+        // CE-4: tenant ownership + existing role permissions (manage_settings)
+        // on the provider that owns the targeted service.
+        $serviceProviderId = \App\Models\Service::whereKey($serviceId)->value('provider_id');
+        if (!$serviceProviderId) {
+            return response()->json(['message' => 'Service not found'], 404);
+        }
+
+        if ($denied = $this->denyUnlessCanManageSettings($request, $serviceProviderId)) {
+            return $denied;
+        }
+
         try {
             $this->configService->resetServiceConfig($serviceId);
 

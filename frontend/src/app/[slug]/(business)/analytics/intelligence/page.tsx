@@ -12,9 +12,20 @@ import ChurnRadar from '@/components/intelligence/ChurnRadar';
 import StaffLeaderboard from '@/components/intelligence/StaffLeaderboard';
 import DemandHeatmap from '@/components/intelligence/DemandHeatmap';
 import { CopilotChat } from '@/components/analytics/CopilotChat';
+import CapabilityGate from '@/components/capabilities/CapabilityGate';
 import { Brain } from 'lucide-react';
 
 export default function SalonIntelligenceCenterPage({ params }: { params: Promise<{ slug: string }> }) {
+  // CE-3: Intelligence Center is Premium+ — denied workspaces get a compact
+  // upgrade prompt instead of a denied request / broken page.
+  return (
+    <CapabilityGate capability="INTELLIGENCE_AI">
+      <SalonIntelligenceCenterContent params={params} />
+    </CapabilityGate>
+  );
+}
+
+function SalonIntelligenceCenterContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const router = useRouter();
   const { providerId, user, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading } = useRole();

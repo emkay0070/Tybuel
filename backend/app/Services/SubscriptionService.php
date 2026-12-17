@@ -229,6 +229,12 @@ class SubscriptionService
             ]);
         }
 
+        // CE-4: a membership transition invalidates the capability caches so
+        // no entitlement lookup outlives the state change that produced it.
+        if ($repProviderId = $subscription->representativeProviderId()) {
+            $this->capabilityResolver->clearCache($repProviderId);
+        }
+
         return $subscription;
     }
 
@@ -700,7 +706,7 @@ class SubscriptionService
 
     public function cancelSubscription(string $subscriptionId, ?string $reason = null): Subscription
     {
-        return DB::transaction(function () use ($subscriptionId, $reason) {
+        $subscription = DB::transaction(function () use ($subscriptionId, $reason) {
             $subscription = Subscription::findOrFail($subscriptionId);
 
             $subscription->update([
@@ -717,11 +723,18 @@ class SubscriptionService
 
             return $subscription->fresh();
         });
+
+        // CE-4: membership transitions invalidate capability caches.
+        if ($repProviderId = $subscription->representativeProviderId()) {
+            $this->capabilityResolver->clearCache($repProviderId);
+        }
+
+        return $subscription;
     }
 
     public function resumeSubscription(string $subscriptionId): Subscription
     {
-        return DB::transaction(function () use ($subscriptionId) {
+        $subscription = DB::transaction(function () use ($subscriptionId) {
             $subscription = Subscription::findOrFail($subscriptionId);
 
             if (!$subscription->cancelled()) {
@@ -751,11 +764,18 @@ class SubscriptionService
 
             return $subscription->fresh();
         });
+
+        // CE-4: membership transitions invalidate capability caches.
+        if ($repProviderId = $subscription->representativeProviderId()) {
+            $this->capabilityResolver->clearCache($repProviderId);
+        }
+
+        return $subscription;
     }
 
     public function renewSubscription(string $subscriptionId): Subscription
     {
-        return DB::transaction(function () use ($subscriptionId) {
+        $subscription = DB::transaction(function () use ($subscriptionId) {
             $subscription = Subscription::findOrFail($subscriptionId);
 
             if (!$subscription->isActive()) {
@@ -780,11 +800,18 @@ class SubscriptionService
 
             return $subscription->fresh();
         });
+
+        // CE-4: membership transitions invalidate capability caches.
+        if ($repProviderId = $subscription->representativeProviderId()) {
+            $this->capabilityResolver->clearCache($repProviderId);
+        }
+
+        return $subscription;
     }
 
     public function suspendSubscription(string $subscriptionId, ?string $reason = null): Subscription
     {
-        return DB::transaction(function () use ($subscriptionId, $reason) {
+        $subscription = DB::transaction(function () use ($subscriptionId, $reason) {
             $subscription = Subscription::findOrFail($subscriptionId);
 
             $subscription->update([
@@ -807,6 +834,13 @@ class SubscriptionService
 
             return $subscription->fresh();
         });
+
+        // CE-4: membership transitions invalidate capability caches.
+        if ($repProviderId = $subscription->representativeProviderId()) {
+            $this->capabilityResolver->clearCache($repProviderId);
+        }
+
+        return $subscription;
     }
 
     /**

@@ -74,9 +74,11 @@ use App\Http\Controllers\Api\V1\BookingContextController;
 use App\Http\Controllers\Api\V1\TransactionController;
 // use App\Http\Controllers\Api\V1\SalonScheduleController; // Replaced with ProviderScheduleController
 use App\Http\Controllers\Api\V1\ProviderScheduleController;
+use App\Http\Controllers\Api\V1\ProviderCapabilityController;
 use App\Http\Controllers\Api\V1\AssignmentScheduleController;
 use App\Http\Controllers\Api\V1\OperationalHealthController;
 use App\Http\Controllers\Api\V1\PublicSpecialistController;
+use App\Http\Controllers\Api\V1\PublicPlanController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\GalleryController;
 use App\Http\Controllers\Api\V1\TestimonialController;
@@ -125,6 +127,10 @@ Route::prefix('v1')->group(function () {
 
     // Slug availability check (public, no auth required)
     Route::get('/slug-availability', [ProviderController::class, 'checkSlug']);
+
+    // Public: active package catalogue for the pricing page (no auth required —
+    // serves the same authoritative PlanService data as authenticated checkout)
+    Route::get('/public/plans', [PublicPlanController::class, 'index']);
 
     // Public: Resolved booking policy for a service at a specific branch
     Route::get('/providers/{provider}/services/{service}/policy', [LocationServiceController::class, 'policy']);
@@ -768,6 +774,12 @@ Route::prefix('v1')->group(function () {
 
         // Providers (marketplace)
         Route::apiResource('providers', ProviderController::class);
+
+        // CE-3: authoritative capability discovery for the frontend.
+        // Single source of truth — CapabilityResolver summary for a provider
+        // the authenticated user is attached to (no cross-tenant reads).
+        Route::get('/providers/{id}/capabilities', [ProviderCapabilityController::class, 'show']);
+        Route::get('/providers/{id}/capabilities/feature/{featureCode}', [ProviderCapabilityController::class, 'checkFeature']);
         
         // Website Configuration
         Route::get('/booking-configuration', [BookingConfigurationController::class, 'getConfiguration']);
@@ -775,11 +787,13 @@ Route::prefix('v1')->group(function () {
         Route::put('/providers/{id}/booking-config', [BookingConfigurationController::class, 'updateProviderConfig']);
         Route::post('/providers/{id}/booking-config/reset', [BookingConfigurationController::class, 'resetProviderConfig']);
         Route::get('/locations/{id}/booking-config', [BookingConfigurationController::class, 'getLocationConfig']);
-        Route::put('/locations/{id}/booking-config', [BookingConfigurationController::class, 'updateLocationConfig']);
-        Route::post('/locations/{id}/booking-config/reset', [BookingConfigurationController::class, 'resetLocationConfig']);
+        // CE-2: location-specific booking rules are Professional+.
+        Route::put('/locations/{id}/booking-config', [BookingConfigurationController::class, 'updateLocationConfig'])->middleware('org.capability:BOOKING_LOCATION_RULES');
+        Route::post('/locations/{id}/booking-config/reset', [BookingConfigurationController::class, 'resetLocationConfig'])->middleware('org.capability:BOOKING_LOCATION_RULES');
         Route::get('/services/{id}/booking-config', [BookingConfigurationController::class, 'getServiceConfig']);
-        Route::put('/services/{id}/booking-config', [BookingConfigurationController::class, 'updateServiceConfig']);
-        Route::post('/services/{id}/booking-config/reset', [BookingConfigurationController::class, 'resetServiceConfig']);
+        // CE-2: service-specific booking rules are Professional+.
+        Route::put('/services/{id}/booking-config', [BookingConfigurationController::class, 'updateServiceConfig'])->middleware('org.capability:BOOKING_SERVICE_RULES');
+        Route::post('/services/{id}/booking-config/reset', [BookingConfigurationController::class, 'resetServiceConfig'])->middleware('org.capability:BOOKING_SERVICE_RULES');
 
         // Website Theme Configuration
         Route::get('/website-config/{type}/{id}', [WebsiteConfigurationController::class, 'show']);
@@ -903,9 +917,9 @@ Route::prefix('v1')->group(function () {
         Route::put('/testimonials/{id}', [TestimonialController::class, 'update']);
         Route::delete('/testimonials/{id}', [TestimonialController::class, 'destroy']);
 
-        // Analytics
-        Route::get('/analytics', [AnalyticsController::class, 'index']);
-        Route::get('/analytics/intelligence', [AnalyticsController::class, 'intelligence']);
+        // Analytics — CE-2: advanced analytics is Professional+, Intelligence Center is Premium+.
+        Route::get('/analytics', [AnalyticsController::class, 'index'])->middleware('org.capability:ANALYTICS_ADVANCED');
+        Route::get('/analytics/intelligence', [AnalyticsController::class, 'intelligence'])->middleware('org.capability:INTELLIGENCE_AI');
         
         // AI Copilot
         Route::post('/copilot/chat', [CopilotController::class, 'chat']);

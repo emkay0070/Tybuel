@@ -23,6 +23,11 @@ interface SuggestedFeature {
   confidence: 'high' | 'medium' | 'low';
 }
 
+// CE-1: feature keys with no implemented workflow are hidden from this
+// management view until their functionality ships (foundation preserved).
+const UNRELEASED_FEATURE_KEYS = new Set(['waitlist', 'referrals']);
+const isReleasedFeature = (key: string) => !UNRELEASED_FEATURE_KEYS.has(key);
+
 export default function FeatureFlagsPage() {
   const [salons, setSalons] = useState<Salon[]>([]);
   const [selectedProviderId, setSelectedProviderId] = useState<string>('');
@@ -59,9 +64,9 @@ export default function FeatureFlagsPage() {
     setLoading(true);
     try {
       const data = await apiClient.get(`/api/v1/features?provider_id=${selectedProviderId}`);
-      setFeatures(data.features);
-      setAvailableFeatures(data.available_features);
-      setSuggestedFeatures(data.suggested_features);
+      setFeatures((data.features ?? []).filter((f: FeatureStatus) => isReleasedFeature(f.feature_key)));
+      setAvailableFeatures(((data.available_features ?? []) as string[]).filter(isReleasedFeature));
+      setSuggestedFeatures(((data.suggested_features ?? []) as SuggestedFeature[]).filter((s) => isReleasedFeature(s.feature)));
     } catch (error) {
       console.error('Failed to load feature status:', error);
     } finally {

@@ -104,6 +104,8 @@ class PlanEntitlementSeeder extends Seeder
             'INTELLIGENCE_AI',
             'BRANDING_CUSTOM',
             'SMS_NOTIFICATIONS',
+            'BOOKING_SERVICE_RULES',
+            'BOOKING_LOCATION_RULES',
         ];
 
         // Specialist feature codes
@@ -131,10 +133,26 @@ class PlanEntitlementSeeder extends Seeder
             'SPECIALIST_INTELLIGENCE',
             'SPECIALIST_FINANCE',
             'SPECIALIST_JOURNEY',
+            'SPECIALIST_CLIENT_INSIGHTS',
+        ];
+
+        // Must match migration 2026_12_04_000004 exactly. This seeder wipes and
+        // rebuilds plan_entitlements, so without these maps a fresh database
+        // would lose the specialist capability entitlements the migration seeds.
+        $specialistStarterFeatures = [
+            'SPECIALIST_WORKSPACE',
+            'SPECIALIST_CALENDAR',
+            'SPECIALIST_APPOINTMENTS',
+            'SPECIALIST_PROFILE',
+            'SPECIALIST_CRAFT',
+            'SPECIALIST_CLIENTS',
+            'SPECIALIST_SETTINGS',
+            'SPECIALIST_VERIFICATION',
         ];
 
         return match($planSlug) {
             'specialist-free' => $specialistFreeFeatures,
+            'specialist-starter' => $specialistStarterFeatures,
             'specialist-pro' => $specialistProFeatures,
             'free-trial' => [
                 'CALENDAR_WEEK',
@@ -144,9 +162,16 @@ class PlanEntitlementSeeder extends Seeder
                 'INTELLIGENCE_AI',
                 'BRANDING_CUSTOM',
                 'SMS_NOTIFICATIONS',
+                'BOOKING_SERVICE_RULES',
+                'BOOKING_LOCATION_RULES',
             ],
             'starter' => [
-                // Starter has basic features only
+                // Essential operational capabilities every paying business
+                // receives: week/month calendar views and the customer portal.
+                // Advanced analytics stays Professional and above.
+                'CALENDAR_WEEK',
+                'CALENDAR_MONTH',
+                'CUSTOMER_PORTAL',
             ],
             'professional' => [
                 'CALENDAR_WEEK',
@@ -154,6 +179,8 @@ class PlanEntitlementSeeder extends Seeder
                 'CUSTOMER_PORTAL',
                 'ANALYTICS_ADVANCED',
                 'SMS_NOTIFICATIONS',
+                'BOOKING_SERVICE_RULES',
+                'BOOKING_LOCATION_RULES',
             ],
             'premium' => [
                 'CALENDAR_WEEK',
@@ -163,6 +190,8 @@ class PlanEntitlementSeeder extends Seeder
                 'INTELLIGENCE_AI',
                 'BRANDING_CUSTOM',
                 'SMS_NOTIFICATIONS',
+                'BOOKING_SERVICE_RULES',
+                'BOOKING_LOCATION_RULES',
             ],
             'enterprise' => $baseFeatures,
             default => [],

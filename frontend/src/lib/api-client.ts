@@ -201,6 +201,24 @@ class ApiClient {
           }
         }
 
+        // ── CE-3: entitlement denials ─────────────────────────────────────
+        // OrganizationCapabilityMiddleware (and the branding payload check)
+        // return 403 with {capability, required_plan, upgrade_info}. Convert
+        // them into a structured error so gated UI renders an upgrade prompt
+        // instead of a broken page. No restricted data is ever present.
+        if (error.response?.status === 403) {
+          const body = error.response.data as
+            | { capability?: string; required_plan?: string; message?: string; upgrade_info?: string }
+            | undefined;
+          if (body?.capability) {
+            const denial = new Error(body.upgrade_info || body.message || 'This feature requires a higher plan.');
+            (denial as any).code = 'ENTITLEMENT_DENIED';
+            (denial as any).capability = body.capability;
+            (denial as any).required_plan = body.required_plan;
+            return Promise.reject(denial);
+          }
+        }
+
         return Promise.reject(error);
       }
     );
@@ -445,6 +463,15 @@ class ApiClient {
 
   async getProvider(id: string) {
     const response = await this.client.get(`/v1/providers/${id}`);
+    return response.data;
+  }
+
+  /**
+   * CE-3: authoritative capability summary for a provider the current user
+   * is attached to (CapabilityResolver — single source of truth).
+   */
+  async getProviderCapabilities(providerId: string) {
+    const response = await this.client.get(`/v1/providers/${providerId}/capabilities`);
     return response.data;
   }
 
@@ -1080,7 +1107,20 @@ class ApiClient {
     return response.data;
   }
 
-  async purchaseAddOn(data: { product_code: string, payment_method_id: string }) {
+  // Public catalogue (no auth) — pricing page
+  async getPublicPlans(providerType: string = 'salon') {
+    const response = await this.client.get('/v1/public/plans', {
+      params: { provider_type: providerType },
+    });
+    return response.data;
+  }
+
+  async purchaseAddOn(data: {
+    product_code: string;
+    payment_method_id?: string;
+    payment_channel?: 'gateway' | 'manual_deposit';
+    quantity?: number;
+  }) {
     const response = await this.client.post('/v1/add-ons/purchase', data);
     return response.data;
   }

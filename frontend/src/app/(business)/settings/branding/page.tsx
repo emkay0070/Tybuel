@@ -369,7 +369,9 @@ export default function BrandingSettingsPage() {
                 <h2 className="text-xl font-semibold text-text-primary">White Label</h2>
               </div>
               <p className="text-text-secondary text-sm mb-4">
-                Enable white-label mode to make the platform appear as your own branded software.
+                Record your white-label preference and custom domain below. These values are
+                saved with your branding but are not applied yet — public pages still show
+                TYBUEL branding today.
               </p>
               <div className="space-y-4">
                 <div>
@@ -391,7 +393,7 @@ export default function BrandingSettingsPage() {
                     className="w-5 h-5 rounded border-border-light"
                   />
                   <label htmlFor="white_label" className="text-sm text-text-primary">
-                    Enable white-label mode
+                    Save white-label preference (activation coming later)
                   </label>
                 </div>
               </div>

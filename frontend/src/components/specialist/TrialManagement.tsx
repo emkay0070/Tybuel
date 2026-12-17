@@ -81,12 +81,12 @@ export default function TrialManagement({ capabilities, onConvertToPaid }: Trial
             <div className="mb-4">
               <div className="flex items-center justify-between text-xs text-ink-soft mb-2">
                 <span>Trial Progress</span>
-                <span>{Math.max(0, 14 - daysRemaining)} of 14 days used</span>
+                <span>{Math.max(0, 30 - daysRemaining)} of 30 days used</span>
               </div>
               <div className="h-2 bg-panel-2 rounded-full overflow-hidden">
                 <motion.div
                   initial={{ width: 0 }}
-                  animate={{ width: `${((14 - daysRemaining) / 14) * 100}%` }}
+                  animate={{ width: `${Math.min(100, Math.max(0, ((30 - daysRemaining) / 30) * 100))}%` }}
                   transition={{ duration: 0.5 }}
                   className={`h-full ${isEndingSoon ? 'bg-bad' : 'bg-blue-500'} transition-all`}
                 />
@@ -99,10 +99,7 @@ export default function TrialManagement({ capabilities, onConvertToPaid }: Trial
                 <Check className="w-4 h-4 text-brand" />
                 <span className="text-ink">Career tracking</span>
               </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Check className="w-4 h-4 text-brand" />
-                <span className="text-ink">Intelligence</span>
-              </div>
+              {/* CE-1: Intelligence benefit hidden until its backend ships. */}
               <div className="flex items-center gap-2 text-sm">
                 <Check className="w-4 h-4 text-brand" />
                 <span className="text-ink">Finance reports</span>
@@ -151,8 +148,9 @@ export default function TrialManagement({ capabilities, onConvertToPaid }: Trial
             <div>
               <p className="font-medium text-ink mb-1">Don't lose your Pro features</p>
               <p className="text-sm text-ink-soft">
-                When your trial ends, you'll automatically switch to the Free plan. 
-                Convert now to keep uninterrupted access to all Pro features.
+                When your trial ends, paid workspace features pause until you
+                subscribe to Starter or Pro. Convert now to keep uninterrupted
+                access to all Pro features.
               </p>
             </div>
           </div>
@@ -170,7 +168,8 @@ export default function TrialManagement({ capabilities, onConvertToPaid }: Trial
             <div>
               <p className="font-medium text-ink mb-1">Make the most of your trial</p>
               <p className="text-sm text-ink-soft">
-                Try out all Pro features including Career tracking, Intelligence insights, 
+                {/* CE-1: Intelligence claim removed from trial copy until its backend ships. */}
+                Try out all Pro features including Career tracking,
                 Finance reports, and Journey goals. No credit card required until you decide to upgrade.
               </p>
             </div>

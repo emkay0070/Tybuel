@@ -30,6 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'portal.context' => \App\Http\Middleware\ResolvePortalContext::class,
             'track.views' => \App\Http\Middleware\TrackViewCount::class,
             'specialist.capability' => \App\Http\Middleware\SpecialistCapabilityMiddleware::class,
+            // CE-2: Organization-level (business) capability enforcement.
+            'org.capability' => \App\Http\Middleware\OrganizationCapabilityMiddleware::class,
             'platform.role' => \App\Http\Middleware\EnsurePlatformRole::class,
         ]);
     })

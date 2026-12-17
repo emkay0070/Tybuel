@@ -23,6 +23,10 @@ class ProviderCapabilityController extends Controller
      */
     public function show(string $providerId): JsonResponse
     {
+        if ($denial = $this->denyUnlessAttached($providerId)) {
+            return $denial;
+        }
+
         try {
             $capabilities = $this->capabilityResolver->getCapabilitiesSummary($providerId);
             
@@ -44,6 +48,10 @@ class ProviderCapabilityController extends Controller
      */
     public function checkFeature(string $providerId, string $featureCode): JsonResponse
     {
+        if ($denial = $this->denyUnlessAttached($providerId)) {
+            return $denial;
+        }
+
         try {
             $allowed = $this->capabilityResolver->allows($providerId, $featureCode);
             
@@ -58,6 +66,29 @@ class ProviderCapabilityController extends Controller
                 'message' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * CE-3: capability data may only be read for a provider the authenticated
+     * user is attached to — preserves tenant isolation on the new endpoint.
+     */
+    private function denyUnlessAttached(string $providerId): ?JsonResponse
+    {
+        $user = auth()->user();
+
+        if (!$user) {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
+        }
+
+        $attached = $user->providers()
+            ->where('providers.id', $providerId)
+            ->exists();
+
+        if (!$attached) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        return null;
     }
 
     /**

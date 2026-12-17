@@ -356,7 +356,7 @@ export default function SettingsPage() {
                     <div className="flex items-center justify-between py-3">
                       <div>
                         <p className="text-ink font-medium">White Label</p>
-                        <p className="text-ink-soft text-xs">Custom domain and white-label mode</p>
+                        <p className="text-ink-soft text-xs">Customize logo, colors and branding</p>
                       </div>
                       <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
                         Customize →

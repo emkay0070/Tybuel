@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { useRole } from '@/contexts/RoleContext';
+import CapabilityGate from '@/components/capabilities/CapabilityGate';
 import BriefingHero from '@/components/intelligence/BriefingHero';
 import SignalsBoard from '@/components/intelligence/SignalsBoard';
 import RevenuePipeline from '@/components/intelligence/RevenuePipeline';
@@ -13,6 +14,16 @@ import { CopilotChat } from '@/components/analytics/CopilotChat';
 import { Brain } from 'lucide-react';
 
 export default function IntelligenceCenterPage() {
+  // CE-3: Intelligence Center is Premium+ — denied workspaces get a compact
+  // upgrade prompt instead of a denied request / broken page.
+  return (
+    <CapabilityGate capability="INTELLIGENCE_AI">
+      <IntelligenceCenterContent />
+    </CapabilityGate>
+  );
+}
+
+function IntelligenceCenterContent() {
   const { providerId } = useRole();
 
   const { data: intelligence, isLoading, error } = useQuery({

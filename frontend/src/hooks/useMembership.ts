@@ -301,6 +301,12 @@ export function useCheckoutVerification() {
         queryClient.invalidateQueries({ queryKey: ['membership-invoices'] });
         queryClient.invalidateQueries({ queryKey: ['membership-timeline'] });
         queryClient.invalidateQueries({ queryKey: [PENDING_CHECKOUT_QUERY_KEY] });
+        // CE-4: a settled payment changes entitlements — refresh capability
+        // state immediately (same event the trial-start path dispatches).
+        queryClient.invalidateQueries({ queryKey: ['business-capabilities'] });
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('tybuel:capabilities-refresh'));
+        }
       }
     },
     onError: (err: unknown) => {

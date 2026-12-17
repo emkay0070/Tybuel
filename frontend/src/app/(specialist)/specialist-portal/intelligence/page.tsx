@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { useSpecialistCapabilities } from '@/hooks/useSpecialistCapabilities';
-import UpgradeBanner from '@/components/specialist/UpgradeBanner';
 
 export default function IntelligencePage() {
   const { specialist } = useSpecialistAuth();
@@ -43,11 +42,13 @@ export default function IntelligencePage() {
         </button>
       </div>
 
+      {/* CE-1: upgrade promotion removed — Intelligence is not yet delivered. */}
       {!isPro() && (
-        <UpgradeBanner 
-          featureName="Intelligence"
-          description="Get AI-powered insights about your customers, trends, and opportunities"
-        />
+        <div className="bg-panel border border-edge-soft rounded-2xl p-12 text-center">
+          <AlertTriangle className="w-12 h-12 text-ink-mute mx-auto mb-4" />
+          <p className="text-ink-soft font-medium">Intelligence features are coming soon</p>
+          <p className="text-sm text-ink-mute mt-1">AI-powered insights will be available in a future update.</p>
+        </div>
       )}
 
       {/* Pro Dashboard - only render when user has Pro access */}

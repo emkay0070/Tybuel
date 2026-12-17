@@ -170,8 +170,11 @@ class InvoiceService
      * is attempted. The add-on bills against the Provider's Organization-owned
      * subscription (invoices require a subscription), resolved through the
      * Provider's Organization.
+     *
+     * $quantity is the number of product units purchased (1 seat, 3 seats, ...);
+     * the price book amount is the per-unit price.
      */
-    public function draftAddOnInvoice(string $providerId, PlatformProduct $product, Price $price): Invoice
+    public function draftAddOnInvoice(string $providerId, PlatformProduct $product, Price $price, int $quantity = 1): Invoice
     {
         $provider = Provider::find($providerId);
 
@@ -185,8 +188,13 @@ class InvoiceService
             throw new \Exception("Cannot draft add-on invoice: no subscription found for provider {$providerId}'s organization.");
         }
 
-        $amount = (float) $price->amount;
+        $quantity = max(1, $quantity);
+        $unitPrice = (float) $price->amount;
+        $amount = $unitPrice * $quantity;
         $unitLabel = $product->resource?->unit_label ?? 'units';
+        $description = $quantity === 1
+            ? "{$product->name} ({$product->units} {$unitLabel})"
+            : "{$product->name} ({$product->units} {$unitLabel} each) × {$quantity}";
 
         return $this->generateInvoice([
             'provider_id'     => $providerId,
@@ -200,17 +208,19 @@ class InvoiceService
             'due_date'        => Carbon::now()->addDay(),
             'line_items'      => [
                 [
-                    'description' => "{$product->name} ({$product->units} {$unitLabel})",
-                    'quantity'    => 1,
-                    'unit_price'  => $amount,
+                    'description' => $description,
+                    'quantity'    => $quantity,
+                    'unit_price'  => $unitPrice,
                     'total'       => $amount,
                 ],
             ],
             'metadata' => [
                 'kind'            => 'add_on',
                 'product_code'    => $product->code,
+                'product_name'    => $product->name,
                 'resource_code'   => $product->resource_code,
-                'units'           => $product->units,
+                'quantity'        => $quantity,
+                'units'           => $product->units * $quantity,
                 'subscription_id' => $subscription->id,
             ],
         ]);

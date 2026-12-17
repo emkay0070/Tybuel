@@ -928,6 +928,50 @@ class SubscriptionNotificationService
         return $queued;
     }
 
+    /**
+     * Payment verified for an add-on purchase (manual deposit approved by the
+     * Platform Owner). Deliberately does NOT claim a subscription activation —
+     * add-on settlements only grant purchased capacity.
+     */
+    public function notifyAddOnPaymentVerified(
+        string $ownerId,
+        string $paymentId,
+        string $invoiceId,
+        string $invoiceNumber,
+        string $productName,
+        ?string $connection = null
+    ): int {
+        $conn = $connection ?? DB::getDefaultConnection();
+        $recipients = $this->recipientsForOrganization($ownerId);
+
+        $subject = "Payment verified — {$productName} activated ({$invoiceNumber})";
+        $bodyIntro = "Your payment for invoice {$invoiceNumber} has been verified and {$productName} has been added to your workspace.";
+        $message = "Hello,\n\n{$bodyIntro}\n\nYour updated capacity is available immediately.\n\nThe Tybuel Team";
+
+        $queued = 0;
+        foreach ($recipients as $recipient) {
+            if ($this->queueBillingEmailOnce(
+                "billing_addon_verified:organization:{$paymentId}:{$recipient}",
+                $recipient,
+                $subject,
+                $message,
+                [
+                    'invoice_id'     => $invoiceId,
+                    'invoice_number' => $invoiceNumber,
+                    'product_name'   => $productName,
+                    'domain'         => 'organization',
+                ],
+                'manual_payment',
+                $paymentId,
+                $conn
+            )) {
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
     public function notifyApproachingRenewals(): int
     {
         $conn = TenantBootstrap::connectionName();

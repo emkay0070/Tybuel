@@ -6,7 +6,7 @@ import { useState } from 'react';
 import {
   Crown, CheckCircle2, AlertTriangle, TrendingUp,
   Calendar, Download, Sparkles,
-  Zap, Users, Building2, HardDrive, MessageSquare,
+  Zap, Users, Building2,
   ArrowUpRight, ArrowDownRight, Clock, CreditCard, Star, Gift,
   RefreshCw, Lock
 } from 'lucide-react';
@@ -51,7 +51,6 @@ interface Plan {
   features: string[];
   staff_limit: number;
   branches_limit: number;
-  storage_limit_gb: number;
   support_level: string;
 }
 
@@ -174,16 +173,12 @@ function UsageCard({ metric }: { metric: UsageMetric }) {
   const icons: Record<string, any> = {
     staff: Users,
     branches: Building2,
-    storage: HardDrive,
-    sms_credits: MessageSquare,
     bookings: Calendar,
   };
 
   const labels: Record<string, string> = {
     staff: 'Staff',
     branches: 'Branches',
-    storage: 'Storage',
-    sms_credits: 'SMS Credits',
     bookings: 'Bookings',
   };
 
@@ -402,12 +397,6 @@ function PlanCard({
           <span className="text-text-secondary">Branches</span>
           <span className="text-text-primary font-medium">{plan.branches_limit === null || plan.branches_limit === -1 ? 'Unlimited' : plan.branches_limit}</span>
         </div>
-        {plan.storage_limit_gb !== undefined && plan.storage_limit_gb !== null && (
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-text-secondary">Storage</span>
-            <span className="text-text-primary font-medium">{plan.storage_limit_gb === null || plan.storage_limit_gb === -1 ? 'Unlimited' : `${plan.storage_limit_gb} GB`}</span>
-          </div>
-        )}
         {plan.support_level && (
           <div className="flex items-center justify-between text-sm">
             <span className="text-text-secondary">Support</span>
@@ -662,7 +651,11 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
     enabled: !!providerType,
   });
 
-  const usage = usageData?.usage || [];
+  // Decorative storage allowances and SMS credit balances are deliberately
+  // not surfaced: storage is unmeasured and SMS sending is not established.
+  const usage = (usageData?.usage || []).filter(
+    (metric: UsageMetric) => metric.metric !== 'storage' && metric.metric !== 'sms_credits',
+  );
   const invoices = invoicesData?.invoices || [];
   const timeline = timelineData?.timeline || [];
   const plans = plansData?.plans || [];

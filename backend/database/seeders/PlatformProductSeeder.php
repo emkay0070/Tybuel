@@ -24,7 +24,9 @@ class PlatformProductSeeder extends Seeder
                 'type'          => 'prepaid',
                 'billing_model' => 'one_time',
                 'units'         => 500,
-                'is_active'     => true,
+                // Retired: the SMS provider is a log-only driver — selling
+                // SMS packs would promise delivery that does not exist.
+                'is_active'     => false,
                 'sort_order'    => 10,
             ],
             [
@@ -35,7 +37,7 @@ class PlatformProductSeeder extends Seeder
                 'type'          => 'prepaid',
                 'billing_model' => 'one_time',
                 'units'         => 1000,
-                'is_active'     => true,
+                'is_active'     => false,
                 'sort_order'    => 11,
             ],
 
@@ -48,7 +50,9 @@ class PlatformProductSeeder extends Seeder
                 'type'          => 'prepaid',
                 'billing_model' => 'one_time',
                 'units'         => 500,
-                'is_active'     => true,
+                // Retired: AI request credits are not consumed by any
+                // workflow yet, so this pack cannot be fulfilled.
+                'is_active'     => false,
                 'sort_order'    => 20,
             ],
             [
@@ -59,7 +63,7 @@ class PlatformProductSeeder extends Seeder
                 'type'          => 'prepaid',
                 'billing_model' => 'one_time',
                 'units'         => 1000,
-                'is_active'     => true,
+                'is_active'     => false,
                 'sort_order'    => 21,
             ],
 
@@ -72,7 +76,8 @@ class PlatformProductSeeder extends Seeder
                 'type'          => 'prepaid',
                 'billing_model' => 'one_time',
                 'units'         => 5,
-                'is_active'     => true,
+                // Retired: no marketing campaign module exists.
+                'is_active'     => false,
                 'sort_order'    => 30,
             ],
 
@@ -83,9 +88,11 @@ class PlatformProductSeeder extends Seeder
                 'description'   => 'Appear at the top of Tybuel Discover search results for 1 month.',
                 'resource_code' => 'MARKETPLACE_BOOST',
                 'type'          => 'add_on',
-                'billing_model' => 'recurring',
+                'billing_model' => 'one_time',
                 'units'         => 1,
-                'is_active'     => true,
+                // Retired: featured-listing fulfilment and renewal are not
+                // established.
+                'is_active'     => false,
                 'sort_order'    => 40,
             ],
 
@@ -96,7 +103,9 @@ class PlatformProductSeeder extends Seeder
                 'description'   => 'Add one additional staff member beyond your plan limit.',
                 'resource_code' => 'STAFF_SEAT',
                 'type'          => 'add_on',
-                'billing_model' => 'recurring',
+                // One-time purchase of perpetual capacity — there is no
+                // recurring charge engine for add-ons.
+                'billing_model' => 'one_time',
                 'units'         => 1,
                 'is_active'     => true,
                 'sort_order'    => 50,
@@ -109,7 +118,9 @@ class PlatformProductSeeder extends Seeder
                 'description'   => 'Add one additional salon branch beyond your plan limit.',
                 'resource_code' => 'BRANCH',
                 'type'          => 'add_on',
-                'billing_model' => 'recurring',
+                // One-time purchase of perpetual capacity — there is no
+                // recurring charge engine for add-ons.
+                'billing_model' => 'one_time',
                 'units'         => 1,
                 'is_active'     => true,
                 'sort_order'    => 60,

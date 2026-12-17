@@ -1776,6 +1776,25 @@ class PlatformPaymentVerificationService
                     'external_reference' => $payment->external_reference,
                 ]);
 
+                // Persist the verified payment on the Organization billing
+                // timeline even when activation is deferred to resolution —
+                // otherwise the customer sees no history after submission.
+                if ($invoice->subscription_id) {
+                    BillingEvent::on($conn)->create([
+                        'subscription_id' => $invoice->subscription_id,
+                        'type'            => 'payment_verified',
+                        'description'     => 'Payment verified; funds recorded pending manual resolution',
+                        'payload'         => [
+                            'invoice_id'         => $invoice->id,
+                            'payment_id'         => $payment->id,
+                            'verified_amount'    => (float) $invoice->total,
+                            'currency'           => $invoice->currency,
+                            'external_reference' => $payment->external_reference,
+                            'resolution_reason'  => $staleReason,
+                        ],
+                    ]);
+                }
+
                 app(SubscriptionNotificationService::class)->notifyPaymentRequiresManualResolution(
                     self::DOMAIN_ORGANIZATION,
                     $organization->id,
@@ -1811,8 +1830,38 @@ class PlatformPaymentVerificationService
                 'payment_method' => $method->type,
             ]);
 
+            // Persist the verified payment on the Organization billing
+            // timeline for every settlement (subscription activation and
+            // add-on purchases alike) so payment history is never silent.
+            if ($invoice->subscription_id) {
+                BillingEvent::on($conn)->create([
+                    'subscription_id' => $invoice->subscription_id,
+                    'type'            => 'payment_verified',
+                    'description'     => $kind === 'add_on'
+                        ? 'Payment verified and add-on purchase settled'
+                        : 'Payment verified and invoice settled',
+                    'payload'         => [
+                        'invoice_id'         => $invoice->id,
+                        'payment_id'         => $payment->id,
+                        'verified_amount'    => (float) $invoice->total,
+                        'currency'           => $invoice->currency,
+                        'external_reference' => $payment->external_reference,
+                        'billing_purpose'    => $purpose,
+                    ],
+                ]);
+            }
+
             $activatedSub = null;
-            if ($subscription) {
+            $addOnActivated = false;
+
+            if ($kind === 'add_on') {
+                // Add-on settlements grant purchased capacity and must NEVER
+                // mutate the Organization subscription — the invoice merely
+                // references it. Capacity is granted idempotently (invoice-
+                // scoped), so a repeated approval can never double-grant.
+                $addOnActivated = app(\App\Services\AddOnActivationService::class)
+                    ->activateFromInvoice($invoice, $conn);
+            } elseif ($subscription) {
                 if ($kind === 'plan_upgrade' || in_array($purpose, ['trial_conversion', 'upgrade', 'cycle_change'], true)) {
                     $activatedSub = $this->subscriptionService->applyPaidUpgrade(
                         $subscription->id,
@@ -1853,24 +1902,38 @@ class PlatformPaymentVerificationService
             $downgradeApplied = (bool) ($meta['scheduled_downgrade_applied'] ?? false)
                 || ($subscription && ($kind === 'renewal' || $purpose === 'renewal') && $targetPlan && $subscription->plan_id !== $targetPlan->id);
 
-            app(SubscriptionNotificationService::class)->notifyPaymentVerifiedAndActivated(
-                self::DOMAIN_ORGANIZATION,
-                $organization->id,
-                $payment->id,
-                $invoice->id,
-                $invoice->invoice_number,
-                $targetPlan?->name ?? $activatedSub?->plan?->name ?? 'Subscription',
-                $targetCycle,
-                $downgradeApplied,
-                $conn
-            );
+            if ($kind === 'add_on') {
+                app(SubscriptionNotificationService::class)->notifyAddOnPaymentVerified(
+                    (string) $organization->id,
+                    $payment->id,
+                    $invoice->id,
+                    $invoice->invoice_number,
+                    (string) ($meta['product_name'] ?? $meta['product_code'] ?? 'Add-on'),
+                    $conn
+                );
+            } else {
+                app(SubscriptionNotificationService::class)->notifyPaymentVerifiedAndActivated(
+                    self::DOMAIN_ORGANIZATION,
+                    $organization->id,
+                    $payment->id,
+                    $invoice->id,
+                    $invoice->invoice_number,
+                    $targetPlan?->name ?? $activatedSub?->plan?->name ?? 'Subscription',
+                    $targetCycle,
+                    $downgradeApplied,
+                    $conn
+                );
+            }
 
             return [
                 'idempotent'                 => false,
                 'requires_manual_resolution' => false,
                 'resolution_reason'          => null,
-                'message'                    => 'Payment verified, invoice settled, and Organization subscription activated.',
+                'message'                    => $kind === 'add_on'
+                    ? 'Payment verified, invoice settled, and add-on capacity activated.'
+                    : 'Payment verified, invoice settled, and Organization subscription activated.',
                 'rep_provider_id'            => $activatedSub?->representativeProviderId(),
+                'add_on_activated'           => $addOnActivated,
                 'organization_id'            => $organization->id,
             ];
         });

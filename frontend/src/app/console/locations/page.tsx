@@ -374,7 +374,7 @@ function AddLocationModal({ onClose }: { onClose: () => void }) {
                     {serverError.capacity.limit === 1 ? 'location' : 'locations'} (
                     {serverError.capacity.current} in use,{' '}
                     {serverError.capacity.remaining} remaining). Upgrade the plan or add the
-                    EXTRA_BRANCH add-on in Settings → Membership to create more.
+                    EXTRA_BRANCH add-on in Settings → Add Ons to create more.
                   </p>
                 )}
               </div>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Crown, CheckCircle2, AlertTriangle, TrendingUp,
   Download, Sparkles,
-  Zap, Users, Building2, HardDrive, MessageSquare,
+  Zap, Users, Building2,
   ArrowUpRight, ArrowDownRight, Clock, CreditCard, Star, Gift,
   RefreshCw, Lock
 } from 'lucide-react';
@@ -50,7 +50,6 @@ interface Plan {
   features: string[];
   staff_limit: number;
   branches_limit: number;
-  storage_limit_gb: number;
   support_level: string;
 }
 
@@ -158,19 +157,6 @@ function transformQuota(quota: any) {
   };
 }
 
-// Transform credits format to quota format
-function transformCredits(credits: any) {
-  if (!credits) return null;
-  return {
-    used: 0,
-    base_limit: credits.available,
-    addon_limit: 0,
-    effective_limit: credits.available,
-    available: credits.available,
-    is_over_limit: false,
-  };
-}
-
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: string }) {
@@ -211,15 +197,11 @@ function UsageCard({
   const icons: Record<string, any> = {
     STAFF_SEAT: Users,
     BRANCH: Building2,
-    STORAGE_GB: HardDrive,
-    SMS: MessageSquare,
   };
 
   const labels: Record<string, string> = {
     STAFF_SEAT: 'Staff',
     BRANCH: 'Branches',
-    STORAGE_GB: 'Storage',
-    SMS: 'SMS Credits',
   };
 
   const Icon = icons[resourceCode] || Zap;
@@ -443,12 +425,6 @@ function PlanCard({
           <span className="text-text-secondary">Branches</span>
           <span className="text-text-primary font-medium">{plan.branches_limit === null || plan.branches_limit === -1 ? 'Unlimited' : plan.branches_limit}</span>
         </div>
-        {plan.storage_limit_gb !== undefined && plan.storage_limit_gb !== null && (
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-text-secondary">Storage</span>
-            <span className="text-text-primary font-medium">{plan.storage_limit_gb === null || plan.storage_limit_gb === -1 ? 'Unlimited' : `${plan.storage_limit_gb} GB`}</span>
-          </div>
-        )}
         {plan.support_level && (
           <div className="flex items-center justify-between text-sm">
             <span className="text-text-secondary">Support</span>
@@ -492,7 +468,7 @@ export default function MembershipPage() {
   const [planChangeError, setPlanChangeError] = useState<string | null>(null);
 
   // Use the new capability system
-  const { getQuota, getCredits, refresh } = usePlanFeatures(providerId);
+  const { getQuota, refresh } = usePlanFeatures(providerId);
 
   // Organization-scoped subscription + canonical trial status. Eligibility and
   // trial consumption come from GET /v1/membership — never inferred client-side.
@@ -1188,11 +1164,9 @@ export default function MembershipPage() {
             <TrendingUp className="w-5 h-5 text-brand" />
             Usage Overview
           </h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-2 gap-4">
             <UsageCard resourceCode="STAFF_SEAT" quota={transformQuota(getQuota('STAFF_SEAT'))} />
             <UsageCard resourceCode="BRANCH" quota={transformQuota(getQuota('BRANCH'))} />
-            <UsageCard resourceCode="STORAGE_GB" quota={transformQuota(getQuota('STORAGE_GB'))} />
-            <UsageCard resourceCode="SMS" quota={transformCredits(getCredits('SMS'))} />
           </div>
         </div>
 

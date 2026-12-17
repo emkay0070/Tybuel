@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Organization;
+use App\Models\Plan;
+use App\Models\PlanEntitlement;
 use App\Models\Provider;
 use App\Models\ProviderUser;
+use App\Models\Subscription;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -12,10 +16,43 @@ class AnalyticsControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * CE-2: analytics endpoints are plan-gated — the happy-path tests need an
+     * organization with an active Premium subscription (grants both
+     * ANALYTICS_ADVANCED and INTELLIGENCE_AI).
+     */
+    private function premiumProvider(): Provider
+    {
+        $plan = Plan::where('slug', 'premium')->first() ?? Plan::create([
+            'name' => 'Premium', 'slug' => 'premium', 'monthly_price' => 100000, 'is_active' => true,
+        ]);
+
+        foreach (['ANALYTICS_ADVANCED', 'INTELLIGENCE_AI'] as $code) {
+            PlanEntitlement::firstOrCreate(
+                ['plan_id' => $plan->id, 'resource_code' => $code],
+                ['limit' => 1, 'reset_period' => 'never', 'is_active' => true]
+            );
+        }
+
+        $org = Organization::factory()->create();
+        $provider = Provider::factory()->forOrganization($org)->create(['type' => 'salon', 'active' => true]);
+
+        Subscription::create([
+            'organization_id' => $org->id,
+            'provider_id'     => $provider->id,
+            'plan_id'         => $plan->id,
+            'billing_cycle'   => 'monthly',
+            'status'          => 'active',
+            'starts_at'       => now(),
+        ]);
+
+        return $provider;
+    }
+
     public function test_intelligence_endpoint_returns_provider_context(): void
     {
         // Create provider and user
-        $provider = Provider::factory()->create(['type' => 'salon', 'active' => true]);
+        $provider = $this->premiumProvider();
         $user = User::factory()->create(['status' => 'active']);
 
         // Link user to provider
@@ -55,7 +92,7 @@ class AnalyticsControllerTest extends TestCase
     public function test_index_endpoint_returns_provider_analytics(): void
     {
         // Create provider and user
-        $provider = Provider::factory()->create(['type' => 'salon', 'active' => true]);
+        $provider = $this->premiumProvider();
         $user = User::factory()->create(['status' => 'active']);
 
         // Link user to provider

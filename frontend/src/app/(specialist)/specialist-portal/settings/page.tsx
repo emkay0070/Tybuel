@@ -229,12 +229,7 @@ export default function SettingsPage() {
                   <span className="w-1.5 h-1.5 rounded-full bg-gold" />
                   Clients
                 </div>
-                <div className={`flex items-center gap-2 text-sm ${
-                  capabilities?.features?.SPECIALIST_INTELLIGENCE ? 'text-text-primary' : 'text-text-muted'
-                }`}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-gold" />
-                  Intelligence
-                </div>
+                {/* CE-1: Intelligence capability badge hidden until its backend ships. */}
                 <div className={`flex items-center gap-2 text-sm ${
                   capabilities?.features?.SPECIALIST_FINANCE ? 'text-text-primary' : 'text-text-muted'
                 }`}>

@@ -8,6 +8,8 @@ import { useEffect, useRef } from 'react';
 import { useRole } from '@/contexts/RoleContext';
 import { useCategory } from '@/contexts/CategoryContext';
 import { providerRoutes } from '@/lib/routes';
+import { useBusinessCapabilities } from '@/hooks/useBusinessCapabilities';
+import { CapabilityUpgradeNotice, CapabilityRetryNotice } from '@/components/capabilities/CapabilityGate';
 
 export default function AnalyticsLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -17,6 +19,19 @@ export default function AnalyticsLayout({ children }: { children: React.ReactNod
   const { terminology } = useCategory();
   const routes = providerRoutes(providerSlug);
 
+  // CE-3: the whole analytics section requires ANALYTICS_ADVANCED (Prof+);
+  // the Intelligence tab additionally requires INTELLIGENCE_AI (Premium+).
+  // CE-4 (4B): a failed capability lookup shows the compact retry state —
+  // it never assumes entitlement and never claims a plan limitation.
+  const {
+    hasCapability,
+    isLoading: capabilitiesLoading,
+    isError: capabilitiesError,
+    refetch: refetchCapabilities,
+  } = useBusinessCapabilities();
+  const canAnalytics = hasCapability('ANALYTICS_ADVANCED');
+  const canIntelligence = hasCapability('INTELLIGENCE_AI');
+
   const tabs = [
     { name: 'Overview', href: routes.analytics },
     { name: 'Revenue', href: `${routes.analytics}/revenue` },
@@ -24,7 +39,11 @@ export default function AnalyticsLayout({ children }: { children: React.ReactNod
     { name: terminology.specialistPlural, href: `${routes.analytics}/staff` },
     { name: 'Services', href: `${routes.analytics}/services` },
     { name: 'Bookings', href: `${routes.analytics}/bookings` },
-    { name: '⚡ Intelligence', href: `${routes.analytics}/intelligence` },
+    // Hidden until entitlement resolves so entitled workspaces never lose
+    // the tab; denied workspaces lose it as soon as the summary lands.
+    ...(capabilitiesLoading || canIntelligence
+      ? [{ name: '⚡ Intelligence', href: `${routes.analytics}/intelligence` }]
+      : []),
   ];
 
   // Auto-scroll the active tab into view (controlled scroll)
@@ -39,6 +58,28 @@ export default function AnalyticsLayout({ children }: { children: React.ReactNod
       nav.scrollTo({ left: scrollLeft, behavior: 'smooth' });
     }
   }, [pathname]);
+
+  // CE-3: Starter (no ANALYTICS_ADVANCED) gets a compact upgrade prompt
+  // instead of a section whose requests would all be denied with 403.
+  // CE-4 (4B): an unverifiable capability state gets the retry prompt —
+  // the denial is never assumed to be a plan limitation.
+  if (!capabilitiesLoading && (capabilitiesError || !canAnalytics)) {
+    return (
+      <DashboardLayout>
+        <div className="max-w-7xl mx-auto pb-20 space-y-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl sm:text-3xl font-semibold text-text-primary tracking-tight">Business Intelligence</h1>
+            <p className="text-text-secondary text-xs sm:text-sm">Real-time pulse of your {terminology.business.toLowerCase()}</p>
+          </div>
+          {capabilitiesError ? (
+            <CapabilityRetryNotice onRetry={() => refetchCapabilities()} />
+          ) : (
+            <CapabilityUpgradeNotice capability="ANALYTICS_ADVANCED" />
+          )}
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout>

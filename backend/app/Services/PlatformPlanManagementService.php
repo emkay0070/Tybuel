@@ -38,7 +38,7 @@ class PlatformPlanManagementService
     // cannot be referenced from outside that class.
     public const SPECIALIST_PROVIDER_TYPES = ['specialist', 'independent_specialist'];
 
-    private const RETIRED_SLUGS = ['free', 'free-trial', 'spa-free-trial'];
+    private const RETIRED_SLUGS = ['free', 'free-trial', 'spa-free-trial', 'specialist-free'];
 
     private const RESET_PERIODS = ['never', 'monthly'];
 

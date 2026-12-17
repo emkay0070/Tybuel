@@ -57,6 +57,21 @@ class WebsiteConfigurationController extends Controller
             'custom_fonts' => 'nullable|array',
         ]);
 
+        // CE-2: custom colors/fonts are the Premium custom-branding capability.
+        // Standard theme and section edits stay available to every plan.
+        if ($request->filled('custom_colors') || $request->filled('custom_fonts')) {
+            $provider = $request->user()?->currentProvider();
+
+            if ($provider && !app(\App\Services\CapabilityResolver::class)->allows($provider->id, 'BRANDING_CUSTOM')) {
+                return response()->json([
+                    'message'       => 'This feature requires a Premium subscription.',
+                    'capability'    => 'BRANDING_CUSTOM',
+                    'required_plan' => 'Premium',
+                    'upgrade_info'  => 'Upgrade your plan from the Organization Console to unlock this feature.',
+                ], 403);
+            }
+        }
+
         $config = WebsiteConfiguration::updateOrCreate(
             [
                 'configurable_type' => $type,

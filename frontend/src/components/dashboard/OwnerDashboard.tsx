@@ -8,6 +8,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { useRole } from '@/contexts/RoleContext';
+import { useBusinessCapabilities } from '@/hooks/useBusinessCapabilities';
 import { useCategory } from '@/contexts/CategoryContext';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,8 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
   const { providerId, locationId, activeProvider, providerSlug } = useRole();
   const { terminology } = useCategory();
   const routes = providerRoutes(providerSlug);
+  // CE-3: intelligence-derived zones only render for entitled workspaces.
+  const { hasCapability: canIntelligence, isLoading: capabilitiesLoading } = useBusinessCapabilities();
   const currency = activeProvider?.currency || 'UGX';
   
   const [greeting, setGreeting] = useState('');
@@ -75,7 +78,10 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
   const { data: intelligence, isLoading } = useQuery({
     queryKey: ['intelligence', providerId, locationId],
     queryFn: () => apiClient.getIntelligence(),
-    enabled: !!providerId,
+    // CE-3: never request the Premium-gated intelligence feed without the
+    // INTELLIGENCE_AI capability — denied workspaces use the empty state
+    // instead of receiving 403s.
+    enabled: !!providerId && canIntelligence('INTELLIGENCE_AI'),
   });
 
   // Calculate Today's Metrics from Bookings
@@ -96,7 +102,66 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
   const uniqueCustomers = new Set(todayBookings.map(b => b.customer?.phone || b.customer?.name || b.id)).size;
   const waitingNow = todayBookings.filter(b => b.status === 'pending' || b.status === 'in-progress').length;
 
-  if (isLoading) {
+  // ─── CE-4A: essential-operations revenue fallback ─────────────────────────
+  // The month's completed transactions (payment rail — ungated essential-ops
+  // data) restore Revenue / Cash Received / Outstanding and the revenue-trend
+  // chart for Starter and Professional workspaces, where the Premium
+  // intelligence feed is unavailable. Premium keeps the intelligence source;
+  // this never bypasses membership enforcement.
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const monthStart = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-01`;
+  const monthEnd = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
+  const { data: monthTransactions } = useQuery({
+    queryKey: ['dashboard-month-transactions', providerId, monthStart],
+    queryFn: () =>
+      apiClient.getTransactions({
+        from: monthStart,
+        to: monthEnd,
+        status: 'completed',
+      }),
+    enabled: !!providerId,
+    staleTime: 60 * 1000,
+  });
+
+  const fallbackRevenue = useMemo(() => {
+    if (!Array.isArray(monthTransactions)) return null;
+    let gross = 0;
+    let net = 0;
+    const byDay = new Map<string, number>();
+    for (const tx of monthTransactions) {
+      const sign = tx?.type === 'refund' ? -1 : 1;
+      const grossAmount = (Number(tx?.gross_amount) || 0) * sign;
+      gross += grossAmount;
+      net += (Number(tx?.net_amount) || 0) * sign;
+      const day = typeof tx?.created_at === 'string' ? tx.created_at.slice(0, 10) : '';
+      if (day) byDay.set(day, (byDay.get(day) ?? 0) + grossAmount);
+    }
+    return {
+      gross,
+      net,
+      trend: [...byDay.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, revenue]) => ({ date, revenue })),
+    };
+  }, [monthTransactions]);
+
+  // CE-4A: weekly bookings chart falls back to the dashboard's own bookings
+  // feed when the intelligence breakdown is unavailable.
+  const bookingsByWeekday = useMemo(() => {
+    if (intelligence?.analytics?.bookings_by_day) return null;
+    const weekdayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const counts: Record<string, number> = {};
+    for (const booking of bookings) {
+      if (booking.status === 'cancelled') continue;
+      const parsed = new Date(booking.date);
+      if (Number.isNaN(parsed.getTime())) continue;
+      const name = weekdayNames[parsed.getDay()];
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return counts;
+  }, [bookings, intelligence]);
+
+  if (isLoading || capabilitiesLoading) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-4 text-brand">
         <div className="w-10 h-10 border-4 border-brand border-t-transparent rounded-full animate-spin" />
@@ -105,8 +170,8 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
     );
   }
 
-  const rev = intelligence?.analytics?.revenue ?? { net: 0, gross: 0 };
-  const revTrend = intelligence?.analytics?.revenue_trend ?? [];
+  const rev = intelligence?.analytics?.revenue ?? fallbackRevenue ?? { net: 0, gross: 0 };
+  const revTrend = intelligence?.analytics?.revenue_trend ?? fallbackRevenue?.trend ?? [];
   const staffList = (intelligence?.analytics?.staff ?? []).slice(0, 4);
   const narrative = intelligence?.briefing?.narrative 
     ? intelligence.briefing.narrative.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
@@ -120,7 +185,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
   const todayIndex = new Date().getDay();
   const weeklyData = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((day, i) => ({
     day: day.substring(0, 3),
-    bookings: (intelligence?.analytics?.bookings_by_day?.[day]) ?? 0,
+    bookings: (intelligence?.analytics?.bookings_by_day?.[day]) ?? bookingsByWeekday?.[day] ?? 0,
     isToday: i === (todayIndex === 0 ? 6 : todayIndex - 1),
   }));
 
@@ -270,7 +335,8 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
             )}
           </motion.div>
 
-          {/* ─── ZONE 5: INTELLIGENCE ─── */}
+          {/* ─── ZONE 5: INTELLIGENCE ─── (CE-3: hidden without INTELLIGENCE_AI) ─── */}
+          {canIntelligence('INTELLIGENCE_AI') && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="bg-gradient-to-br from-brand/15 to-transparent border border-brand/25 rounded-3xl p-6">
             <h2 className="text-sm font-bold text-brand uppercase tracking-wider mb-4 flex items-center gap-2 font-display">
               <Brain className="w-4 h-4" /> Intelligence
@@ -283,6 +349,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
               Explore Intelligence <ArrowRight className="w-3 h-3" />
             </Link>
           </motion.div>
+          )}
         </div>
       </div>
 

@@ -493,6 +493,9 @@ export default function WelcomePage() {
             <button onClick={() => handleLinkClick('faq')} className="hover:text-brand transition-colors duration-300 cursor-pointer font-medium">
               FAQ
             </button>
+            <button onClick={() => router.push('/pricing')} className="hover:text-brand transition-colors duration-300 cursor-pointer font-medium">
+              Pricing
+            </button>
           </div>
 
           {/* CTAs */}
@@ -548,6 +551,12 @@ export default function WelcomePage() {
                 className="py-2.5 px-4 rounded-xl hover:bg-panel-2 text-left text-sm text-ink"
               >
                 FAQ
+              </button>
+              <button
+                onClick={() => { setMobileMenuOpen(false); router.push('/pricing'); }}
+                className="py-2.5 px-4 rounded-xl hover:bg-panel-2 text-left text-sm text-ink"
+              >
+                Pricing
               </button>
 
               {mounted && (
@@ -1184,6 +1193,11 @@ export default function WelcomePage() {
                 <li>
                   <button onClick={() => handleLinkClick('faq')} className="hover:text-brand transition-colors text-left cursor-pointer">
                     FAQ
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => router.push('/pricing')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                    Pricing
                   </button>
                 </li>
               </ul>

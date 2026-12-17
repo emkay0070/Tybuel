@@ -34,7 +34,6 @@ interface MembershipPlan {
   yearly_price?: number;
   staff_limit?: number | null;
   branches_limit?: number | null;
-  storage_limit_gb?: number | null;
   support_level?: string;
   features?: string[];
 }
@@ -226,16 +225,6 @@ export default function MembershipScene() {
                       {plan.branches_limit === null || plan.branches_limit === -1 ? 'Unlimited' : plan.branches_limit}
                     </span>
                   </div>
-                  {plan.storage_limit_gb !== undefined && plan.storage_limit_gb !== null && (
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-ink-mute">Storage</span>
-                      <span className="text-ink-soft font-medium">
-                        {plan.storage_limit_gb === null || plan.storage_limit_gb === -1
-                          ? 'Unlimited'
-                          : `${plan.storage_limit_gb} GB`}
-                      </span>
-                    </div>
-                  )}
                   {plan.support_level && (
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-ink-mute">Support</span>

@@ -6,6 +6,10 @@ use App\Models\User;
 use App\Models\Provider;
 use App\Models\Location;
 use App\Models\Booking;
+use App\Models\Organization;
+use App\Models\Plan;
+use App\Models\PlanEntitlement;
+use App\Models\Subscription;
 use App\Models\Staff;
 use App\Models\Service;
 use App\Models\Customer;
@@ -285,6 +289,26 @@ class LocationAuthorizationTest extends TestCase
 
     public function test_analytics_respects_location_scope()
     {
+        // CE-2: intelligence is plan-gated — provider1 needs an organization
+        // with an active Premium subscription (grants INTELLIGENCE_AI).
+        $plan = Plan::where('slug', 'premium')->first() ?? Plan::create([
+            'name' => 'Premium', 'slug' => 'premium', 'monthly_price' => 100000, 'is_active' => true,
+        ]);
+        PlanEntitlement::firstOrCreate(
+            ['plan_id' => $plan->id, 'resource_code' => 'INTELLIGENCE_AI'],
+            ['limit' => 1, 'reset_period' => 'never', 'is_active' => true]
+        );
+        $org = Organization::factory()->create();
+        $this->provider1->update(['organization_id' => $org->id]);
+        Subscription::create([
+            'organization_id' => $org->id,
+            'provider_id'     => $this->provider1->id,
+            'plan_id'         => $plan->id,
+            'billing_cycle'   => 'monthly',
+            'status'          => 'active',
+            'starts_at'       => now(),
+        ]);
+
         // This test verifies the location_id is passed to analytics service
         $this->withToken($this->token)
             ->withHeaders(['X-Location-Id' => $this->location1A->id])

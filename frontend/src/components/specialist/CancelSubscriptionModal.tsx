@@ -125,7 +125,7 @@ export default function CancelSubscriptionModal({
                         </p>
                         <ul className="text-sm text-ink-soft space-y-1 ml-4">
                           <li>• Career tracking & milestones</li>
-                          <li>• Business intelligence & analytics</li>
+                          {/* CE-1: Intelligence benefit hidden until its backend ships. */}
                           <li>• Revenue tracking & reports</li>
                           <li>• Growth goals & achievements</li>
                         </ul>

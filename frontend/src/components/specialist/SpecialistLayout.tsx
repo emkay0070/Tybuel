@@ -16,7 +16,6 @@ import {
   Menu,
   X,
   Scissors,
-  TrendingUp,
   MoreHorizontal,
   Building2,
 } from 'lucide-react';
@@ -42,7 +41,9 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
   });
 
   // Pro-only features
-  const proFeatures = ['Career', 'Intelligence', 'Finance', 'Journey'];
+  // CE-1: 'Intelligence' hidden from promotion until its backend ships —
+  // entitlement code and page foundation are preserved.
+  const proFeatures = ['Career', 'Finance', 'Journey'];
 
   // Build contextual navigation based on whether we're in a workplace environment
   const navigation = providerSlug ? [
@@ -52,7 +53,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
     { name: 'Clients', href: `/${providerSlug}/specialist/clients`, icon: Users },
     { name: 'Craft', href: `/${providerSlug}/specialist/craft`, icon: Scissors },
     { name: 'Career', href: `/${providerSlug}/specialist/career`, icon: Briefcase },
-    { name: 'Intelligence', href: `/${providerSlug}/specialist/intelligence`, icon: TrendingUp },
+    // CE-1: Intelligence nav hidden until its backend ships (foundation preserved).
     { name: 'Finance', href: `/${providerSlug}/specialist/finance`, icon: DollarSign },
     { name: 'Journey', href: `/${providerSlug}/specialist/journey`, icon: Calendar },
     { name: 'Profile', href: `/${providerSlug}/specialist/profile`, icon: User },
@@ -64,7 +65,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
     { name: 'Clients', href: '/specialist-portal/clients', icon: Users },
     { name: 'Craft', href: '/specialist-portal/craft', icon: Scissors },
     { name: 'Career', href: '/specialist-portal/career', icon: Briefcase },
-    { name: 'Intelligence', href: '/specialist-portal/intelligence', icon: TrendingUp },
+    // CE-1: Intelligence nav hidden until its backend ships (foundation preserved).
     { name: 'Finance', href: '/specialist-portal/finance', icon: DollarSign },
     { name: 'Journey', href: '/specialist-portal/journey', icon: Calendar },
     { name: 'Profile', href: '/specialist-portal/profile', icon: User },

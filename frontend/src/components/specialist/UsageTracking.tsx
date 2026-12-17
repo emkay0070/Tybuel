@@ -3,7 +3,6 @@
 import { motion } from 'framer-motion';
 import { 
   BarChart3, 
-  TrendingUp, 
   Briefcase,
   DollarSign,
   Clock,
@@ -31,15 +30,8 @@ export default function UsageTracking({ capabilities }: UsageTrackingProps) {
   }
 
   // Mock usage data - in production, this would come from the backend
+  // CE-1: Intelligence Queries metric hidden until its backend ships.
   const usageMetrics: UsageMetric[] = [
-    {
-      icon: TrendingUp,
-      name: 'Intelligence Queries',
-      value: 47,
-      limit: null,
-      period: 'this month',
-      color: 'blue',
-    },
     {
       icon: Briefcase,
       name: 'Career Milestones',

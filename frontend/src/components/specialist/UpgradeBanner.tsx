@@ -89,10 +89,7 @@ export default function UpgradeBanner({
           <Crown className="w-5 h-5 text-accent-gold mx-auto mb-1" />
           <p className="text-xs font-medium text-ink">Career</p>
         </div>
-        <div className="bg-panel-2/60 rounded-xl p-3 text-center">
-          <Crown className="w-5 h-5 text-accent-gold mx-auto mb-1" />
-          <p className="text-xs font-medium text-ink">Intelligence</p>
-        </div>
+        {/* CE-1: Intelligence tile hidden until its backend ships (foundation preserved). */}
         <div className="bg-panel-2/60 rounded-xl p-3 text-center">
           <Crown className="w-5 h-5 text-accent-gold mx-auto mb-1" />
           <p className="text-xs font-medium text-ink">Finance</p>
