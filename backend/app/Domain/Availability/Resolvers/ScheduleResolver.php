@@ -30,13 +30,6 @@ final class ScheduleResolver
         string            $assignmentMode,
     ): ?ResolvedSchedule {
 
-        \Log::info('ScheduleResolver: resolve called', [
-            'locationMode' => $locationMode,
-            'assignmentMode' => $assignmentMode,
-            'hasProviderSchedule' => $providerSchedule ? true : false,
-            'hasLocationSchedule' => $locationSchedule ? true : false,
-            'hasAssignmentSchedule' => $assignmentSchedule ? true : false,
-        ]);
 
         // 1. Resolve Branch Level
         $branchLayer = null;
@@ -58,22 +51,14 @@ final class ScheduleResolver
             $assignmentLayer = $branchLayer;
         }
 
-        \Log::info('ScheduleResolver: layer resolution', [
-            'branchLayer_type' => $branchLayer ? get_class($branchLayer) : 'null',
-            'assignmentLayer_type' => $assignmentLayer ? get_class($assignmentLayer) : 'null',
-        ]);
 
         // 3. Translate to immutable DTO
         if ($assignmentLayer === null) {
-            \Log::info('ScheduleResolver: assignmentLayer is null, returning null');
             return null;
         }
 
         $arr = $assignmentLayer->toArray();
 
-        \Log::info('ScheduleResolver: assignmentLayer data', [
-            'data' => $arr,
-        ]);
 
         $resolved = new ResolvedSchedule(
             isClosed:   $arr['is_closed'] ?? !($arr['is_working_day'] ?? true),
@@ -83,11 +68,6 @@ final class ScheduleResolver
             breakEnd:   $arr['break_end'] ?? null,
         );
 
-        \Log::info('ScheduleResolver: resolved schedule', [
-            'isClosed' => $resolved->isClosed,
-            'openTime' => $resolved->openTime,
-            'closeTime' => $resolved->closeTime,
-        ]);
 
         return $resolved;
     }

@@ -40,6 +40,16 @@ class Transaction extends Model
         'net_amount' => 'decimal:2',
     ];
 
+    /** Booking attribution takes precedence over the scope captured for a counter sale. */
+    public function scopeAtLocation($query, ?string $locationId)
+    {
+        if (!$locationId) return $query;
+        return $query->where(fn ($q) => $q
+            ->whereHas('booking', fn ($b) => $b->whereColumn('bookings.provider_id', 'transactions.provider_id')
+                ->where('location_id', $locationId))
+            ->orWhere(fn ($sale) => $sale->whereNull('booking_id')->where('metadata->location_id', $locationId)));
+    }
+
     public function provider()
     {
         return $this->belongsTo(Provider::class);

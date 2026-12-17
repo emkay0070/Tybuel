@@ -1,0 +1,18 @@
+/* The button remains exactly as long as the appointment. Only whole lines fit. */
+.schedule-card { padding-inline: 5px; display: flex; flex-direction: column; justify-content: center; }
+.schedule-card > * { display: none; line-height: 16px; flex: none; }
+@container (min-height: 16px) {
+  .schedule-card > strong { display: block; }
+}
+@container (min-height: 34px) and (min-width: 76px) {
+  .schedule-card > :nth-child(2) { display: block; }
+}
+@container (min-height: 52px) and (min-width: 100px) {
+  .schedule-card > :nth-child(3) { display: block; }
+}
+@container (min-height: 70px) and (min-width: 100px) {
+  .schedule-card > :nth-child(4) { display: block; }
+}
+@container (max-width: 95px) {
+  .schedule-card { padding-inline: 2px; font-size: 11px; }
+}

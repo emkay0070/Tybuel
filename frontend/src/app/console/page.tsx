@@ -15,6 +15,7 @@ import { apiClient } from '@/lib/api-client';
 import { useRole } from '@/contexts/RoleContext';
 import { providerRoutes } from '@/lib/routes';
 import { useOrganizationConsole } from '@/hooks/useOrganizationConsole';
+import { PageHeader } from '@/components/ui/page-header';
 import { useMembership } from '@/hooks/useMembership';
 import {
   ORGANIZATION_CONSOLE_ROUTE,
@@ -22,6 +23,7 @@ import {
   providerPrimaryLocation,
   providerTypeLabel,
   type OrganizationProvider,
+  type OrganizationLocationsPayload,
 } from '@/lib/organization';
 
 /** Human label for the canonical, server-derived subscription state. */
@@ -49,29 +51,37 @@ function subscriptionLabel(state: string | undefined): string {
 }
 
 export default function ConsoleOverviewPage() {
-  const { providerId } = useRole();
+  const { providerId, organizationId } = useRole();
   const { data } = useOrganizationConsole();
 
   // Members are an Organization-admin read (`GET /v1/organization/members`).
   // The Console only renders for Organization admins, so this is authorized.
   const { data: membersData } = useQuery({
-    queryKey: ['organization', 'members'],
+    queryKey: ['organization', 'members', organizationId],
     queryFn: () => apiClient.getOrganizationMembers(),
+    enabled: !!organizationId,
     retry: false,
   });
 
   // Locations are an Organization-scoped read (`GET /v1/organization/locations`)
   // spanning every Provider the Organization owns — never user.providers or a
   // single Provider's primary location.
-  const { data: locationsData } = useQuery({
-    queryKey: ['organization', 'locations'],
+  const { data: locationsData } = useQuery<OrganizationLocationsPayload>({
+    queryKey: ['organization', 'locations', organizationId],
     queryFn: () => apiClient.getOrganizationLocations(),
+    enabled: !!organizationId,
     retry: false,
   });
 
   // The subscription belongs to the Organization. Its canonical status is served
   // by the existing membership endpoint, scoped to the resolved Provider context.
   const { experience } = useMembership(providerId);
+  const workforce = useQuery({
+    queryKey: ['organization', 'workforce', organizationId],
+    queryFn: () => apiClient.getOrganizationWorkforce(),
+    enabled: !!organizationId,
+    retry: false,
+  });
 
   const organization = data?.organization;
   const context = data?.context;
@@ -95,12 +105,24 @@ export default function ConsoleOverviewPage() {
   const summary = [
     { icon: Building2, label: 'Businesses', value: providers.length },
     { icon: MapPin, label: 'Locations', value: locationsCount },
-    { icon: Users, label: 'Members', value: membersCount },
+    { icon: Users, label: 'Workforce', value: workforce.isError ? null : workforce.data?.people.length ?? null },
     { icon: CreditCard, label: 'Subscription', value: subscriptionLabel(experience.state), compact: true },
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
+      <PageHeader title="Organization overview" subtitle="Businesses, locations and workforce across your organization." />
+      <section className="bg-panel border border-edge-soft rounded-2xl p-4 sm:p-5 space-y-3" aria-label="Administrative attention">
+        <h2 className="font-semibold text-ink">Administrative attention</h2>
+        <p className="text-xs text-ink-mute">Organization administration across all businesses. Operational and financial figures belong in each business workspace.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <Link href="/console/businesses" className="text-ink-soft hover:text-brand">Businesses requiring review: {providers.filter(p => p.status && p.status !== 'active').length}</Link>
+          <Link href="/console/locations" className="text-ink-soft hover:text-brand">Inactive locations: {locationsData?.locations.filter(l => l.is_active === false).length ?? 'Unavailable'}</Link>
+          <Link href="/console/locations" className="text-ink-soft hover:text-brand">Locations with public booking paused: {locationsData?.locations.filter(l => l.accepting_online_bookings === false).length ?? 'Unavailable'}</Link>
+          <Link href="/console/people" className="text-ink-soft hover:text-brand">Organization members: {membersCount ?? 'Unavailable'}</Link>
+        </div>
+        {workforce.isError && <p role="alert" className="text-sm text-bad">Workforce unavailable. <button className="underline cursor-pointer" onClick={() => void workforce.refetch()}>Retry</button></p>}
+      </section>
       {/* Organization identity */}
       <header className="bg-gradient-to-br from-brand/10 via-brand/5 to-transparent border border-brand/25 rounded-2xl p-6 lg:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">

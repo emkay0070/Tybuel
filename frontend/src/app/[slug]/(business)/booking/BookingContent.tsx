@@ -1,9 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { useRouter, useParams } from 'next/navigation';
-import { Calendar } from 'lucide-react';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/DashboardLayout';
 import BookingSteps from '@/components/booking/BookingSteps';
 import CalendarPicker from '@/components/booking/CalendarPicker';
@@ -14,6 +13,7 @@ import { useRole } from '@/contexts/RoleContext';
 import { useCategory } from '@/contexts/CategoryContext';
 import { apiClient } from '@/lib/api-client';
 import { providerRoutes } from '@/lib/routes';
+import { civil, clock } from '@/components/booking/schedule';
 import { formatDateKey } from '@/lib/timezone';
 
 interface Service {
@@ -38,7 +38,7 @@ export default function ProviderBookingContent() {
   const router = useRouter();
   const params = useParams();
   const queryClient = useQueryClient();
-  const { providerId: authenticatedProviderId, providerSlug, locationId } = useRole();
+  const { providerId: authenticatedProviderId, activeProvider, activeLocation, locationId } = useRole();
   const { terminology } = useCategory();
   const routes = providerRoutes(params.slug as string);
 
@@ -46,42 +46,44 @@ export default function ProviderBookingContent() {
   const providerId = authenticatedProviderId;
 
   const [currentStep, setCurrentStep] = useState(0);
-  const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string; phone: string; email: string } | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string; phone: string; email: string; lastVisit?: string } | null>(null);
   const [selectedService, setSelectedService] = useState<Service | undefined>();
   const [selectedStylist, setSelectedStylist] = useState<Stylist | undefined>();
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const dateParam = useSearchParams().get('date');
+  const [selectedDate, setSelectedDate] = useState(() => civil(dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && Number.isFinite(civil(dateParam).getTime())
+    ? dateParam : clock(new Date(), activeLocation?.timezone || activeProvider?.timezone || 'Africa/Kampala').date));
   const [selectedTime, setSelectedTime] = useState<string>('');
   const [queuePosition, setQueuePosition] = useState<number | null>(null);
   const [estimatedWaitTime, setEstimatedWaitTime] = useState<string>('');
 
   const { data: servicesData = [], isLoading: servicesLoading } = useQuery({
-    queryKey: ['services', providerId],
-    queryFn: () => apiClient.getServices({ provider_id: providerId! }),
+    queryKey: ['services', providerId, locationId],
+    queryFn: () => apiClient.getServices({ provider_id: providerId!, location_id: locationId }),
     enabled: !!providerId && currentStep >= 1,
   });
 
   const { data: customersData = [], isLoading: customersLoading } = useQuery({
-    queryKey: ['customers', providerId],
-    queryFn: () => apiClient.getCustomers({}),
+    queryKey: ['customers', providerId, locationId],
+    queryFn: () => apiClient.getCustomers({location_id:locationId}),
     enabled: !!providerId && currentStep >= 0,
   });
 
   const { data: staffData = [], isLoading: staffLoading } = useQuery({
-    queryKey: ['staff', providerId],
-    queryFn: () => apiClient.getAssignableSpecialists(providerId!),
+    queryKey: ['assignable-specialists', providerId, locationId],
+    queryFn: () => apiClient.getAssignableSpecialists(providerId!, locationId || undefined),
     enabled: !!providerId,
   });
 
-  const services: Service[] = useMemo(() => (servicesData as any[]).map((s: any) => ({
+  const services: Service[] = useMemo(() => (servicesData as Service[]).map((s: Service) => ({
     id: s.id,
     name: s.name,
     price: s.price,
     duration: s.duration,
   })), [servicesData]);
 
-  const stylists: Stylist[] = useMemo(() => (Array.isArray(staffData) ? staffData : []).map((s: any) => ({
+  const stylists: Stylist[] = useMemo(() => (Array.isArray(staffData) ? staffData : []).map((s: Stylist & { active?: boolean; status?: string }) => ({
     id: s.id,
-    specialist_id: s.specialist_id,
+    specialist_id: s.specialist_id || s.id,
     name: s.name,
     specializations: s.specializations || [],
     available: s.active !== false && s.status !== 'off' && s.status !== 'leave',
@@ -122,7 +124,7 @@ export default function ProviderBookingContent() {
               </div>
             ) : (
               <div className="space-y-2 max-h-96 overflow-y-auto">
-                {(Array.isArray(customersData) ? customersData : []).map((customer: any) => (
+                {(Array.isArray(customersData) ? customersData : []).map((customer: NonNullable<typeof selectedCustomer>) => (
                   <button
                     key={customer.id}
                     onClick={() => setSelectedCustomer(customer)}
@@ -168,7 +170,7 @@ export default function ProviderBookingContent() {
               services.map((service) => (
                 <button
                   key={service.id}
-                  onClick={() => setSelectedService(service)}
+                  onClick={() => {setSelectedService(service);setSelectedTime('');}}
                   className={`w-full p-3 lg:p-4 rounded-xl border-2 transition-all cursor-pointer ${
                     selectedService?.id === service.id
                       ? 'border-brand bg-brand/12'
@@ -212,7 +214,7 @@ export default function ProviderBookingContent() {
                 {stylists.map((stylist) => (
                   <button
                     key={stylist.id}
-                    onClick={() => setSelectedStylist(stylist)}
+                    onClick={() => {setSelectedStylist(stylist);setSelectedTime('');}}
                     className={`p-3 lg:p-4 rounded-xl border-2 transition-all cursor-pointer ${
                       selectedStylist?.id === stylist.id
                         ? 'border-brand bg-brand/12'
@@ -254,7 +256,7 @@ export default function ProviderBookingContent() {
       case 3:
         return (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6">
-            <CalendarPicker selectedDate={selectedDate} onDateSelect={setSelectedDate} />
+            <CalendarPicker selectedDate={selectedDate} onDateSelect={date=>{setSelectedDate(date);setSelectedTime('');}} />
             <TimePicker
               selectedTime={selectedTime}
               onTimeSelect={setSelectedTime}
@@ -290,7 +292,7 @@ export default function ProviderBookingContent() {
                     <span className="text-warn font-bold text-sm lg:text-base">{queuePosition}</span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-warn font-semibold text-sm lg:text-base">You're in Queue</p>
+                    <p className="text-warn font-semibold text-sm lg:text-base">You&apos;re in Queue</p>
                     <p className="text-ink-soft text-xs lg:text-sm">
                       Estimated wait time: {estimatedWaitTime}
                     </p>
@@ -321,14 +323,14 @@ export default function ProviderBookingContent() {
   };
 
   const createBookingMutation = useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: Record<string, unknown>) => {
       return await apiClient.createBooking(data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings', providerId] });
       router.push(routes.bookings);
     },
-    onError: (error: any) => {
+    onError: (error: Error & {response?: {data?: {message?: string}}}) => {
       console.error('Failed to create booking:', error);
       console.error('Error response:', error.response?.data);
       alert(`Failed to create ${terminology.appointment.toLowerCase()}: ${error.response?.data?.message || error.message || 'Please try again.'}`);
@@ -412,7 +414,7 @@ export default function ProviderBookingContent() {
             <div className="bg-panel border border-edge-soft rounded-2xl p-4 lg:p-6 backdrop-blur-2xl">
               <h3 className="font-display text-lg font-semibold text-ink mb-4">Need Help?</h3>
               <p className="text-ink-soft text-sm">
-                If you have any questions about our services or need assistance with your booking, please don't hesitate to contact us.
+                If you have any questions about our services or need assistance with your booking, please don&apos;t hesitate to contact us.
               </p>
               <button
                 onClick={() => window.open('mailto:support@tybuel.com', '_blank')}

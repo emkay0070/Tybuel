@@ -93,13 +93,13 @@ class ApiClient {
           // 1. Organization Context (governance layer)
           const organizationId = localStorage.getItem('organization_id');
           if (organizationId && isValidIdSegment(organizationId)) {
-            config.headers['X-Organization-Id'] = organizationId;
+            config.headers['X-Organization-Id'] ??= organizationId;
           }
 
           // 2. Provider Context (business/tenant layer)
           const providerId = localStorage.getItem('provider_id');
           if (providerId && isValidIdSegment(providerId)) {
-            config.headers['X-Provider-Id'] = providerId;
+            config.headers['X-Provider-Id'] ??= providerId;
           }
 
           // 3. Location Context (physical operating context)
@@ -112,6 +112,7 @@ class ApiClient {
 
           const isLocationSensitiveEndpoint = !!config.url && (
             config.url.includes('/bookings') ||
+            config.url.includes('/transactions') ||
             config.url.includes('/floor/') ||
             config.url.includes('/analytics') ||
             config.url.includes('/pulse') ||
@@ -326,8 +327,62 @@ class ApiClient {
     return response.data;
   }
 
+  async createOrganizationProvider(data: {
+    name: string;
+    category_slug: string;
+    address: string;
+    location_name?: string;
+    city?: string;
+    country?: string;
+    phone?: string;
+    email?: string;
+    description?: string;
+    timezone?: string;
+  }) {
+    const response = await this.client.post('/v1/organization/providers', data);
+    return response.data;
+  }
+
   async getOrganizationLocations() {
     const response = await this.client.get('/v1/organization/locations');
+    return response.data;
+  }
+
+  async updateOrganizationLocation(
+    locationId: string,
+    data: {
+      name?: string;
+      address?: string;
+      city?: string | null;
+      country?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      timezone?: string | null;
+      description?: string | null;
+      is_active?: boolean;
+      is_open?: boolean;
+      accepting_online_bookings?: boolean;
+    }
+  ) {
+    const response = await this.client.patch(`/v1/organization/locations/${locationId}`, data);
+    return response.data;
+  }
+
+  async getOrganizationLocationSchedules(locationId: string) {
+    const response = await this.client.get(`/v1/organization/locations/${locationId}/schedules`);
+    return response.data;
+  }
+
+  async updateOrganizationLocationSchedules(
+    locationId: string,
+    schedules: Array<{
+      day_of_week: string;
+      open_time: string | null;
+      close_time: string | null;
+      is_closed: boolean;
+    }>
+  ) {
+    const response = await this.client.put(`/v1/organization/locations/${locationId}/schedules`, { schedules });
     return response.data;
   }
 
@@ -804,6 +859,13 @@ class ApiClient {
     return response.data;
   }
 
+  async getOperationalDashboard(organizationId: string, providerId: string, locationId: string | null): Promise<import('./dashboard').OperationalDashboardPayload> {
+    const response = await this.client.get('/v1/dashboard/operations', {
+      headers: { 'X-Organization-Id': organizationId, 'X-Provider-Id': providerId, 'X-Location-Id': locationId || 'all' },
+    });
+    return response.data;
+  }
+
   async getTransactions(params?: Record<string, any>) {
     const response = await this.client.get('/v1/transactions', { params });
     return response.data;
@@ -1133,6 +1195,44 @@ class ApiClient {
 
   async updateBookingConfig(providerId: string, config: any) {
     const response = await this.client.put(`/v1/providers/${providerId}/booking-config`, config);
+    return response.data;
+  }
+
+  async getLocationBookingConfig(locationId: string) {
+    const response = await this.client.get(`/v1/locations/${locationId}/booking-config`);
+    return response.data;
+  }
+
+  async updateLocationBookingConfig(locationId: string, config: any) {
+    const response = await this.client.put(`/v1/locations/${locationId}/booking-config`, config);
+    return response.data;
+  }
+
+  async getLocationBranchServices(locationId: string) {
+    const response = await this.client.get(`/v1/locations/${locationId}/branch-services`);
+    return response.data;
+  }
+
+  async attachLocationBranchService(
+    locationId: string,
+    serviceId: string,
+    payload?: { price_override?: number | null; duration_override?: number | null; notes?: string | null }
+  ) {
+    const response = await this.client.post(`/v1/locations/${locationId}/branch-services/${serviceId}`, payload ?? {});
+    return response.data;
+  }
+
+  async updateLocationBranchService(
+    locationId: string,
+    serviceId: string,
+    payload: { price_override?: number | null; duration_override?: number | null; notes?: string | null }
+  ) {
+    const response = await this.client.patch(`/v1/locations/${locationId}/branch-services/${serviceId}`, payload);
+    return response.data;
+  }
+
+  async detachLocationBranchService(locationId: string, serviceId: string) {
+    const response = await this.client.delete(`/v1/locations/${locationId}/branch-services/${serviceId}`);
     return response.data;
   }
 

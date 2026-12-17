@@ -101,8 +101,9 @@ function CustomerDrawer({
   const stickyNavOpacity = useTransform(scrollY, [150, 200], [0, 1]);
   const mainHeaderOpacity = useTransform(scrollY, [50, 150], [1, 0]);
 
+  const { providerId: historyProvider, locationId: historyLocation } = useRole();
   const { data: customerBookings = [] } = useQuery({
-    queryKey: ['customer-bookings', customer.id],
+    queryKey: ['customer-bookings', historyProvider, historyLocation, customer.id],
     queryFn: () => apiClient.getCustomerBookings(customer.id),
     enabled: !!customer.id,
   });
@@ -512,13 +513,15 @@ export default function ProviderCustomersPage({ params }: { params: Promise<{ sl
     }
   }, [activeProvider]);
 
+  // A client link from the calendar keeps the current location boundary.
+  const profileLocation = mounted && window.location.hash && locationId ? locationId : undefined;
   // API call based on selected location category
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['customers', providerId, selectedLocationCategory],
+  const { data, isLoading, error, isFetchedAfterMount } = useQuery({
+    queryKey: ['customers', providerId, selectedLocationCategory, profileLocation],
     queryFn: async () => {
       let result;
       if (selectedLocationCategory === 'all') {
-        result = await apiClient.getCustomers({ provider_id: providerId || undefined });
+        result = await apiClient.getCustomers({ provider_id: providerId || undefined, location_id: profileLocation });
       } else if (selectedLocationCategory === 'unassigned') {
         result = await apiClient.getCustomers({ provider_id: providerId || undefined, location_filter: 'unassigned' });
       } else {
@@ -526,7 +529,7 @@ export default function ProviderCustomersPage({ params }: { params: Promise<{ sl
       }
       return result;
     },
-    enabled: isContextReady,
+    enabled: isContextReady && mounted,
   });
 
   // Handle data response - update customers and counts
@@ -536,6 +539,16 @@ export default function ProviderCustomersPage({ params }: { params: Promise<{ sl
     }
     if (data) {
       setCustomers(Array.isArray(data) ? data : []);
+      // Resolve a profile link only against the authorized business directory.
+      const requested = window.location.hash.slice(1);
+      if (mounted && isFetchedAfterMount && requested && Array.isArray(data) && !error && isContextReady) {
+        const client = data.find((row: Customer) => row.id === requested);
+        if (client) {
+          setSelectedCustomer(client);
+          if (profileLocation) setSelectedLocationCategory(profileLocation);
+          window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        }
+      }
 
       // Update counts when data is available
       if ((data as any)?.metadata?.counts) {
@@ -558,7 +571,7 @@ export default function ProviderCustomersPage({ params }: { params: Promise<{ sl
         });
       }
     }
-  }, [data, isLoading, error]);
+  }, [data, isLoading, error, mounted, isFetchedAfterMount, isContextReady, profileLocation]);
 
   const filteredCustomers = customers.filter(customer => {
     const matchesSearch =

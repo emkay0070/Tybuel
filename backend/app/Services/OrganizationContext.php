@@ -133,6 +133,13 @@ class OrganizationContext
 
     public function toArray(): array
     {
+        $providerCount = 0;
+        if ($this->organization) {
+            $providerCount = $this->organization->relationLoaded('providers')
+                ? $this->organization->providers->count()
+                : $this->organization->providers()->count();
+        }
+
         return [
             'organization_id' => $this->organization?->id,
             'name'            => $this->organization?->name,
@@ -142,6 +149,7 @@ class OrganizationContext
             'role'            => $this->membership?->role,
             'is_owner'        => $this->isOwner(),
             'is_admin'        => $this->isAdmin(),
+            'provider_count'  => $providerCount,
             'error'           => $this->error,
         ];
     }

@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useRole } from '@/contexts/RoleContext';
+import { civil, clock } from './schedule';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface CalendarPickerProps {
@@ -9,7 +11,9 @@ interface CalendarPickerProps {
 }
 
 export default function CalendarPicker({ selectedDate, onDateSelect }: CalendarPickerProps) {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(selectedDate);
+  const { activeLocation, activeProvider } = useRole();
+  const businessDay = clock(new Date(),activeLocation?.timezone || activeProvider?.timezone || 'Africa/Kampala').date;
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -24,7 +28,7 @@ export default function CalendarPicker({ selectedDate, onDateSelect }: CalendarP
 
   const navigateMonth = (direction: number) => {
     const newMonth = new Date(currentMonth);
-    newMonth.setMonth(newMonth.getMonth() + direction);
+    newMonth.setMonth(newMonth.getMonth() + direction, 1);
     setCurrentMonth(newMonth);
   };
 
@@ -42,7 +46,7 @@ export default function CalendarPicker({ selectedDate, onDateSelect }: CalendarP
   };
 
   const isToday = (day: number) => {
-    const today = new Date();
+    const today = civil(businessDay);
     return (
       today.getDate() === day &&
       today.getMonth() === currentMonth.getMonth() &&
@@ -52,7 +56,7 @@ export default function CalendarPicker({ selectedDate, onDateSelect }: CalendarP
 
   const isPastDate = (day: number) => {
     const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
-    const today = new Date();
+    const today = civil(businessDay);
     today.setHours(0, 0, 0, 0);
     return date < today;
   };
@@ -115,9 +119,9 @@ export default function CalendarPicker({ selectedDate, onDateSelect }: CalendarP
               disabled={past}
               className={`aspect-square rounded-lg lg:rounded-xl flex items-center justify-center font-medium transition-all duration-200 text-[10px] lg:text-sm ${
                 selected
-                  ? 'bg-gradient-to-br from-[#FFD700] to-[#C9A227] text-obsidian scale-105'
+                  ? 'bg-brand-gradient text-on-brand scale-105'
                   : today
-                  ? 'bg-white/10 text-text-primary border border-[#FFD700]/50'
+                  ? 'bg-white/10 text-text-primary border border-brand/50'
                   : past
                   ? 'text-[#606060] cursor-not-allowed'
                   : 'text-text-primary hover:bg-white/10'

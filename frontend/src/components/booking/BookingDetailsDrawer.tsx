@@ -1,32 +1,20 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Clock, Phone, DollarSign, MessageSquare, CheckCircle, RotateCcw, XCircle, Play, User, Scissors } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { CalendarDays, Clock, MapPin, Phone, Scissors, UserRound, X } from 'lucide-react';
+import CustomerIdentity from './CustomerIdentity';
+import { civil, temporalLabel, type ClientIdentity } from './schedule';
 
-interface BookingDetailsDrawerProps {
+interface Props {
   isOpen: boolean;
   onClose: () => void;
   booking: {
-    customerName: string;
-    time: string;
-    endTime: string;
-    service: string;
-    staffName: string;
-    phone: string;
-    status: string;
-    price: number;
-    notes?: string;
-    id?: string;
-    operational_state?: string;
-    grace_period_ends_at?: string | null;
-    resolution?: {
-      outcome: string;
-      reason_code: string;
-      notes?: string;
-      follow_up_required: boolean;
-      follow_up_status?: string;
-      follow_up_notes?: string;
-    } | null;
+    customerName: string; customer?: ClientIdentity; date?: string; originalDate?: string;
+    time: string; endTime: string; duration?: number; timezone?: string;
+    service: string; staffName: string; phone: string; status: string; notes?: string;
+    booked_price?: number | null; booked_currency?: string | null; location?: {name?: string};
+    attention?: boolean; upcoming?: boolean; operational_state?: string;
+    resolution?: { outcome?: string; reason_code?: string; notes?: string; follow_up_required?: boolean; follow_up_status?: string } | null;
   };
   onCheckIn?: () => void;
   onStartService?: () => void;
@@ -35,337 +23,95 @@ interface BookingDetailsDrawerProps {
   onCancel?: () => void;
   onAssignStaff?: () => void;
   onResolve?: () => void;
+  onNoShow?: () => void;
+  profileBase?: string;
   currentUserRole?: string;
+  capabilities?: Record<string,boolean> | null;
 }
 
-// Status config for cinematic header accent
-const STATUS_STYLE: Record<string, { label: string; chip: string; dot: string }> = {
-  confirmed:   { label: 'Confirmed',   chip: 'bg-blue-500/20 border-blue-500/30 text-blue-400',    dot: 'bg-blue-500'    },
-  pending:     { label: 'Pending approval', chip: 'bg-amber-500/20 border-amber-500/30 text-amber-400', dot: 'bg-amber-500' },
-  reserved:    { label: 'Reservation held', chip: 'bg-purple-500/20 border-purple-500/30 text-purple-400', dot: 'bg-purple-500' },
-  pending_payment: { label: 'Payment pending', chip: 'bg-orange-500/20 border-orange-500/30 text-orange-400', dot: 'bg-orange-500' },
-  checked_in:  { label: 'Checked In',  chip: 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400', dot: 'bg-emerald-500' },
-  in_service:  { label: 'In Service',  chip: 'bg-[#FFD700]/20 border-[#FFD700]/30 text-gold', dot: 'bg-[#FFD700]'   },
-  completed:   { label: 'Completed',   chip: 'bg-zinc-700/40 border-zinc-600/30 text-zinc-400',    dot: 'bg-zinc-500'    },
-  cancelled:   { label: 'Cancelled',   chip: 'bg-red-500/20 border-red-500/30 text-red-400',       dot: 'bg-red-500'     },
-  unknown:     { label: 'Unknown',     chip: 'bg-zinc-500/20 border-zinc-500/30 text-zinc-400',    dot: 'bg-zinc-500'    },
-};
+export default function BookingDetailsDrawer(props: Props) {
+  const { booking: b, isOpen, onClose, currentUserRole: role = '', capabilities } = props;
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const node = dialog.current;
+    if (!isOpen || !node) return;
+    const trigger = document.activeElement;
+    const html = document.documentElement;
+    const previous = [html.style.overflow, document.body.style.overflow];
+    const y = window.scrollY;
+    node.showModal();
+    html.style.overflow = document.body.style.overflow = 'hidden';
+    return ()=>{
+      node.close();
+      [html.style.overflow, document.body.style.overflow] = previous;
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({preventScroll:true});
+      window.scrollTo({top:y,behavior:'instant'});
+    };
+  },[isOpen]);
+  if (!isOpen) return null;
 
-// Cinematic header photos — cycle by first letter of customer name
-const HEADER_PHOTOS = [
-  '/images/salon-station.jpg',
-  '/images/salon-barber.jpg',
-  '/images/salon-mirror.jpg',
-  '/images/salon-styling.jpg',
-  '/images/salon-hero.jpg',
-];
-
-function getInitials(name: string) {
-  return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
-}
-
-function getHeaderPhoto(name: string) {
-  const code = name.charCodeAt(0) || 0;
-  return HEADER_PHOTOS[code % HEADER_PHOTOS.length];
-}
-
-// Helper: Get operational state display
-function getOperationalStateDisplay(booking: any): { text: string; color: string } | null {
-  if (!booking.operational_state) return null;
-  
-  switch (booking.operational_state) {
-    case 'upcoming':
-      return { text: 'Upcoming', color: 'text-text-secondary' };
-    case 'due_soon':
-      return { text: 'Due soon', color: 'text-amber-400' };
-    case 'grace_period':
-      if (booking.grace_period_ends_at) {
-        const now = new Date();
-        const endsAt = new Date(booking.grace_period_ends_at);
-        const minsRemaining = Math.floor((endsAt.getTime() - now.getTime()) / 60000);
-        if (minsRemaining > 0) {
-          return { text: `${minsRemaining} min remaining`, color: 'text-amber-400' };
-        }
-      }
-      return { text: 'Grace period', color: 'text-amber-400' };
-    case 'needs_resolution':
-      if (booking.grace_period_ends_at) {
-        const now = new Date();
-        const endsAt = new Date(booking.grace_period_ends_at);
-        const minsOverdue = Math.floor((now.getTime() - endsAt.getTime()) / 60000);
-        return { text: `${minsOverdue} min overdue`, color: 'text-red-400' };
-      }
-      return { text: 'Needs attention', color: 'text-red-400' };
-    default:
-      return null;
-  }
-}
-
-export default function BookingDetailsDrawer({
-  isOpen,
-  onClose,
-  booking,
-  onCheckIn,
-  onStartService,
-  onCompleteService,
-  onReschedule,
-  onCancel,
-  onAssignStaff,
-  onResolve,
-  currentUserRole,
-}: BookingDetailsDrawerProps) {
-  const canCheckIn       = currentUserRole === 'manager' || currentUserRole === 'receptionist';
-  const canStartService  = currentUserRole === 'employee' || currentUserRole === 'manager';
-  const canCompleteService = currentUserRole === 'employee' || currentUserRole === 'manager';
-  const canReschedule    = currentUserRole === 'manager' || currentUserRole === 'receptionist' || currentUserRole === 'owner';
-  const canCancel        = currentUserRole === 'manager' || currentUserRole === 'receptionist' || currentUserRole === 'owner';
-  const canAssignStaff   = currentUserRole === 'manager' || currentUserRole === 'owner';
-  const isUnassigned     = booking.staffName === 'Unassigned' || !booking.staffName;
-
-  const statusStyle = STATUS_STYLE[booking.status] ?? STATUS_STYLE['unknown'];
-  const headerPhoto = getHeaderPhoto(booking.customerName);
-
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-overlay backdrop-blur-sm z-50"
-          />
-
-          {/* Drawer */}
-          <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 32, stiffness: 280 }}
-            className="fixed right-0 top-0 h-full w-full max-w-md bg-surface border-l border-border-medium z-50 flex flex-col shadow-2xl"
-          >
-            {/* ── Cinematic Header ─────────────────────────── */}
-            <div className="relative h-[220px] shrink-0 overflow-hidden">
-              {/* Photo */}
-              <img
-                src={headerPhoto}
-                alt=""
-                className="absolute inset-0 w-full h-full object-cover"
-                style={{ objectPosition: 'center 35%' }}
-              />
-              {/* Scrim */}
-              <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/30 to-[#111]" />
-
-              {/* Close button */}
-              <button
-                onClick={onClose}
-                className="absolute top-4 right-4 p-2.5 bg-surface backdrop-blur-md border border-border-light rounded-full text-text-primary/80 hover:text-text-primary hover:bg-card transition-all z-10"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              {/* Status chip */}
-              <div className="absolute top-4 left-4">
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md border ${statusStyle.chip}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
-                  {statusStyle.label}
-                </span>
-              </div>
-
-              {/* Customer info in scrim */}
-              <div className="absolute bottom-0 left-0 right-0 px-5 pb-5">
-                {/* Avatar */}
-                <div className="relative w-fit mb-3">
-                  <div className="w-[60px] h-[60px] rounded-xl bg-gradient-to-br from-[#FFD700]/30 to-[#C9A227]/20 border border-[#FFD700]/30 flex items-center justify-center text-xl font-bold text-gold shadow-xl">
-                    {getInitials(booking.customerName)}
-                  </div>
-                </div>
-                <h2 className="text-xl font-bold text-text-primary tracking-tight drop-shadow-md mb-0.5">
-                  {booking.customerName}
-                </h2>
-                <p className="text-text-secondary text-sm flex items-center gap-2">
-                  <Clock className="w-3.5 h-3.5" />
-                  {booking.time} – {booking.endTime}
-                </p>
-                {(() => {
-                  const opState = getOperationalStateDisplay(booking);
-                  return opState ? (
-                    <p className={`text-xs mt-1 ${opState.color}`}>{opState.text}</p>
-                  ) : null;
-                })()}
-              </div>
-            </div>
-
-            {/* ── Scrollable body ──────────────────────────── */}
-            <div className="flex-1 overflow-y-auto">
-              <div className="p-5 space-y-4">
-
-                {/* Contact */}
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border-medium">
-                  <Phone className="w-4 h-4 text-gold shrink-0" />
-                  <span className="text-text-primary text-sm">{booking.phone}</span>
-                  <button className="ml-auto p-1.5 bg-card hover:bg-white/10 rounded-lg transition-colors">
-                    <MessageSquare className="w-3.5 h-3.5 text-text-secondary" />
-                  </button>
-                </div>
-
-                {/* Service + Price */}
-                <div className="bg-card border border-border-medium rounded-xl p-4">
-                  <p className="text-text-secondary text-xs uppercase tracking-wider mb-2 font-semibold">Service</p>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Scissors className="w-4 h-4 text-gold" />
-                      <p className="text-text-primary font-semibold">{booking.service}</p>
-                    </div>
-                    <p className="text-gold font-bold text-sm">UGX {booking.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
-                  </div>
-                </div>
-
-                {/* Staff */}
-                <div className="bg-card border border-border-medium rounded-xl p-4">
-                  <p className="text-text-secondary text-xs uppercase tracking-wider mb-2 font-semibold">Assigned Staff</p>
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-xs font-bold text-text-primary">
-                      {getInitials(booking.staffName)}
-                    </div>
-                    <p className="text-text-primary font-medium">{booking.staffName}</p>
-                  </div>
-                </div>
-
-                {/* Notes */}
-                {booking.notes && (
-                  <div className="bg-card border border-border-medium rounded-xl p-4">
-                    <p className="text-text-secondary text-xs uppercase tracking-wider mb-2 font-semibold flex items-center gap-2">
-                      <MessageSquare className="w-3.5 h-3.5" /> Notes
-                    </p>
-                    <p className="text-text-primary/80 text-sm leading-relaxed">{booking.notes}</p>
-                  </div>
-                )}
-
-                {/* Resolution Information */}
-                {booking.resolution && (
-                  <div className="bg-card border border-border-medium rounded-xl p-4">
-                    <p className="text-text-secondary text-xs uppercase tracking-wider mb-2 font-semibold flex items-center gap-2">
-                      <CheckCircle className="w-3.5 h-3.5" /> Resolution
-                    </p>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-text-primary/70 text-sm">Outcome</span>
-                        <span className="text-text-primary font-medium text-sm">
-                          {booking.resolution.outcome === 'NO_SHOW' ? 'No Show' :
-                           booking.resolution.outcome === 'CANCELLED' ? 'Cancelled' :
-                           booking.resolution.outcome === 'RESCHEDULED' ? 'Rescheduled' :
-                           booking.resolution.outcome === 'COMPLETED_LATE' ? 'Completed Late' :
-                           booking.resolution.outcome === 'CUSTOMER_ARRIVED' ? 'Arrived' :
-                           booking.resolution.outcome}
-                        </span>
-                      </div>
-                      {booking.resolution.notes && (
-                        <div>
-                          <span className="text-text-primary/70 text-sm block mb-1">Notes</span>
-                          <p className="text-text-primary/80 text-sm">{booking.resolution.notes}</p>
-                        </div>
-                      )}
-                      {booking.resolution.follow_up_required && (
-                        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-3 mt-2">
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className={`w-2 h-2 rounded-full ${
-                              booking.resolution.follow_up_status === 'COMPLETED' ? 'bg-emerald-400' :
-                              booking.resolution.follow_up_status === 'SENT' ? 'bg-blue-400' :
-                              booking.resolution.follow_up_status === 'RESPONDED' ? 'bg-purple-400' :
-                              'bg-amber-400'
-                            }`} />
-                            <span className="text-emerald-400 text-xs font-medium uppercase">
-                              {booking.resolution.follow_up_status === 'COMPLETED' ? 'Follow-up Complete' :
-                               booking.resolution.follow_up_status === 'SENT' ? 'Follow-up Sent' :
-                               booking.resolution.follow_up_status === 'RESPONDED' ? 'Customer Responded' :
-                               'Follow-up Pending'}
-                            </span>
-                          </div>
-                          {booking.resolution.follow_up_notes && (
-                            <p className="text-text-primary/70 text-xs">{booking.resolution.follow_up_notes}</p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* ── Actions ─────────────────────────────── */}
-                <div className="space-y-2.5 pt-1">
-                  <p className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Actions</p>
-
-                  {canAssignStaff && isUnassigned && (
-                    <button
-                      onClick={onAssignStaff}
-                      className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-obsidian font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/20"
-                    >
-                      <User className="w-4 h-4" /> Assign Staff
-                    </button>
-                  )}
-
-                  {canCheckIn && booking.status === 'confirmed' && (
-                    <button
-                      onClick={onCheckIn}
-                      className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 text-text-primary font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-emerald-900/30"
-                    >
-                      <CheckCircle className="w-4 h-4" /> Check In
-                    </button>
-                  )}
-
-                  {canStartService && booking.status === 'checked_in' && (
-                    <button
-                      onClick={onStartService}
-                      className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-obsidian font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/20"
-                    >
-                      <Play className="w-4 h-4" /> Start Service
-                    </button>
-                  )}
-
-                  {canCompleteService && booking.status === 'in_service' && (
-                    <button
-                      onClick={onCompleteService}
-                      className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 text-text-primary font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-emerald-900/30"
-                    >
-                      <CheckCircle className="w-4 h-4" /> Complete Service
-                    </button>
-                  )}
-
-                  {/* Resolve button for bookings needing attention */}
-                  {booking.operational_state === 'needs_resolution' && onResolve && (
-                    <button
-                      onClick={onResolve}
-                      className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-gradient-to-r from-red-500 to-red-600 text-text-primary font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-red-900/30"
-                    >
-                      <XCircle className="w-4 h-4" /> Decide What Happened
-                    </button>
-                  )}
-
-                  {canReschedule && (
-                    <button
-                      onClick={onReschedule}
-                      className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-surface border border-border-light text-text-primary font-medium hover:bg-card transition-colors"
-                    >
-                      <RotateCcw className="w-4 h-4" /> Reschedule
-                    </button>
-                  )}
-
-                  {canCancel && (
-                    <button
-                      onClick={onCancel}
-                      className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-red-500/8 border border-red-500/20 text-red-400 font-medium hover:bg-red-500/15 transition-colors"
-                    >
-                      <XCircle className="w-4 h-4" /> Cancel Booking
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
-  );
+  const status = b.status;
+  const timing = temporalLabel(b);
+  const unattended = ['reserved','pending','pending_payment','confirmed'].includes(status);
+  const arrived = ['arrived','waiting','checked_in'].includes(status);
+  const serving = ['in_progress','in_service'].includes(status);
+  const manage = capabilities?.manage_bookings ?? ['manager','owner','receptionist'].includes(role);
+  const floor = capabilities?.operate_floor ?? ['manager','owner','receptionist','staff','employee'].includes(role);
+  const decision = b.operational_state === 'needs_resolution' && !b.resolution?.outcome;
+  const actions = [
+    {label:'Resolve appointment', show:manage && decision, run:props.onResolve},
+    {label:'Check in', show:floor && !decision && status==='confirmed', run:props.onCheckIn},
+    {label:'Start service', show:floor && !decision && arrived, run:props.onStartService},
+    {label:'Complete appointment', show:floor && serving, run:props.onCompleteService},
+    {label:'Assign staff', show:manage && ['owner','manager'].includes(role) && (unattended || arrived) && b.staffName==='Unassigned', run:props.onAssignStaff},
+    {label:'Reschedule', show:manage && !decision && unattended, run:props.onReschedule},
+    {label:'Mark no-show', show:manage && !decision && b.attention && status==='confirmed', run:props.onNoShow, destructive:true},
+    {label:'Cancel appointment', show:manage && !decision && (unattended || arrived), run:props.onCancel, destructive:true},
+  ].filter(action=>action.show && action.run);
+  const price = b.booked_price;
+  const amount = price != null && Number.isFinite(price) && price >= 0 && b.booked_currency
+    ? b.booked_currency+' '+price.toLocaleString('en-UG',{maximumFractionDigits:2}) : 'Unavailable';
+  const phone = b.phone?.replace(/[^+0-9]/g,'');
+  const date = b.originalDate ? civil(b.originalDate.slice(0,10)).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) : b.date;
+  const badge = status==='confirmed' ? 'bg-emerald-500/15' : ['cancelled','no_show'].includes(status) ? 'bg-bad/15' : status.startsWith('pending') ? 'bg-warn/15' : 'bg-brand/10';
+  return <dialog ref={dialog} aria-labelledby="appointment-title" onCancel={e=>{e.preventDefault();onClose();}}
+    onClick={e=>{if(e.target===e.currentTarget)onClose();}}
+    className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none overflow-hidden border-0 bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/45 md:w-[464px]">
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="shrink-0 border-b border-edge-soft bg-brand/5 px-4 pb-3 pt-[max(0.25rem,env(safe-area-inset-top))] sm:px-5">
+        <div className="flex items-center justify-between">
+          <h2 id="appointment-title" className="text-sm font-semibold">Appointment details</h2>
+          <button type="button" aria-label="Close appointment details" className="grid size-11 place-items-center rounded-xl hover:bg-brand/10" onClick={onClose}><X size={19}/></button>
+        </div>
+        <CustomerIdentity client={b.customer} displayName={b.customerName} profileBase={props.profileBase}/>
+        <div className="mt-2 flex flex-wrap gap-2 text-xs font-medium">
+          <span className={'rounded-full px-2.5 py-1 capitalize '+badge}>{status.replaceAll('_',' ')}</span>
+          {timing && <span className={'rounded-full px-2.5 py-1 '+(timing==='Past due'?'bg-bad/15':'bg-panel')}>{timing}</span>}
+        </div>
+      </header>
+      <div tabIndex={0} aria-label="Appointment information" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm sm:px-5">
+        <div className="space-y-3">
+          <p className="flex items-center gap-3"><CalendarDays size={17}/>{date || 'Date unavailable'}</p>
+          <p className="flex items-center gap-3"><Clock size={17}/>{b.time}{b.endTime && ' – '+b.endTime}{b.duration ? ' · '+b.duration+' min' : ''}</p>
+          {b.timezone && <p className="pl-7 text-xs text-ink-soft">{b.timezone}</p>}
+          <p className="flex items-center gap-3"><MapPin size={17}/>{b.location?.name || 'Location not recorded'}</p>
+        </div>
+        <div className="space-y-3 rounded-xl border border-edge-soft bg-panel-2 p-3">
+          <p className="flex items-center gap-3 font-semibold"><Scissors size={17}/>{b.service}</p>
+          <p className="flex items-center gap-3"><UserRound size={17}/>{b.staffName}</p>
+          <p className="flex justify-between gap-2 border-t border-edge-soft pt-3">Booked price <strong>{amount}</strong></p>
+        </div>
+        <p className="flex justify-between gap-2">Booking source <span className="text-ink-soft">Not recorded</span></p>
+        {phone && /^\+?\d{7,15}$/.test(phone) && !/^0+$/.test(phone) ?
+          <a className="flex min-h-11 items-center gap-3 rounded-xl border border-edge px-3 font-medium" href={'tel:'+phone}><Phone size={16}/>Call {b.phone}</a> :
+          <p className="text-ink-soft">Phone unavailable</p>}
+        {b.notes && <section><h3 className="mb-1 font-semibold">Notes</h3><p className="whitespace-pre-wrap break-words text-ink-soft">{b.notes}</p></section>}
+        {b.resolution?.outcome && <section><h3 className="font-semibold">Resolution</h3><p>{b.resolution.outcome.replaceAll('_',' ')} · {b.resolution.reason_code?.replaceAll('_',' ')}</p>
+          <p className="break-words">{b.resolution.notes}</p>{b.resolution.follow_up_required && <p>Follow-up · {b.resolution.follow_up_status || 'Required'}</p>}</section>}
+      </div>
+      <footer className="grid max-h-[32dvh] shrink-0 grid-cols-2 gap-2 overflow-y-auto overscroll-contain border-t border-edge-soft px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] empty:border-0 empty:pt-0">
+        {actions.map((a,i)=><button key={a.label} onClick={a.run} className={'min-h-11 rounded-xl px-2 py-2 text-sm font-semibold only:col-span-2 '+(a.destructive?'border border-bad/30 bg-bad/5':i===0?'bg-brand text-on-brand':'border border-edge bg-panel')}>{a.label}</button>)}
+      </footer>
+    </div>
+  </dialog>;
 }

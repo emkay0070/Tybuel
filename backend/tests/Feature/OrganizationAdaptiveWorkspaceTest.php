@@ -1,0 +1,445 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BusinessCategory;
+use App\Models\Location;
+use App\Models\Organization;
+use App\Models\OrganizationMembership;
+use App\Models\Plan;
+use App\Models\Provider;
+use App\Models\ProviderType;
+use App\Models\ProviderUser;
+use App\Models\Subscription;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class OrganizationAdaptiveWorkspaceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function seedCatalog(): array
+    {
+        $providerType = ProviderType::firstOrCreate(
+            ['key' => 'salon'],
+            [
+                'id'               => (string) Str::uuid(),
+                'display_name'     => 'Salon',
+                'is_independent'   => false,
+                'is_owner_managed' => true,
+                'is_active'        => true,
+            ]
+        );
+
+        $category = BusinessCategory::firstOrCreate(
+            ['slug' => 'hair_salon'],
+            [
+                'id'            => (string) Str::uuid(),
+                'name'          => 'Hair Salon',
+                'provider_type' => 'salon',
+                'is_active'     => true,
+            ]
+        );
+
+        return [$providerType, $category];
+    }
+
+    private function createOrgWithProvider(int $branchLimit = 5): array
+    {
+        [$providerType, $category] = $this->seedCatalog();
+
+        $owner = User::factory()->create(['status' => 'active']);
+        $org = Organization::create([
+            'name'          => 'Acme Org',
+            'slug'          => 'acme-org-' . Str::random(6),
+            'type'          => Organization::TYPE_BUSINESS,
+            'status'        => Organization::STATUS_ACTIVE,
+            'owner_user_id' => $owner->id,
+        ]);
+
+        OrganizationMembership::create([
+            'organization_id' => $org->id,
+            'user_id'         => $owner->id,
+            'role'            => OrganizationMembership::ROLE_OWNER,
+            'status'          => OrganizationMembership::STATUS_ACTIVE,
+            'accepted_at'     => now(),
+        ]);
+
+        $plan = Plan::create([
+            'name'     => 'Growth',
+            'slug'     => 'growth-' . Str::random(6),
+            'price'    => 100,
+            'currency' => 'USD',
+            'limits'   => ['BRANCH' => $branchLimit, 'STAFF_SEAT' => 10],
+            'features' => ['BOOKING_LOCATION_RULES' => true],
+            'is_active'=> true,
+        ]);
+
+        $plan->entitlements()->create([
+            'resource_code' => 'BRANCH', 'limit' => $branchLimit, 'reset_period' => 'never', 'is_active' => true,
+        ]);
+        Subscription::create([
+            'organization_id' => $org->id,
+            'plan_id'         => $plan->id,
+            'status'          => 'active',
+            'starts_at'       => now()->subDay(),
+            'ends_at'         => now()->addMonth(),
+        ]);
+
+        $provider = Provider::create([
+            'organization_id'      => $org->id,
+            'provider_type_id'     => $providerType->id,
+            'business_category_id' => $category->id,
+            'display_name'         => 'Acme Salon',
+            'slug'                 => 'acme-salon-' . Str::random(6),
+            'status'               => 'active',
+            'active'               => true,
+        ]);
+
+        $location = Location::create([
+            'provider_id' => $provider->id,
+            'name'        => 'Main Branch',
+            'slug'        => 'main-branch-' . Str::random(6),
+            'address'     => '123 Main St',
+            'is_primary'  => true,
+            'is_active'   => true,
+        ]);
+
+        ProviderUser::forceCreate([
+            'id' => (string) Str::uuid(),
+            'user_id'         => $owner->id,
+            'provider_id'     => $provider->id,
+            'role'            => 'owner',
+            'authority_scope' => 'provider_wide',
+        ]);
+
+        return [$owner, $org, $provider, $location];
+    }
+
+    public function test_org_owner_can_create_additional_provider_and_updates_provider_count(): void
+    {
+        [$owner, $org] = $this->createOrgWithProvider(branchLimit: 3);
+
+        Sanctum::actingAs($owner);
+
+        $response = $this->withHeaders(['X-Organization-Id' => $org->id])
+            ->postJson('/api/v1/organization/providers', [
+                'name'          => 'Acme Studio Two',
+                'category_slug' => 'hair_salon',
+                'address'       => '456 Second Ave',
+                'city'          => 'Kampala',
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('provider_count', 2)
+            ->assertJsonPath('provider.organization_id', $org->id)
+            ->assertJsonPath('provider.primary_location.is_primary', true);
+
+        $this->assertSame(1, Organization::count());
+        $this->assertSame(1, Subscription::count());
+        $this->assertSame(2, $org->providers()->count());
+    }
+
+    public function test_non_admin_org_member_cannot_create_additional_provider(): void
+    {
+        [, $org, $provider] = $this->createOrgWithProvider(branchLimit: 3);
+
+        $member = User::factory()->create(['status' => 'active']);
+        OrganizationMembership::create([
+            'organization_id' => $org->id,
+            'user_id'         => $member->id,
+            'role'            => OrganizationMembership::ROLE_MEMBER,
+            'status'          => OrganizationMembership::STATUS_ACTIVE,
+            'accepted_at'     => now(),
+        ]);
+
+        ProviderUser::forceCreate([
+            'id' => (string) Str::uuid(),
+            'user_id'         => $member->id,
+            'provider_id'     => $provider->id,
+            'role'            => 'manager',
+            'authority_scope' => 'provider_wide',
+        ]);
+
+        Sanctum::actingAs($member);
+
+        $this->withHeaders(['X-Organization-Id' => $org->id])
+            ->postJson('/api/v1/organization/providers', [
+                'name'          => 'Unauthorized Studio',
+                'category_slug' => 'hair_salon',
+                'address'       => '789 Third St',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_additional_provider_creation_respects_branch_capacity(): void
+    {
+        [$owner, $org] = $this->createOrgWithProvider(branchLimit: 1);
+
+        Sanctum::actingAs($owner);
+
+        $this->withHeaders(['X-Organization-Id' => $org->id])
+            ->postJson('/api/v1/organization/providers', [
+                'name'          => 'Over Limit Studio',
+                'category_slug' => 'hair_salon',
+                'address'       => '999 Limit Rd',
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('error', 'BRANCH_LIMIT_EXCEEDED');
+    }
+
+    public function test_location_scoped_manager_cannot_update_unassigned_location(): void
+    {
+        [, $org, $provider, $primaryLocation] = $this->createOrgWithProvider(branchLimit: 5);
+
+        $otherLocation = Location::create([
+            'provider_id' => $provider->id,
+            'name'        => 'Branch Two',
+            'slug'        => 'branch-two-' . Str::random(6),
+            'address'     => '222 Branch Rd',
+            'is_primary'  => false,
+            'is_active'   => true,
+        ]);
+
+        $manager = User::factory()->create(['status' => 'active']);
+        OrganizationMembership::create([
+            'organization_id' => $org->id,
+            'user_id'         => $manager->id,
+            'role'            => OrganizationMembership::ROLE_MEMBER,
+            'status'          => OrganizationMembership::STATUS_ACTIVE,
+            'accepted_at'     => now(),
+        ]);
+
+        $pu = ProviderUser::forceCreate([
+            'id' => (string) Str::uuid(),
+            'user_id'         => $manager->id,
+            'provider_id'     => $provider->id,
+            'role'            => 'manager',
+            'authority_scope' => 'location_scoped',
+        ]);
+        $pu->locationAuthorities()->create(['location_id' => $primaryLocation->id]);
+
+        Sanctum::actingAs($manager);
+
+        $this->withHeaders(['X-Organization-Id' => $org->id])
+            ->patchJson("/api/v1/organization/locations/{$otherLocation->id}", [
+                'name' => 'Hijacked Name',
+            ])
+            ->assertForbidden();
+
+        $this->withHeaders(['X-Organization-Id' => $org->id])
+            ->patchJson("/api/v1/organization/locations/{$primaryLocation->id}", [
+                'name' => 'Updated Main Branch',
+            ])
+            ->assertOk()
+            ->assertJsonPath('location.name', 'Updated Main Branch');
+    }
+    public function test_dashboard_respects_location_and_booking_settings(): void
+    {
+        [$owner, $org, $provider, $location] = $this->createOrgWithProvider();
+        Sanctum::actingAs($owner);
+        $location->update(['accepting_online_bookings' => false]);
+        $method = \App\Models\PaymentMethod::create([
+            'provider_id' => $provider->id, 'type' => 'cash', 'provider' => 'cash', 'display_name' => 'Cash',
+        ]);
+        foreach ([[$location->id, 30, 'payment'], [null, 70, 'payment'], [$location->id, 10, 'refund']] as [$scope, $amount, $type]) {
+            \App\Models\Transaction::create([
+                'provider_id' => $provider->id, 'payment_method_id' => $method->id,
+                'gross_amount' => $amount, 'currency' => 'UGX', 'type' => $type,
+                'status' => 'completed', 'paid_at' => now(), 'internal_reference' => Str::uuid(),
+                'metadata' => ['location_id' => $scope],
+            ]);
+        }
+        $headers = ['X-Organization-Id' => $org->id, 'X-Provider-Id' => $provider->id];
+        $this->withHeaders($headers + ['X-Location-Id' => $location->id])
+            ->getJson('/api/v1/dashboard/operations')->assertOk()
+            ->assertJsonPath('scope.location_id', $location->id)
+            ->assertJsonPath('status.public_booking_enabled', false)
+            ->assertJsonPath('financials.received', 30)
+            ->assertJsonPath('financials.refunds', 10);
+        $this->withHeaders($headers + ['X-Location-Id' => 'all'])
+            ->getJson('/api/v1/dashboard/operations')->assertOk()
+            ->assertJsonPath('scope.location_id', null)
+            ->assertJsonPath('financials.received', 100);
+    }
+
+    public function test_dashboard_balances_follow_completed_payments(): void
+    {
+        $service = app(\App\Services\OperationalDashboardService::class);
+        $booking = new \App\Models\Booking(['status' => 'confirmed', 'payment_snapshot' => ['totalAmount' => 100, 'currency' => 'UGX']]);
+        $rows = collect();
+        $booking->setRelation('transactions', $rows);
+        $this->assertSame(100.0, $service->outstanding(collect([$booking])));
+        foreach ([['payment', 30, 70], ['payment', 70, 0], ['refund', 25, 25], ['refund', -5, 30]] as [$type, $amount, $due]) {
+            $rows->push(new \App\Models\Transaction(['type' => $type, 'gross_amount' => $amount, 'currency' => 'UGX', 'status' => 'completed']));
+            $this->assertSame((float) $due, $service->outstanding(collect([$booking])));
+        }
+        $booking->status = 'cancelled';
+        $this->assertSame(0.0, $service->outstanding(collect([$booking])));
+        $booking->status = 'confirmed';
+        $booking->payment_snapshot = null;
+        $this->assertNull($service->outstanding(collect([$booking])));
+    }
+
+    public function test_posted_revenue_and_receipts_remain_separate_across_locations(): void
+    {
+        [$owner, $org, $provider, $first] = $this->createOrgWithProvider();
+        Sanctum::actingAs($owner);
+        $second = Location::create([
+            'provider_id' => $provider->id, 'name' => 'Second', 'slug' => 'second-' . Str::random(6),
+            'address' => 'Second Street', 'is_active' => true, 'accepting_online_bookings' => true,
+        ]);
+        $first->update(['accepting_online_bookings' => false]);
+        $headers = ['X-Organization-Id' => $org->id, 'X-Provider-Id' => $provider->id];
+        $method = \App\Models\PaymentMethod::create([
+            'provider_id' => $provider->id, 'type' => 'cash', 'provider' => 'cash', 'display_name' => 'Cash',
+        ]);
+        $posting = app(\App\Domain\Finance\Journal\JournalPostingService::class);
+        // A counter sale, its reversal, a second branch, and an unattributed historical receipt.
+        foreach ([[$first->id, 100], [$first->id, -20], [$second->id, 40], [null, 60]] as [$branch, $amount]) {
+            $tx = \App\Models\Transaction::create([
+                'provider_id' => $provider->id, 'payment_method_id' => $method->id,
+                'gross_amount' => $amount, 'net_amount' => $amount, 'currency' => 'UGX',
+                'type' => $amount < 0 ? 'refund' : 'payment', 'status' => 'completed',
+                'paid_at' => now(), 'internal_reference' => Str::uuid(),
+                'metadata' => $branch ? ['location_id' => $branch] : null,
+            ]);
+            $posting->postForTransaction($tx);
+            $posting->postForTransaction($tx);
+            $this->assertSame(1, \App\Domain\Finance\Journal\JournalEntry::forReference(
+                \App\Models\Transaction::class, (string) $tx->id
+            )->posted()->count());
+        }
+
+        // A completed receipt without a posted journal must affect receipts only.
+        $this->withHeaders($headers + ['X-Location-Id' => $first->id])
+            ->postJson('/api/v1/transactions', [
+                'payment_method_id' => $method->id, 'type' => 'payment', 'amount' => 15, 'currency' => 'UGX',
+            ])->assertCreated()->assertJsonPath('metadata.location_id', $first->id);
+
+        foreach ([[$first->id, 115, 20, 80, false], [$second->id, 40, 0, 40, true],
+                  ['all', 215, 20, 180, null], [$first->id, 115, 20, 80, false]] as [$scope, $received, $refund, $revenue, $online]) {
+            $this->withHeaders($headers + ['X-Location-Id' => $scope])
+                ->getJson('/api/v1/dashboard/operations')->assertOk()
+                ->assertJsonPath('financials.received', $received)
+                ->assertJsonPath('financials.refunds', $refund)
+                ->assertJsonPath('financials.recognized_revenue', $revenue)
+                ->assertJsonPath('status.public_booking_enabled', $online);
+            $this->getJson('/api/v1/transactions/summary')->assertOk()
+                ->assertJsonPath('total_received', $received)->assertJsonPath('total_refunds', $refund);
+        }
+        $this->getJson('/api/v1/organization/locations')->assertOk()->assertJsonCount(2, 'locations');
+        $this->getJson('/api/v1/organization/providers')->assertOk()->assertJsonCount(1, 'providers');
+        $this->getJson('/api/v1/organization/people/workforce')->assertOk()->assertJsonStructure(['people']);
+        $this->getJson('/api/v1/organization/members')->assertOk()->assertJsonStructure(['members']);
+    }
+
+    public function test_walk_in_uses_the_active_location_even_when_public_booking_is_paused(): void
+    {
+        [$owner, $org, $provider, $location] = $this->createOrgWithProvider();
+        Sanctum::actingAs($owner);
+        $location->update(['accepting_online_bookings' => false]);
+        $other = Location::create([
+            'provider_id' => $provider->id, 'name' => 'Other', 'slug' => 'other-' . Str::random(6),
+            'address' => 'Other Street', 'is_active' => true,
+        ]);
+        $service = \App\Models\Service::factory()->create(['provider_id' => $provider->id, 'price' => 5000]);
+        $this->withHeaders(['X-Organization-Id' => $org->id, 'X-Provider-Id' => $provider->id, 'X-Location-Id' => $location->id]);
+        $payload = [
+            'provider_id' => $provider->id, 'service_id' => [$service->id], 'customer_name' => 'Walk-in Guest',
+            'date' => now('Africa/Kampala')->toDateString(), 'time' => now('Africa/Kampala')->format('H:i'),
+            'internal_booking' => true, 'status' => 'pending',
+        ];
+        $this->postJson('/api/v1/bookings', $payload + ['location_id' => $other->id])->assertForbidden();
+        $response = $this->postJson('/api/v1/bookings', $payload + ['location_id' => $location->id]);
+        $this->assertTrue($response->isSuccessful(), $response->json('message') ?? 'Walk-in failed');
+        $this->assertDatabaseHas('bookings', ['location_id' => $location->id, 'provider_id' => $provider->id]);
+        $this->assertDatabaseMissing('bookings', ['location_id' => $other->id]);
+        $booking = \App\Models\Booking::where('location_id', $location->id)->sole();
+        $this->getJson('/api/v1/dashboard/operations')->assertOk()
+            ->assertJsonPath('financials.booking_value_today', 5000)
+            ->assertJsonPath('financials.received', 0)->assertJsonPath('financials.outstanding', 5000);
+        $method = \App\Models\PaymentMethod::create([
+            'provider_id' => $provider->id, 'type' => 'cash', 'provider' => 'cash', 'display_name' => 'Cash',
+        ]);
+        foreach ([[2000, 3000, 'partially_paid'], [3000, 0, 'paid']] as [$amount, $due, $status]) {
+            $this->postJson('/api/v1/transactions', [
+                'payment_method_id' => $method->id, 'booking_id' => $booking->id,
+                'type' => 'payment', 'amount' => $amount, 'currency' => 'UGX',
+            ])->assertCreated();
+            $this->assertSame($status, $booking->refresh()->payment_status);
+            $this->getJson('/api/v1/dashboard/operations')->assertOk()
+                ->assertJsonPath('financials.received', 5000 - $due)
+                ->assertJsonPath('financials.outstanding', $due);
+        }
+    }
+
+    public function test_workspace_calendar_keeps_late_bookings_on_their_business_day(): void
+    {
+        [$owner, $org, $provider, $location] = $this->createOrgWithProvider();
+        Sanctum::actingAs($owner);
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-16 21:10:00', 'UTC'));
+        $location->update(['timezone' => 'Africa/Kampala']);
+        $this->withHeaders(['X-Organization-Id' => $org->id, 'X-Provider-Id' => $provider->id, 'X-Location-Id' => $location->id]);
+        $service = \App\Models\Service::factory()->create(['provider_id' => $provider->id, 'duration' => 45, 'price' => 5000]);
+        \App\Models\ProviderSchedule::forceCreate([
+            'provider_id' => $provider->id, 'day_of_week' => 4, 'effective_date' => '2026-01-01',
+            'open_time' => '09:00:00', 'close_time' => '18:00:00', 'is_closed' => false, 'status' => 'ACTIVE',
+        ]);
+        $this->getJson('/api/v1/bookings/schedule-hours?date=2026-12-17')->assertOk()
+            ->assertJsonPath('is_closed', false)->assertJsonPath('open_time', '09:00:00');
+        $this->getJson('/api/v1/bookings/available-slots?date=2026-12-17&service_id='.$service->id)
+            ->assertOk()->assertJsonStructure(['slots', 'operating_hours']);
+        foreach (['2026-12-14', '2026-12-17'] as $date) {
+            $this->postJson('/api/v1/bookings', [
+                'provider_id' => $provider->id, 'location_id' => $location->id,
+                'service_id' => [$service->id], 'customer_name' => 'Guest',
+                'date' => $date, 'time' => '23:29', 'internal_booking' => true,
+            ])->assertSuccessful();
+        }
+        $this->getJson('/api/v1/bookings?date=today')->assertOk()->assertJsonCount(1)
+            ->assertJsonPath('0.scheduled.date', '2026-12-17')
+            ->assertJsonPath('0.scheduled.timezone', 'Africa/Kampala')
+            ->assertJsonPath('0.scheduled.end_time', '00:14');
+        $this->getJson('/api/v1/bookings?date=2026-12-14')->assertOk()->assertJsonCount(1)
+            ->assertJsonPath('0.scheduled.date', '2026-12-14');
+    }
+
+    public function test_schedule_identity_and_price_are_scoped_to_the_linked_client_and_snapshot(): void
+    {
+        [$owner, $org, $provider, $location] = $this->createOrgWithProvider();
+        Sanctum::actingAs($owner);
+        $this->withHeaders(['X-Organization-Id' => $org->id, 'X-Provider-Id' => $provider->id, 'X-Location-Id' => $location->id]);
+        $service = \App\Models\Service::factory()->create(['provider_id' => $provider->id, 'price' => 5000]);
+        $this->postJson('/api/v1/bookings', [
+            'provider_id' => $provider->id, 'location_id' => $location->id, 'service_id' => [$service->id],
+            'customer_name' => 'Named Guest', 'date' => now('Africa/Kampala')->toDateString(),
+            'time' => '10:00', 'internal_booking' => true,
+        ])->assertSuccessful();
+        $booking = \App\Models\Booking::where('provider_id', $provider->id)->sole();
+        $service->update(['price' => 9000]);
+        $this->getJson('/api/v1/bookings')->assertOk()->assertJsonPath('0.customer.identity', 'guest')
+            ->assertJsonPath('0.booked_price', 5000)->assertJsonPath('0.booked_currency', 'UGX');
+        \App\Models\PortalAccount::create([
+            'customer_id' => $booking->customer_id, 'email' => 'private@example.test', 'password' => bcrypt(Str::random()),
+        ]);
+        $booking->update(['payment_snapshot' => null]);
+        $this->getJson('/api/v1/bookings')->assertOk()->assertJsonPath('0.customer.identity', 'registered')
+            ->assertJsonPath('0.booked_price', null)->assertJsonMissingPath('0.customer.portal_account')
+            ->assertDontSee('private@example.test');
+        $this->getJson('/api/v1/customers/'.$booking->customer_id.'/bookings')->assertOk()->assertJsonCount(1);
+        $other = Location::create([
+            'provider_id' => $provider->id, 'name' => 'Second', 'slug' => 'second-' . Str::random(6),
+            'address' => 'Second Street', 'is_active' => true,
+        ]);
+        $this->withHeader('X-Location-Id', $other->id)
+            ->getJson('/api/v1/customers/'.$booking->customer_id.'/bookings')->assertOk()->assertJsonCount(0);
+        $this->withHeader('X-Location-Id', $location->id);
+        $booking->customer->providers()->detach($provider->id);
+        $this->getJson('/api/v1/bookings')->assertOk()->assertJsonMissingPath('0.customer.identity')
+            ->assertJsonPath('0.customer.id', null);
+    }
+}

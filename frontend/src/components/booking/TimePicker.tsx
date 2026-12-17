@@ -3,19 +3,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
 import { apiClient } from '@/lib/api-client';
-import type { Stylist } from '@/app/booking/BookingContent';
+import { keyOf, clock, minuteOf } from './schedule';
 import { Lock, LockOpen } from 'lucide-react';
 
 interface TimePickerProps {
   selectedTime: string;
   onTimeSelect: (time: string) => void;
-  selectedStylist?: Stylist;
+  selectedStylist?: {id:string; specialist_id?:string; available:boolean; nextAvailable?:string};
+  specialistId?: string;
+  serviceId?: string;
   selectedDate?: Date;
   selectedService?: { id: string; duration: number };
 }
 
 interface TimeSlot {
   start: string;
+  available?: boolean;
   end: string;
   duration: number;
   available_specialists?: Array<{
@@ -45,7 +48,7 @@ const getSlotAvailability = (time: string, availabilityData?: AvailabilityData, 
 
   const slot = availabilityData.slots.find(s => s.start === time);
   
-  if (!slot) {
+  if (!slot || slot.available === false) {
     return { available: false, reason: 'Unavailable' };
   }
 
@@ -60,48 +63,21 @@ const getSlotAvailability = (time: string, availabilityData?: AvailabilityData, 
   return { available: true };
 };
 
-export default function TimePicker({ selectedTime, onTimeSelect, selectedStylist, selectedDate, selectedService }: TimePickerProps) {
-  const { providerId } = useRole();
-
-  const formatDate = (date: Date) => {
-    return date.toISOString().split('T')[0];
-  };
-
-  const { data: availabilityData, isLoading } = useQuery({
-    queryKey: ['availability', providerId, selectedDate ? formatDate(selectedDate) : formatDate(new Date()), selectedStylist?.specialist_id, selectedService?.id],
-    queryFn: () => apiClient.get(`/providers/${providerId}/availability`, {
-      params: {
-        date: selectedDate ? formatDate(selectedDate) : formatDate(new Date()),
-        specialist_id: selectedStylist?.specialist_id,
-        service_id: selectedService?.id,
-      },
+export default function TimePicker({ selectedTime, onTimeSelect, selectedStylist, selectedDate, selectedService, specialistId, serviceId }: TimePickerProps) {
+  const { providerId, locationId, activeLocation, activeProvider } = useRole();
+  const local = clock(new Date(), activeLocation?.timezone || activeProvider?.timezone || 'Africa/Kampala');
+  const date = selectedDate ? keyOf(selectedDate) : local.date;
+  const specialist = specialistId || selectedStylist?.specialist_id || selectedStylist?.id;
+  const service = serviceId || selectedService?.id;
+  const { data: availabilityData, isLoading, isError } = useQuery<AvailabilityData>({
+    queryKey: ['availability', providerId, locationId, date, specialist, service],
+    queryFn: () => apiClient.get('/v1/bookings/available-slots', {
+      date, location_id: locationId || undefined, specialist_id: specialist, service_id: service,
     }),
-    enabled: !!providerId,
+    enabled: !!providerId, retry: false, staleTime: 0,
   });
-
-  const generateTimeSlots = () => {
-    const slots = [];
-
-    // Use operating hours from backend response, or default to 9:00-20:00
-    const openHour = availabilityData?.operating_hours?.open
-      ? parseInt(availabilityData.operating_hours.open.split(':')[0])
-      : 9;
-    const closeHour = availabilityData?.operating_hours?.close
-      ? parseInt(availabilityData.operating_hours.close.split(':')[0])
-      : 20;
-
-    // Generate 15-minute intervals within operating hours
-    for (let hour = openHour; hour < closeHour; hour++) {
-      for (let minute = 0; minute < 60; minute += 15) {
-        slots.push(`${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`);
-      }
-    }
-
-    return slots;
-  };
-
-  const timeSlots = generateTimeSlots();
-
+  const timeSlots = (availabilityData?.slots || []).map(s=>s.start)
+    .filter(time=>date > local.date || (date === local.date && (minuteOf(time) ?? -1) >= local.minute));
   const formatTimeDisplay = (time: string) => {
     const [hours, minutes] = time.split(':');
     const hour = parseInt(hours);
@@ -112,7 +88,7 @@ export default function TimePicker({ selectedTime, onTimeSelect, selectedStylist
 
   const getNextAvailableSlot = () => {
     if (!availabilityData || availabilityData.is_closed) return null;
-    return availabilityData.slots[0]?.start || null;
+    return timeSlots.find(time=>getSlotAvailability(time,availabilityData,specialist).available);
   };
 
   const nextAvailable = getNextAvailableSlot();
@@ -140,17 +116,17 @@ export default function TimePicker({ selectedTime, onTimeSelect, selectedStylist
         <div className="flex items-center justify-center py-8">
           <div className="w-6 h-6 border-2 border-gold border-t-transparent rounded-full animate-spin" />
         </div>
-      ) : availabilityData?.is_closed ? (
+      ) : isError ? <p role="alert" className="text-sm text-bad">Availability unavailable. Check the date and location.</p> : availabilityData?.is_closed ? (
         <div className="text-center py-8">
           <p className="text-text-secondary text-sm">Closed on this day</p>
           <p className="text-text-muted text-xs mt-1">
             Operating hours: {availabilityData.operating_hours?.open} - {availabilityData.operating_hours?.close}
           </p>
         </div>
-      ) : (
+      ) : !timeSlots.length ? <p className="text-sm text-ink-soft">No remaining slots on this day.</p> : (
         <div className="grid grid-cols-3 gap-1 lg:gap-2">
           {timeSlots.map((time) => {
-            const availability = getSlotAvailability(time, availabilityData, selectedStylist?.id);
+            const availability = getSlotAvailability(time, availabilityData, specialist);
             const isSelected = selectedTime === time;
 
             return (
@@ -160,7 +136,7 @@ export default function TimePicker({ selectedTime, onTimeSelect, selectedStylist
                 disabled={!availability.available}
                 className={`py-1.5 lg:py-3 px-0.5 lg:px-2 rounded-lg lg:rounded-xl font-medium transition-all duration-200 text-[10px] lg:text-xs relative flex flex-col items-center justify-center gap-0.5 ${
                   isSelected
-                    ? 'bg-gradient-to-br from-[#FFD700] to-[#C9A227] text-obsidian scale-105'
+                    ? 'bg-brand-gradient text-on-brand scale-105'
                     : availability.available
                     ? 'bg-white/10 text-text-primary hover:bg-white/20'
                     : 'bg-card text-[#606060] cursor-not-allowed'

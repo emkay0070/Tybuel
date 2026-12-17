@@ -1,8 +1,9 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import { apiClient } from '@/lib/api-client';
+import { resolveAdaptiveWorkspace, type AdaptiveWorkspaceContext } from '@/lib/workspace';
 
 export type UserRole = 'owner' | 'manager' | 'employee' | 'receptionist' | 'platform_admin';
 export type UserStatus = 'registered' | 'email_verified' | 'onboarding_started' | 'onboarding_completed' | 'active';
@@ -46,6 +47,7 @@ export interface OrganizationContextData {
   role: string | null;
   is_owner: boolean;
   is_admin: boolean;
+  provider_count?: number | null;
   error: string | null;
 }
 
@@ -99,6 +101,8 @@ interface RoleContextType {
   isLoading: boolean;
   /** Refresh the user session from the backend */
   refreshUser: () => Promise<void>;
+  /** Authoritative adaptive workspace state derived from Org > Provider > Location structure */
+  adaptiveWorkspace: AdaptiveWorkspaceContext;
   /** Specialists for the current provider */
   specialists: any[];
   /** Capabilities map for the active provider context */
@@ -309,6 +313,9 @@ export function RoleProvider({ children, initialSlug }: { children: ReactNode; i
       if (serverOrgContext && serverOrgContext.organization_id === targetOrgId) {
         setOrganizationContext(serverOrgContext);
       } else if (resolvedOrg) {
+        const scopedProviderCount = providers.filter(
+          (p: any) => (p.organization_id || p.organization?.id) === targetOrgId
+        ).length;
         setOrganizationContext({
           organization_id: targetOrgId,
           name: resolvedOrg.name || null,
@@ -318,6 +325,7 @@ export function RoleProvider({ children, initialSlug }: { children: ReactNode; i
           role: resolvedOrg.pivot?.role || mappedRole,
           is_owner: resolvedOrg.pivot?.role === 'owner' || mappedRole === 'owner',
           is_admin: resolvedOrg.pivot?.role === 'admin' || mappedRole === 'owner',
+          provider_count: scopedProviderCount || providers.length,
           error: null,
         });
       }
@@ -500,6 +508,17 @@ export function RoleProvider({ children, initialSlug }: { children: ReactNode; i
     return false;
   }, [rawAuthData, applyProviderContext]);
 
+  const adaptiveWorkspace = useMemo(
+    () =>
+      resolveAdaptiveWorkspace({
+        organizationContext,
+        userProviders: user?.providers ?? [],
+        activeProvider,
+        organizationsCount: organizations.length,
+      }),
+    [organizationContext, user?.providers, activeProvider, organizations.length]
+  );
+
   return (
     <RoleContext.Provider value={{
       role, setRole,
@@ -534,6 +553,7 @@ export function RoleProvider({ children, initialSlug }: { children: ReactNode; i
       currentStep,
       isLoading,
       refreshUser: loadUser,
+      adaptiveWorkspace,
       specialists,
       capabilities,
       hasCapability,

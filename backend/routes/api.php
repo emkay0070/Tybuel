@@ -657,6 +657,7 @@ Route::prefix('v1')->group(function () {
             'provider.context',
             'location.context',
         ])->group(function () {
+        Route::get('/dashboard/operations', \App\Http\Controllers\Api\V1\OperationalDashboardController::class);
         // Pulse Operational Center
         Route::get('/pulse', [PulseController::class, 'index']);
         Route::apiResource('providers', ProviderController::class)->except(['index']);
@@ -729,6 +730,8 @@ Route::prefix('v1')->group(function () {
         
         // Bookings
         Route::get('/bookings/needs-resolution', [BookingController::class, 'needsResolution']);
+        Route::get('/bookings/schedule-hours', [AvailabilityController::class, 'scheduleHours']);
+        Route::get('/bookings/available-slots', [AvailabilityController::class, 'workspaceSlots']);
         Route::apiResource('bookings', BookingController::class);
         Route::post('/bookings/{booking}/resolve', [BookingController::class, 'resolve']);
         Route::get('/providers/{provider}/bookings', [BookingController::class, 'byProvider']);
@@ -972,8 +975,12 @@ Route::prefix('v1')->middleware(['auth.any', 'organization.context', 'organizati
     Route::get('/organization', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'current']);
     Route::patch('/organization', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'update']);
     Route::get('/organization/providers', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'providers']);
+    Route::post('/organization/providers', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'storeProvider']);
     Route::get('/organization/locations', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'locations']);
     Route::post('/organization/locations', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'storeLocation']);
+    Route::patch('/organization/locations/{location}', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'updateLocation']);
+    Route::get('/organization/locations/{location}/schedules', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'locationSchedules']);
+    Route::put('/organization/locations/{location}/schedules', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'updateLocationSchedules']);
     Route::get('/organization/members', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'members']);
     Route::get('/organization/people/provider-access', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'peopleProviderAccess']);
     Route::get('/organization/people/workforce', [\App\Http\Controllers\Api\V1\OrganizationController::class, 'workforce']);

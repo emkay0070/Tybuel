@@ -1,10 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, MapPin, ArrowUpRight } from 'lucide-react';
+import { Building2, MapPin, ArrowUpRight, Plus } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { providerRoutes } from '@/lib/routes';
+import CreateBusinessModal from '@/components/console/CreateBusinessModal';
+import { PageHeader } from '@/components/ui/page-header';
+import { Button } from '@/components/ui/button';
 import {
   providerPrimaryLocation,
   providerTypeLabel,
@@ -19,6 +23,7 @@ import {
  * directly assigned to the current user. No create/edit/delete/transfer in M1.
  */
 export default function ConsoleBusinessesPage() {
+  const [isAddOpen, setIsAddOpen] = useState(false);
   const { data, isLoading, isError } = useQuery({
     queryKey: ['organization', 'providers'],
     queryFn: () => apiClient.getOrganizationProviders(),
@@ -29,12 +34,16 @@ export default function ConsoleBusinessesPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-2xl font-bold text-ink">Businesses</h1>
-        <p className="text-ink-soft text-sm mt-1">
-          Every business owned by your organization.
-        </p>
-      </header>
+      <PageHeader
+        title="Businesses"
+        subtitle="Businesses owned by your organization."
+        actions={
+          <Button size="sm" onClick={() => setIsAddOpen(true)}>
+            <Plus className="w-4 h-4" />
+            Add business
+          </Button>
+        }
+      />
 
       {isLoading ? (
         <div className="bg-panel border border-edge rounded-2xl p-8 text-center">
@@ -112,6 +121,8 @@ export default function ConsoleBusinessesPage() {
           })}
         </div>
       )}
+
+      <CreateBusinessModal open={isAddOpen} onClose={() => setIsAddOpen(false)} />
     </div>
   );
 }

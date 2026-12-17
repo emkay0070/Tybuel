@@ -42,19 +42,13 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
   });
 
   const updateBookingMutation = useMutation({
-    mutationFn: async (data: any) => {
-      console.log('[AssignStaffModal] Updating booking with data:', data);
-      console.log('[AssignStaffModal] Booking ID:', booking.id);
-      console.log('[AssignStaffModal] Selected specialist:', selectedSpecialist);
+    mutationFn: async (data: { specialist_id: string }) => {
       return await apiClient.updateBooking(booking.id, data);
     },
-    onSuccess: (response) => {
-      console.log('[AssignStaffModal] Update successful, response:', response);
-      console.log('[AssignStaffModal] Invalidating queries...');
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings', providerId, locationId] });
       queryClient.invalidateQueries({ queryKey: ['booking', booking.id] });
       queryClient.invalidateQueries({ queryKey: ['specialists', providerId] });
-      console.log('[AssignStaffModal] Queries invalidated');
       setSelectedSpecialist(null);
       setShowSpecialists(false);
       onClose();
@@ -130,7 +124,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
 
                       <div className="bg-white/5 border border-white/10 rounded-2xl p-4 mb-6">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center">
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand to-brand flex items-center justify-center">
                             <UserCheck className="w-5 h-5 text-black" />
                           </div>
                           <div>
@@ -161,7 +155,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
                         exit={{ opacity: 0, y: -20 }}
                         transition={{ duration: 0.3, delay: 0.1 }}
                         onClick={() => setShowSpecialists(true)}
-                        className="lg:hidden w-full py-3 px-10 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl font-medium bg-gradient-to-r from-[#FFD700]/30 to-[#C9A227]/30 text-white hover:from-[#FFD700]/50 hover:to-[#C9A227]/50 transition-all shadow-2xl shadow-[#FFD700]/30 hover:shadow-[#FFD700]/50 flex items-center justify-center gap-3 text-base"
+                        className="lg:hidden w-full py-3 px-10 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl font-medium bg-gradient-to-r from-brand/30 to-brand/30 text-white hover:from-brand/50 hover:to-brand/50 transition-all shadow-2xl shadow-brand/30 hover:shadow-brand/50 flex items-center justify-center gap-3 text-base"
                       >
                         <span>Select Staff Member</span>
                         <ChevronRight className="w-5 h-5" />
@@ -217,7 +211,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
                             }}
                             className={`relative p-3 md:p-5 rounded-2xl md:rounded-3xl border-2 transition-all text-left ${
                               selectedSpecialist?.id === member.id
-                                ? 'border-[#FFD700] bg-[#FFD700]/20 shadow-2xl shadow-[#FFD700]/30'
+                                ? 'border-brand bg-brand/20 shadow-2xl shadow-brand/30'
                                 : 'border-white/20 bg-white/10 hover:bg-white/20 hover:border-white/30 shadow-lg'
                             }`}
                           >
@@ -234,7 +228,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
                                   repeatDelay: 2
                                 }}
                               >
-                                <div className="w-14 h-14 md:w-20 md:h-20 rounded-full bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center text-black font-bold text-lg md:text-2xl shadow-xl">
+                                <div className="w-14 h-14 md:w-20 md:h-20 rounded-full bg-gradient-to-br from-brand to-brand flex items-center justify-center text-black font-bold text-lg md:text-2xl shadow-xl">
                                   {member.name.charAt(0)}
                                 </div>
                                 <motion.div 
@@ -262,7 +256,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
                                 <motion.div
                                   initial={{ scale: 0 }}
                                   animate={{ scale: 1 }}
-                                  className="absolute -top-2 -right-2 w-5 h-5 md:w-6 md:h-6 bg-[#FFD700] rounded-full flex items-center justify-center"
+                                  className="absolute -top-2 -right-2 w-5 h-5 md:w-6 md:h-6 bg-brand rounded-full flex items-center justify-center"
                                 >
                                   <svg className="w-3 h-3 md:w-4 md:h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
@@ -284,7 +278,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
                           <button
                             onClick={handleAssignStaff}
                             disabled={updateBookingMutation.isPending}
-                            className="w-full py-3 px-10 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl font-medium bg-gradient-to-r from-[#FFD700]/30 to-[#C9A227]/30 text-white hover:from-[#FFD700]/50 hover:to-[#C9A227]/50 transition-all shadow-2xl shadow-[#FFD700]/30 hover:shadow-[#FFD700]/50 text-base disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="w-full py-3 px-10 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl font-medium bg-gradient-to-r from-brand/30 to-brand/30 text-white hover:from-brand/50 hover:to-brand/50 transition-all shadow-2xl shadow-brand/30 hover:shadow-brand/50 text-base disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {updateBookingMutation.isPending ? 'Assigning...' : `Assign ${selectedSpecialist.name}`}
                           </button>
@@ -301,7 +295,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
                           <button
                             onClick={handleAssignStaff}
                             disabled={updateBookingMutation.isPending}
-                            className="w-full py-4 px-10 rounded-2xl font-medium bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-[#FFD700]/30 text-lg"
+                            className="w-full py-4 px-10 rounded-2xl font-medium bg-brand-gradient text-on-brand hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand/30 text-lg"
                           >
                             {updateBookingMutation.isPending ? 'Assigning...' : `Assign ${selectedSpecialist.name}`}
                           </button>

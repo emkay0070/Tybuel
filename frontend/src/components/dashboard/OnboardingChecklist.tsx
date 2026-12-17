@@ -163,21 +163,25 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
 
   if (variant === 'banner') {
     return (
-      <div className="w-full mb-6 bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
-            <AlertCircle className="w-5 h-5 text-amber-500" />
+      <div className="relative w-full mb-5 bg-warn/10 border border-warn/30 rounded-2xl p-3.5 sm:p-4 pr-10 sm:pr-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-full bg-warn/20 flex items-center justify-center shrink-0">
+            <AlertCircle className="w-4 h-4 text-warn" />
           </div>
-          <div>
-            <h4 className="text-sm font-bold text-text-primary">Incomplete Setup Actions</h4>
-            <p className="text-xs text-text-secondary">You have {checklist.length - completedCount} tasks left to complete your {terminology.business.toLowerCase()} setup.</p>
+          <div className="min-w-0">
+            <h4 className="text-sm font-bold text-ink">Incomplete Setup Actions</h4>
+            <p className="text-xs text-ink-soft mt-0.5">You have {checklist.length - completedCount} tasks left to complete your {terminology.business.toLowerCase()} setup.</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <Link href="/settings" className="px-4 py-2 bg-amber-500 text-black text-sm font-semibold rounded-lg hover:bg-amber-400 transition-colors">
+        <div className="flex items-center gap-2 shrink-0">
+          <Link href="/settings" className="w-full sm:w-auto text-center px-3.5 py-2 bg-warn text-on-brand text-xs sm:text-sm font-semibold rounded-xl hover:brightness-110 transition whitespace-nowrap">
             Complete Setup
           </Link>
-          <button onClick={handleDismiss} className="p-2 text-text-secondary hover:text-white transition-colors">
+          <button
+            onClick={handleDismiss}
+            aria-label="Dismiss setup banner"
+            className="absolute top-3 right-3 sm:static p-1.5 rounded-lg text-ink-soft hover:text-ink hover:bg-panel-2 transition-colors cursor-pointer"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>

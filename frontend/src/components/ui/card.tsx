@@ -8,8 +8,8 @@ interface CardProps {
 
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ children, className = '', hover = false, ...props }, ref) => {
-    const baseStyles = 'bg-panel text-ink rounded-2xl shadow-lg transition-all';
-    const hoverStyles = hover ? 'hover:translate-y-[-2px] hover:shadow-xl' : '';
+    const baseStyles = 'bg-panel text-ink border border-edge-soft rounded-2xl shadow-sm transition-all';
+    const hoverStyles = hover ? 'hover:translate-y-[-2px] hover:shadow-md hover:border-edge' : '';
     
     return (
       <div

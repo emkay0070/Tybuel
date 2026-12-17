@@ -101,23 +101,34 @@ export default function ConsoleShell({ children }: { children: React.ReactNode }
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink flex flex-col lg:flex-row">
       {/* Sidebar (desktop) / header (mobile) */}
-      <aside className="lg:w-72 lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] bg-panel/85 backdrop-blur-xl border-b lg:border-b-0 lg:border-r border-edge-soft">
-        <div className="p-4 lg:p-5 flex flex-col h-full">
+      <aside className="lg:w-68 lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] bg-panel/85 backdrop-blur-xl border-b lg:border-b-0 lg:border-r border-edge-soft">
+        <div className="p-3.5 sm:p-4 lg:p-5 flex flex-col h-full">
           {/* Organization identity */}
-          <div className="flex items-center gap-3 mb-4 lg:mb-6">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-panel-2 border border-edge shrink-0">
-              <TybuelMark size={22} />
+          <div className="flex items-center justify-between gap-3 mb-3 lg:mb-5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center bg-panel-2 border border-edge shrink-0">
+                <TybuelMark size={20} />
+              </div>
+              <div className="min-w-0">
+                <p className="font-display text-sm font-bold tracking-tight truncate">
+                  Organization Console
+                </p>
+                <p className="text-ink-mute text-[11px] truncate">{organization.name}</p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="font-display text-sm font-bold tracking-tight truncate">
-                Organization Console
-              </p>
-              <p className="text-ink-mute text-[11px] truncate">{organization.name}</p>
-            </div>
+            {providerSlug && (
+              <Link
+                href={providerRoutes(providerSlug).dashboard}
+                className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-panel-2 border border-edge text-xs font-medium text-ink-soft hover:text-ink shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Workspace
+              </Link>
+            )}
           </div>
 
           {/* Navigation */}
-          <nav className="-mx-1 px-1 flex lg:block gap-1 overflow-x-auto lg:overflow-visible lg:space-y-1">
+          <nav className="-mx-1 px-1 flex lg:block gap-1 overflow-x-auto scrollbar-hide lg:overflow-visible lg:space-y-1">
             {NAV_ITEMS.map((item) => {
               const active = isActive(item);
               const Icon = item.icon;
@@ -163,7 +174,7 @@ export default function ConsoleShell({ children }: { children: React.ReactNode }
             </div>
           )}
 
-          <div className="mt-auto pt-4 lg:pt-6 flex lg:block gap-2">
+          <div className="hidden lg:block mt-auto pt-4 lg:pt-6 space-y-1 border-t border-edge-soft">
             {providerSlug && (
               <Link
                 href={providerRoutes(providerSlug).dashboard}
@@ -175,7 +186,7 @@ export default function ConsoleShell({ children }: { children: React.ReactNode }
             )}
             <button
               onClick={handleLogout}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-ink-soft hover:text-bad hover:bg-bad/10 transition-colors"
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-ink-soft hover:text-bad hover:bg-bad/10 transition-colors cursor-pointer"
             >
               <LogOut className="w-5 h-5 shrink-0" />
               <span className="text-sm whitespace-nowrap">Logout</span>
@@ -185,8 +196,8 @@ export default function ConsoleShell({ children }: { children: React.ReactNode }
       </aside>
 
       {/* Content */}
-      <main className="flex-1 min-w-0">
-        <div className="p-4 lg:p-8 max-w-6xl mx-auto">{children}</div>
+      <main className="flex-1 min-w-0 overflow-x-hidden">
+        <div className="px-3.5 py-4 sm:p-6 lg:p-8 max-w-6xl mx-auto">{children}</div>
       </main>
     </div>
   );

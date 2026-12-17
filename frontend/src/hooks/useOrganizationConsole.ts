@@ -1,5 +1,6 @@
 'use client';
 
+import { useRole } from '@/contexts/RoleContext';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import type { OrganizationConsolePayload } from '@/lib/organization';
@@ -19,10 +20,11 @@ import type { OrganizationConsolePayload } from '@/lib/organization';
  * persists once it has resolved). Pass `enabled` accordingly.
  */
 export function useOrganizationConsole(enabled: boolean = true) {
+  const { organizationId, isLoading } = useRole();
   return useQuery<OrganizationConsolePayload>({
-    queryKey: ['organization', 'console'],
+    queryKey: ['organization', 'console', organizationId],
     queryFn: () => apiClient.getOrganization(),
-    enabled,
+    enabled: enabled && !isLoading && !!organizationId,
     retry: false,
   });
 }

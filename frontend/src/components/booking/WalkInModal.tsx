@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, User, Phone, Scissors, CheckCircle2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -37,38 +37,33 @@ function getInitials(name: string) {
 
 export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId }: WalkInModalProps) {
   const queryClient = useQueryClient();
-  const { providerId, locationId } = useRole();
+  const { providerId, locationId, organizationId, activeLocation, activeProvider } = useRole();
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
+  const [staffChoice, setSelectedStaff] = useState<Staff | null | undefined>(undefined);
   const [notes, setNotes] = useState('');
 
   const { data: services = [] } = useQuery({
-    queryKey: ['services', providerId],
-    queryFn: () => apiClient.getServices({ provider_id: providerId }),
+    queryKey: ['services', providerId, locationId],
+    queryFn: () => apiClient.getServices({ provider_id: providerId, location_id: locationId }),
     enabled: isOpen && !!providerId,
   });
 
   // Use the same staff endpoint as the Staff page — scoped to provider, no cross-provider leakage
   const { data: staff = [] } = useQuery({
-    queryKey: ['staff', providerId],
-    queryFn: () => apiClient.getStaff({ provider_id: providerId }),
+    queryKey: ['staff', providerId, locationId],
+    queryFn: () => apiClient.getStaff({ provider_id: providerId, location_id: locationId }),
     enabled: isOpen && !!providerId,
   });
 
-  // Pre-select staff when initialStaffId is provided and staff data loads
-  useEffect(() => {
-    if (initialStaffId && staff.length > 0) {
-      const initialStaff = staff.find((s: Staff) => s.id === initialStaffId);
-      if (initialStaff) {
-        setSelectedStaff(initialStaff);
-      }
-    }
-  }, [initialStaffId, staff]);
+  const selectedStaff = staffChoice === undefined
+    ? staff.find((member: Staff) => member.id === initialStaffId) ?? null
+    : staffChoice;
 
   const createBookingMutation = useMutation({
     mutationFn: async () => {
+      if (!providerId || !locationId) throw new Error('Select a location first');
       // specialist_id on the staff record is the SpecialistAssignment's specialist_id.
       // Only send it if the selected staff member has an active assignment — otherwise
       // the backend will reject with 403 (specialist not assigned to provider).
@@ -81,8 +76,8 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
         ...(specialistId ? { specialist_id: specialistId } : {}),
         customer_name: customerName || 'Walk-in Guest',
         ...(customerPhone ? { customer_phone: customerPhone } : {}),
-        date: new Date().toISOString().split('T')[0],
-        time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }),
+        date: new Intl.DateTimeFormat('en-CA', { timeZone: activeLocation?.timezone || activeProvider?.timezone || 'Africa/Kampala' }).format(new Date()),
+        time: new Date().toLocaleTimeString('en-GB', { timeZone: activeLocation?.timezone || activeProvider?.timezone || 'Africa/Kampala', hour: '2-digit', minute: '2-digit', hour12: false }),
         status: 'pending',
         notes: notes || 'Walk-in booking',
         internal_booking: true, // bypass online-only booking gate
@@ -91,10 +86,11 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings', providerId, locationId] });
       queryClient.invalidateQueries({ queryKey: ['customers', providerId, locationId] });
+      queryClient.invalidateQueries({ queryKey: ['operational-dashboard', organizationId, providerId] });
       setCustomerName('');
       setCustomerPhone('');
       setSelectedService(null);
-      setSelectedStaff(null);
+      setSelectedStaff(undefined);
       setNotes('');
       onClose();
       onSuccess?.();
@@ -153,19 +149,19 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
 
                 {/* Walk-in badge */}
                 <div className="absolute top-5 left-5">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FFD700]/20 border border-[#FFD700]/30 rounded-full text-[#FFD700] text-xs font-bold backdrop-blur-sm">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand/20 border border-brand/30 rounded-full text-brand text-xs font-bold backdrop-blur-sm">
                     ✦ Walk-in
                   </span>
                 </div>
 
                 {/* Tagline */}
                 <div className="relative p-6">
-                  <p className="text-[#FFD700] text-xs font-semibold uppercase tracking-widest mb-2">
+                  <p className="text-brand text-xs font-semibold uppercase tracking-widest mb-2">
                     Welcome
                   </p>
                   <p className="text-white text-lg font-semibold leading-snug">
                     Walk-in?{' '}
-                    <span className="text-[#FFD700]">We've got you.</span>
+                    <span className="text-brand">We&apos;ve got you.</span>
                   </p>
                   <p className="text-white/50 text-xs mt-2 leading-relaxed">
                     Every great visit starts right here.
@@ -216,7 +212,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                         type="text"
                         value={customerName}
                         onChange={e => setCustomerName(e.target.value)}
-                        className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                        className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-brand/50 transition-all text-sm"
                         placeholder="Customer name"
                       />
                     </motion.div>
@@ -232,7 +228,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                         type="tel"
                         value={customerPhone}
                         onChange={e => setCustomerPhone(e.target.value)}
-                        className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                        className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-brand/50 transition-all text-sm"
                         placeholder="Phone number"
                       />
                     </motion.div>
@@ -266,7 +262,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                             onClick={() => setSelectedService(service)}
                             className={`w-full p-3 rounded-xl border-2 transition-all text-left flex items-center justify-between group backdrop-blur-xl ${
                               selectedService?.id === service.id
-                                ? 'border-[#FFD700] bg-[#FFD700]/20'
+                                ? 'border-brand bg-brand/20'
                                 : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
                             }`}
                           >
@@ -274,7 +270,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                               <motion.div 
                                 className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
                                   selectedService?.id === service.id
-                                    ? 'border-[#FFD700] bg-[#FFD700]'
+                                    ? 'border-brand bg-brand'
                                     : 'border-white/20'
                                 }`}
                                 animate={selectedService?.id === service.id ? {
@@ -291,7 +287,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                                 <p className="text-white/50 text-xs">{service.duration} min</p>
                               </div>
                             </div>
-                            <span className={`text-sm font-bold ${selectedService?.id === service.id ? 'text-[#FFD700]' : 'text-white/50'}`}>
+                            <span className={`text-sm font-bold ${selectedService?.id === service.id ? 'text-brand' : 'text-white/50'}`}>
                               UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                             </span>
                           </motion.button>
@@ -335,13 +331,13 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                                   onClick={() => setSelectedStaff(selectedStaff?.id === member.id ? null : member)}
                                   className={`p-3 rounded-xl border-2 transition-all text-left flex items-center gap-2.5 backdrop-blur-xl ${
                                     selectedStaff?.id === member.id
-                                      ? 'border-[#FFD700] bg-[#FFD700]/20'
+                                      ? 'border-brand bg-brand/20'
                                       : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
                                   }`}
                                 >
                                   <motion.div 
                                     className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                                      selectedStaff?.id === member.id ? 'bg-[#FFD700] text-black' : 'bg-white/10 text-white'
+                                      selectedStaff?.id === member.id ? 'bg-brand text-on-brand' : 'bg-white/10 text-white'
                                     }`}
                                     animate={selectedStaff?.id === member.id ? { rotate: [0, 5, -5, 0] } : {}}
                                     transition={{ duration: 0.5 }}
@@ -391,7 +387,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                       whileFocus={{ scale: 1.01 }}
                       value={notes}
                       onChange={e => setNotes(e.target.value)}
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all resize-none text-sm"
+                      className="w-full px-4 py-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-brand/50 transition-all resize-none text-sm"
                       rows={2}
                       placeholder="Preferences, allergies, special requests..."
                     />
@@ -418,7 +414,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
                       disabled={createBookingMutation.isPending || !selectedService}
-                      className="flex-1 py-3 rounded-xl font-semibold bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-[#FFD700]/30 text-sm"
+                      className="flex-1 py-3 rounded-xl font-semibold bg-brand-gradient text-on-brand hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-brand/30 text-sm"
                     >
                       {createBookingMutation.isPending ? 'Creating...' : 'Create Walk-in'}
                     </motion.button>

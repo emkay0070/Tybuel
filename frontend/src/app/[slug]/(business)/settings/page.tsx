@@ -20,14 +20,17 @@ import { useCategory } from '@/contexts/CategoryContext';
 import { Avatar } from '@/components/ui/Avatar';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { providerRoutes } from '@/lib/routes';
+import { ORGANIZATION_CONSOLE_ROUTE } from '@/lib/organization';
 import { LocationPicker } from '@/components/settings/LocationPicker';
 import OnboardingChecklist from '@/components/dashboard/OnboardingChecklist';
 import ScheduleMigrationBanner from '@/components/settings/ScheduleMigrationBanner';
+import CreateBusinessModal from '@/components/console/CreateBusinessModal';
+import LocationConfigModal, { type LocationConfigTarget } from '@/components/locations/LocationConfigModal';
 
 export default function ProviderSettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const router = useRouter();
-  const { user, providerId, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading, setActiveProvider } = useRole();
+  const { user, providerId, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading, setActiveProvider, adaptiveWorkspace, refreshUser } = useRole();
   const { terminology } = useCategory();
   const routes = providerRoutes(providerSlug);
   const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
@@ -76,6 +79,8 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
   const [gallery, setGallery] = useState<any[]>([]);
   const [galleryFile, setGalleryFile] = useState<File | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
+  const [isAddBusinessOpen, setIsAddBusinessOpen] = useState(false);
+  const [configLocation, setConfigLocation] = useState<LocationConfigTarget | null>(null);
 
   // Verify user has access to this provider
   // Use activeProvider from RoleContext instead of API call to avoid network errors
@@ -365,6 +370,7 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
       id: 'business',
       label: 'BUSINESS',
       items: [
+        { id: 'locations', label: 'Locations', icon: MapPin },
         { id: 'payment-methods', label: 'Payment Methods', icon: CreditCard },
         { id: 'staff-roster', label: `${terminology.specialistPlural} Roster`, icon: Users },
       ],
@@ -395,20 +401,42 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
   return (
     <DashboardLayout>
       <div className="max-w-[1000px] mx-auto overflow-x-hidden font-sans">
-        <div className="mb-8">
-          <h1 className="text-3xl font-semibold text-text-primary tracking-tight">Settings</h1>
-          <p className="text-text-secondary mt-2 mb-6">Configure your {terminology.business.toLowerCase()}, brand, bookings and workspace.</p>
+        <div className="mb-5 sm:mb-6">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">Settings</h1>
+          <p className="text-ink-soft text-xs sm:text-sm mt-1 mb-4">Configure your {terminology.business.toLowerCase()}, brand, bookings and workspace.</p>
           <ScheduleMigrationBanner />
           <OnboardingChecklist variant="full" />
         </div>
 
-        <div className="flex flex-col md:flex-row gap-10 items-start">
-          {/* Sidebar */}
-          <div className="w-full md:w-[240px] flex-shrink-0">
-            <div className="flex flex-col gap-6">
+        {/* Mobile horizontal scrollable tab strip */}
+        <div className="md:hidden -mx-1 px-1 mb-4 flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+          {settingsGroups.flatMap((g) => g.items).map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-brand/15 text-ink border-brand/25'
+                    : 'bg-panel text-ink-soft border-edge-soft hover:text-ink'
+                }`}
+              >
+                <item.icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-brand' : 'text-ink-mute'}`} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col md:flex-row gap-5 md:gap-8 items-start">
+          {/* Desktop Sidebar */}
+          <div className="hidden md:block w-[230px] flex-shrink-0">
+            <div className="flex flex-col gap-5">
               {settingsGroups.map((group) => (
                 <div key={group.id}>
-                  <div className="text-xs font-semibold text-text-secondary/60 tracking-widest uppercase mb-2 px-3">
+                  <div className="text-[11px] font-mono font-semibold text-ink-mute tracking-widest uppercase mb-1.5 px-3">
                     {group.label}
                   </div>
                   <div className="flex flex-col gap-1">
@@ -416,14 +444,14 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
                       <button
                         key={item.id}
                         onClick={() => setActiveTab(item.id)}
-                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-sm ${
+                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-colors text-sm cursor-pointer border ${
                           activeTab === item.id
-                            ? 'bg-white/[0.06] text-text-primary font-medium'
-                            : 'text-text-secondary hover:bg-white/[0.02] hover:text-text-primary'
+                            ? 'bg-brand/15 text-ink border-brand/25 font-medium'
+                            : 'text-ink-soft border-transparent hover:bg-panel-2 hover:text-ink'
                         }`}
                       >
-                        <item.icon className={`w-4 h-4 shrink-0 ${activeTab === item.id ? 'text-[#FFD700]' : 'text-text-secondary/70'}`} />
-                        <span>{item.label}</span>
+                        <item.icon className={`w-4 h-4 shrink-0 ${activeTab === item.id ? 'text-brand' : 'text-ink-mute'}`} />
+                        <span className="truncate">{item.label}</span>
                       </button>
                     ))}
                   </div>
@@ -1241,6 +1269,70 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
               </motion.div>
             )}
 
+            {activeTab === 'locations' && (
+              <motion.div
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                className="space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-semibold text-text-primary">Locations</h2>
+                  {adaptiveWorkspace.canAccessGovernanceInSettings && (
+                    <Link
+                      href={`${ORGANIZATION_CONSOLE_ROUTE}/locations`}
+                      className="text-xs font-medium text-[#FFD700] hover:underline"
+                    >
+                      Manage all in Console →
+                    </Link>
+                  )}
+                </div>
+                <div className="space-y-2.5">
+                  {(activeProvider?.locations ?? []).map((loc: any) => (
+                    <div
+                      key={loc.id}
+                      className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-panel border border-border-light"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-text-primary truncate">{loc.name}</p>
+                          {loc.is_primary && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#FFD700]/15 text-[#FFD700]">
+                              Primary
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-text-secondary truncate mt-0.5">
+                          {[loc.address, loc.city, loc.country].filter(Boolean).join(', ') || 'No address set'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfigLocation({
+                            ...loc,
+                            provider_id: activeProvider?.id,
+                            provider: activeProvider
+                              ? {
+                                  id: activeProvider.id,
+                                  display_name: activeProvider.display_name || activeProvider.name,
+                                  slug: activeProvider.slug,
+                                }
+                              : null,
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-panel-2 border border-edge text-xs font-medium text-ink hover:border-brand transition-colors cursor-pointer"
+                      >
+                        Configure
+                      </button>
+                    </div>
+                  ))}
+                  {(!activeProvider?.locations || activeProvider.locations.length === 0) && (
+                    <p className="text-sm text-text-secondary">No locations found for this business.</p>
+                  )}
+                </div>
+              </motion.div>
+            )}
+
             {activeTab === 'membership' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
@@ -1300,6 +1392,33 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
                       Upgrade →
                     </Link>
                   </div>
+
+                  {adaptiveWorkspace.canAccessGovernanceInSettings && (
+                    <>
+                      <div className="flex items-center justify-between py-3 border-t border-border-light">
+                        <div>
+                          <p className="text-text-primary font-medium">Organization Governance</p>
+                          <p className="text-text-secondary text-xs">Manage organization ownership, people, and administration</p>
+                        </div>
+                        <Link href={ORGANIZATION_CONSOLE_ROUTE} className="text-[#FFD700] text-sm font-medium hover:underline">
+                          Open Governance →
+                        </Link>
+                      </div>
+                      <div className="flex items-center justify-between py-3 border-t border-border-light">
+                        <div>
+                          <p className="text-text-primary font-medium">Add Another Business</p>
+                          <p className="text-text-secondary text-xs">Expand your organization with an additional business</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsAddBusinessOpen(true)}
+                          className="text-[#FFD700] text-sm font-medium hover:underline cursor-pointer"
+                        >
+                          Add Business →
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </motion.div>
             )}
@@ -1321,6 +1440,17 @@ export default function ProviderSettingsPage({ params }: { params: Promise<{ slu
           </motion.div>
         )}
       </AnimatePresence>
+      <CreateBusinessModal
+        open={isAddBusinessOpen}
+        onClose={() => setIsAddBusinessOpen(false)}
+      />
+      <LocationConfigModal
+        location={configLocation}
+        onClose={() => setConfigLocation(null)}
+        onUpdated={() => {
+          void refreshUser();
+        }}
+      />
     </DashboardLayout>
   );
 }

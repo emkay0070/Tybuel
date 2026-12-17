@@ -44,7 +44,14 @@ class BookingResource extends JsonResource
             $endTime = \Illuminate\Support\Carbon::parse("{$dateStr} {$this->end_time}", $businessTimezone);
         }
         
+        $workspace = $request->attributes->get('provider_id') === $this->provider_id
+            && $request->user() instanceof \App\Models\User;
+        $total = $this->payment_snapshot['totalAmount'] ?? null;
+        $currency = $this->payment_snapshot['currency'] ?? null;
+
         return [
+            'booked_price' => $this->when($workspace, is_numeric($total) && $total >= 0 ? (float) $total : null),
+            'booked_currency' => $this->when($workspace, $currency),
             'id' => $this->id,
 
             // Flat foreign keys for consumers that filter bookings by
@@ -80,6 +87,8 @@ class BookingResource extends JsonResource
                 'name' => $this->customer?->name,
                 'phone' => $this->customer?->phone,
                 'email' => $this->customer?->email,
+                'identity' => $this->when($workspace && isset($this->customer->portal_account_exists),
+                    fn () => $this->customer->portal_account_exists ? 'registered' : 'guest'),
             ]),
             
             // Provider context

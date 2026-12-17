@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useRole } from '@/contexts/RoleContext';
 import { useCategory } from '@/contexts/CategoryContext';
-import { Settings, ChevronDown, Building2, MapPin, User, ShieldCheck, Check } from 'lucide-react';
+import Link from 'next/link';
+import { Settings, ChevronDown, Building2, MapPin, User, ShieldCheck, Check, ArrowUpRight } from 'lucide-react';
+import { ORGANIZATION_CONSOLE_ROUTE } from '@/lib/organization';
 
 export default function RoleSwitcher() {
   const router = useRouter();
@@ -15,6 +17,7 @@ export default function RoleSwitcher() {
     locationId,
     user,
     activeOrganization,
+    adaptiveWorkspace,
   } = useRole();
   const { terminology } = useCategory();
   const [isOpen, setIsOpen] = useState(false);
@@ -54,7 +57,7 @@ export default function RoleSwitcher() {
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-4 py-2 bg-panel-2 border border-edge rounded-xl text-ink hover:border-edge-strong transition-all w-full"
+        className="flex items-center gap-2 px-3.5 py-2 min-h-[40px] bg-panel-2 border border-edge rounded-xl text-ink hover:border-edge-strong transition-all w-full cursor-pointer"
       >
         <Settings className="w-4 h-4 text-brand shrink-0" />
         <span className="text-sm font-medium truncate">{currentRoleLabel}</span>
@@ -67,33 +70,43 @@ export default function RoleSwitcher() {
             className="fixed inset-0 z-10"
             onClick={() => setIsOpen(false)}
           />
-          <div className="absolute left-0 top-full mt-2 w-72 bg-panel border border-edge rounded-xl shadow-2xl z-20 overflow-hidden max-h-[85vh] overflow-y-auto">
-            {/* Organization Section */}
-            {activeOrganization && (
+          <div className="absolute left-0 top-full mt-2 w-[min(18rem,calc(100vw-2rem))] bg-panel border border-edge rounded-xl shadow-2xl z-20 overflow-hidden max-h-[80dvh] overflow-y-auto">
+            {/* Organization Section — shown only when multi-provider org admin or multi-org */}
+            {adaptiveWorkspace.showOrganizationSwitcher && activeOrganization && (
               <div className="p-3 border-b border-edge-soft bg-panel-2/40">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-ok shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-[10px] uppercase font-semibold text-ink-mute tracking-wider">Organization</p>
-                    <p className="text-xs font-medium text-ink truncate">{activeOrganization.name || 'Commercial Org'}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ShieldCheck className="w-4 h-4 text-ok shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase font-semibold text-ink-mute tracking-wider">Organization</p>
+                      <p className="text-xs font-medium text-ink truncate">{activeOrganization.name || 'Commercial Org'}</p>
+                    </div>
                   </div>
+                  {adaptiveWorkspace.showOrganizationConsoleNav && (
+                    <Link
+                      href={ORGANIZATION_CONSOLE_ROUTE}
+                      onClick={() => setIsOpen(false)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-brand/15 text-brand text-[11px] font-medium hover:bg-brand/20 transition-colors shrink-0"
+                    >
+                      Console
+                      <ArrowUpRight className="w-3 h-3" />
+                    </Link>
+                  )}
                 </div>
               </div>
             )}
 
-            {/* Provider / Business Switcher Section */}
-            <div className="p-3 border-b border-edge-soft">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-brand" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Business</span>
-                </div>
-                {userProviders.length > 1 && (
+            {/* Provider / Business Switcher Section — shown only when user has multiple businesses */}
+            {adaptiveWorkspace.showBusinessSwitcher && (
+              <div className="p-3 border-b border-edge-soft">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-brand" />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Business</span>
+                  </div>
                   <span className="text-[10px] text-brand font-medium">{userProviders.length} available</span>
-                )}
-              </div>
+                </div>
 
-              {userProviders.length > 1 ? (
                 <div className="space-y-1">
                   {userProviders.map((p: any) => {
                     const isCurrent = activeProvider?.id === p.id;
@@ -113,43 +126,43 @@ export default function RoleSwitcher() {
                     );
                   })}
                 </div>
-              ) : (
-                <p className="text-sm font-medium text-ink px-1">{activeProvider?.name || activeProvider?.display_name || 'No Provider'}</p>
-              )}
-            </div>
-
-            {/* Location Section */}
-            <div className="p-3 border-b border-edge-soft">
-              <div className="flex items-center gap-2 mb-2">
-                <MapPin className="w-4 h-4 text-brand" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Location</span>
               </div>
-              <div className="space-y-1">
-                <button
-                  onClick={handleProviderWide}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
-                    !locationId
-                      ? 'bg-brand/15 text-brand font-medium'
-                      : 'text-ink hover:bg-panel-2'
-                  }`}
-                >
-                  All Locations (Provider-wide)
-                </button>
-                {locations.map((loc: any) => (
+            )}
+
+            {/* Location Section — shown only when active business has multiple locations */}
+            {adaptiveWorkspace.showLocationSwitcher && (
+              <div className="p-3 border-b border-edge-soft">
+                <div className="flex items-center gap-2 mb-2">
+                  <MapPin className="w-4 h-4 text-brand" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Location</span>
+                </div>
+                <div className="space-y-1">
                   <button
-                    key={loc.id}
-                    onClick={() => handleLocationChange(loc)}
+                    onClick={handleProviderWide}
                     className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
-                      locationId === loc.id
+                      !locationId
                         ? 'bg-brand/15 text-brand font-medium'
                         : 'text-ink hover:bg-panel-2'
                     }`}
                   >
-                    {loc.name}
+                    All Locations (Provider-wide)
                   </button>
-                ))}
+                  {locations.map((loc: any) => (
+                    <button
+                      key={loc.id}
+                      onClick={() => handleLocationChange(loc)}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
+                        locationId === loc.id
+                          ? 'bg-brand/15 text-brand font-medium'
+                          : 'text-ink hover:bg-panel-2'
+                      }`}
+                    >
+                      {loc.name}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Role Section */}
             <div className="p-3">

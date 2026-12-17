@@ -63,7 +63,7 @@ interface Staff {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { providerId, role } = useRole();
+  const { providerId, organizationId, locationId, role } = useRole();
   const { providerSlug, activeProvider, isLoading } = useRole();
   const [salons, setSalons] = useState<Salon[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -106,19 +106,23 @@ export default function DashboardPage() {
   }, [activeProvider, providerSlug, isLoading, mounted, router]);
 
   useEffect(() => {
+    let active = true;
     async function loadData() {
       try {
         const [salonsData, bookingsData, staffData, currentUser] = await Promise.all([
           apiClient.getProviders(),
           providerId ? apiClient.getBookings() : Promise.resolve([]),
-          apiClient.getStaff(),
+          apiClient.getStaff({ provider_id: providerId, location_id: locationId }),
           apiClient.getCurrentUser(),
         ]);
+        if (!active) return;
+        setError(null);
         setSalons(salonsData);
         setBookings(Array.isArray(bookingsData) ? bookingsData : []);
         setStaff(Array.isArray(staffData) ? staffData : []);
         setUserName(currentUser?.name || '');
       } catch (err: any) {
+        if (!active) return;
         if (err.response?.status === 401) {
           window.location.href = '/login';
           return;
@@ -138,7 +142,8 @@ export default function DashboardPage() {
     if (providerId) {
       loadData();
     }
-  }, [providerId]);
+    return () => { active = false; };
+  }, [organizationId, providerId, locationId]);
 
   // Get today's date
   const today = new Date();
@@ -155,11 +160,6 @@ export default function DashboardPage() {
   });
 
   // Calculate stats
-  const todayRevenue = todayBookings.reduce((sum, b) => {
-    const price = b.service?.price ?? 0;
-    return sum + (typeof price === 'number' ? price : 0);
-  }, 0);
-
   const completedBookings = todayBookings.filter(b => b.status === 'completed').length;
   const pendingBookings = todayBookings.filter(b => b.status === 'pending').length;
   const cancelledBookings = todayBookings.filter(b => b.status === 'cancelled').length;

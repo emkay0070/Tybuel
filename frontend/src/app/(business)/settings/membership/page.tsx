@@ -1237,7 +1237,7 @@ export default function MembershipPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="fixed inset-4 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:max-w-6xl md:w-full bg-panel border border-edge rounded-2xl z-50 shadow-2xl overflow-hidden"
+              className="fixed inset-3 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-6xl sm:w-[calc(100%-2rem)] max-h-[90dvh] overflow-y-auto bg-panel border border-edge rounded-2xl z-50 shadow-2xl"
             >
               <div className="p-6 border-b border-edge flex flex-wrap items-center justify-between gap-4">
                 <div>

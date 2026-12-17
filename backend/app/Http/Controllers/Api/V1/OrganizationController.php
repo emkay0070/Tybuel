@@ -928,4 +928,218 @@ class OrganizationController extends Controller
             'organization' => $org->fresh(['memberships']),
         ]);
     }
+
+    /**
+     * Provision an additional operational Provider under the active Organization.
+     * Requires Organization Owner or Admin authority and respects existing
+     * commercial BRANCH capacity restrictions.
+     */
+    public function storeProvider(Request $request): JsonResponse
+    {
+        $this->organizationContext->resolveFromRequest($request);
+        $org = $this->organizationContext->getOrganization();
+
+        if (!$org) {
+            return response()->json(['message' => 'No organization found.'], 404);
+        }
+
+        if (!$this->organizationContext->isAdmin()) {
+            return response()->json(['message' => 'Insufficient organization authority.'], 403);
+        }
+
+        $validated = $request->validate([
+            'name'          => 'required|string|max:255',
+            'category_slug' => 'required|string|max:120',
+            'address'       => 'required|string|max:255',
+            'location_name' => 'nullable|string|max:120',
+            'city'          => 'nullable|string|max:120',
+            'country'       => 'nullable|string|max:120',
+            'phone'         => 'nullable|string|max:40',
+            'email'         => 'nullable|email|max:255',
+            'description'   => 'nullable|string|max:2000',
+            'timezone'      => 'nullable|string|max:64',
+            'opening_hours' => 'nullable|array',
+        ]);
+
+        $actor = $this->getAuthenticatedActor();
+        $userActor = $actor instanceof User ? $actor : null;
+
+        try {
+            $provider = app(\App\Services\OnboardingService::class)
+                ->provisionAdditionalProvider($org, $userActor, $validated);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        if (!$provider) {
+            $existingProviderId = (string) ($org->providers()->value('id') ?? '');
+            $resolver = app(\App\Services\CapabilityResolver::class);
+
+            return response()->json([
+                'message'   => 'Branch limit reached for the current package.',
+                'error'     => 'BRANCH_LIMIT_EXCEEDED',
+                'limit'     => $existingProviderId ? $resolver->limit($existingProviderId, 'BRANCH') : 0,
+                'current'   => $existingProviderId ? $resolver->usage($existingProviderId, 'BRANCH') : 0,
+                'remaining' => $existingProviderId ? $resolver->remaining($existingProviderId, 'BRANCH') : 0,
+            ], 403);
+        }
+
+        return response()->json([
+            'message'        => 'Business created successfully.',
+            'provider'       => $provider,
+            'provider_count' => $org->providers()->count(),
+        ], 201);
+    }
+
+    /**
+     * Authorize management of a specific Location within the resolved Organization.
+     */
+    protected function authorizeLocationManagement(\App\Models\Organization $org, Location $location): ?JsonResponse
+    {
+        if (!$org->providers()->whereKey($location->provider_id)->exists()) {
+            return response()->json(['message' => 'Location not found in organization.'], 404);
+        }
+
+        if ($this->organizationContext->isAdmin()) {
+            return null;
+        }
+
+        $actor = $this->getAuthenticatedActor();
+        if (!$actor instanceof User) {
+            return response()->json(['message' => 'Insufficient authority to manage this location.'], 403);
+        }
+
+        $providerUser = ProviderUser::query()
+            ->where('user_id', $actor->id)
+            ->where('provider_id', $location->provider_id)
+            ->first();
+
+        if (!$providerUser || !in_array($providerUser->role, ['owner', 'manager', 'admin'], true)) {
+            return response()->json(['message' => 'Insufficient authority to manage this location.'], 403);
+        }
+
+        if ($providerUser->authority_scope === 'location_scoped') {
+            $hasLocation = $providerUser->canAccessLocation($location->id);
+            if (!$hasLocation) {
+                return response()->json(['message' => 'You are not assigned to this location.'], 403);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Update a Location's operational details within the Organization.
+     */
+    public function updateLocation(Request $request, Location $location): JsonResponse
+    {
+        $this->organizationContext->resolveFromRequest($request);
+        $org = $this->organizationContext->getOrganization();
+
+        if (!$org) {
+            return response()->json(['message' => 'No organization found.'], 404);
+        }
+
+        if ($denied = $this->authorizeLocationManagement($org, $location)) {
+            return $denied;
+        }
+
+        $validated = $request->validate([
+            'name'                      => 'sometimes|required|string|max:120',
+            'address'                   => 'sometimes|required|string|max:255',
+            'city'                      => 'sometimes|nullable|string|max:120',
+            'country'                   => 'sometimes|nullable|string|max:120',
+            'phone'                     => 'sometimes|nullable|string|max:40',
+            'email'                     => 'sometimes|nullable|email|max:255',
+            'timezone'                  => 'sometimes|nullable|string|max:64',
+            'description'               => 'sometimes|nullable|string|max:2000',
+            'is_active'                 => 'sometimes|boolean',
+            'is_open'                   => 'sometimes|boolean',
+            'accepting_online_bookings' => 'sometimes|boolean',
+        ]);
+
+        if ($validated === []) {
+            return response()->json(['message' => 'At least one location field must be provided.'], 422);
+        }
+
+        $location->update($validated);
+
+        return response()->json([
+            'message'  => 'Location updated successfully.',
+            'location' => $location->fresh('provider'),
+        ]);
+    }
+
+    /**
+     * Get weekly operating hours for a Location within the Organization.
+     */
+    public function locationSchedules(Request $request, Location $location): JsonResponse
+    {
+        $this->organizationContext->resolveFromRequest($request);
+        $org = $this->organizationContext->getOrganization();
+
+        if (!$org) {
+            return response()->json(['message' => 'No organization found.'], 404);
+        }
+
+        if ($denied = $this->authorizeLocationManagement($org, $location)) {
+            return $denied;
+        }
+
+        $schedules = \App\Models\LocationSchedule::query()
+            ->where('location_id', $location->id)
+            ->get();
+
+        return response()->json([
+            'location_id' => $location->id,
+            'schedules'   => $schedules,
+        ]);
+    }
+
+    /**
+     * Update weekly operating hours for a Location within the Organization.
+     */
+    public function updateLocationSchedules(Request $request, Location $location): JsonResponse
+    {
+        $this->organizationContext->resolveFromRequest($request);
+        $org = $this->organizationContext->getOrganization();
+
+        if (!$org) {
+            return response()->json(['message' => 'No organization found.'], 404);
+        }
+
+        if ($denied = $this->authorizeLocationManagement($org, $location)) {
+            return $denied;
+        }
+
+        $validated = $request->validate([
+            'schedules'               => 'required|array|min:1|max:7',
+            'schedules.*.day_of_week' => 'required|string|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday',
+            'schedules.*.open_time'   => 'nullable|string|max:16',
+            'schedules.*.close_time'  => 'nullable|string|max:16',
+            'schedules.*.is_closed'   => 'required|boolean',
+        ]);
+
+        foreach ($validated['schedules'] as $item) {
+            $isClosed = (bool) $item['is_closed'];
+            \App\Models\LocationSchedule::updateOrCreate(
+                [
+                    'location_id' => $location->id,
+                    'day_of_week' => $item['day_of_week'],
+                ],
+                [
+                    'open_time'  => $isClosed ? null : ($item['open_time'] ?? '09:00:00'),
+                    'close_time' => $isClosed ? null : ($item['close_time'] ?? '18:00:00'),
+                    'is_closed'  => $isClosed,
+                ]
+            );
+        }
+
+        return response()->json([
+            'message'   => 'Location operating hours updated.',
+            'schedules' => \App\Models\LocationSchedule::where('location_id', $location->id)->get(),
+        ]);
+    }
 }

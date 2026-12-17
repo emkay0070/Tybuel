@@ -3,8 +3,12 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Building2, MapPin, ArrowUpRight, Users, Plus, X, Loader2, AlertCircle } from 'lucide-react';
+import { Building2, MapPin, ArrowUpRight, Users, Plus, X, Loader2, AlertCircle, Settings2 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import { useRole } from '@/contexts/RoleContext';
+import LocationConfigModal, { type LocationConfigTarget } from '@/components/locations/LocationConfigModal';
+import { PageHeader } from '@/components/ui/page-header';
+import { Button } from '@/components/ui/button';
 import { providerRoutes } from '@/lib/routes';
 import {
   ORGANIZATION_PEOPLE_ROUTE,
@@ -30,6 +34,7 @@ import {
  */
 export default function ConsoleLocationsPage() {
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [configLocation, setConfigLocation] = useState<LocationConfigTarget | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['organization', 'locations'],
@@ -93,22 +98,16 @@ export default function ConsoleLocationsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-ink">Locations</h1>
-          <p className="text-ink-soft text-sm mt-1">
-            Every location across your organization&apos;s businesses.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setIsAddOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-gradient text-on-brand text-sm font-semibold shadow-lg shadow-brand/20 hover:brightness-110 active:scale-[0.97] transition cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Add location
-        </button>
-      </header>
+      <PageHeader
+        title="Locations"
+        subtitle="Locations across your organization's businesses."
+        actions={
+          <Button size="sm" onClick={() => setIsAddOpen(true)}>
+            <Plus className="w-4 h-4" />
+            Add location
+          </Button>
+        }
+      />
 
       {isLoading ? (
         <div className="bg-panel border border-edge rounded-2xl p-8 text-center">
@@ -166,6 +165,7 @@ export default function ConsoleLocationsPage() {
                         }
                         isWorkforceLoading={isWorkforceLoading}
                         isWorkforceError={isWorkforceError}
+                        onConfigure={() => setConfigLocation(location)}
                       />
                     );
                   })}
@@ -177,6 +177,10 @@ export default function ConsoleLocationsPage() {
       )}
 
       {isAddOpen && <AddLocationModal onClose={() => setIsAddOpen(false)} />}
+      <LocationConfigModal
+        location={configLocation}
+        onClose={() => setConfigLocation(null)}
+      />
     </div>
   );
 }
@@ -188,6 +192,7 @@ export default function ConsoleLocationsPage() {
  */
 function AddLocationModal({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
+  const { refreshUser } = useRole();
 
   const { data: providersData } = useQuery({
     queryKey: ['organization', 'providers'],
@@ -219,6 +224,7 @@ function AddLocationModal({ onClose }: { onClose: () => void }) {
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['organization', 'locations'] });
+      await refreshUser();
       onClose();
     },
     onError: (err: unknown) => {
@@ -414,12 +420,14 @@ function LocationCard({
   locationScopedCount,
   isWorkforceLoading,
   isWorkforceError,
+  onConfigure,
 }: {
   location: OrganizationLocationEntry;
   providerWideCount: number;
   locationScopedCount: number;
   isWorkforceLoading: boolean;
   isWorkforceError: boolean;
+  onConfigure: () => void;
 }) {
   const address = formatLocationAddress(location);
   const isActive = location.is_active !== false;
@@ -488,12 +496,22 @@ function LocationCard({
             </span>
           </div>
         )}
-        <Link
-          href={ORGANIZATION_PEOPLE_ROUTE}
-          className="font-medium text-brand hover:underline shrink-0"
-        >
-          Manage access
-        </Link>
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={onConfigure}
+            className="inline-flex items-center gap-1 font-medium text-ink-soft hover:text-ink cursor-pointer"
+          >
+            <Settings2 className="w-3.5 h-3.5" />
+            Configure
+          </button>
+          <Link
+            href={ORGANIZATION_PEOPLE_ROUTE}
+            className="font-medium text-brand hover:underline shrink-0"
+          >
+            Manage access
+          </Link>
+        </div>
       </div>
     </div>
   );

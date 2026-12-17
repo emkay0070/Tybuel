@@ -18,7 +18,8 @@ import {
   Activity,
   Brain,
   DollarSign,
-  ShieldCheck
+  ShieldCheck,
+  Building2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
@@ -31,6 +32,7 @@ import { useRole } from '@/contexts/RoleContext';
 import { useCategory } from '@/contexts/CategoryContext';
 import { TybuelMark } from '@/components/ui/TybuelLogo';
 import { providerRoutes, type ProviderRoutes } from '@/lib/routes';
+import { ORGANIZATION_CONSOLE_ROUTE } from '@/lib/organization';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -49,7 +51,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const { sidebarOpen, setSidebarOpen } = useSidebar();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { provider, colors, isWhiteLabel } = useProviderBranding();
-  const { providerSlug, activeProvider, role, platformCapabilities } = useRole();
+  const { providerSlug, activeProvider, role, platformCapabilities, adaptiveWorkspace } = useRole();
   const { terminology, setCategorySlug } = useCategory();
 
   // Seed CategoryContext so terminology.business reflects the provider's category
@@ -127,12 +129,15 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     platformCapabilities &&
     (platformCapabilities.can_view_invoices || platformCapabilities.can_manage_payment_methods)
   );
-  const fullNavItems: NavItem[] = canAccessPlatformPayments
-    ? [
-        ...navItems,
-        { icon: ShieldCheck, label: 'Platform Workspace', href: '/platform' },
-      ]
-    : navItems;
+  const fullNavItems: NavItem[] = [
+    ...navItems,
+    ...(adaptiveWorkspace.showOrganizationConsoleNav
+      ? [{ icon: Building2, label: 'Organization Console', href: ORGANIZATION_CONSOLE_ROUTE }]
+      : []),
+    ...(canAccessPlatformPayments
+      ? [{ icon: ShieldCheck, label: 'Platform Workspace', href: '/platform' }]
+      : []),
+  ];
 
   const mobileNavItems: NavItem[] = [
     { icon: LayoutDashboard, label: 'Home', routeKey: 'dashboard', href: '/dashboard' },
@@ -254,8 +259,24 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       <main
         className={`relative z-10 flex-1 min-w-0 overflow-x-hidden transition-all duration-300 pb-20 lg:pb-0 ${sidebarOpen ? 'lg:ml-[260px]' : 'lg:ml-[80px]'}`}
       >
-        <div className="p-4 lg:p-8">
-          <div className="flex items-center justify-end mb-3 lg:mb-6">
+        <div className="px-3.5 py-3 sm:p-5 lg:p-8">
+          <div className="flex items-center justify-between lg:justify-end gap-2 mb-3 lg:mb-5">
+            <div className="flex items-center gap-2.5 min-w-0 lg:hidden">
+              {provider?.logo_url ? (
+                <img
+                  src={provider.logo_url}
+                  alt={provider.name}
+                  className="w-8 h-8 rounded-lg object-cover shrink-0 border border-edge-soft"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-panel-2 border border-edge">
+                  <TybuelMark size={18} />
+                </div>
+              )}
+              <span className="font-display text-sm font-bold text-ink tracking-tight truncate">
+                {provider?.name || 'TYBUEL Space'}
+              </span>
+            </div>
             <NotificationCenter />
           </div>
           
@@ -327,17 +348,17 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-panel border-t border-edge rounded-t-[32px] p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]"
+              className="fixed bottom-0 left-0 right-0 z-50 bg-panel border-t border-edge rounded-t-3xl p-4 sm:p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(20px+env(safe-area-inset-bottom))]"
             >
-              <div className="flex justify-center mb-6">
-                <div className="w-12 h-1.5 bg-edge-strong rounded-full" />
+              <div className="flex justify-center mb-4">
+                <div className="w-10 h-1 bg-edge-strong rounded-full" />
               </div>
               
-              <div className="mb-6">
+              <div className="mb-5">
                 <RoleSwitcher />
               </div>
 
-              <div className="grid grid-cols-4 gap-y-6 gap-x-2">
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-y-4 gap-x-2">
                 {currentNavItems.map((item) => {
                   const isActive = pathname.startsWith(item.href);
                   return (
@@ -345,18 +366,18 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                       key={item.href}
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className="flex flex-col items-center gap-2 select-none"
+                      className="flex flex-col items-center gap-1.5 select-none min-w-0"
                     >
                       <motion.div 
                         whileTap={{ scale: 0.9 }}
-                        className={`w-14 h-14 rounded-xl flex items-center justify-center transition-colors border ${
+                        className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors border ${
                           isActive ? 'bg-brand/15 border-brand/30 text-brand' : 'bg-panel-2 border-edge-soft text-ink-mute'
                         }`}
                       >
                         <item.icon className="w-5 h-5" />
                       </motion.div>
                       <span
-                        className={`text-[11px] text-center ${
+                        className={`text-[11px] text-center leading-tight line-clamp-2 ${
                           isActive ? 'font-semibold text-ink' : 'font-normal text-ink-soft'
                         }`}
                       >
@@ -367,12 +388,12 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 })}
               </div>
 
-              <div className="mt-8 pt-6 border-t border-edge-soft">
+              <div className="mt-6 pt-4 border-t border-edge-soft">
                 <button 
                   onClick={handleLogout}
-                  className="w-full flex items-center justify-center gap-2 p-4 rounded-xl bg-bad/10 text-bad font-medium select-none cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-bad/10 text-bad text-sm font-medium select-none cursor-pointer"
                 >
-                  <LogOut className="w-5 h-5" />
+                  <LogOut className="w-4 h-4" />
                   Logout
                 </button>
               </div>

@@ -1243,9 +1243,9 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative inset-4 md:inset-auto md:max-w-6xl md:w-full bg-surface border border-border-medium rounded-2xl shadow-2xl overflow-hidden"
+              className="relative w-[calc(100%-1.5rem)] sm:w-full max-w-6xl max-h-[90dvh] overflow-y-auto bg-panel border border-edge rounded-2xl shadow-2xl"
             >
-              <div className="p-6 border-b border-border-medium flex flex-wrap items-center justify-between gap-4">
+              <div className="p-4 sm:p-6 border-b border-edge-soft flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-text-primary text-xl font-bold">Choose Your Workspace</h2>
                   <p className="text-text-secondary text-sm">Select a package and billing cycle to start checkout or schedule renewal changes</p>

@@ -41,16 +41,18 @@ class BookingController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        \Log::info('BookingController::index called', ['params' => $request->all()]);
         
         $locationId = $request->attributes->get('location_id');
         $locationScope = $request->attributes->get('location_scope', 'all');
         $providerId = $request->attributes->get('provider_id');
         
-        $query = Booking::with([
+        if (!$providerId) return response()->json(['message' => 'Provider context not found'], 403);
+        $query = Booking::where('provider_id', $providerId)->with([
             'provider',
             'location',
-            'customer',
+            // Project only a registration flag. Portal credentials and contacts stay private.
+            'customer' => fn ($q) => $q->whereHas('providers', fn ($links) => $links->where('providers.id', $providerId))
+                ->withExists('portalAccount'),
             'specialist',
             'service',
             'staff',
@@ -60,11 +62,6 @@ class BookingController extends Controller
         // Respect location_scope: 'specific' filters by location_id, 'all' is Provider-wide
         if ($locationScope === 'specific' && $locationId) {
             $query->where('location_id', $locationId);
-        } elseif ($providerId) {
-            // Provider-wide scope (location_scope === 'all' or location_id is null)
-            $query->where('provider_id', $providerId);
-        } else {
-            return response()->json(['message' => 'Provider context not found'], 400);
         }
 
         // Filter by staff_id for Employee "my bookings" view
@@ -75,7 +72,8 @@ class BookingController extends Controller
         if ($request->has('date')) {
             $date = $request->query('date');
             if ($date === 'today') {
-                $query->whereDate('date', now()->toDateString());
+                $zone = app(\App\Services\TimezoneResolverService::class)->resolveBusinessTimezoneById($providerId, $locationId);
+                $query->whereDate('date', now($zone)->toDateString());
             } else {
                 $query->whereDate('date', $date);
             }
@@ -120,7 +118,6 @@ class BookingController extends Controller
         }
 
         $bookings = $query->orderBy('date', 'desc')->orderBy('time', 'desc')->get();
-        \Log::info("Found {$bookings->count()} bookings");
         
         return response()->json(BookingResource::collection($bookings));
     }
@@ -199,6 +196,11 @@ class BookingController extends Controller
             // External bookings without a resolvable location are permitted for
             // independent_specialist providers (no fixed location). The orchestrator
             // enforces all subsequent constraints.
+        }
+
+        $activeLocation = $request->attributes->get('location_id');
+        if ($activeLocation && $activeLocation !== ($validated['location_id'] ?? null)) {
+            return response()->json(['message' => 'Booking location does not match the active location.'], 403);
         }
 
         // ── Location ownership guard ──────────────────────────────────────────────
@@ -356,7 +358,7 @@ class BookingController extends Controller
         // If scheduling fields are changing, acquire lock and check conflicts
         if ($schedulingFieldsChanging) {
             $conflictService = app(\App\Services\BookingConflictService::class);
-            $newDate = $validated['date'] ?? $booking->date;
+            $newDate = $validated['date'] ?? $booking->date->toDateString();
             $newTime = $validated['time'] ?? $booking->time;
             $newSpecialistId = $validated['specialist_id'] ?? $booking->specialist_id;
             $newLocationId = $validated['location_id'] ?? $booking->location_id;
@@ -739,6 +741,7 @@ class BookingController extends Controller
 
         $bookings = Booking::where('customer_id', $customer)
             ->where('provider_id', $providerId)
+            ->when($request->attributes->get('location_id'), fn ($q, $location) => $q->where('location_id', $location))
             ->with(['location', 'specialist', 'service', 'services'])
             ->orderBy('date', 'desc')
             ->orderBy('time', 'desc')

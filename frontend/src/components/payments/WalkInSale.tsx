@@ -4,8 +4,11 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Plus, Search, User, Package, Scissors, CreditCard, Smartphone, Banknote, CheckCircle, Loader2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRole } from '@/contexts/RoleContext';
 import { apiClient } from '@/lib/api-client';
 
+type SalePerson = { id: string; name: string; phone?: string; role?: string };
+type SaleProduct = Pick<SaleItem, 'id' | 'name' | 'price'>;
 type Step = 'customer' | 'items' | 'specialist' | 'payment' | 'success';
 
 interface WalkInSaleProps {
@@ -23,42 +26,44 @@ interface SaleItem {
 }
 
 export default function WalkInSale({ isOpen, onClose, providerId }: WalkInSaleProps) {
+  const { locationId, organizationId } = useRole();
   const [step, setStep] = useState<Step>('customer');
   const [customerSearch, setCustomerSearch] = useState('');
-  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<SalePerson | null>(null);
   const [items, setItems] = useState<SaleItem[]>([]);
-  const [selectedSpecialist, setSelectedSpecialist] = useState<any>(null);
+  const [selectedSpecialist, setSelectedSpecialist] = useState<SalePerson | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mtn' | 'airtel' | 'visa'>('cash');
   const [isProcessing, setIsProcessing] = useState(false);
   const queryClient = useQueryClient();
 
   // Fetch customers for search
   const { data: customers = [], isLoading: isSearchingCustomers } = useQuery({
-    queryKey: ['customers-search', customerSearch],
-    queryFn: () => apiClient.getCustomers({ search: customerSearch }),
+    queryKey: ['customers-search', organizationId, providerId, locationId, customerSearch],
+    queryFn: () => apiClient.getCustomers({ search: customerSearch, provider_id: providerId, location_id: locationId }),
     enabled: step === 'customer' && customerSearch.length >= 2,
   });
 
   // Fetch services
   const { data: services = [] } = useQuery({
-    queryKey: ['services', providerId],
-    queryFn: () => apiClient.getServices({ provider_id: providerId }),
+    queryKey: ['services', providerId, locationId],
+    queryFn: () => apiClient.getServices({ provider_id: providerId, location_id: locationId }),
     enabled: isOpen,
   });
 
   // Fetch staff/specialists
   const { data: staff = [] } = useQuery({
-    queryKey: ['staff', providerId],
-    queryFn: () => apiClient.getStaff({ provider_id: providerId }),
+    queryKey: ['staff', providerId, locationId],
+    queryFn: () => apiClient.getStaff({ provider_id: providerId, location_id: locationId }),
     enabled: isOpen,
   });
 
   // Create transaction mutation
   const createTransaction = useMutation({
-    mutationFn: (data: any) => apiClient.recordManualTransaction(data),
+    mutationFn: (data: Record<string, unknown>) => apiClient.recordManualTransaction(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['transaction-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['operational-dashboard'] });
       setStep('success');
       setIsProcessing(false);
     },
@@ -70,12 +75,12 @@ export default function WalkInSale({ isOpen, onClose, providerId }: WalkInSalePr
 
   const totalAmount = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
-  const handleSelectCustomer = (customer: any) => {
+  const handleSelectCustomer = (customer: SalePerson) => {
     setSelectedCustomer(customer);
     setStep('items');
   };
 
-  const handleAddItem = (item: any, type: 'service' | 'product') => {
+  const handleAddItem = (item: SaleProduct, type: 'service' | 'product') => {
     const existingIndex = items.findIndex(i => i.id === item.id);
     if (existingIndex >= 0) {
       const updated = [...items];
@@ -185,12 +190,12 @@ export default function WalkInSale({ isOpen, onClose, providerId }: WalkInSalePr
 
                     {!isSearchingCustomers && customerSearch.length >= 2 && customers.length === 0 && (
                       <div className="text-center py-8 text-text-secondary text-sm mb-4">
-                        No customers found matching "{customerSearch}"
+                        No customers found matching “{customerSearch}”
                       </div>
                     )}
 
                     <div className="space-y-2 max-h-[200px] overflow-y-auto mb-4">
-                      {customers.map((customer: any) => (
+                      {customers.map((customer: SalePerson) => (
                         <button
                           key={customer.id}
                           onClick={() => handleSelectCustomer(customer)}
@@ -220,7 +225,7 @@ export default function WalkInSale({ isOpen, onClose, providerId }: WalkInSalePr
                       <div>
                         <h4 className="text-sm font-medium text-text-secondary mb-2">Services</h4>
                         <div className="space-y-2">
-                          {services.map((service: any) => (
+                          {services.map((service: SaleProduct) => (
                             <button
                               key={service.id}
                               onClick={() => handleAddItem(service, 'service')}
@@ -285,7 +290,7 @@ export default function WalkInSale({ isOpen, onClose, providerId }: WalkInSalePr
                       >
                         <span className="text-text-primary">No specialist needed</span>
                       </button>
-                      {staff.map((person: any) => (
+                      {staff.map((person: SalePerson) => (
                         <button
                           key={person.id}
                           onClick={() => setSelectedSpecialist(person)}
@@ -340,7 +345,7 @@ export default function WalkInSale({ isOpen, onClose, providerId }: WalkInSalePr
                       ].map((method) => (
                         <button
                           key={method.id}
-                          onClick={() => setPaymentMethod(method.id as any)}
+                          onClick={() => setPaymentMethod(method.id as typeof paymentMethod)}
                           className={`p-4 border rounded-xl flex flex-col items-center gap-2 transition-colors ${
                             paymentMethod === method.id
                               ? 'bg-[#6C5CE7]/10 border-[#6C5CE7]/30'

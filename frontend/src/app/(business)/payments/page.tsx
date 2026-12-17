@@ -62,7 +62,7 @@ const gradientStyle = `
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function PaymentsPage() {
-  const { providerId } = useRole();
+  const { providerId, organizationId, locationId } = useRole();
   const queryClient = useQueryClient();
 
   // State
@@ -116,26 +116,28 @@ export default function PaymentsPage() {
   }, [paymentMethods, activeIndex]);
 
   // Fetch transactions only if we have an active method
-  const { data: transactions = [], isLoading: isTxLoading } = useQuery({
-    queryKey: ['transactions', providerId, activeMethod?.id],
+  const { data: transactions = [], isLoading: isTxLoading, isError: txError } = useQuery({
+    queryKey: ['transactions', providerId, organizationId, locationId, activeMethod?.id],
     queryFn: () => apiClient.getTransactions({ 
       provider_id: providerId, 
       payment_method_id: activeMethod?.id,
-      today: true // Future proof filtering
+      today: true
     }),
-    enabled: !!activeMethod,
+    enabled: !!providerId && !!organizationId && !!activeMethod,
   });
 
   // Fetch today's summary
-  const { data: summary } = useQuery({
-    queryKey: ['transaction-summary', providerId],
+  const { data: summary, isError: summaryError } = useQuery({
+    queryKey: ['transaction-summary', providerId, organizationId, locationId],
     queryFn: () => apiClient.getTransactionSummary({ provider_id: providerId }),
+    enabled: !!providerId && !!organizationId,
   });
 
   // Fetch settlements
-  const { data: settlements = [] } = useQuery({
-    queryKey: ['settlements', providerId],
+  const { data: settlements } = useQuery({
+    queryKey: ['settlements', providerId, organizationId, locationId],
     queryFn: () => apiClient.getSettlements({ provider_id: providerId }),
+    enabled: !!providerId && !!organizationId && !locationId,
   });
 
   // Load the canonical payment policy used by the booking engine
@@ -386,10 +388,11 @@ export default function PaymentsPage() {
   const ActiveIcon = activeConfig?.Icon || Banknote;
 
   // Derive stats for the active card based on fetched transactions
-  const activeTodayCollected = transactions
-    .filter((tx: any) => tx.status === 'completed' || tx.status === 'paid')
-    .reduce((sum: number, tx: any) => sum + Number(tx.gross_amount), 0);
-  const activeTodayCount = transactions.length;
+  const collected = transactions.filter((tx: { status: string; type: string }) =>
+    tx.status === 'completed' && tx.type === 'payment');
+  const activeTodayCollected = collected.reduce((sum: number, tx: { gross_amount: string | number }) =>
+    sum + Number(tx.gross_amount), 0);
+  const activeTodayCount = collected.length;
 
   return (
     <DashboardLayout>
@@ -399,7 +402,7 @@ export default function PaymentsPage() {
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 gap-6">
           <div>
             <h1 className="text-3xl font-bold text-text-primary tracking-tight">Financials & Ledger</h1>
-            <p className="text-text-secondary text-sm mt-1">Monitor channels, track net profits, and manage settlements.</p>
+            <p className="text-text-secondary text-sm mt-1">Review payments, refunds and settlement activity.</p>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
             <button 
@@ -491,11 +494,11 @@ export default function PaymentsPage() {
                           <div className="flex items-end justify-between mt-2">
                             <div>
                               <h2 className="text-2xl font-bold text-text-primary tracking-tight drop-shadow-sm">
-                                {formatCurrency(activeTodayCollected)}
+                                {isTxLoading || txError ? '—' : formatCurrency(activeTodayCollected)}
                               </h2>
                             </div>
                             <div className="text-right">
-                              <p className="text-text-primary font-bold text-xl">{activeTodayCount}</p>
+                              <p className="text-text-primary font-bold text-xl">{isTxLoading || txError ? '—' : activeTodayCount}</p>
                             </div>
                           </div>
                         ) : (
@@ -593,24 +596,21 @@ export default function PaymentsPage() {
           
           <div className="lg:col-span-8 bg-card border border-border-light rounded-3xl p-8">
             <div className="flex items-center justify-between mb-8">
-              <h2 className="text-xl font-bold text-text-primary tracking-tight">Today's Summary</h2>
-              <button className="flex items-center gap-2 text-sm font-medium text-text-secondary bg-card px-4 py-2 rounded-full border border-border-light hover:text-text-primary transition-colors">
-                Today <ArrowDownRight className="w-3 h-3" />
-              </button>
+              <h2 className="text-xl font-bold text-text-primary tracking-tight">Today’s summary</h2>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
               {[
-                { label: 'Gross Received', value: formatCurrency(summary?.total_received || 0), trend: '+18%', up: true,  Icon: Banknote,       color: 'bg-text-secondary/20 text-text-secondary' },
-                { label: 'Net Profit',     value: formatCurrency(summary?.total_net_received || 0), trend: '+20%', up: true,  Icon: Wallet,         color: 'bg-[#6C5CE7]/20 text-[#6C5CE7]'   },
-                { label: 'Transactions',   value: summary?.transaction_count || 0,              trend: '+12%', up: true,  Icon: CreditCard,     color: 'bg-blue-500/20 text-blue-400'   },
-                { label: 'Avg Sale',       value: formatCurrency(summary?.average_sale || 0),   trend: '-5%',  up: false, Icon: Clock,          color: 'bg-orange-500/20 text-orange-400'},
+                { label: 'Gross received', value: summary?.total_received, Icon: Banknote, color: 'bg-text-secondary/20 text-text-secondary' },
+                { label: 'Refunds', value: summary?.total_refunds, Icon: Wallet, color: 'bg-[#6C5CE7]/20 text-[#6C5CE7]' },
+                { label: 'Transactions', value: summary?.transaction_count, Icon: CreditCard, color: 'bg-blue-500/20 text-blue-400' },
+                { label: 'Average sale', value: summary?.average_sale, Icon: Clock, color: 'bg-orange-500/20 text-orange-400' },
               ].map(stat => (
                 <div key={stat.label}>
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-3 ${stat.color}`}>
                     <stat.Icon className="w-4 h-4" />
                   </div>
                   <p className="text-text-secondary text-sm mb-1">{stat.label}</p>
-                  <h3 className="text-xl font-bold text-text-primary mb-2">{stat.value}</h3>
+                  <h3 className="text-xl font-bold text-text-primary mb-2">{summaryError || stat.value == null ? 'Unavailable' : stat.label === 'Transactions' ? stat.value : formatCurrency(stat.value)}</h3>
                 </div>
               ))}
             </div>
@@ -621,35 +621,16 @@ export default function PaymentsPage() {
               <h2 className="text-xl font-bold text-text-primary tracking-tight">Settlements</h2>
             </div>
             
-            {settlements.length === 0 ? (
-              <div className="bg-card border border-border-light rounded-2xl p-6 text-center text-text-secondary">
-                No pending settlements.
-              </div>
-            ) : (
-              <div className="bg-card border border-border-light rounded-2xl p-6">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-8 h-8 rounded-full bg-[#FFD700] flex items-center justify-center">
-                    <span className="text-obsidian text-xs font-bold">MTN</span>
-                  </div>
-                  <h4 className="text-text-primary font-medium">Next Payout</h4>
-                </div>
-                <div className="flex justify-between items-end">
-                  <div>
-                    <p className="text-text-secondary text-sm mb-1">Status</p>
-                    <p className="text-emerald-400 font-medium">Processing</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-text-secondary text-sm mb-1">Estimated Amount</p>
-                    <p className="text-xl font-bold text-text-primary">{formatCurrency(settlements[0]?.amount || 0)}</p>
-                  </div>
-                </div>
-              </div>
-            )}
+            <p className="text-sm text-text-secondary">
+              {locationId ? 'Settlements are available at business level only.' : !settlements ? 'Settlements unavailable' :
+                settlements.length === 0 ? 'No settlements recorded.' :
+                `Latest settlement · ${settlements[0].status} · ${settlements[0].currency} ${settlements[0].amount}`}
+            </p>
           </div>
         </div>
       </div>
 
-      <RequestPaymentModal
+      <RequestPaymentModal key={locationId}
         isOpen={isRequestModalOpen}
         onClose={() => setIsRequestModalOpen(false)}
         preselectedMethod={activeMethod.provider}

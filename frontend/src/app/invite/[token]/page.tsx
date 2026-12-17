@@ -17,6 +17,7 @@ import {
   authorityScopeLabel,
   organizationRoleLabel,
   providerRoleLabel,
+  resolveLandingRoute,
 } from '@/lib/organization';
 import { motion } from 'framer-motion';
 import TybuelLogo, { TybuelMark } from '@/components/ui/TybuelLogo';
@@ -140,9 +141,14 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
     }
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (isAuthenticated && isOrgInvitation) {
-      router.push(invitation?.organization_role === 'org_admin' ? '/console' : '/dashboard');
+      try {
+        const me = await apiClient.getCurrentUser();
+        router.push(resolveLandingRoute(me));
+      } catch {
+        router.push('/dashboard');
+      }
       return;
     }
     router.push('/login');

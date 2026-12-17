@@ -10,7 +10,7 @@ class SettlementController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $provider = auth()->user()->currentProvider();
+        $provider = $request->attributes->get('provider');
         if (!$provider) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }

@@ -21,6 +21,53 @@ class AvailabilityController extends Controller
         $this->statusMapper = $statusMapper;
     }
 
+    private function workspaceContext(Request $request): array
+    {
+        $providerId = $request->attributes->get('provider_id');
+        $locationId = $request->attributes->get('location_id');
+        abort_unless($providerId, 403);
+        $input = $request->validate([
+            'date' => 'required|date_format:Y-m-d',
+            'specialist_id' => 'nullable|uuid',
+            'service_id' => 'nullable|uuid',
+        ]);
+        if (!empty($input['specialist_id'])) {
+            abort_unless(\App\Models\SpecialistAssignment::where('provider_id', $providerId)
+                ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
+                ->where('specialist_id', $input['specialist_id'])->eligible()->exists(), 404);
+        }
+        if (!empty($input['service_id'])) {
+            abort_unless(\App\Models\Service::where('provider_id', $providerId)->whereKey($input['service_id'])->exists(), 404);
+        }
+        return [$providerId, $locationId, $input];
+    }
+
+    public function scheduleHours(Request $request): JsonResponse
+    {
+        [$provider, $location, $input] = $this->workspaceContext($request);
+        $context = new \App\Domain\Availability\DTOs\ProviderLocationContext($provider, $location);
+        $schedule = $this->availabilityEngine->getSchedule($context, $input['date'], $input['specialist_id'] ?? null);
+        return response()->json([
+            'is_closed' => $schedule?->isClosed,
+            'open_time' => $schedule?->openTime,
+            'close_time' => $schedule?->closeTime,
+            'break_start' => $schedule?->breakStart,
+            'break_end' => $schedule?->breakEnd,
+        ]);
+    }
+
+    public function workspaceSlots(Request $request): JsonResponse
+    {
+        [$provider, $location, $input] = $this->workspaceContext($request);
+        try {
+            $slots = $this->availabilityEngine->getAvailableSlots($provider, $location, $input['date'],
+                $input['service_id'] ?? null, $input['specialist_id'] ?? null, 15);
+            return response()->json($this->statusMapper->toPublicResponse($slots));
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
     /**
      * Get available slots for a provider
      */

@@ -655,4 +655,134 @@ class OnboardingService
             }
         }
     }
+
+    /**
+     * Provision an additional operational Provider inside an existing
+     * Organization without creating a new Organization, subscription, or trial.
+     *
+     * Reuses the same category/provider-type validation, primary-location
+     * integrity, schedule seeding, and booking-config initialization as
+     * onboarding, while enforcing the Organization's existing BRANCH capacity
+     * under an Organization row lock.
+     *
+     * @return Provider|null null when the Organization's BRANCH entitlement is exhausted
+     */
+    public function provisionAdditionalProvider(
+        \App\Models\Organization $organization,
+        ?User $actor,
+        array $data
+    ): ?Provider {
+        $categorySlug = $data['category_slug'] ?? null;
+        $businessCategoryId = $this->getCategoryIdFromSlug($categorySlug);
+
+        if (!$businessCategoryId) {
+            throw new \InvalidArgumentException('Invalid business category: ' . ($categorySlug ?? 'none'));
+        }
+
+        if (!BusinessCategory::isLaunchEnabled($categorySlug)) {
+            throw new \InvalidArgumentException('Business category is not enabled for launch: ' . ($categorySlug ?? 'none'));
+        }
+
+        $address = trim((string) ($data['address'] ?? ''));
+        if ($address === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'address' => 'A primary location address is required.',
+            ]);
+        }
+
+        $providerType = $this->mapCategoryToProviderType($categorySlug);
+        $registry = app(\App\Domain\Provider\ProviderTypeRegistry::class);
+
+        if (!$registry->isAvailableForNewRegistration($providerType)) {
+            throw new \InvalidArgumentException(sprintf(
+                'Provider type "%s" is not available for new providers.',
+                $providerType
+            ));
+        }
+
+        $providerTypeRecord = ProviderType::byKey($providerType)->first();
+        if (!$providerTypeRecord) {
+            throw new \InvalidArgumentException(sprintf(
+                'Provider type "%s" is not registered.',
+                $providerType
+            ));
+        }
+
+        return DB::transaction(function () use ($organization, $actor, $data, $businessCategoryId, $providerTypeRecord, $address) {
+            $lockedOrg = \App\Models\Organization::query()
+                ->whereKey($organization->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $existingProviderId = $lockedOrg->providers()->value('id');
+            if ($existingProviderId && !$this->capabilityResolver->canAdd((string) $existingProviderId, 'BRANCH')) {
+                return null;
+            }
+
+            $displayName = trim((string) ($data['name'] ?? 'New Business'));
+            $provider = Provider::create([
+                'organization_id'      => $lockedOrg->id,
+                'provider_type_id'     => $providerTypeRecord->id,
+                'business_category_id' => $businessCategoryId,
+                'status'               => 'active',
+                'display_name'         => $displayName,
+                'slug'                 => $this->generateUniqueSlug($displayName),
+                'description'          => $data['description'] ?? null,
+                'phone'                => $data['phone'] ?? $lockedOrg->phone,
+                'email'                => $data['email'] ?? $lockedOrg->email,
+                'active'               => true,
+            ]);
+
+            $locationSlug = Str::slug($displayName . '-' . ($data['city'] ?? 'primary'));
+            if (DB::table('locations')->where('provider_id', $provider->id)->where('slug', $locationSlug)->exists()) {
+                $locationSlug .= '-' . time();
+            }
+
+            $openingHours = is_array($data['opening_hours'] ?? null) ? $data['opening_hours'] : [];
+
+            $location = $this->locationService->createLocation($provider, [
+                'name'          => $data['location_name'] ?? $displayName,
+                'slug'          => $locationSlug,
+                'address'       => $address,
+                'city'          => $data['city'] ?? null,
+                'country'       => $data['country'] ?? null,
+                'lat'           => $data['lat'] ?? null,
+                'lng'           => $data['lng'] ?? null,
+                'phone'         => $data['phone'] ?? $provider->phone,
+                'email'         => $data['email'] ?? $provider->email,
+                'is_active'     => true,
+                'opening_hours' => !empty($openingHours) ? $openingHours : null,
+                'timezone'      => $data['timezone'] ?? 'Africa/Kampala',
+            ]);
+
+            $this->createLocationSchedules($location, $openingHours);
+            $this->createProviderSchedules($provider, $openingHours);
+
+            \App\Models\ProviderBookingConfig::firstOrCreate(
+                ['provider_id' => $provider->id],
+                [
+                    'availability_policy' => null,
+                    'assignment_policy'   => null,
+                    'payment_policy'      => null,
+                    'cancellation_policy' => null,
+                    'approval_policy'     => null,
+                    'booking_policy'      => null,
+                ]
+            );
+
+            if ($actor instanceof User) {
+                $actor->providers()->syncWithoutDetaching([
+                    $provider->id => [
+                        'id'              => (string) Str::uuid(),
+                        'role'            => 'owner',
+                        'authority_scope' => 'provider_wide',
+                    ],
+                ]);
+            }
+
+            $this->capabilityResolver->clearOrganizationCache($lockedOrg->id);
+
+            return $provider->load(['primaryLocation', 'providerType', 'businessCategory']);
+        });
+    }
 }

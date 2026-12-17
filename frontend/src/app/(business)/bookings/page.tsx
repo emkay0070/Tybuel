@@ -156,6 +156,8 @@ export default function BookingsPage() {
 
     return {
       id: b.id,
+      customer: b.customer, booked_price: b.booked_price, booked_currency: b.booked_currency,
+      originalDate: b.scheduled?.date || b.date, location: b.location,
       customerName: b.customer?.name || 'Walk-in',
       service: b.service?.name || 'Service',
       staffName: b.specialist?.name || b.staff?.name || 'Unassigned',
@@ -195,6 +197,8 @@ export default function BookingsPage() {
 
     return {
       id: b.id,
+      customer: b.customer, booked_price: b.booked_price, booked_currency: b.booked_currency,
+      originalDate: b.scheduled?.date || b.date, location: b.location,
       customerName: b.customer?.name || 'Walk-in',
       service: b.service?.name || 'Service',
       staffName: b.specialist?.name || b.staff?.name || 'Unassigned',
@@ -239,6 +243,8 @@ export default function BookingsPage() {
 
     return {
       id: b.id,
+      customer: b.customer, booked_price: b.booked_price, booked_currency: b.booked_currency,
+      originalDate: b.scheduled?.date || b.date, location: b.location,
       customerName: b.customer?.name || 'Walk-in',
       service: b.service?.name || 'Service',
       staffName: b.specialist?.name || b.staff?.name || 'Unassigned',
@@ -340,7 +346,7 @@ export default function BookingsPage() {
     if (!selectedBooking) return;
     updateBookingMutation.mutate({
       id: selectedBooking.id,
-      data: { status: 'checked_in' },
+      data: { status: 'arrived' },
     });
     setIsDrawerOpen(false);
   };
@@ -349,7 +355,7 @@ export default function BookingsPage() {
     if (!selectedBooking) return;
     updateBookingMutation.mutate({
       id: selectedBooking.id,
-      data: { status: 'in_service' },
+      data: { status: 'in_progress' },
     });
     setIsDrawerOpen(false);
   };

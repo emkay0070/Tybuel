@@ -23,6 +23,7 @@ export interface ApiBooking {
   date: string;
   time: string;
   status: string;
+  operational_state?: string | null;
   notes?: string;
   // Relationships — all nullable/optional to match actual backend responses
   customer?: { name: string; phone: string; email?: string } | null;
@@ -47,7 +48,6 @@ export default function SalonDashboardPage({ params }: { params: Promise<{ slug:
     locationId,
     user,
     activeProvider,
-    providerSlug,
     role,
     userName,
     isLoading,
@@ -67,7 +67,7 @@ export default function SalonDashboardPage({ params }: { params: Promise<{ slug:
   // Ensure queries only execute when context is completely resolved for this specific slug
   const isContextReady = !isLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
 
-  const { data: bookingsData, error: bookingsError } = useQuery({
+  const { data: bookingsData, error: bookingsError, isLoading: loadingBookings } = useQuery({
     queryKey: ['bookings', providerId, locationId],
     queryFn: () => apiClient.getBookings({ provider_id: providerId, ...(locationId ? { location_id: locationId } : {}) }),
     enabled: isContextReady,
@@ -75,7 +75,7 @@ export default function SalonDashboardPage({ params }: { params: Promise<{ slug:
     refetchIntervalInBackground: false,
   });
 
-  const { data: staffData, error: staffError } = useQuery({
+  const { data: staffData, error: staffError, isLoading: loadingStaff } = useQuery({
     queryKey: ['staff', providerId, slug, locationId],
     queryFn: () => apiClient.getAssignableSpecialists(slug as string, locationId || undefined),
     enabled: isContextReady,
@@ -107,7 +107,7 @@ export default function SalonDashboardPage({ params }: { params: Promise<{ slug:
   const isDeniedCode =
     typedCode === 'PROVIDER_ACCESS_DENIED' || typedCode === 'PROVIDER_CONTEXT_INVALID';
 
-  if (isLoading || (!user && typeof window !== 'undefined' && localStorage.getItem('auth_token'))) {
+  if (isLoading || loadingBookings || loadingStaff || (!user && typeof window !== 'undefined' && localStorage.getItem('auth_token'))) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center h-full min-h-[50vh]">
@@ -136,7 +136,7 @@ export default function SalonDashboardPage({ params }: { params: Promise<{ slug:
                 Your Authorized Businesses
               </p>
               <div className="space-y-2">
-                {user.providers.map((p: any) => (
+                {user.providers.map((p: { id: string; slug?: string | null; name?: string | null; display_name?: string | null }) => (
                   <button
                     key={p.id}
                     onClick={() => router.push(`/${p.slug}/dashboard`)}
@@ -182,7 +182,7 @@ export default function SalonDashboardPage({ params }: { params: Promise<{ slug:
                   Your Authorized Businesses
                 </p>
                 <div className="space-y-2">
-                  {user.providers.map((p: any) => (
+                  {user.providers.map((p: { id: string; slug?: string | null; name?: string | null; display_name?: string | null }) => (
                     <button
                       key={p.id}
                       onClick={() => router.push(`/${p.slug}/dashboard`)}

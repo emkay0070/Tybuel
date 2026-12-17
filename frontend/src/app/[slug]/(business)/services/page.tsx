@@ -245,8 +245,8 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
             <p className="text-text-secondary text-sm mt-1">Manage the services you offer in your salon</p>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
-            <button className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-card text-text-primary border border-border-light rounded-xl font-medium hover:bg-white/10 transition-colors text-sm">
-              <Upload className="w-4 h-4" />
+            <button className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] bg-panel text-ink border border-edge rounded-xl font-medium hover:bg-panel-2 transition-colors text-xs sm:text-sm whitespace-nowrap cursor-pointer">
+              <Upload className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Export</span>
             </button>
             <button onClick={() => {
@@ -256,9 +256,9 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
               setTaxonomySearch('');
               setCurrentStep(1);
               setIsModalOpen(true);
-            }} className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-medium hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10 text-sm" aria-label="Add service">
-              <Plus className="w-4 sm:w-5 h-4 sm:h-5" />
-              <span className="hidden sm:inline">Add New Service</span>
+            }} className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] bg-brand-gradient text-on-brand rounded-xl font-semibold hover:brightness-110 transition shadow-sm text-xs sm:text-sm whitespace-nowrap cursor-pointer" aria-label="Add service">
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>Add Service</span>
             </button>
           </div>
         </div>

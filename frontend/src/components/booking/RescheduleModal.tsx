@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Calendar, Clock } from 'lucide-react';
+import { X, Clock } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
 import { apiClient } from '@/lib/api-client';
+import { civil, keyOf } from './schedule';
 import CalendarPicker from './CalendarPicker';
 import TimePicker from './TimePicker';
 
@@ -19,6 +20,9 @@ interface RescheduleModalProps {
     staffName: string;
     time: string;
     date?: string;
+    originalDate?: string;
+    serviceId?: string;
+    specialist?: { id: string };
   };
   onSuccess?: () => void;
 }
@@ -26,11 +30,11 @@ interface RescheduleModalProps {
 export default function RescheduleModal({ isOpen, onClose, booking, onSuccess }: RescheduleModalProps) {
   const queryClient = useQueryClient();
   const { providerId, locationId } = useRole();
-  const [selectedDate, setSelectedDate] = useState(new Date(booking.date || new Date()));
+  const [selectedDate, setSelectedDate] = useState(booking.originalDate ? civil(booking.originalDate) : new Date(booking.date || new Date()));
   const [selectedTime, setSelectedTime] = useState('');
 
   const updateBookingMutation = useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: {date: string; time: string}) => {
       return await apiClient.updateBooking(booking.id, data);
     },
     onSuccess: () => {
@@ -52,13 +56,7 @@ export default function RescheduleModal({ isOpen, onClose, booking, onSuccess }:
       return;
     }
 
-    const bookingDateTime = new Date(selectedDate);
-    const [hours, minutes] = selectedTime.split(':').map(Number);
-    bookingDateTime.setHours(hours, minutes, 0, 0);
-
-    updateBookingMutation.mutate({
-      date: bookingDateTime.toISOString(),
-    });
+    updateBookingMutation.mutate({ date: keyOf(selectedDate), time: selectedTime });
   };
 
   return (
@@ -96,8 +94,8 @@ export default function RescheduleModal({ isOpen, onClose, booking, onSuccess }:
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <CalendarPicker selectedDate={selectedDate} onDateSelect={setSelectedDate} />
-                  <TimePicker
+                  <CalendarPicker selectedDate={selectedDate} onDateSelect={date=>{setSelectedDate(date);setSelectedTime('');}} />
+                  <TimePicker selectedDate={selectedDate} serviceId={booking.serviceId} specialistId={booking.specialist?.id}
                     selectedTime={selectedTime}
                     onTimeSelect={setSelectedTime}
                   />
@@ -121,7 +119,7 @@ export default function RescheduleModal({ isOpen, onClose, booking, onSuccess }:
                   <button
                     onClick={handleReschedule}
                     disabled={updateBookingMutation.isPending || !selectedDate || !selectedTime}
-                    className="flex-1 py-3 rounded-xl font-medium bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-obsidian hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex-1 py-3 rounded-xl font-medium bg-brand-gradient text-on-brand hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {updateBookingMutation.isPending ? 'Rescheduling...' : 'Reschedule'}
                   </button>

@@ -25,6 +25,7 @@ export interface OrganizationContextData {
   role?: string | null;
   is_owner: boolean;
   is_admin: boolean;
+  provider_count?: number | null;
   error: string | null;
 }
 
@@ -568,15 +569,21 @@ export interface AuthLandingPayload {
     can_verify_reject?: boolean;
     can_manage_payment_methods?: boolean;
   } | null;
-  user?: { organizations?: Array<{ id?: string | null }> } | null;
+  user?: {
+    organizations?: Array<{ id?: string | null }>;
+    providers?: Array<{ id?: string | null; organization_id?: string | null }>;
+  } | null;
 }
 
 /**
  * Decide where an authenticated business principal should land.
  *
  * Verified platform administrators land in the dedicated `/platform` workspace.
- * Organization owners/admins land in the Console. This is gated to an
- * unambiguous, server-authorized Organization context:
+ * Organization owners/admins land in the Console ONLY when their Organization
+ * has multiple Providers (`provider_count > 1`). Single-Provider Organizations
+ * default to the Business Workspace, regardless of Location count.
+ *
+ * This is gated to an unambiguous, server-authorized Organization context:
  *  - multiple Organization memberships never silently resolve to the first one;
  *    they require an explicit, persisted selection (`organization_id`).
  *  - a missing/errored context falls through to the backend's `next_route`.
@@ -596,6 +603,22 @@ export function resolveLandingRoute(
   const context = payload?.organization_context;
 
   if (!isOrganizationAdmin(context)) return fallback;
+
+  const providerCount =
+    typeof context?.provider_count === 'number' && Number.isFinite(context.provider_count)
+      ? context.provider_count
+      : (() => {
+          const providers = payload?.user?.providers ?? [];
+          if (context?.organization_id) {
+            const scoped = providers.filter((p) => p?.organization_id === context.organization_id);
+            if (scoped.length > 0) return scoped.length;
+          }
+          return providers.length;
+        })();
+
+  if (providerCount <= 1) {
+    return fallback;
+  }
 
   const organizations = payload?.user?.organizations ?? [];
 

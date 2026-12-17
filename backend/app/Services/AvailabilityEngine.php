@@ -126,37 +126,22 @@ class AvailabilityEngine
         // auto-resolve the primary assignment to use AssignmentSchedule
         $providerTypeKey = $provider->providerTypeKey();
 
-        \Log::info('AvailabilityEngine: Provider type check', [
-            'provider_id' => $ctx->providerId,
-            'provider_type' => $providerTypeKey,
-            'specialistId_input' => $specialistId,
-        ]);
 
         if ($providerTypeKey === Provider::TYPE_SPECIALIST && !$specialistId) {
-            \Log::info('AvailabilityEngine: Entering independent_specialist branch', [
-                'provider_id' => $ctx->providerId,
-            ]);
 
             $primaryAssignment = \App\Models\SpecialistAssignment::where('provider_id', $ctx->providerId)
                 ->where('is_primary', true)
                 ->eligible()
                 ->first();
 
-            \Log::info('AvailabilityEngine: Primary assignment lookup', [
-                'provider_id' => $ctx->providerId,
-                'found' => $primaryAssignment ? true : false,
-                'assignment_id' => $primaryAssignment?->id,
-                'specialist_id' => $primaryAssignment?->specialist_id,
-            ]);
 
             if ($primaryAssignment) {
                 $specialistId = $primaryAssignment->specialist_id;
                 $specialist = Specialist::find($specialistId);
-                \Log::info('AvailabilityEngine: Resolved specialistId', ['specialistId' => $specialistId]);
             }
         }
 
-        $this->validateBookingWindow($date, $service);
+        $this->validateBookingWindow($date, $service, $location?->timezone ?? $provider->timezone ?? 'Africa/Kampala');
 
         $preflight = $this->preflightByContext($ctx, $specialistId, $date);
 
@@ -194,7 +179,6 @@ class AvailabilityEngine
             );
         }
 
-        $assignmentResolved = null;
         if ($specialistId) {
             // Assignment is looked up by provider + location (destination boundary)
             // For independent specialists with locationId=null, match the primary assignment regardless of location
@@ -214,55 +198,7 @@ class AvailabilityEngine
                 );
             }
 
-            $dayName = Carbon::parse($date)->format('l');
-
-            $assignmentScheduleModel = \App\Models\AssignmentSchedule::where('assignment_id', $assignment->id)
-                ->where(function ($q) { $q->whereNull('status')->orWhere('status', 'ACTIVE'); })
-                ->where('day_of_week', $dayName)
-                ->first();
-
-            $resolver = new \App\Domain\Availability\Resolvers\ScheduleResolver();
-
-            $providerScheduleModel = \App\Models\ProviderSchedule::where('provider_id', $ctx->providerId)
-                ->where('day_of_week', Carbon::parse($date)->dayOfWeek)
-                ->first();
-
-            $locationScheduleModel = null;
-            if ($ctx->locationId) {
-                $locationScheduleModel = \App\Models\LocationSchedule::where('location_id', $ctx->locationId)
-                    ->where('day_of_week', $dayName)
-                    ->first();
-            }
-
-            $assignmentResolved = $resolver->resolve(
-                providerSchedule: $providerScheduleModel,
-                locationSchedule: $locationScheduleModel,
-                locationMode: $locationScheduleModel ? 'CUSTOM' : 'INHERIT',
-                assignmentSchedule: $assignmentScheduleModel,
-                assignmentMode: $assignment->schedule_mode ?? 'INHERIT',
-            );
-
-            if (!$assignmentResolved) {
-                return $this->buildEmptyResult(
-                    locationId: $ctxKey,
-                    date: $date,
-                    status: AvailabilityDomainStatus::ASSIGNMENT_NOT_CONFIGURED,
-                    allStatuses: [...$preflight, AvailabilityDomainStatus::ASSIGNMENT_NOT_CONFIGURED],
-                    isClosed: false,
-                );
-            }
-
-            if ($assignmentResolved->isClosed) {
-                return $this->buildEmptyResult(
-                    locationId: $ctxKey,
-                    date: $date,
-                    status: AvailabilityDomainStatus::ASSIGNMENT_CLOSED,
-                    allStatuses: [...$preflight, AvailabilityDomainStatus::ASSIGNMENT_CLOSED],
-                    isClosed: true,
-                );
-            }
-
-            $locationSchedule = $assignmentResolved;
+            // getSchedule already resolved the eligible assignment for this date.
         }
 
         $existingBookings = $this->getExistingBookingsByContext($ctx, $date, $specialistId);
@@ -447,14 +383,17 @@ class AvailabilityEngine
      * - Branch     (locationId set)      → LocationSchedule CUSTOM, else ProviderSchedule
      * - Specialist specified             → AssignmentSchedule CUSTOM, else fall through
      */
-    private function getSchedule(ProviderLocationContext $ctx, string $date, ?string $specialistId = null): ?ResolvedSchedule
+    public function getSchedule(ProviderLocationContext $ctx, string $date, ?string $specialistId = null): ?ResolvedSchedule
     {
         $dayName      = Carbon::parse($date)->format('l');
         $dayOfWeekInt = Carbon::parse($date)->dayOfWeek;
 
         $providerSchedule = \App\Models\ProviderSchedule::where('provider_id', $ctx->providerId)
             ->where('day_of_week', $dayOfWeekInt)
-            ->first();
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', 'ACTIVE'))
+            ->where(fn ($q) => $q->whereNull('effective_date')->orWhereDate('effective_date', '<=', $date))
+            ->where(fn ($q) => $q->whereNull('expires_date')->orWhereDate('expires_date', '>=', $date))
+            ->orderByRaw('effective_date DESC NULLS LAST')->first();
 
         $locationSchedule = null;
         if ($ctx->locationId) {
@@ -466,11 +405,6 @@ class AvailabilityEngine
         $assignmentSchedule = null;
         $assignmentMode = 'INHERIT';
         if ($specialistId) {
-            \Log::info('AvailabilityEngine: getSchedule - resolving assignment', [
-                'specialistId' => $specialistId,
-                'provider_id' => $ctx->providerId,
-                'locationId' => $ctx->locationId,
-            ]);
 
             $assignment = \App\Models\SpecialistAssignment::where('specialist_id', $specialistId)
                 ->where('provider_id', $ctx->providerId)
@@ -478,11 +412,6 @@ class AvailabilityEngine
                 ->eligible()
                 ->first();
 
-            \Log::info('AvailabilityEngine: getSchedule - assignment lookup result', [
-                'found' => $assignment ? true : false,
-                'assignment_id' => $assignment?->id,
-                'schedule_mode' => $assignment?->schedule_mode,
-            ]);
 
             if ($assignment) {
                 $assignmentSchedule = \App\Models\AssignmentSchedule::where('assignment_id', $assignment->id)
@@ -490,11 +419,6 @@ class AvailabilityEngine
                     ->where('day_of_week', $dayName)
                     ->first();
 
-                \Log::info('AvailabilityEngine: getSchedule - AssignmentSchedule lookup', [
-                    'assignment_id' => $assignment->id,
-                    'day_of_week' => $dayName,
-                    'found' => $assignmentSchedule ? true : false,
-                ]);
 
                 $assignmentMode = $assignment->schedule_mode ?? 'INHERIT';
             }
@@ -520,12 +444,6 @@ class AvailabilityEngine
         string $date,
         ?string $specialistId = null
     ): array {
-        \Log::info('getExistingBookingsByContext', [
-            'provider_id' => $ctx->providerId,
-            'location_id' => $ctx->locationId,
-            'date' => $date,
-            'specialist_id' => $specialistId,
-        ]);
 
         $location = $ctx->locationId ? \App\Models\Location::find($ctx->locationId) : null;
 
@@ -607,7 +525,6 @@ class AvailabilityEngine
                 }
             }
 
-            \Log::info('getExistingBookingsByContext result', ['count' => count($result)]);
 
             return $result;
         } catch (\Exception $e) {
@@ -757,14 +674,6 @@ class AvailabilityEngine
         int $slotGranularity,
         ?\App\Models\Location $location = null
     ): Collection {
-        \Log::info('generateTimeSlots start', [
-            'date' => $date,
-            'timezone' => $timezone,
-            'openTime' => $schedule->openTime,
-            'closeTime' => $schedule->closeTime,
-            'existingBookingsCount' => count($existingBookings),
-            'serviceDuration' => $service?->duration,
-        ]);
 
         /** @var Collection<int, array> $slots */
         $slots = collect();
@@ -772,11 +681,6 @@ class AvailabilityEngine
         $openTime  = Carbon::createFromFormat('Y-m-d H:i:s', "$date {$schedule->openTime}", $timezone);
         $closeTime = Carbon::createFromFormat('Y-m-d H:i:s', "$date {$schedule->closeTime}", $timezone);
 
-        \Log::info('generateTimeSlots times', [
-            'openTime' => $openTime->toDateTimeString(),
-            'closeTime' => $closeTime->toDateTimeString(),
-            'now' => Carbon::now($timezone)->toDateTimeString(),
-        ]);
 
         $serviceDuration = $service ? $service->duration : 60;
 
@@ -805,7 +709,6 @@ class AvailabilityEngine
             : null;
 
         $currentTime = $openTime->copy();
-        $slotsGenerated = 0;
         while ($currentTime->addMinutes($slotGranularity)->lte($closeTime)) {
             $slotStart = $currentTime->copy()->subMinutes($slotGranularity);
             $slotEnd   = $slotStart->copy()->addMinutes($totalDuration);
@@ -834,11 +737,6 @@ class AvailabilityEngine
             if ($service && $service->min_booking_notice > 0) {
                 $minBookingTime = Carbon::now($timezone)->addHours($service->min_booking_notice);
                 if ($slotStart->lt($minBookingTime)) {
-                    \Log::info('Slot filtered by min_booking_notice', [
-                        'slotStart' => $slotStart->toDateTimeString(),
-                        'minBookingTime' => $minBookingTime->toDateTimeString(),
-                        'min_booking_notice_hours' => $service->min_booking_notice,
-                    ]);
                     $isAvailable = false;
                 }
             }
@@ -864,10 +762,8 @@ class AvailabilityEngine
             }
 
             $slots->push($slot);
-            $slotsGenerated++;
         }
 
-        \Log::info('generateTimeSlots complete', ['slotsGenerated' => $slotsGenerated]);
 
         return $slots;
     }
@@ -881,10 +777,10 @@ class AvailabilityEngine
         return $end->format('H:i:s');
     }
 
-    private function validateBookingWindow(string $date, ?Service $service): void
+    private function validateBookingWindow(string $date, ?Service $service, string $timezone): void
     {
-        $requestedDate = Carbon::parse($date);
-        $now = Carbon::now();
+        $requestedDate = Carbon::parse($date, $timezone);
+        $now = Carbon::now($timezone);
 
         if ($requestedDate->lt($now->startOfDay())) {
             throw new \InvalidArgumentException('Date must be today or in the future');
@@ -1069,36 +965,20 @@ class AvailabilityEngine
         $provider = Provider::with('providerType')->find($ctx->providerId);
         $providerTypeKey = $provider?->providerTypeKey();
 
-        \Log::info('preflightByContext: start', [
-            'provider_id' => $ctx->providerId,
-            'provider_type' => $providerTypeKey,
-            'day_of_week' => $dayName,
-            'specialistId' => $specialistId,
-        ]);
 
         // ── Provider-level gate: inactive or suspended provider cannot be booked ──
         if (!$provider->active || in_array($provider->status, ['inactive', 'suspended'], true)) {
-            \Log::info('preflightByContext: provider disabled', [
-                'active' => $provider->active,
-                'status' => $provider->status,
-            ]);
             $codes[] = AvailabilityDomainStatus::PROVIDER_DISABLED;
             return $codes; // short-circuit — no further checks needed
         }
 
         // For independent_specialist providers, check AssignmentSchedule instead of ProviderSchedule
         if ($providerTypeKey === Provider::TYPE_SPECIALIST) {
-            \Log::info('preflightByContext: independent_specialist branch');
             $primaryAssignment = \App\Models\SpecialistAssignment::where('provider_id', $ctx->providerId)
                 ->where('is_primary', true)
                 ->eligible()
                 ->first();
 
-            \Log::info('preflightByContext: primary assignment lookup', [
-                'found' => $primaryAssignment ? true : false,
-                'assignment_id' => $primaryAssignment?->id,
-                'schedule_mode' => $primaryAssignment?->schedule_mode,
-            ]);
 
             if ($primaryAssignment) {
                 $assMode = $primaryAssignment->schedule_mode ?? 'INHERIT';
@@ -1108,25 +988,17 @@ class AvailabilityEngine
                         ->where(function ($q) { $q->whereNull('status')->orWhere('status', 'ACTIVE'); })
                         ->exists();
 
-                    \Log::info('preflightByContext: AssignmentSchedule check', [
-                        'has_schedule' => $hasAssSched,
-                    ]);
 
                     if (!$hasAssSched) {
                         $codes[] = AvailabilityDomainStatus::PROVIDER_NOT_CONFIGURED;
                     }
                     // CUSTOM mode: skip ProviderSchedule check entirely
-                    \Log::info('preflightByContext: CUSTOM mode, skipping ProviderSchedule check');
-                    \Log::info('preflightByContext: result', ['codes' => $codes]);
                     return $codes;
                 }
                 // INHERIT mode: fall through to ProviderSchedule check below
-                \Log::info('preflightByContext: INHERIT mode, will check ProviderSchedule');
             } else {
                 // No primary assignment - not configured
-                \Log::info('preflightByContext: no primary assignment');
                 $codes[] = AvailabilityDomainStatus::PROVIDER_NOT_CONFIGURED;
-                \Log::info('preflightByContext: result', ['codes' => $codes]);
                 return $codes;
             }
         }
@@ -1136,15 +1008,11 @@ class AvailabilityEngine
             ->where(function ($q) { $q->whereNull('status')->orWhere('status', 'ACTIVE'); })
             ->count() >= 1;
 
-        \Log::info('preflightByContext: ProviderSchedule check', [
-            'has_provider_schedule' => $hasProviderSchedule,
-        ]);
 
         if (!$hasProviderSchedule) {
             $codes[] = AvailabilityDomainStatus::PROVIDER_NOT_CONFIGURED;
         }
 
-        \Log::info('preflightByContext: result', ['codes' => $codes]);
 
         // If a location is specified, check LocationSchedule when CUSTOM mode
         if ($ctx->locationId) {

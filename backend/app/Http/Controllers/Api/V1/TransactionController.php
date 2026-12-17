@@ -24,11 +24,12 @@ class TransactionController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $providerId = auth()->user()->currentProvider()?->id;
+        $providerId = $request->attributes->get('provider_id');
         if (!$providerId) return response()->json(['message' => 'No provider associated with your account'], 403);
 
         $query = Transaction::with(['booking', 'customer', 'paymentMethod'])
-            ->where('provider_id', $providerId);
+            ->where('provider_id', $providerId)
+            ->atLocation($request->attributes->get('location_id'));
 
         if ($request->has('type')) {
             $query->where('type', $request->query('type'));
@@ -40,6 +41,12 @@ class TransactionController extends Controller
 
         if ($request->has('payment_method_id')) {
             $query->where('payment_method_id', $request->query('payment_method_id'));
+        }
+
+        if ($request->boolean('today')) {
+            $timezone = app(\App\Services\TimezoneResolverService::class)->resolveBusinessTimezoneById($providerId, $request->attributes->get('location_id'));
+            $day = now($timezone);
+            $query->whereBetween('paid_at', [$day->copy()->startOfDay()->utc(), $day->copy()->endOfDay()->utc()]);
         }
 
         if ($request->has('from')) {
@@ -58,7 +65,7 @@ class TransactionController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $providerId = auth()->user()->currentProvider()?->id;
+        $providerId = $request->attributes->get('provider_id');
         if (!$providerId) return response()->json(['message' => 'No provider associated with your account'], 403);
 
         $validated = $request->validate([
@@ -73,6 +80,13 @@ class TransactionController extends Controller
             'provider_reference'=> 'nullable|string',
         ]);
 
+        $locationId = $request->attributes->get('location_id');
+        if (!empty($validated['booking_id'])) {
+            $booking = \App\Models\Booking::where('provider_id', $providerId)
+                ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
+                ->findOrFail($validated['booking_id']);
+        }
+
         $paymentMethodId = $validated['payment_method_id'] ?? null;
         if (!$paymentMethodId && !empty($validated['payment_method'])) {
             $provider = $validated['payment_method'];
@@ -86,7 +100,7 @@ class TransactionController extends Controller
             $paymentMethodId = $pm->id;
         }
 
-        $paymentMethod = $paymentMethodId ? PaymentMethod::find($paymentMethodId) : null;
+        $paymentMethod = $paymentMethodId ? PaymentMethod::where('provider_id', $providerId)->findOrFail($paymentMethodId) : null;
         $fees = $this->feeEngine->calculateFees((float) $validated['amount'], $paymentMethod);
         
         // Determine payment account
@@ -110,24 +124,27 @@ class TransactionController extends Controller
             'status'             => 'completed',
             'internal_reference' => 'TXN-' . strtoupper(Str::random(10)),
             'paid_at'            => now(),
+            'metadata'           => $locationId ? ['location_id' => $locationId] : null,
         ]);
 
-        // Mark booking as paid if this is a payment transaction
-        if ($transaction->booking_id && $transaction->type === 'payment') {
-            \App\Models\Booking::where('id', $transaction->booking_id)
-                ->update(['payment_status' => 'paid']);
-        }
-
-        if ($transaction->booking_id && $transaction->type === 'refund') {
-            \App\Models\Booking::where('id', $transaction->booking_id)
-                ->update(['payment_status' => 'refunded']);
+        if (isset($booking) && in_array($transaction->type, ['payment', 'refund'], true)) {
+            $booking->setRelation('transactions', $booking->transactions()->where('provider_id', $providerId)
+                ->where('status', 'completed')->get());
+            $dashboard = app(\App\Services\OperationalDashboardService::class);
+            $due = $dashboard->outstanding(collect([$booking]));
+            if ($due !== null && $dashboard->bookingValue($booking) !== null) {
+                $booking->update(['payment_status' => $due <= 0 ? 'paid' :
+                    ($due >= $dashboard->bookingValue($booking) ? 'refunded' : 'partially_paid')]);
+            }
         }
 
         return response()->json($transaction->load(['booking', 'customer', 'paymentMethod']), 201);
     }
 
-    public function show(Transaction $transaction): JsonResponse
+    public function show(Request $request, Transaction $transaction): JsonResponse
     {
+        abort_unless(Transaction::where('provider_id', $request->attributes->get('provider_id'))
+            ->atLocation($request->attributes->get('location_id'))->whereKey($transaction->id)->exists(), 404);
         return response()->json($transaction->load(['booking', 'customer', 'paymentMethod', 'provider']));
     }
 
@@ -136,28 +153,34 @@ class TransactionController extends Controller
      */
     public function summary(Request $request): JsonResponse
     {
-        $providerId = auth()->user()->currentProvider()?->id;
+        $providerId = $request->attributes->get('provider_id');
         if (!$providerId) return response()->json(['message' => 'No provider associated with your account'], 403);
 
-        $date = $request->query('date', now()->toDateString());
+        $request->validate(['date' => 'sometimes|date_format:Y-m-d']);
+        $timezone = app(\App\Services\TimezoneResolverService::class)->resolveBusinessTimezoneById($providerId, $request->attributes->get('location_id'));
+        $date = $request->query('date', now($timezone)->toDateString());
+        $day = \Carbon\CarbonImmutable::parse($date, $timezone);
+        $locationId = $request->attributes->get('location_id');
 
         $todayTransactions = Transaction::where('provider_id', $providerId)
-            ->whereDate('created_at', $date)
+            ->atLocation($locationId)
+            ->whereBetween('paid_at', [$day->startOfDay()->utc(), $day->endOfDay()->utc()])
             ->where('status', 'completed')
             ->get();
 
         $yesterdayTransactions = Transaction::where('provider_id', $providerId)
-            ->whereDate('created_at', now()->subDay()->toDateString())
+            ->atLocation($locationId)
+            ->whereBetween('paid_at', [$day->subDay()->startOfDay()->utc(), $day->subDay()->endOfDay()->utc()])
             ->where('status', 'completed')
             ->get();
 
         $totalReceived     = $todayTransactions->where('type', 'payment')->sum('gross_amount');
-        $totalRefunds      = $todayTransactions->where('type', 'refund')->sum('gross_amount');
+        $totalRefunds      = $todayTransactions->where('type', 'refund')->sum(fn ($refund) => abs((float) $refund->gross_amount));
         $transactionCount  = $todayTransactions->where('type', 'payment')->count();
         $averageSale       = $transactionCount > 0 ? $totalReceived / $transactionCount : 0;
 
         $prevReceived      = $yesterdayTransactions->where('type', 'payment')->sum('gross_amount');
-        $prevRefunds       = $yesterdayTransactions->where('type', 'refund')->sum('gross_amount');
+        $prevRefunds       = $yesterdayTransactions->where('type', 'refund')->sum(fn ($refund) => abs((float) $refund->gross_amount));
         $prevCount         = $yesterdayTransactions->where('type', 'payment')->count();
 
         return response()->json([
@@ -169,7 +192,7 @@ class TransactionController extends Controller
             'vs_yesterday'      => [
                 'total_received'    => $prevReceived > 0 ? round((($totalReceived - $prevReceived) / $prevReceived) * 100, 1) : null,
                 'transaction_count' => $prevCount > 0 ? round((($transactionCount - $prevCount) / $prevCount) * 100, 1) : null,
-                'average_sale'      => $prevCount > 0 ? round(($averageSale - ($prevCount > 0 ? $prevReceived / $prevCount : 0)) / ($prevCount > 0 ? $prevReceived / $prevCount : 1) * 100, 1) : null,
+                'average_sale'      => $prevCount > 0 && $prevReceived > 0 ? round(($averageSale - ($prevCount > 0 ? $prevReceived / $prevCount : 0)) / ($prevCount > 0 ? $prevReceived / $prevCount : 1) * 100, 1) : null,
                 'total_refunds'     => $prevRefunds > 0 ? round((($totalRefunds - $prevRefunds) / $prevRefunds) * 100, 1) : null,
             ],
         ]);
