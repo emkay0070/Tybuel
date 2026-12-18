@@ -81,6 +81,19 @@ class InvitationController extends Controller
             }
         }
 
+        if ($validated['role'] === 'customer') {
+            abort_unless($request->attributes->get('provider_id') === $providerId, 403);
+            if (!empty($validated['target_id'])) {
+                $target = Customer::findOrFail($validated['target_id']);
+                $this->authorize('view', $target);
+                if ($branch = $request->attributes->get('location_id')) {
+                    abort_unless($target->bookings()->where('provider_id', $providerId)->where('location_id', $branch)->exists(), 403);
+                }
+                abort_if($target->portalAccount()->exists(), 409, 'This client is already connected.');
+                $validated['email'] = $target->email;
+            }
+        }
+
         $issueData = Invitation::issue([
             'provider_id' => $providerId,
             'location_id' => $validated['location_id'] ?? null,

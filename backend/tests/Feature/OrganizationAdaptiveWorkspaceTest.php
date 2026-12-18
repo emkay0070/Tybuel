@@ -420,6 +420,8 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
             'time' => '10:00', 'internal_booking' => true,
         ])->assertSuccessful();
         $booking = \App\Models\Booking::where('provider_id', $provider->id)->sole();
+        $this->getJson('/api/v1/services?activity=1')->assertOk()
+            ->assertJsonPath('0.bookings_count', 1)->assertJsonCount(7, '0.activity');
         $service->update(['price' => 9000]);
         $this->getJson('/api/v1/bookings')->assertOk()->assertJsonPath('0.customer.identity', 'guest')
             ->assertJsonPath('0.booked_price', 5000)->assertJsonPath('0.booked_currency', 'UGX');
@@ -431,6 +433,17 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
             ->assertJsonPath('0.booked_price', null)->assertJsonMissingPath('0.customer.portal_account')
             ->assertDontSee('private@example.test');
         $this->getJson('/api/v1/customers/'.$booking->customer_id.'/bookings')->assertOk()->assertJsonCount(1);
+        $this->getJson('/api/v1/client-directory')->assertOk()->assertJsonCount(1, 'clients')
+            ->assertJsonPath('clients.0.portal', 'Connected')->assertDontSee('private@example.test')->assertJsonMissingPath('clients.0.guest_token');
+        $listedId = $this->getJson('/api/v1/client-directory')->json('clients.0.id');
+        $this->assertSame($booking->customer_id, $listedId);
+        $profile = '/api/v1/client-directory/'.$listedId;
+        $this->getJson($profile)->assertOk()->assertJsonCount(1, 'history')->assertJsonPath('finance.balance', null);
+        $this->withHeader('X-Location-Id', 'all')->postJson('/api/v1/customers', [
+            'name' => 'No history', 'phone' => '0771234567',
+        ])->assertCreated();
+        $this->getJson('/api/v1/client-directory')->assertOk()->assertJsonCount(2, 'clients');
+        $this->getJson('/api/v1/client-directory?scope=unassigned')->assertOk()->assertJsonCount(0, 'clients');
         $other = Location::create([
             'provider_id' => $provider->id, 'name' => 'Second', 'slug' => 'second-' . Str::random(6),
             'address' => 'Second Street', 'is_active' => true,
@@ -438,7 +451,11 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
         $this->withHeader('X-Location-Id', $other->id)
             ->getJson('/api/v1/customers/'.$booking->customer_id.'/bookings')->assertOk()->assertJsonCount(0);
         $this->withHeader('X-Location-Id', $location->id);
+        $this->withHeader('X-Location-Id', $other->id)->getJson($profile)->assertNotFound();
+        $this->getJson('/api/v1/client-directory')->assertOk()->assertJsonCount(0, 'clients');
+        $this->withHeader('X-Location-Id', $location->id);
         $booking->customer->providers()->detach($provider->id);
+        $this->getJson($profile)->assertForbidden();
         $this->getJson('/api/v1/bookings')->assertOk()->assertJsonMissingPath('0.customer.identity')
             ->assertJsonPath('0.customer.id', null);
     }

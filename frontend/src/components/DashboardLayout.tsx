@@ -76,7 +76,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       return [
         ...baseItems,
         { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-        { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
+        { icon: Users, label: 'Clients', routeKey: 'customers', href: '/customers' },
         { icon: Scissors, label: 'Services', routeKey: 'services', href: '/services' },
         { icon: UserCheck, label: terminology.specialistPlural, routeKey: 'staff', href: '/staff' },
         { icon: TrendingUp, label: 'Analytics', routeKey: 'analytics', href: '/analytics' },
@@ -93,7 +93,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       return [
         ...baseItems,
         { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-        { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
+        { icon: Users, label: 'Clients', routeKey: 'customers', href: '/customers' },
         { icon: UserCheck, label: terminology.specialistPlural, routeKey: 'staff', href: '/staff' },
         { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
       ];
@@ -112,7 +112,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     return [
       ...baseItems,
       { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-      { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
+      { icon: Users, label: 'Clients', routeKey: 'customers', href: '/customers' },
       { icon: Scissors, label: 'Services', routeKey: 'services', href: '/services' },
       { icon: UserCheck, label: terminology.specialistPlural, routeKey: 'staff', href: '/staff' },
       { icon: TrendingUp, label: 'Analytics', routeKey: 'analytics', href: '/analytics' },
@@ -142,7 +142,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const mobileNavItems: NavItem[] = [
     { icon: LayoutDashboard, label: 'Home', routeKey: 'dashboard', href: '/dashboard' },
     { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-    { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
+    { icon: Users, label: 'Clients', routeKey: 'customers', href: '/customers' },
     { icon: TrendingUp, label: 'Stats', routeKey: 'analytics', href: '/analytics' },
   ];
 

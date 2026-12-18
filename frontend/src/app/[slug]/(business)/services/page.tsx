@@ -2,16 +2,22 @@
 
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Scissors, Search, Plus, Clock, X, Edit, MoreVertical, 
-  Sparkles, Upload, ChevronLeft, ChevronRight, LayoutGrid, List, Award
+import {
+  Scissors, Search, Plus, Clock, X, Edit, Upload, ChevronLeft, ChevronRight, LayoutGrid, List,
+
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { motion, AnimatePresence } from 'framer-motion';
 import DashboardLayout from '@/components/DashboardLayout';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
-import { providerRoutes } from '@/lib/routes';
+import { DEFAULT_CURRENCY, formatCurrency } from '@/lib/currency';
+import { WorkspaceSkeleton } from '@/components/ui/LoadingSkeleton';
+
+const durationLabel = (minutes: number) => minutes > 0 ? minutes + ' min' : 'Duration not set';
+const serviceImage = (service: Service) => service.image_url || (service.image_path ? '/backend/storage/'+service.image_path : '');
+type Craft = { id: string; name: string };
+type Taxonomy = { name:string; children:{name:string;children:Craft[]}[] };
 
 interface Service {
   id: string;
@@ -23,23 +29,32 @@ interface Service {
   active: boolean;
   image_path?: string;
   bookings_count?: number;
+  activity?: Record<string,number>;
+  image_url?: string;
+  craft_taxonomy_id?: string;
 }
 
 export default function SalonServicesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const router = useRouter();
-  const { providerId, user, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading } = useRole();
-  const routes = providerRoutes(providerSlug);
+  const { providerId, locationId, user, activeProvider, providerAccessError, isLoading: isRoleLoading } = useRole();
   const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
-  const [services, setServices] = useState<Service[]>([]);
+  const [status,setStatus] = useState('all');
+  const [sections,setSections] = useState(false);
+  const [saveError,setSaveError] = useState('');
+  const [saving,setSaving] = useState(false);
+  const preference = 'tybuel:service-form:'+user?.id;
+  const changeLayout = (value:boolean) => {
+    setSections(value);
+    try { localStorage.setItem(preference,value?'sections':'steps'); } catch { /* Session only */ }
+  };
   const [searchTerm, setSearchTerm] = useState('');
-  const [mounted, setMounted] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState('All Services');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setCurrentPage] = useState(1);
   const itemsPerPage = 7;
-  
+
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -67,95 +82,79 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
     }
   }, [user, isRoleLoading, router, slug]);
 
-  // Fetch bookings to calculate real booking counts for services
-  const { data: bookings = [] } = useQuery({
-    queryKey: ['bookings', providerId],
-    queryFn: () => apiClient.getBookings(providerId ? { provider_id: providerId } : undefined),
-    enabled: isContextReady,
-  });
-
   // Fetch craft taxonomy for service categorization
   const { data: taxonomyData } = useQuery({
     queryKey: ['craft-taxonomy'],
     queryFn: () => apiClient.get('/v1/specialist-portal/craft/taxonomy'),
   });
 
-  const taxonomy = taxonomyData?.taxonomy ?? [];
+  const taxonomy: Taxonomy[] = taxonomyData?.taxonomy ?? [];
 
-  const filteredTaxonomy = taxonomy.flatMap((root: any) =>
-    root.children.flatMap((category: any) =>
-      category.children.map((item: any) => ({
+  const filteredTaxonomy = taxonomy.flatMap((root: Taxonomy) =>
+    root.children.flatMap((category) =>
+      category.children.map((item) => ({
         ...item,
         categoryName: category.name,
         rootName: root.name,
       }))
     )
-  ).filter((item: any) =>
+  ).filter((item) =>
     item.name.toLowerCase().includes(taxonomySearch.toLowerCase()) ||
     item.categoryName.toLowerCase().includes(taxonomySearch.toLowerCase())
   );
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const openEditor = () => {
+    try { setSections(localStorage.getItem(preference)==='sections'); } catch { /* Keep default */ }
+    setIsModalOpen(true);
+  };
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['services', providerId],
-    queryFn: () => apiClient.getServices({ provider_id: providerId }),
+  const { data, isLoading, isError, refetch } = useQuery<Service[]>({
+    queryKey: ['services', providerId, locationId, 'directory'],
+    queryFn: () => apiClient.getServices({ provider_id: providerId, location_id: locationId || undefined, activity: 1 }),
     enabled: isContextReady,
   });
-
-  useEffect(() => {
-    if (data) {
-      // Calculate real booking counts from bookings data
-      const servicesWithCounts = data.map((service: any) => {
-        const bookingCount = bookings.filter((b: any) => b.service_id === service.id).length;
-        return { ...service, bookings_count: bookingCount };
-      });
-      setServices(servicesWithCounts);
-    }
-  }, [data, bookings]);
+  const services = (data ?? []).map(service => ({...service, category: service.category || 'Uncategorized'}));
 
   // Compute dynamic categories
   const categoriesMap = services.reduce((acc, service) => {
     acc[service.category] = (acc[service.category] || 0) + 1;
     return acc;
-  }, {} as Record<string, number>);
-  
+  }, Object.create(null) as Record<string, number>);
+
   const categoryList = [
     { name: 'All Services', count: services.length },
     ...Object.entries(categoriesMap).map(([name, count]) => ({ name, count }))
   ];
 
   const filteredServices = services.filter(service => {
-    const matchesSearch = service.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    const matchesSearch = service.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           service.category.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = activeCategory === 'All Services' || service.category === activeCategory;
-    return matchesSearch && matchesCategory;
+    return matchesSearch && matchesCategory && (status==="all" || service.active===(status==="active"));
   });
 
   const totalPages = Math.max(1, Math.ceil(filteredServices.length / itemsPerPage));
+  const currentPage = Math.min(requestedPage,totalPages);
   const paginatedServices = filteredServices.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  // Reset to page 1 if filter changes
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, activeCategory]);
-
   const openEditModal = (service: Service) => {
+    setCurrentStep(1);
+    setSaveError('');
+    setShowTaxonomySelector(false);
+    setTaxonomySearch('');
     setFormData({
       name: service.name,
-      description: service.description,
-      price: service.price.toString(),
-      duration: service.duration.toString(),
+      description: service.description ?? '',
+      price: service.price?.toString() ?? '',
+      duration: service.duration > 0 ? String(service.duration) : '',
       category: service.category,
-      craft_taxonomy_id: '',
+      craft_taxonomy_id: service.craft_taxonomy_id ?? '',
       active: service.active,
       image: null,
-      image_preview: service.image_path ? `/backend/storage/${service.image_path}` : '',
+      image_preview: serviceImage(service),
     });
     setEditingServiceId(service.id);
-    setIsModalOpen(true);
+    openEditor();
   };
 
   const openDetails = (service: Service) => {
@@ -165,6 +164,16 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
 
   const handleAddService = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (saving) return;
+    if (!formData.name.trim()) {setCurrentStep(1);setSaveError('Enter a service name.');return}
+    if (!sections && currentStep===1) {setCurrentStep(2);return}
+    if (!formData.price || Number(formData.price)<0 || !Number.isInteger(Number(formData.duration)) || Number(formData.duration)<1) {
+      setCurrentStep(2);setSaveError('Enter a price and a duration of at least one minute.');return
+    }
+    if (!sections && currentStep===2) {setCurrentStep(3);return}
+    setSaveError('');
+    setSaving(true);
     try {
       const data = new FormData();
       data.append('name', formData.name);
@@ -173,26 +182,21 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
       data.append('duration', formData.duration);
       data.append('category', formData.category || 'Uncategorized');
       data.append('active', formData.active ? '1' : '0');
-      
+
       if (formData.craft_taxonomy_id) {
         data.append('craft_taxonomy_id', formData.craft_taxonomy_id);
       }
-      
+
       if (formData.image) {
         data.append('image', formData.image);
       }
 
-      let returnedService: Service;
-      if (editingServiceId) {
-        returnedService = await apiClient.updateService(editingServiceId, data);
-        setServices(services.map(s => s.id === editingServiceId ? { ...s, ...returnedService, bookings_count: s.bookings_count } : s));
-      } else {
-        returnedService = await apiClient.createService(data);
-        setServices([...services, { ...returnedService, bookings_count: 0 }]);
-      }
+      if (editingServiceId) await apiClient.updateService(editingServiceId, data);
+      else await apiClient.createService(data);
 
       setIsModalOpen(false);
       setEditingServiceId(null);
+      setCurrentPage(1);
       setFormData({ name: '', description: '', price: '', duration: '', category: '', craft_taxonomy_id: '', active: true, image: null, image_preview: '' });
       setShowTaxonomySelector(false);
       setTaxonomySearch('');
@@ -200,6 +204,9 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
       queryClient.invalidateQueries({ queryKey: ['services', providerId] });
     } catch (err) {
       console.error('Failed to save service:', err);
+      setSaveError('Unable to save. Check the fields and image size, then try again.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -216,7 +223,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
             <div className="flex flex-col items-center gap-2">
               <span className="text-xs text-neutral-400 font-medium uppercase tracking-wider">Switch to an authorized business</span>
               <div className="flex flex-wrap gap-2 justify-center">
-                {user.providers.map((p: any) => (
+                {user.providers.map((p: {id:string;name:string;display_name?:string;slug:string}) => (
                   <button
                     key={p.id}
                     onClick={() => router.push(`/${p.slug}/services`)}
@@ -233,29 +240,39 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
     );
   }
 
-  if (!mounted) return null;
+  if (isRoleLoading || !user) return <WorkspaceSkeleton/>;
+  const exportServices = () => {
+    const quote = (v:unknown) => '"'+String(v??'').replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"';
+    const csv = [['Service','Category','Price ('+DEFAULT_CURRENCY+')','Duration (min)','Status','Bookings'],
+      ...filteredServices.map(s=>[s.name,s.category,s.price,s.duration>0?s.duration:'',s.active?'Active':'Inactive',s.bookings_count])]
+      .map(row=>row.map(quote).join(',')).join('\r\n');
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    link.download='services.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
 
   return (
     <DashboardLayout>
       <div className="max-w-[1600px] mx-auto font-sans pb-12 overflow-x-hidden">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+        <div className="flex items-center justify-between gap-2 mb-4">
           <div>
-            <h1 className="font-serif text-3xl font-semibold text-text-primary tracking-tight">Services</h1>
-            <p className="text-text-secondary text-sm mt-1">Manage the services you offer in your salon</p>
+            <h1 className="font-display text-2xl font-semibold text-ink tracking-tight">Services</h1>
+
           </div>
-          <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
-            <button className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] bg-panel text-ink border border-edge rounded-xl font-medium hover:bg-panel-2 transition-colors text-xs sm:text-sm whitespace-nowrap cursor-pointer">
+          <div className="flex items-center gap-2">
+            <button aria-label="Export services" onClick={exportServices} disabled={!filteredServices.length} className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] bg-panel text-ink border border-edge rounded-xl font-medium hover:bg-panel-2 transition-colors text-xs sm:text-sm whitespace-nowrap cursor-pointer">
               <Upload className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Export</span>
             </button>
             <button onClick={() => {
               setEditingServiceId(null);
+              setSaveError('');
               setFormData({ name: '', description: '', price: '', duration: '', category: '', craft_taxonomy_id: '', active: true, image: null, image_preview: '' });
               setShowTaxonomySelector(false);
               setTaxonomySearch('');
               setCurrentStep(1);
-              setIsModalOpen(true);
+              openEditor();
             }} className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] bg-brand-gradient text-on-brand rounded-xl font-semibold hover:brightness-110 transition shadow-sm text-xs sm:text-sm whitespace-nowrap cursor-pointer" aria-label="Add service">
               <Plus className="w-4 h-4 shrink-0" />
               <span>Add Service</span>
@@ -264,31 +281,30 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
         </div>
 
         {/* Main Content Area: Master/Detail Layout */}
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-          
+        <div className="flex flex-col lg:flex-row gap-3 lg:gap-6 items-start">
+
           {/* Left Column: Categories */}
           <div className="w-full lg:w-[280px] xl:w-[320px] flex flex-col shrink-0 space-y-4 lg:space-y-6">
-            <div className="bg-card border border-border-light rounded-2xl p-4 backdrop-blur-md">
+            <div className="bg-panel border border-edge rounded-2xl p-4 backdrop-blur-md">
               <div className="flex items-center justify-between mb-3 lg:mb-4 px-2">
-                <h3 className="text-text-primary font-medium text-sm">Categories</h3>
-                <button className="hidden lg:flex w-6 h-6 rounded bg-[#FFD700]/10 text-gold items-center justify-center hover:bg-[#FFD700]/20 transition-colors">
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
+                <h3 className="text-ink font-medium text-sm">Categories</h3>
+                <span className="text-xs text-ink-soft">Set in service details</span>
+
               </div>
               {/* Horizontal on mobile, vertical on desktop */}
               <div className="flex flex-row lg:flex-col gap-2 lg:gap-1 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0 scrollbar-hide">
                 {categoryList.map((category) => (
                   <button
                     key={category.name}
-                    onClick={() => setActiveCategory(category.name)}
+                    onClick={() => {setActiveCategory(category.name);setCurrentPage(1)}}
                     className={`shrink-0 lg:w-full flex items-center justify-between px-4 lg:px-3 py-2 lg:py-2.5 rounded-full lg:rounded-xl text-sm transition-colors ${
-                      activeCategory === category.name 
-                        ? 'bg-[#FFD700] text-black lg:bg-[#FFD700]/10 lg:border-l-2 lg:border-[#FFD700] lg:text-text-primary font-medium' 
-                        : 'bg-card lg:bg-transparent text-text-secondary hover:bg-white/10 lg:hover:bg-card hover:text-text-primary lg:border-l-2 lg:border-transparent'
+                      activeCategory === category.name
+                        ? 'bg-brand text-on-brand lg:bg-brand/10 lg:border-l-2 lg:border-brand lg:text-ink font-medium'
+                        : 'bg-panel lg:bg-transparent text-ink-soft hover:bg-brand/10 lg:hover:bg-panel hover:text-ink lg:border-l-2 lg:border-transparent'
                     }`}
                   >
                     <span>{category.name}</span>
-                    <span className={`hidden lg:inline text-xs ${activeCategory === category.name ? 'text-gold' : 'text-text-secondary'}`}>
+                    <span className={`hidden lg:inline text-xs ${activeCategory === category.name ? 'text-brand' : 'text-ink-soft'}`}>
                       {category.count}
                     </span>
                   </button>
@@ -296,56 +312,40 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
               </div>
             </div>
 
-            {/* Promo Card (Hidden on Mobile) */}
-            <div className="hidden lg:block bg-gradient-to-b from-[#FFD700]/5 to-transparent border border-[#FFD700]/10 rounded-2xl p-6 text-center">
-              <div className="w-12 h-12 mx-auto bg-[#FFD700]/10 rounded-xl flex items-center justify-center mb-4">
-                <Sparkles className="w-6 h-6 text-gold" />
-              </div>
-              <h4 className="text-text-primary font-medium mb-2">Organize your services</h4>
-              <p className="text-text-secondary text-xs leading-relaxed mb-6">
-                Create categories to keep your services organized and make booking easier for your clients.
-              </p>
-              <button className="w-full py-2.5 bg-[#FFD700]/10 text-gold hover:bg-[#FFD700]/20 transition-colors rounded-xl text-sm font-medium border border-[#FFD700]/20 flex items-center justify-center gap-2">
-                <Plus className="w-4 h-4" /> Add Category
-              </button>
-            </div>
           </div>
 
           {/* Right Column: Services List */}
-          <div className="flex-1 min-w-0 bg-card border border-border-light rounded-2xl backdrop-blur-md flex flex-col overflow-hidden">
-            
+          <div className="w-full lg:flex-1 min-w-0 bg-panel border border-edge rounded-2xl flex flex-col overflow-hidden">
+
             {/* Toolbar */}
-            <div className="p-3 sm:p-4 border-b border-border-light flex flex-col sm:flex-row gap-3 sm:gap-4 items-start sm:items-center justify-between">
-              <div className="relative w-full sm:w-64 md:w-80">
-                <Search className="w-4 h-4 text-text-secondary absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="flex flex-wrap items-center gap-2 border-b border-edge p-3">
+              <div className="relative min-w-0 basis-full md:flex-1 md:min-w-40">
+                <Search className="w-4 h-4 text-ink-soft absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
-                  type="text"
+                  aria-label="Search services" type="search"
                   placeholder="Search services..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 bg-black/20 border border-border-light rounded-lg text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                  onChange={(e) => {setSearchTerm(e.target.value);setCurrentPage(1)}}
+                  className="w-full min-h-11 pl-9 pr-4 py-2 bg-panel-2 border border-edge rounded-lg text-ink placeholder-ink-soft/60 focus:outline-none focus:border-brand/50 transition-colors text-sm"
                 />
               </div>
-              <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto flex-wrap">
-                <select className="bg-black/20 border border-border-light rounded-lg text-text-primary text-sm px-3 py-2 outline-none focus:border-[#FFD700]/50">
-                  <option value="all">All Categories</option>
-                  {Object.keys(categoriesMap).map(cat => <option key={cat} value={cat}>{cat}</option>)}
-                </select>
-                <select className="bg-black/20 border border-border-light rounded-lg text-text-primary text-sm px-3 py-2 outline-none focus:border-[#FFD700]/50">
-                  <option value="all">All Status</option>
+              <div className="flex items-center justify-between gap-2 w-full md:w-auto">
+                <select aria-label="Filter by status" value={status} onChange={e=>{setStatus(e.target.value);setCurrentPage(1)}} className="min-h-11 min-w-0 flex-1 rounded-xl border border-edge bg-panel px-3 text-sm text-ink focus:ring-brand">
+
+                  <option value="all">All statuses</option>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
-                <div className="flex items-center bg-black/20 border border-border-light rounded-lg p-1">
-                  <button 
+                <div className="flex items-center bg-panel-2 border border-edge rounded-lg p-1">
+                  <button  aria-label="list view" aria-pressed={viewMode === 'list'}
                     onClick={() => setViewMode('list')}
-                    className={`p-1.5 rounded ${viewMode === 'list' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'}`}
+                    className={`p-2.5 rounded-lg ${viewMode === 'list' ? 'bg-brand text-on-brand' : 'text-ink-soft hover:text-ink'}`}
                   >
                     <List className="w-4 h-4" />
                   </button>
-                  <button 
+                  <button  aria-label="grid view" aria-pressed={viewMode === 'grid'}
                     onClick={() => setViewMode('grid')}
-                    className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'}`}
+                    className={`p-2.5 rounded-lg ${viewMode === 'grid' ? 'bg-brand text-on-brand' : 'text-ink-soft hover:text-ink'}`}
                   >
                     <LayoutGrid className="w-4 h-4" />
                   </button>
@@ -355,216 +355,50 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
 
             {/* Services Content */}
             <div className="flex-1 overflow-x-auto overflow-y-auto">
-              {paginatedServices.length === 0 ? (
-                <div className="relative w-full h-[400px] rounded-2xl overflow-hidden border border-border-light flex flex-col items-center justify-center mt-4">
-                  <div className="absolute inset-0 z-0">
-                    <img src="/images/salon_tools.png" alt="Empty Services" className="w-full h-full object-cover opacity-30" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#121212] via-[#121212]/80 to-transparent"></div>
+              {isLoading ? <WorkspaceSkeleton variant="directory"/> : isError ?
+                <p role="alert" className="p-6">Services unavailable. <button className="underline" onClick={()=>refetch()}>Retry</button></p>
+                : !paginatedServices.length ? (
+                  <div className="p-8 text-center text-ink-soft">
+                    {services.length ? <><p>No matching services</p><button className="mt-3 text-brand underline" onClick={()=>{setCurrentPage(1);setSearchTerm('');setActiveCategory('All Services');setStatus('all')}}>Clear filters</button></> : 'Add your first service to get started.'}
                   </div>
-                  <div className="relative z-10 flex flex-col items-center text-center p-6 backdrop-blur-md bg-card border border-border-light rounded-2xl shadow-2xl">
-                    <div className="w-16 h-16 rounded-2xl bg-card border border-border-light flex items-center justify-center mb-4">
-                      <Scissors className="w-8 h-8 text-gold" />
-                    </div>
-                    <h3 className="text-xl font-medium text-text-primary mb-2">No services found</h3>
-                    <p className="text-text-secondary max-w-[280px] mb-6 text-sm leading-relaxed">Build your salon's menu by adding your first premium service.</p>
-                    <button onClick={() => {
-                      setEditingServiceId(null);
-                      setFormData({ name: '', description: '', price: '', duration: '', category: '', craft_taxonomy_id: '', active: true, image: null, image_preview: '' });
-                      setShowTaxonomySelector(false);
-                      setTaxonomySearch('');
-                      setCurrentStep(1);
-                      setIsModalOpen(true);
-                    }} className="px-6 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-medium rounded-xl hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10 text-sm">
-                      Add First Service
-                    </button>
-                  </div>
-                </div>
-              ) : viewMode === 'list' ? (
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-white/5 text-[10px] uppercase tracking-wider text-text-secondary">
-                      <th className="font-medium p-4 pl-6">Service</th>
-                      <th className="font-medium p-4">Category</th>
-                      <th className="font-medium p-4">Duration</th>
-                      <th className="font-medium p-4">Price</th>
-                      <th className="font-medium p-4">Popularity</th>
-                      <th className="font-medium p-4">Status</th>
-                      <th className="font-medium p-4 text-center">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {paginatedServices.map((service) => (
-                      <tr key={service.id} className="hover:bg-white/[0.02] transition-colors group">
-                        <td className="p-4 pl-6">
-                          <div className="flex items-center gap-4">
-                            <div className="w-20 h-14 rounded-lg bg-card border border-border-light flex items-center justify-center shrink-0 overflow-hidden">
-                              {service.image_path ? (
-                                <img src={`/backend/storage/${service.image_path}`} alt={service.name} className="w-full h-full object-cover" />
-                              ) : (
-                                <div className="w-full h-full bg-gradient-to-br from-[#FFD700]/20 to-[#FFD700]/5 flex items-center justify-center">
-                                  <Scissors className="w-5 h-5 text-gold" />
-                                </div>
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <h3 className="text-text-primary font-medium text-sm truncate">{service.name}</h3>
-                              <p className="text-text-secondary text-xs mt-0.5 line-clamp-1 max-w-[200px] xl:max-w-[300px]">{service.description}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <span className="bg-[#FFD700]/10 text-gold text-[10px] px-2 py-1 rounded font-medium border border-[#FFD700]/20 whitespace-nowrap">
-                            {service.category}
+                ) : (
+                  <div className={viewMode==='grid'?'grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-4 p-4':'divide-y divide-edge'}>
+                    {paginatedServices.map(service=>(
+                      <article key={service.id} className={'relative min-w-0 hover:bg-brand/5 '+(viewMode==='grid'?'rounded-2xl border border-edge bg-panel shadow-sm':'')}>
+                        <button onClick={()=>openDetails(service)} className={'flex w-full gap-3 p-4 text-left '+(viewMode==='grid'?'flex-col':'items-center pr-14')}>
+                          <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand/10 text-brand">
+                            {serviceImage(service)?<img alt="" src={serviceImage(service)} className="size-full object-cover"/>:<Scissors size={20}/>}
                           </span>
-                        </td>
-                        <td className="p-4">
-                          <div className="flex items-center gap-1.5 text-text-primary text-sm">
-                            <Clock className="w-3.5 h-3.5 text-text-secondary" /> {service.duration} min
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <span className="text-text-primary text-sm font-medium">UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
-                        </td>
-                        <td className="p-4 w-40">
-                          <div className="w-full bg-white/10 rounded-full h-1.5 mb-1.5 overflow-hidden">
-                            <div 
-                              className="bg-[#FFD700] h-1.5 rounded-full" 
-                              style={{ width: `${Math.min(100, (service.bookings_count || 0) / 4)}%` }}
-                            ></div>
-                          </div>
-                          <p className="text-text-secondary text-[10px]">{service.bookings_count} bookings</p>
-                        </td>
-                        <td className="p-4">
-                          <span className={`text-[10px] px-2 py-1 rounded font-medium border ${
-                            service.active 
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
-                              : 'bg-red-500/10 text-red-400 border-red-500/20'
-                          }`}>
-                            {service.active ? 'Active' : 'Inactive'}
+                          <span className="min-w-0 flex-1 break-words">
+                            <strong className="block text-base font-semibold text-ink">{service.name}</strong>
+                            <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">{service.category} · <Clock size={13}/>{durationLabel(service.duration)}</span>
+                            <span className={'mt-2 block text-xs '+(service.active?'text-ok':'text-ink-soft')}>{service.active?'Active':'Inactive'}</span>
+                            {viewMode==='list'&&<span className="mt-1 block font-semibold sm:hidden">{formatCurrency(service.price)}</span>}
                           </span>
-                        </td>
-                        <td className="p-4 text-center">
-                          <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button onClick={() => openEditModal(service)} className="p-1.5 text-text-secondary hover:text-text-primary border border-transparent hover:border-border-light hover:bg-card rounded-md transition-all">
-                              <Edit className="w-4 h-4" />
-                            </button>
-                            <button onClick={() => openDetails(service)} className="p-1.5 text-text-secondary hover:text-text-primary border border-transparent hover:border-border-light hover:bg-card rounded-md transition-all">
-                              <MoreVertical className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
+                          <span className={viewMode==='grid'?'flex w-full flex-wrap items-center justify-between gap-2 border-t border-edge pt-3':'hidden text-right sm:block'}>
+                            <strong className="text-ink">{formatCurrency(service.price)}</strong>
+                            {service.bookings_count!=null&&<span className="block text-xs text-ink-soft">{service.bookings_count} {service.bookings_count===1?'booking':'bookings'}</span>}
+                          </span>
+                        </button>
+                        <button aria-label={'Edit '+service.name} onClick={()=>openEditModal(service)} className="absolute right-2 top-2 grid size-11 place-items-center rounded-xl text-ink-soft hover:bg-brand/10"><Edit size={16}/></button>
+                      </article>
                     ))}
-                  </tbody>
-                </table>
-              ) : (
-                <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                  {paginatedServices.map((service) => {
-                    // Pick a subtle accent color per category for the top stripe
-                    const categoryColors: Record<string, string> = {
-                      Hair:     'from-violet-500/60 to-violet-700/40',
-                      Beard:    'from-amber-500/60 to-amber-700/40',
-                      Nails:    'from-rose-500/60 to-rose-700/40',
-                      Skin:     'from-cyan-500/60 to-cyan-700/40',
-                      Makeup:   'from-pink-500/60 to-pink-700/40',
-                      Massage:  'from-teal-500/60 to-teal-700/40',
-                      Waxing:   'from-orange-500/60 to-orange-700/40',
-                    };
-                    const stripeGradient = categoryColors[service.category] ?? 'from-[#FFD700]/50 to-[#C9A227]/30';
+                  </div>
+                )}
 
-                    return (
-                      <motion.div
-                        key={service.id}
-                        whileHover={{ y: -2, boxShadow: '0 16px 48px rgba(0,0,0,0.5)' }}
-                        transition={{ duration: 0.18 }}
-                        className="relative bg-[#111115] border border-white/[0.06] hover:border-white/[0.12] rounded-2xl overflow-hidden cursor-pointer group flex flex-col"
-                      >
-                        {/* Category accent stripe — thin, colourful, meaningful */}
-                        <div className={`h-[3px] w-full bg-gradient-to-r ${stripeGradient} opacity-90 shrink-0`} />
-
-                        <div className="p-4 flex flex-col gap-3 flex-1">
-                          {/* Top row: icon + status dot */}
-                          <div className="flex items-start justify-between">
-                            <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-center shrink-0">
-                              {service.image_path ? (
-                                <img
-                                  src={`/backend/storage/${service.image_path}`}
-                                  alt={service.name}
-                                  className="w-full h-full object-cover rounded-xl"
-                                />
-                              ) : (
-                                <Scissors className="w-4 h-4 text-white/30" />
-                              )}
-                            </div>
-                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium border ${
-                              service.active
-                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                                : 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'
-                            }`}>
-                              {service.active ? 'Active' : 'Inactive'}
-                            </span>
-                          </div>
-
-                          {/* Service name */}
-                          <h3 className="text-white font-semibold text-sm leading-snug">
-                            {service.name}
-                          </h3>
-
-                          {/* Meta chips: category + duration */}
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[10px] px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06] text-white/60 font-medium">
-                              {service.category}
-                            </span>
-                            <span className="flex items-center gap-1 text-[10px] text-white/40">
-                              <Clock className="w-3 h-3" />
-                              {service.duration} min
-                            </span>
-                          </div>
-
-                          {/* Bottom: price + bookings */}
-                          <div className="flex items-center justify-between mt-auto pt-3 border-t border-white/[0.04]">
-                            <span className="text-[#FFD700] font-semibold text-sm">
-                              UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                            </span>
-                            <span className="text-white/30 text-[10px]">
-                              {service.bookings_count ?? 0} bookings
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Hover: inline actions slide in */}
-                        <div className="absolute bottom-0 inset-x-0 flex gap-2 p-3 bg-gradient-to-t from-[#0A0A0C] via-[#0A0A0C]/90 to-transparent opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0 transition-all duration-200">
-                          <button
-                            onClick={() => openEditModal(service)}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-white/80 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg transition"
-                          >
-                            <Edit className="w-3.5 h-3.5" /> Edit
-                          </button>
-                          <button
-                            onClick={() => openDetails(service)}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-black bg-[#FFD700] hover:bg-[#FFD700]/90 rounded-lg transition"
-                          >
-                            Details
-                          </button>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-              )}
             </div>
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
-              <div className="p-3 sm:p-4 border-t border-border-light flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-0 bg-black/10">
-                <p className="text-text-secondary text-xs">
+              <div className="p-3 sm:p-4 border-t border-edge flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-0 bg-panel-2">
+                <p className="text-ink-soft text-xs">
                   Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredServices.length)} of {filteredServices.length} services
                 </p>
                 <div className="flex items-center gap-1">
-                  <button 
+                  <button
                     onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
-                    className="p-1.5 border border-border-light rounded bg-card text-text-secondary hover:text-text-primary disabled:opacity-30 transition-colors"
+                    className="p-1.5 border border-edge rounded bg-panel text-ink-soft hover:text-ink disabled:opacity-30 transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -573,18 +407,18 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                       key={i}
                       onClick={() => setCurrentPage(i + 1)}
                       className={`w-7 h-7 flex items-center justify-center rounded text-xs font-medium transition-colors ${
-                        currentPage === i + 1 
-                          ? 'bg-[#FFD700]/20 text-gold border border-[#FFD700]/30' 
-                          : 'text-text-secondary hover:bg-white/10 border border-transparent hover:border-border-light'
+                        currentPage === i + 1
+                          ? 'bg-brand/20 text-brand border border-brand/30'
+                          : 'text-ink-soft hover:bg-brand/10 border border-transparent hover:border-edge'
                       }`}
                     >
                       {i + 1}
                     </button>
                   ))}
-                  <button 
+                  <button
                     onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                     disabled={currentPage === totalPages}
-                    className="p-1.5 border border-border-light rounded bg-card text-text-secondary hover:text-text-primary disabled:opacity-30 transition-colors"
+                    className="p-1.5 border border-edge rounded bg-panel text-ink-soft hover:text-ink disabled:opacity-30 transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -610,32 +444,31 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-card border border-border-light rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full"
+              className="bg-panel border border-edge rounded-2xl p-4 sm:p-6 w-full max-w-md shadow-2xl max-h-[90dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold text-text-primary">{editingServiceId ? 'Edit Service' : 'New Service'}</h2>
-                <button onClick={() => setIsModalOpen(false)} className="p-2 rounded-lg bg-black/20 hover:bg-white/10 border border-border-light transition-colors">
-                  <X className="w-4 h-4 text-text-secondary" />
+                <h2 className="text-xl font-semibold text-ink">{editingServiceId ? 'Edit Service' : 'New Service'}</h2>
+                <button aria-label="Close service editor" onClick={() => setIsModalOpen(false)} className="p-2 rounded-lg bg-panel-2 hover:bg-brand/10 border border-edge transition-colors">
+                  <X className="w-4 h-4 text-ink-soft" />
                 </button>
               </div>
 
-              {/* Step Indicator */}
-              <div className="flex items-center justify-center gap-2 mb-8">
-                {[1, 2, 3].map((step) => (
-                  <motion.div
-                    key={step}
-                    initial={{ scale: 0.8 }}
-                    animate={{ scale: 1 }}
-                    className={`h-1.5 rounded-full transition-all ${
-                      currentStep >= step ? 'bg-[#FFD700] w-8' : 'bg-white/20 w-2'
-                    }`}
-                  />
+              <div className="mb-4 flex rounded-xl bg-panel-2 p-1">
+                {['Step by step','Sections'].map((label,index)=>(
+                  <button type="button" key={label} aria-pressed={sections===(index===1)} onClick={()=>changeLayout(index===1)}
+                    className={'min-h-10 flex-1 rounded-lg text-sm '+(sections===(index===1)?'bg-panel font-semibold text-brand shadow-sm':'text-ink-soft')}>{label}</button>
                 ))}
               </div>
+              {!sections&&<div className="mb-5 flex items-center gap-2 text-xs text-ink-soft">
+                <span>Step {currentStep} of 3</span>
+                {[1,2,3].map(i=><span key={i} className={'h-1 flex-1 rounded-full '+(currentStep>=i?'bg-brand':'bg-edge')}/>)}
+              </div>}
+              {saveError&&<p role="alert" className="mb-3 text-sm text-red-600">{saveError}</p>}
 
               <form onSubmit={handleAddService} className="space-y-4">
-                <AnimatePresence mode="wait">
+
                   {/* Step 1: Basic Info */}
+                  {sections&&<button type="button" aria-expanded={currentStep===1} className="flex min-h-11 w-full items-center justify-between border-b border-edge py-2 text-sm font-semibold text-ink" onClick={()=>setCurrentStep(1)}>Service & image<ChevronRight size={16} className={currentStep===1?'rotate-90':''}/></button>}
                   {currentStep === 1 && (
                     <motion.div
                       key="step1"
@@ -651,25 +484,27 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 }}
                       >
-                        <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-2">Service Image</label>
+                        <label className="block text-ink-soft text-xs font-semibold uppercase tracking-wider mb-2">Service Image</label>
                         <div className="flex items-center gap-4">
-                          <div className="w-16 h-16 rounded-xl bg-black/20 border border-border-light overflow-hidden flex items-center justify-center shrink-0">
+                          <div className="w-16 h-16 rounded-xl bg-panel-2 border border-edge overflow-hidden flex items-center justify-center shrink-0">
                             {formData.image_preview ? (
                               <img src={formData.image_preview} alt="Preview" className="w-full h-full object-cover" />
                             ) : (
-                              <Upload className="w-5 h-5 text-text-secondary" />
+                              <Upload className="w-5 h-5 text-ink-soft" />
                             )}
                           </div>
                           <div className="flex-1">
-                            <label className="cursor-pointer inline-flex items-center justify-center px-4 py-2 bg-black/20 border border-border-light rounded-lg text-text-primary hover:bg-white/10 transition-colors text-sm font-medium">
+                            <label className="cursor-pointer inline-flex items-center justify-center px-4 py-2 bg-panel-2 border border-edge rounded-lg text-ink hover:bg-brand/10 transition-colors text-sm font-medium">
                               <span>Choose Image</span>
-                              <input 
-                                type="file" 
-                                accept="image/*" 
+                              <input
+                                type="file"
+                                accept="image/*"
                                 className="hidden"
                                 onChange={(e) => {
                                   const file = e.target.files?.[0];
                                   if (file) {
+                                    if (file.size > 2*1024*1024) { setSaveError('Choose an image up to 2 MB.'); return; }
+                                    setSaveError('');
                                     setFormData({
                                       ...formData,
                                       image: file,
@@ -679,7 +514,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                                 }}
                               />
                             </label>
-                            <p className="text-[11px] text-text-secondary mt-1.5">Max 2MB. Optional.</p>
+                            <p className="text-[11px] text-ink-soft mt-1.5">Max 2MB. Optional.</p>
                           </div>
                         </div>
                       </motion.div>
@@ -689,14 +524,14 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2 }}
                       >
-                        <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Service Name</label>
+                        <label className="block text-ink-soft text-xs font-semibold uppercase tracking-wider mb-1.5">Service Name</label>
                         <motion.input
                           whileFocus={{ scale: 1.01 }}
                           type="text"
                           required
                           value={formData.name}
                           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                          className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                          className="w-full px-3 py-2 bg-panel-2 border border-edge rounded-xl text-ink placeholder-ink-soft/60 focus:outline-none focus:border-brand/50 transition-colors text-sm"
                         />
                       </motion.div>
 
@@ -705,18 +540,18 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.3 }}
                       >
-                        <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">What kind of service is this?</label>
+                        <label className="block text-ink-soft text-xs font-semibold uppercase tracking-wider mb-1.5">What kind of service is this?</label>
                         {!showTaxonomySelector ? (
                           <motion.button
                             whileHover={{ scale: 1.02, y: -2 }}
                             whileTap={{ scale: 0.98 }}
                             type="button"
                             onClick={() => setShowTaxonomySelector(true)}
-                            className="w-full p-3 bg-black/20 border border-border-light rounded-xl text-left text-text-secondary hover:border-[#FFD700]/50 hover:text-text-primary transition-colors text-sm"
+                            className="w-full p-3 bg-panel-2 border border-edge rounded-xl text-left text-ink-soft hover:border-brand/50 hover:text-ink transition-colors text-sm"
                           >
-                            {formData.craft_taxonomy_id 
+                            {formData.craft_taxonomy_id
                               ? (() => {
-                                const selected = filteredTaxonomy.find((t: any) => t.id === formData.craft_taxonomy_id);
+                                const selected = filteredTaxonomy.find((t) => t.id === formData.craft_taxonomy_id);
                                 return selected ? `${selected.rootName} → ${selected.categoryName} → ${selected.name}` : 'Selected';
                               })()
                               : '+ Select craft type'
@@ -730,10 +565,10 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                               value={taxonomySearch}
                               onChange={(e) => setTaxonomySearch(e.target.value)}
                               placeholder="Search craft type..."
-                              className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                              className="w-full px-3 py-2 bg-panel-2 border border-edge rounded-xl text-ink placeholder-ink-soft/60 focus:outline-none focus:border-brand/50 transition-colors text-sm"
                             />
                             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                              {filteredTaxonomy.slice(0, 10).map((item: any, index: any) => (
+                              {filteredTaxonomy.slice(0, 10).map((item, index) => (
                                 <motion.button
                                   key={item.id}
                                   initial={{ opacity: 0, x: -10 }}
@@ -749,12 +584,12 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                                   }}
                                   className={`w-full text-left p-3 rounded-xl text-sm transition-colors ${
                                     formData.craft_taxonomy_id === item.id
-                                      ? 'bg-[#FFD700]/20 border border-[#FFD700]/40 text-text-primary shadow-lg shadow-[#FFD700]/10'
-                                      : 'bg-black/20 border border-border-light hover:border-[#FFD700]/30 text-text-secondary'
+                                      ? 'bg-brand/20 border border-brand/40 text-ink shadow-lg shadow-brand/10'
+                                      : 'bg-panel-2 border border-edge hover:border-brand/30 text-ink-soft'
                                   }`}
                                 >
                                   <p className="font-medium">{item.name}</p>
-                                  <p className="text-xs text-text-secondary">{item.rootName} → {item.categoryName}</p>
+                                  <p className="text-xs text-ink-soft">{item.rootName} → {item.categoryName}</p>
                                 </motion.button>
                               ))}
                             </div>
@@ -765,7 +600,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                                 setShowTaxonomySelector(false);
                                 setFormData({ ...formData, craft_taxonomy_id: '' });
                               }}
-                              className="text-xs text-text-secondary hover:text-text-primary transition-colors"
+                              className="text-xs text-ink-soft hover:text-ink transition-colors"
                             >
                               Clear selection
                             </motion.button>
@@ -773,7 +608,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                         )}
                       </motion.div>
 
-                      <motion.div
+                      {!sections&&<motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.4 }}
@@ -782,24 +617,25 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                         <button
                           type="button"
                           onClick={() => setIsModalOpen(false)}
-                          className="flex-1 px-4 py-2.5 bg-card border border-border-light rounded-xl text-text-primary hover:bg-white/5 transition-colors font-medium text-sm"
+                          className="flex-1 px-4 py-2.5 bg-panel border border-edge rounded-xl text-ink hover:bg-white/5 transition-colors font-medium text-sm"
                         >
                           Cancel
                         </button>
                         <motion.button
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
-                          type="button"
-                          onClick={() => setCurrentStep(2)}
-                          className="flex-1 px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-bold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/20 text-sm"
+                          type="submit" disabled={saving}
+
+                          className="flex-1 px-4 py-2.5 bg-brand text-on-brand rounded-xl font-bold hover:opacity-90 transition-opacity shadow-lg shadow-brand/20 text-sm"
                         >
                           Next
                         </motion.button>
-                      </motion.div>
+                      </motion.div>}
                     </motion.div>
                   )}
 
                   {/* Step 2: Pricing */}
+                  {sections&&<button type="button" aria-expanded={currentStep===2} className="flex min-h-11 w-full items-center justify-between border-b border-edge py-2 text-sm font-semibold text-ink" onClick={()=>setCurrentStep(2)}>Price & duration<ChevronRight size={16} className={currentStep===2?'rotate-90':''}/></button>}
                   {currentStep === 2 && (
                     <motion.div
                       key="step2"
@@ -816,7 +652,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                         className="grid grid-cols-2 gap-4"
                       >
                         <div>
-                          <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Price (UGX)</label>
+                          <label className="block text-ink-soft text-xs font-semibold uppercase tracking-wider mb-1.5">Price ({DEFAULT_CURRENCY})</label>
                           <motion.input
                             whileFocus={{ scale: 1.01 }}
                             type="number"
@@ -824,12 +660,12 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                             min="0"
                             value={formData.price}
                             onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                            className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                            className="w-full px-3 py-2 bg-panel-2 border border-edge rounded-xl text-ink placeholder-ink-soft/60 focus:outline-none focus:border-brand/50 transition-colors text-sm"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Duration (mins)</label>
+                          <label className="block text-ink-soft text-xs font-semibold uppercase tracking-wider mb-1.5">Duration (mins)</label>
                           <motion.input
                             whileFocus={{ scale: 1.01 }}
                             type="number"
@@ -837,12 +673,12 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                             min="1"
                             value={formData.duration}
                             onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
-                            className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                            className="w-full px-3 py-2 bg-panel-2 border border-edge rounded-xl text-ink placeholder-ink-soft/60 focus:outline-none focus:border-brand/50 transition-colors text-sm"
                           />
                         </div>
                       </motion.div>
 
-                      <motion.div
+                      {!sections&&<motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2 }}
@@ -853,24 +689,25 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                           whileTap={{ scale: 0.98 }}
                           type="button"
                           onClick={() => setCurrentStep(1)}
-                          className="flex-1 px-4 py-2.5 bg-card border border-border-light rounded-xl text-text-primary hover:bg-white/5 transition-colors font-medium text-sm"
+                          className="flex-1 px-4 py-2.5 bg-panel border border-edge rounded-xl text-ink hover:bg-white/5 transition-colors font-medium text-sm"
                         >
                           Back
                         </motion.button>
                         <motion.button
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
-                          type="button"
-                          onClick={() => setCurrentStep(3)}
-                          className="flex-1 px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-bold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/20 text-sm"
+                          type="submit" disabled={saving}
+
+                          className="flex-1 px-4 py-2.5 bg-brand text-on-brand rounded-xl font-bold hover:opacity-90 transition-opacity shadow-lg shadow-brand/20 text-sm"
                         >
                           Next
                         </motion.button>
-                      </motion.div>
+                      </motion.div>}
                     </motion.div>
                   )}
 
                   {/* Step 3: Details */}
+                  {sections&&<button type="button" aria-expanded={currentStep===3} className="flex min-h-11 w-full items-center justify-between border-b border-edge py-2 text-sm font-semibold text-ink" onClick={()=>setCurrentStep(3)}>Description & availability<ChevronRight size={16} className={currentStep===3?'rotate-90':''}/></button>}
                   {currentStep === 3 && (
                     <motion.div
                       key="step3"
@@ -885,14 +722,14 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 }}
                       >
-                        <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Description</label>
+                        <label className="block text-ink-soft text-xs font-semibold uppercase tracking-wider mb-1.5">Description</label>
                         <motion.textarea
                           whileFocus={{ scale: 1.01 }}
-                          required
-                          value={formData.description}
+
+                          value={formData.description ?? ""}
                           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                           rows={2}
-                          className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors resize-none text-sm"
+                          className="w-full px-3 py-2 bg-panel-2 border border-edge rounded-xl text-ink placeholder-ink-soft/60 focus:outline-none focus:border-brand/50 transition-colors resize-none text-sm"
                         />
                       </motion.div>
 
@@ -901,13 +738,13 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2 }}
                       >
-                        <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Menu Category (Optional)</label>
+                        <label className="block text-ink-soft text-xs font-semibold uppercase tracking-wider mb-1.5">Menu Category (Optional)</label>
                         <motion.input
                           whileFocus={{ scale: 1.01 }}
                           type="text"
                           value={formData.category}
                           onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                          className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                          className="w-full px-3 py-2 bg-panel-2 border border-edge rounded-xl text-ink placeholder-ink-soft/60 focus:outline-none focus:border-brand/50 transition-colors text-sm"
                         />
                       </motion.div>
 
@@ -923,17 +760,17 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                               type="checkbox"
                               checked={formData.active}
                               onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
-                              className="peer appearance-none w-5 h-5 border border-border-medium rounded bg-black/20 checked:bg-[#FFD700] checked:border-[#FFD700] transition-colors cursor-pointer"
+                              className="peer appearance-none w-5 h-5 border border-border-medium rounded bg-panel-2 checked:bg-brand checked:border-brand transition-colors cursor-pointer"
                             />
-                            <svg className="absolute w-3.5 h-3.5 pointer-events-none hidden peer-checked:block text-black left-[3px] top-[3px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                            <svg className="absolute w-3.5 h-3.5 pointer-events-none hidden peer-checked:block text-on-brand left-[3px] top-[3px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
                               <polyline points="20 6 9 17 4 12"></polyline>
                             </svg>
                           </div>
-                          <span className="text-text-primary text-sm font-medium group-hover:text-white transition-colors">Active Service</span>
+                          <span className="text-ink text-sm font-medium group-hover:text-brand transition-colors">Active Service</span>
                         </label>
                       </motion.div>
 
-                      <motion.div
+                      {!sections&&<motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.4 }}
@@ -944,22 +781,22 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                           whileTap={{ scale: 0.98 }}
                           type="button"
                           onClick={() => setCurrentStep(2)}
-                          className="flex-1 px-4 py-2.5 bg-card border border-border-light rounded-xl text-text-primary hover:bg-white/5 transition-colors font-medium text-sm"
+                          className="flex-1 px-4 py-2.5 bg-panel border border-edge rounded-xl text-ink hover:bg-white/5 transition-colors font-medium text-sm"
                         >
                           Back
                         </motion.button>
                         <motion.button
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
-                          type="submit"
-                          className="flex-1 px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-bold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/20 text-sm"
+                          type="submit" disabled={saving}
+                          className="flex-1 px-4 py-2.5 bg-brand text-on-brand rounded-xl font-bold hover:opacity-90 transition-opacity shadow-lg shadow-brand/20 text-sm"
                         >
                           {editingServiceId ? 'Save Changes' : 'Save Service'}
                         </motion.button>
-                      </motion.div>
+                      </motion.div>}
                     </motion.div>
                   )}
-                </AnimatePresence>
+                  {sections&&<button disabled={saving} type="submit" className="min-h-11 w-full rounded-xl bg-brand font-semibold text-on-brand">{saving?'Saving…':'Save service'}</button>}
               </form>
             </motion.div>
           </motion.div>
@@ -982,45 +819,36 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed inset-y-0 right-0 w-full md:w-[400px] lg:w-[480px] bg-surface border-l border-border-light shadow-2xl z-50 flex flex-col"
+              className="fixed inset-y-0 right-0 w-full md:w-[464px] bg-surface border-l border-edge shadow-2xl z-50 flex flex-col"
             >
-              <div className="p-4 sm:p-6 border-b border-border-light flex items-center justify-between bg-surface">
-                <h2 className="text-xl font-semibold text-text-primary">Service Details</h2>
-                <button onClick={() => setIsDetailsOpen(false)} className="p-2 rounded-lg hover:bg-white/10 transition-colors">
-                  <X className="w-5 h-5 text-text-secondary" />
+              <div className="p-4 sm:p-6 border-b border-edge flex items-center justify-between bg-surface">
+                <h2 className="text-xl font-semibold text-ink">Service Details</h2>
+                <button onClick={() => setIsDetailsOpen(false)} className="p-2 rounded-lg hover:bg-brand/10 transition-colors">
+                  <X className="w-5 h-5 text-ink-soft" />
                 </button>
               </div>
 
               <div className="flex-1 overflow-y-auto">
-                {/* Header Image */}
-                <div className="w-full h-48 sm:h-56 bg-card relative overflow-hidden">
-                   {selectedService.image_path ? (
-                      <img src={`/backend/storage/${selectedService.image_path}`} alt={selectedService.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-[#FFD700]/20 to-[#FFD700]/5 flex items-center justify-center">
-                        <Scissors className="w-12 h-12 text-gold" />
-                      </div>
-                    )}
-                </div>
+                {serviceImage(selectedService)&&<img src={serviceImage(selectedService)} alt={selectedService.name} className="w-full max-h-56 object-cover"/>}
 
                 <div className="p-6">
                   <div className="flex items-start justify-between mb-4">
                     <div>
-                      <h3 className="text-2xl font-bold text-text-primary mb-2">{selectedService.name}</h3>
+                      <h3 className="text-2xl font-bold text-ink mb-2">{selectedService.name}</h3>
                       <div className="flex items-center gap-3">
-                        <span className="bg-[#FFD700]/10 text-gold text-xs px-2.5 py-1 rounded-md font-medium border border-[#FFD700]/20">
+                        <span className="bg-brand/10 text-brand text-xs px-2.5 py-1 rounded-md font-medium border border-brand/20">
                           {selectedService.category}
                         </span>
-                        <div className="flex items-center gap-1.5 text-text-secondary text-sm">
-                          <Clock className="w-4 h-4" /> {selectedService.duration} min
+                        <div className="flex items-center gap-1.5 text-ink-soft text-sm">
+                          <Clock className="w-4 h-4" /> {durationLabel(selectedService.duration)}
                         </div>
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-xl font-bold text-text-primary mb-1">UGX {selectedService.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</div>
+                      <div className="text-xl font-bold text-ink mb-1">{formatCurrency(selectedService.price)}</div>
                       <span className={`text-[10px] px-2 py-1 rounded font-medium border inline-block ${
-                        selectedService.active 
-                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
+                        selectedService.active
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                           : 'bg-red-500/10 text-red-400 border-red-500/20'
                       }`}>
                         {selectedService.active ? 'Active' : 'Inactive'}
@@ -1028,63 +856,34 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                     </div>
                   </div>
 
-                  <p className="text-text-secondary text-sm leading-relaxed mb-8 pb-6 border-b border-white/5">
-                    {selectedService.description}
+                  <p className="mb-5 whitespace-pre-wrap text-sm text-ink-soft">
+                    {selectedService.description || 'No description provided.'}
                   </p>
 
-                  {/* Simple Analytics */}
-                  <h4 className="text-text-primary font-medium mb-4 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-gold" /> Performance Overview
-                  </h4>
-                  
-                  <div className="grid grid-cols-2 gap-4 mb-6">
-                    <div className="bg-card border border-border-light rounded-xl p-4 hover:bg-white/10 transition-colors">
-                      <p className="text-text-secondary text-xs font-medium uppercase tracking-wider mb-1">Total Bookings</p>
-                      <p className="text-2xl font-bold text-text-primary">{selectedService.bookings_count || 0}</p>
+                  {selectedService.activity&&<section className="border-t border-edge pt-5">
+                    <div className="flex justify-between text-sm text-ink-soft">Total bookings<strong className="text-ink">{selectedService.bookings_count}</strong></div>
+                    <h4 className="mt-6 text-sm font-semibold">Appointments · Last 7 days</h4>
+                    <div className="mt-3 grid grid-cols-7 gap-1">
+                      {Object.entries(selectedService.activity).map(([day,count])=>(
+                        <div key={day} title={day} className="flex flex-col items-center gap-2 text-xs text-ink-soft">
+                          <strong className="text-ink">{count}</strong>
+                          <span className="flex h-16 w-3 items-end rounded-full bg-brand/10"><span className="w-full rounded-full bg-brand" style={{height:String(100*count/Math.max(1,...Object.values(selectedService.activity!)))+'%'}}/></span>
+                          {new Date(day+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short'})}
+                        </div>
+                      ))}
                     </div>
-                    <div className="bg-card border border-border-light rounded-xl p-4 hover:bg-white/10 transition-colors">
-                      <p className="text-text-secondary text-xs font-medium uppercase tracking-wider mb-1">Est. Revenue</p>
-                      <p className="text-xl font-bold text-gold">UGX {((selectedService.bookings_count || 0) * selectedService.price).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
-                    </div>
-                  </div>
+                  </section>}
 
-                  {/* Recent Bookings Visualization */}
-                  <div className="bg-card border border-border-light rounded-xl p-5 mb-8">
-                     <h5 className="text-text-primary text-sm font-medium mb-4">Booking Activity (Past 7 Days)</h5>
-                     <div className="flex items-end justify-between h-24 gap-2">
-                       {/* Mock activity bars based on overall booking scale */}
-                       {[40, 20, 60, 80, 100, 30, 50].map((height, i) => {
-                         // Scale down randomly based on bookings count to make it look realistic
-                         const activeHeight = selectedService.bookings_count ? height : 0;
-                         return (
-                         <div key={i} className="w-full bg-card rounded-t-sm relative group hover:bg-white/10 transition-colors h-full flex items-end">
-                           <div 
-                             className="w-full bg-[#FFD700] rounded-t-sm transition-all duration-500"
-                             style={{ height: `${activeHeight}%` }}
-                           ></div>
-                         </div>
-                       )})}
-                     </div>
-                     <div className="flex justify-between text-text-secondary text-[10px] mt-2">
-                       <span>Mon</span>
-                       <span>Tue</span>
-                       <span>Wed</span>
-                       <span>Thu</span>
-                       <span>Fri</span>
-                       <span>Sat</span>
-                       <span>Sun</span>
-                     </div>
-                  </div>
                 </div>
               </div>
 
-              <div className="p-4 sm:p-6 border-t border-border-light bg-surface">
-                <button 
+              <div className="p-4 sm:p-6 border-t border-edge bg-surface">
+                <button
                   onClick={() => {
                     setIsDetailsOpen(false);
                     openEditModal(selectedService);
-                  }} 
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white text-black rounded-xl font-medium hover:bg-gray-200 transition-colors shadow-lg"
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-brand text-on-brand rounded-xl font-medium hover:brightness-95 transition-colors shadow-lg"
                 >
                   <Edit className="w-5 h-5" /> Edit Service
                 </button>

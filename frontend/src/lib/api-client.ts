@@ -576,6 +576,14 @@ class ApiClient {
   }
 
   // Customer endpoints
+  async clientDirectory(providerId: string, scope: string, id?: string) {
+    const response = await this.client.get('/v1/client-directory' + (id ? '/' + encodeURIComponent(id) : ''), {
+      headers: { 'X-Provider-Id': providerId, 'X-Location-Id': scope === 'unassigned' ? 'all' : scope },
+      params: scope === 'unassigned' ? { scope } : undefined,
+    });
+    return response.data;
+  }
+
   async getCustomers(params?: Record<string, any>) {
     // Customers endpoint uses explicit query parameters for filtering
     // No X-Location-Id header needed - controller validates location_id from query params

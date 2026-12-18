@@ -21,7 +21,7 @@ class ServiceController extends Controller
 
     private function currentProviderId(): ?string
     {
-        return auth()->user()?->currentProvider()?->id;
+        return request()->attributes->get('provider_id') ?? auth()->user()?->currentProvider()?->id;
     }
 
     private function serviceBelongsToCurrentProvider(Service $service): bool
@@ -33,26 +33,54 @@ class ServiceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $provider = auth()->user()->currentProvider();
+        $provider = $request->attributes->get('provider') ?? auth()->user()->currentProvider();
         if (!$provider) return response()->json(['message' => 'No provider associated with your account'], 403);
 
         // Services are provider-scoped
         $query    = Service::with('provider')->where('provider_id', $provider->id);
         $services = $query->get();
+        if ($request->boolean('activity')) {
+            $location = $request->attributes->get('location');
+            $authority = app(\App\Services\ProviderUserAuthorityService::class);
+            $member = \App\Models\ProviderUser::where('provider_id', $provider->id)
+                ->where('user_id', $request->user()->id)->first();
+            abort_unless($member && $authority->validateLocationScope($provider->id, $location?->id), 403);
+            if ($authority->canPerformAction($member, 'view_bookings')) {
+                $zone = app(\App\Services\TimezoneResolverService::class)->resolveBusinessTimezoneForContext($provider, $location);
+                $today = \Carbon\CarbonImmutable::now($zone);
+                $days = collect(range(6, 0))->map(fn ($offset) => $today->subDays($offset)->toDateString());
+                $base = \App\Models\Booking::query()->where('bookings.provider_id', $provider->id)
+                    ->when($location, fn ($q) => $q->where('bookings.location_id', $location->id));
+                // UNION counts the primary service only once when also present on the pivot.
+                $links = (clone $base)->select('bookings.id', 'bookings.service_id', 'bookings.date')
+                    ->union($base->join('booking_service as bs', 'bs.booking_id', '=', 'bookings.id')
+                        ->select('bookings.id', 'bs.service_id', 'bookings.date'));
+                $counts = \Illuminate\Support\Facades\DB::query()->fromSub($links, 'visits')
+                    ->selectRaw('service_id, count(*) as total')
+                    ->selectRaw('case when date between ? and ? then date else null end as day_key', [$days->first(), $days->last()])
+                    ->groupBy('service_id', 'day_key')->get()->groupBy('service_id');
+                foreach ($services as $service) {
+                    $rows = $counts->get($service->id, collect());
+                    $service->bookings_count = (int) $rows->sum('total');
+                    $service->activity = $days->mapWithKeys(fn ($day) => [$day => (int) $rows->where('day_key', $day)->sum('total')]);
+                }
+            }
+        }
         return response()->json($services);
     }
 
     public function store(Request $request): JsonResponse
     {
-        $provider = auth()->user()->currentProvider();
+        $provider = $request->attributes->get('provider') ?? auth()->user()->currentProvider();
         if (!$provider) return response()->json(['message' => 'No provider associated with your account'], 403);
 
         $validated = $request->validate([
             'name'        => 'required|string',
             'description' => 'nullable|string',
             'price'       => 'required|numeric',
-            'duration'    => 'required|integer',
+            'duration'    => 'required|integer|min:1',
             'category'    => 'nullable|string',
+            'craft_taxonomy_id' => 'nullable|uuid|exists:craft_taxonomy,id',
             'active'      => 'sometimes|boolean',
             'image'       => 'nullable|image|max:2048',
         ]);
@@ -184,8 +212,9 @@ class ServiceController extends Controller
             'name'        => 'sometimes|string',
             'description' => 'nullable|string',
             'price'       => 'sometimes|numeric',
-            'duration'    => 'sometimes|integer',
+            'duration'    => 'sometimes|integer|min:1',
             'category'    => 'nullable|string',
+            'craft_taxonomy_id' => 'nullable|uuid|exists:craft_taxonomy,id',
             'active'      => 'sometimes|boolean',
             'image'       => 'nullable|image|max:2048',
         ]);

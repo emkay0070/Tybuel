@@ -140,6 +140,19 @@ function Workspace({slug}: {slug:string}) {
   };
 
 
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('appointment');
+    if (!ready || !id || !bookings.isFetchedAfterMount) return;
+    const raw = bookings.data?.find(item => item.id === id);
+    const match = raw && normalize(raw, timezone, now);
+    if (match) {
+      setChosen(match.originalDate);
+      setSelectedBooking(match);
+      setIsDrawerOpen(true);
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
+  }, [ready, bookings.data, bookings.isFetchedAfterMount, timezone, now]);
+
   if (loadingRole || !user) return <p role="status">Loading workspace…</p>;
   if (!ready || !providerId) return <p role="alert">This business schedule is unavailable. <button className="underline" onClick={()=>router.push('/'+slug+'/dashboard')}>Dashboard</button></p>;
   const all = (bookings.data || []).map(b=>normalize(b,timezone,now)).filter((b): b is Appointment => !!b);

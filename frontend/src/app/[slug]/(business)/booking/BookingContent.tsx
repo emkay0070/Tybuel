@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/DashboardLayout';
@@ -67,6 +67,17 @@ export default function ProviderBookingContent() {
     queryFn: () => apiClient.getCustomers({location_id:locationId}),
     enabled: !!providerId && currentStep >= 0,
   });
+
+  const requestedClient = useSearchParams().get('client');
+  const resolvedClient = useRef<string | null>(null);
+  useEffect(() => {
+    if (!requestedClient || resolvedClient.current === requestedClient || !Array.isArray(customersData)) return;
+    const match = customersData.find(row => row.id === requestedClient);
+    if (match) {
+      resolvedClient.current = requestedClient;
+      setSelectedCustomer(match);
+    }
+  }, [customersData, requestedClient]);
 
   const { data: staffData = [], isLoading: staffLoading } = useQuery({
     queryKey: ['assignable-specialists', providerId, locationId],

@@ -1,1095 +1,276 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
-import { useRef } from 'react';
+import { use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { motion, useScroll, useTransform } from 'framer-motion';
+import { ArrowDownWideNarrow, CalendarPlus, ChevronRight, Copy, Download, Ellipsis, Mail, MessageCircle, Pencil, Phone, Plus, Search, Share2, SlidersHorizontal, UserPlus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import {
-  Users, Search, Plus, Phone, Mail, Calendar, X, Star, Scissors,
-  Clock, DollarSign, MessageSquare, Edit, ArrowUpRight, Activity,
-  Sparkles, ChevronRight, ChevronLeft, MoreVertical, Upload, Crown
-} from 'lucide-react';
-import { apiClient } from '@/lib/api-client';
-import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
+import { isAxiosError } from 'axios';
+import { WorkspaceSkeleton } from '@/components/ui/LoadingSkeleton';
 import DashboardLayout from '@/components/DashboardLayout';
-import { CopyLinkModal } from '@/components/ui/CopyLinkModal';
-import { useQuery } from '@tanstack/react-query';
+import CustomerIdentity from '@/components/booking/CustomerIdentity';
 import { useRole } from '@/contexts/RoleContext';
-import { useCategory } from '@/contexts/CategoryContext';
-import { providerRoutes } from '@/lib/routes';
+import { apiClient } from '@/lib/api-client';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface Customer {
-  id: string;
-  name: string;
-  phone: string;
-  email?: string;
-  visits: number;
-  notes?: string;
-  isVip?: boolean;
-  lastVisit?: string;
-  totalSpent?: number;
-  favoriteService?: string;
-  preferredStylist?: string;
-  customerSince?: string;
-  status?: 'active' | 'inactive' | 'new';
-  hasOutstandingBalance?: boolean;
+type Client = {id:string; name:string; phone:string|null; email:string|null; since:string|null; completed:number; last_visit:string|null; portal:string; editable:boolean; is_guest:boolean};
+type Directory = {clients:Client[]; wide:boolean; invite:boolean};
+type Visit = {id:string; date:string|null; time:string; start:string|null; zone:string; service:string|null; staff:string|null; location:string|null; status:string};
+type Receipt = {id:number; type:string; gross_amount:string; currency:string; paid_at:string|null};
+type Note = {id:string; note:string; note_type:string; author:string|null; created_at:string; customer_visible:boolean};
+type Profile = {history:Visit[]; finance:null|{currency:string|null; balance:number|null; transactions:Receipt[]}; notes:Note[]};
+type Panel = 'New client'|'Edit client'|'Filters'|'More actions'|'Invite to Customer Portal';
+const action='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-edge bg-panel px-3 text-sm font-medium text-ink hover:bg-brand/10 focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50';
+const primary=action+' !border-transparent !bg-brand !text-white hover:brightness-95';
+const field='w-full min-w-0 rounded-xl border border-edge bg-panel px-3 py-2.5 text-base text-ink focus:ring-2 focus:ring-brand';
+const muted='text-sm text-ink-soft';
+const row='border-b border-edge py-4 last:border-0';
+const heading='mt-6 mb-2 font-display font-semibold text-ink';
+function date(value:string|null){
+  if(!value) return 'Unavailable';
+  return new Date(value.slice(0,10)+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+}
+function money(value:number|null, currency:string|null){
+  return value===null || !currency || !Number.isFinite(value) ? 'Unavailable' : currency+' '+value.toLocaleString('en-GB',{maximumFractionDigits:2});
+}
+function identity(c:Client){
+  return {id:c.id,name:c.name,identity:c.portal==='Connected'?'registered' as const:'guest' as const};
+}
+function Modal({name,close,children,full=false}:{name:string;close:()=>void;children:ReactNode;full?:boolean}){
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const dialog=ref.current!;
+    const previous=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    dialog.showModal();
+    return ()=>{dialog.close();document.body.style.overflow=previous};
+  },[]);
+  return <dialog ref={ref} aria-label={name} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}
+    className={'bg-panel text-ink backdrop:bg-black/45 '+(full?'fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none overflow-hidden border-0 p-0 shadow-2xl md:w-[464px] motion-safe:animate-in motion-safe:slide-in-from-right motion-safe:duration-200':'m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md rounded-2xl p-0')}>
+    <div className={full?'h-full pt-[env(safe-area-inset-top)]':'p-5'}>
+      {!full&&<header className="mb-4 flex items-center justify-between gap-2"><h2 className="font-display text-lg font-semibold">{name}</h2><button aria-label="Close" className={action} onClick={close}><X size={18}/></button></header>}
+      {children}
+    </div>
+  </dialog>
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function getInitials(name: string) {
-  return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
-}
-
-function getAvatarGradient(id: string) {
-  const palettes = [
-    'from-violet-500 to-purple-700',
-    'from-rose-500 to-pink-700',
-    'from-amber-500 to-orange-600',
-    'from-cyan-500 to-blue-600',
-    'from-emerald-500 to-teal-700',
-    'from-fuchsia-500 to-purple-700',
-  ];
-  const hash = id.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  return palettes[hash % palettes.length];
-}
-
-// Cinematic photo pool for drawer headers
-const HEADER_PHOTOS = [
-  '/images/salon-styling.jpg',
-  '/images/salon-luxury.png',
-  '/images/salon-mirror.jpg',
-  '/images/salon-hero.jpg',
-  '/images/salon-auth.jpg',
-  '/images/salon-station.jpg',
-];
-
-function getHeaderPhoto(id: string) {
-  const hash = id.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  return HEADER_PHOTOS[hash % HEADER_PHOTOS.length];
-}
-
-// ─── Customer Drawer ──────────────────────────────────────────────────────────
-
-function CustomerDrawer({
-  customer,
-  onClose,
-  onSendInvitation,
-}: {
-  customer: Customer;
-  onClose: () => void;
-  onSendInvitation: (customer: Customer) => void;
-}) {
-  const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'notes'>('overview');
-  const { terminology } = useCategory();
-  const gradient = getAvatarGradient(customer.id);
-  const headerPhoto = getHeaderPhoto(customer.id);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  // Disable background scrolling when drawer is open
-  useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = 'auto';
-    };
-  }, []);
-
-  const { scrollY } = useScroll({ container: scrollRef });
-  
-  // Fade in sticky navbar and fade out main header text
-  const stickyNavOpacity = useTransform(scrollY, [150, 200], [0, 1]);
-  const mainHeaderOpacity = useTransform(scrollY, [50, 150], [1, 0]);
-
-  const { providerId: historyProvider, locationId: historyLocation } = useRole();
-  const { data: customerBookings = [] } = useQuery({
-    queryKey: ['customer-bookings', historyProvider, historyLocation, customer.id],
-    queryFn: () => apiClient.getCustomerBookings(customer.id),
-    enabled: !!customer.id,
-  });
-
-  const TABS = [
-    { key: 'overview', label: 'Overview' },
-    { key: 'history',  label: 'History'  },
-    { key: 'notes',    label: 'Notes'    },
-  ] as const;
-
-  return (
-    <>
-      {/* Backdrop */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 bg-overlay backdrop-blur-sm z-50"
-      />
-
-      {/* Drawer */}
-      <motion.div
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 32, stiffness: 280 }}
-        className="fixed top-0 right-0 h-full w-full max-w-[520px] bg-surface border-l border-border-medium z-[60] shadow-2xl flex flex-col"
-      >
-        {/* ── Sticky Navbar (Fades in on scroll) ──────────────── */}
-        <motion.div 
-          style={{ opacity: stickyNavOpacity }}
-          className="absolute top-0 left-0 right-0 h-[72px] bg-surface/95 backdrop-blur-md border-b border-border-light z-30 flex items-center px-5 gap-3 pointer-events-none"
-        >
-          <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${gradient} flex items-center justify-center text-sm font-bold text-text-primary shadow-sm border border-white/15`}>
-            {getInitials(customer.name)}
-          </div>
-          <h2 className="text-base font-bold text-text-primary truncate">{customer.name}</h2>
-          {customer.isVip && <Crown className="w-3.5 h-3.5 text-gold shrink-0" />}
-        </motion.div>
-
-        {/* Close Button - always visible */}
-        <button
-          onClick={onClose}
-          className="absolute top-5 right-5 p-2 bg-surface/50 backdrop-blur-md border border-border-light rounded-full text-text-primary/80 hover:text-text-primary hover:bg-card transition-all z-40"
-        >
-          <X className="w-4 h-4" />
-        </button>
-
-        {/* ── Scrollable Body ───────────────────────────────────── */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto custom-scrollbar pb-24">
-          
-          {/* ── Cinematic Header ────────────────────────────────── */}
-          <div className="relative h-[280px] shrink-0 overflow-hidden">
-            {/* Photo */}
-            <img
-              src={headerPhoto}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover"
-              style={{ objectPosition: 'center 30%' }}
-            />
-            {/* Scrim */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/40 to-surface" />
-            {/* Gold tint for VIP */}
-            {customer.isVip && (
-              <div className="absolute inset-0 bg-gradient-to-br from-[#FFD700]/10 to-transparent" />
-            )}
-            
-            <motion.div style={{ opacity: mainHeaderOpacity }} className="absolute inset-0 pointer-events-none">
-              {/* Status chip */}
-              {customer.status && (
-                <div className="absolute top-5 left-5 pointer-events-auto">
-                  <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md border ${
-                    customer.status === 'active'   ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400' :
-                    customer.status === 'new'      ? 'bg-blue-500/20 border-blue-500/30 text-blue-400' :
-                                                     'bg-white/10 border-border-light text-text-primary/60'
-                  }`}>
-                    {customer.status === 'active' ? '● Active' : customer.status === 'new' ? '✦ New' : '○ Inactive'}
-                  </div>
-                </div>
-              )}
-
-              {/* Avatar + info */}
-              <div className="absolute bottom-0 left-0 right-0 px-6 pb-6 pointer-events-auto">
-                <div className="relative w-fit mb-3">
-                  <div className={`w-[72px] h-[72px] rounded-2xl bg-gradient-to-br ${gradient} flex items-center justify-center text-2xl font-bold text-text-primary shadow-2xl border-2 border-white/15`}>
-                    {getInitials(customer.name)}
-                  </div>
-                  {/* VIP crown */}
-                  {customer.isVip && (
-                    <div className="absolute -top-2 -right-2 w-6 h-6 bg-[#FFD700] rounded-full flex items-center justify-center shadow-lg">
-                      <Crown className="w-3 h-3 text-black" />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h2 className="text-[22px] font-bold text-text-primary tracking-tight mb-0.5 drop-shadow-md">
-                      {customer.name}
-                    </h2>
-                    <p className="text-text-secondary text-sm">
-                      Client since {customer.customerSince || '2024'}
-                      {customer.lastVisit && <> · Last visit {customer.lastVisit.toLowerCase()}</>}
-                    </p>
-                  </div>
-                  {customer.isVip && (
-                    <span className="shrink-0 flex items-center gap-1 px-2.5 py-1 bg-[#FFD700]/15 border border-[#FFD700]/30 rounded-full text-gold text-xs font-bold">
-                      <Star className="w-3 h-3 fill-current" /> VIP
-                    </span>
-                  )}
-                </div>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* ── Quick Actions ───────────────────────────────────── */}
-          <div className="px-5 py-4 flex gap-2 shrink-0">
-            <button className="flex-1 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10">
-              {terminology.appointment}
-            </button>
-            <button 
-              onClick={() => onSendInvitation(customer)}
-              className="p-2.5 bg-blue-500/10 border border-blue-500/25 text-blue-400 rounded-xl hover:bg-blue-500/20 transition-colors"
-              title="Invite to Client Portal"
-            >
-              <Mail className="w-5 h-5" />
-            </button>
-            <button className="p-2.5 bg-surface text-text-secondary rounded-xl hover:bg-card hover:text-text-primary transition-colors border border-border-medium">
-              <Phone className="w-5 h-5" />
-            </button>
-            <button className="p-2.5 bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 rounded-xl hover:bg-emerald-500/20 transition-colors">
-              <MessageSquare className="w-5 h-5" />
-            </button>
-            <button className="p-2.5 bg-surface text-text-secondary rounded-xl hover:bg-card hover:text-text-primary transition-colors border border-border-medium">
-              <MoreVertical className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* ── Contact strip ───────────────────────────────────── */}
-          <div className="mx-5 bg-card border border-border-medium rounded-xl px-4 py-3 flex items-center gap-6 shrink-0">
-            <span className="flex items-center gap-2 text-sm text-text-primary/70">
-              <Phone className="w-3.5 h-3.5 text-gold" /> {customer.phone}
-            </span>
-            {customer.email && (
-              <span className="flex items-center gap-2 text-sm text-text-primary/70 truncate">
-                <Mail className="w-3.5 h-3.5 text-gold" />
-                <span className="truncate">{customer.email}</span>
-              </span>
-            )}
-          </div>
-
-          {/* ── Tabs ────────────────────────────────────────────── */}
-          <div className="px-5 mt-4 flex gap-1 border-b border-border-medium shrink-0">
-            {TABS.map(tab => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === tab.key
-                    ? 'border-[#FFD700] text-text-primary'
-                    : 'border-transparent text-text-secondary hover:text-text-primary hover:border-white/20'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* ── Tab Body ────────────────────────────────────────── */}
-          <div className="flex-1 px-5 py-6 space-y-6">
-            <AnimatePresence mode="wait">
-              {activeTab === 'overview' && (
-                <motion.div
-                  key="overview"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-6"
-                >
-                  {/* Stats row */}
-                  <div className="grid grid-cols-3 gap-3">
-                    {[
-                      { label: 'Visits',    value: customer.visits },
-                      { label: 'Spent',     value: customer.totalSpent ? `UGX ${(customer.totalSpent/1000).toFixed(0)}K` : '—' },
-                      { label: 'Since',     value: customer.customerSince || '2024' },
-                    ].map(({ label, value }) => (
-                      <div key={label} className="bg-card border border-border-medium rounded-xl p-3.5 text-center">
-                        <p className="text-text-primary font-bold text-lg">{value}</p>
-                        <p className="text-text-secondary text-xs mt-0.5">{label}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Recent visits */}
-                  <div>
-                    <h3 className="text-text-secondary text-xs font-semibold uppercase tracking-widest mb-3 flex items-center gap-2">
-                      <Clock className="w-3.5 h-3.5 text-gold" /> Recent Visits
-                    </h3>
-                    {(() => {
-                      const completedVisits = customerBookings.filter((b: any) => b.status === 'completed');
-                      
-                      if (completedVisits.length === 0) {
-                        return (
-                          <div className="bg-surface border border-border-medium rounded-xl p-6 flex flex-col items-center gap-3 text-center">
-                            <div className="w-10 h-10 rounded-full bg-card border border-border-light flex items-center justify-center">
-                              <Scissors className="w-4 h-4 text-text-primary/20" />
-                            </div>
-                            <div>
-                              <p className="text-text-primary/60 text-sm font-medium">No visits yet</p>
-                              <p className="text-text-secondary text-xs mt-1">Book their first appointment</p>
-                            </div>
-                          </div>
-                        );
-                      }
-                      
-                      return (
-                        <div className="relative pl-4 border-l border-border-light space-y-4">
-                          {completedVisits.slice(0, 4).map((booking: any, index: number) => (
-                            <div key={booking.id} className="relative">
-                              <div className={`absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full border-2 border-[#111] ${index === 0 ? 'bg-[#FFD700] shadow-[0_0_8px_rgba(255,215,0,0.5)]' : 'bg-white/20'}`} />
-                              <div className="bg-card border border-border-medium rounded-xl p-3">
-                                <div className="flex justify-between items-start mb-1">
-                                  <p className="text-text-primary text-sm font-medium">{booking.service?.name || 'Service'}</p>
-                                  <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${
-                                    booking.payment_status === 'paid'
-                                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                                      : 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20'
-                                  }`}>
-                                    {booking.payment_status === 'paid' ? 'Paid' : 'Pending'}
-                                  </span>
-                                </div>
-                                <p className="text-text-secondary text-xs">{booking.date ? new Date(booking.date).toLocaleDateString() : 'N/A'} · {booking.staff?.name || 'Staff'}</p>
-                              </div>
-                            </div>
-                          ))}
-                          {completedVisits.length > 4 && (
-                            <button className="text-gold text-xs font-medium flex items-center gap-1 hover:opacity-80 ml-1">
-                              View all {completedVisits.length} visits <ArrowUpRight className="w-3 h-3" />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  {/* Insights */}
-                  {(() => {
-                    const completedVisits = customerBookings.filter((b: any) => b.status === 'completed');
-                    
-                    if (completedVisits.length === 0) return null;
-                    
-                    return (
-                      <div>
-                        <h3 className="text-text-secondary text-xs font-semibold uppercase tracking-widest mb-3 flex items-center gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-gold" /> Insights
-                        </h3>
-                        <div className="bg-[#FFD700]/5 border border-[#FFD700]/20 rounded-xl p-4 space-y-3">
-                          <div className="flex justify-between items-center text-sm">
-                            <span className="text-text-secondary">Total visits</span>
-                            <span className="text-text-primary font-semibold">{completedVisits.length}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-sm">
-                            <span className="text-text-secondary">Total spent</span>
-                            <span className="text-text-primary font-semibold">UGX {completedVisits.reduce((sum: number, b: any) => sum + (b.service?.price || 0), 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-sm">
-                            <span className="text-text-secondary">Avg per visit</span>
-                            <span className="text-text-primary font-semibold">
-                              UGX {Math.round(completedVisits.reduce((sum: number, b: any) => sum + (b.service?.price || 0), 0) / completedVisits.length).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                            </span>
-                          </div>
-                          {customer.preferredStylist && (
-                            <div className="flex justify-between items-center text-sm">
-                              <span className="text-text-secondary">Preferred stylist</span>
-                              <span className="text-text-primary font-semibold">{customer.preferredStylist}</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </motion.div>
-              )}
-
-              {activeTab === 'history' && (
-                <motion.div
-                  key="history"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-3"
-                >
-                  {customerBookings.length === 0 ? (
-                    <div className="bg-surface border border-border-medium rounded-xl p-8 flex flex-col items-center gap-3 text-center">
-                      <div className="w-12 h-12 rounded-full bg-card border border-border-light flex items-center justify-center">
-                        <Calendar className="w-5 h-5 text-text-primary/20" />
-                      </div>
-                      <div>
-                        <p className="text-text-primary/60 font-medium text-sm">No booking history</p>
-                        <p className="text-text-secondary text-xs mt-1">History will appear here after their first visit</p>
-                      </div>
-                    </div>
-                  ) : (
-                    customerBookings.map((booking: any) => (
-                      <div key={booking.id} className="bg-card border border-border-medium rounded-xl p-4">
-                        <div className="flex justify-between items-start mb-2">
-                          <p className="text-text-primary font-medium text-sm">{booking.service?.name || 'Service'}</p>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${
-                            booking.payment_status === 'paid'
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                              : 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20'
-                          }`}>
-                            {booking.payment_status === 'paid' ? 'Paid' : 'Pending'}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3 text-xs text-text-secondary">
-                          <span className="flex items-center gap-1"><Calendar className="w-3 h-3" /> {booking.date ? new Date(booking.date).toLocaleDateString() : 'N/A'}</span>
-                          <span>·</span>
-                          <span>{booking.staff?.name || 'Staff'}</span>
-                          {booking.service?.price && <><span>·</span><span className="text-gold">UGX {booking.service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span></>}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </motion.div>
-              )}
-
-              {activeTab === 'notes' && (
-                <motion.div
-                  key="notes"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="bg-card border border-border-medium rounded-xl p-5">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-gold text-sm font-semibold">Client Notes</h3>
-                      <button className="text-text-secondary hover:text-text-primary transition-colors">
-                        <Edit className="w-4 h-4" />
-                      </button>
-                    </div>
-                      <p className="text-text-primary/80 text-sm leading-relaxed whitespace-pre-line">
-                        {customer.notes || 'No notes for this client yet. Click edit to add notes.'}
-                      </p>
-                    </div>
-                  </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-      </motion.div>
-    </>
-  );
-}
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
-
-export default function ProviderCustomersPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = use(params);
-  const router = useRouter();
-  const { providerId, user, activeProvider, providerSlug, locationId, providerAccessError, isLoading: isRoleLoading } = useRole();
-  const routes = providerRoutes(providerSlug);
-  const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [mounted, setMounted] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState('all');
-  const [selectedLocationCategory, setSelectedLocationCategory] = useState('all');
-  const [locationCategories, setLocationCategories] = useState<Array<{id: string, name: string, count: number}>>([]);
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
-  const [formData, setFormData] = useState({ name: '', phone: '', email: '', notes: '' });
-  const [invitationLink, setInvitationLink] = useState('');
-  const [isCopyLinkModalOpen, setIsCopyLinkModalOpen] = useState(false);
-
-  // Verify user is authenticated
-  useEffect(() => {
-    if (!isRoleLoading && !user) {
-      router.push(`/login?returnTo=/${slug}/customers`);
-      return;
-    }
-  }, [user, isRoleLoading, router, slug]);
-
-  useEffect(() => { setMounted(true); }, []);
-
-  // Initialize location categories when provider changes
-  useEffect(() => {
-    if (activeProvider) {
-      const locations = activeProvider.locations || [];
-      // Only use locations array - don't use primary_location as fallback
-      // If provider has no configured locations, only show "All customers" and "Location not recorded"
-      setLocationCategories([
-        { id: 'all', name: 'All customers', count: 0 },
-        ...locations.map((loc: any) => ({
-          id: loc.id,
-          name: loc.name,
-          count: 0,
-        })),
-        { id: 'unassigned', name: 'Location not recorded', count: 0 },
-      ]);
-    }
-  }, [activeProvider]);
-
-  // A client link from the calendar keeps the current location boundary.
-  const profileLocation = mounted && window.location.hash && locationId ? locationId : undefined;
-  // API call based on selected location category
-  const { data, isLoading, error, isFetchedAfterMount } = useQuery({
-    queryKey: ['customers', providerId, selectedLocationCategory, profileLocation],
-    queryFn: async () => {
-      let result;
-      if (selectedLocationCategory === 'all') {
-        result = await apiClient.getCustomers({ provider_id: providerId || undefined, location_id: profileLocation });
-      } else if (selectedLocationCategory === 'unassigned') {
-        result = await apiClient.getCustomers({ provider_id: providerId || undefined, location_filter: 'unassigned' });
-      } else {
-        result = await apiClient.getCustomers({ provider_id: providerId || undefined, location_id: selectedLocationCategory });
-      }
-      return result;
-    },
-    enabled: isContextReady && mounted,
-  });
-
-  // Handle data response - update customers and counts
-  useEffect(() => {
-    if (error) {
-      console.error('Failed to fetch customers:', error);
-    }
-    if (data) {
-      setCustomers(Array.isArray(data) ? data : []);
-      // Resolve a profile link only against the authorized business directory.
-      const requested = window.location.hash.slice(1);
-      if (mounted && isFetchedAfterMount && requested && Array.isArray(data) && !error && isContextReady) {
-        const client = data.find((row: Customer) => row.id === requested);
-        if (client) {
-          setSelectedCustomer(client);
-          if (profileLocation) setSelectedLocationCategory(profileLocation);
-          window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-        }
-      }
-
-      // Update counts when data is available
-      if ((data as any)?.metadata?.counts) {
-        const counts = (data as any).metadata.counts;
-        setLocationCategories(prev => {
-          const updated = [...prev];
-          const allIndex = updated.findIndex(c => c.id === 'all');
-          if (allIndex >= 0) updated[allIndex].count = counts.providerWide || 0;
-
-          const unassignedIndex = updated.findIndex(c => c.id === 'unassigned');
-          if (unassignedIndex >= 0) updated[unassignedIndex].count = counts.unassigned || 0;
-
-          updated.forEach(cat => {
-            if (cat.id !== 'all' && cat.id !== 'unassigned' && counts.byLocation?.[cat.id]) {
-              cat.count = counts.byLocation[cat.id];
-            }
-          });
-
-          return updated;
-        });
-      }
-    }
-  }, [data, isLoading, error, mounted, isFetchedAfterMount, isContextReady, profileLocation]);
-
-  const filteredCustomers = customers.filter(customer => {
-    const matchesSearch =
-      customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      customer.phone.includes(searchTerm) ||
-      (customer.email && customer.email.toLowerCase().includes(searchTerm.toLowerCase()));
-    const matchesFilter =
-      selectedFilter === 'all' ||
-      (selectedFilter === 'vip' && customer.isVip) ||
-      (selectedFilter === 'new' && customer.status === 'new') ||
-      (selectedFilter === 'inactive' && customer.status === 'inactive');
-    return matchesSearch && matchesFilter;
-  });
-
-  const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / itemsPerPage));
-  const paginatedCustomers = filteredCustomers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-
-  useEffect(() => { setCurrentPage(1); }, [searchTerm, selectedFilter]);
-
-  const stats = {
-    total: customers.length,
-    active: customers.filter(c => c.status === 'active' || !c.status).length,
-    new: customers.filter(c => c.status === 'new').length,
-    vip: customers.filter((c: any) => c.isVip || c.is_vip).length,
-  };
-
-  const handleAddCustomer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const newCustomer = await apiClient.createCustomer({
-        name: formData.name,
-        phone: formData.phone,
-        email: formData.email || undefined,
-        notes: formData.notes || undefined,
-        provider_id: providerId || undefined,
-      });
-      setCustomers([newCustomer, ...customers]);
-      setIsModalOpen(false);
-      setFormData({ name: '', phone: '', email: '', notes: '' });
-    } catch (err) {
-      console.error('Failed to create customer:', err);
-    }
-  };
-
-  const handleSendInvitation = async (customer: Customer) => {
-    try {
-      const result = await apiClient.createInvitation({
-        role: 'customer',
-        email: customer.email,
-        target_id: customer.id
-      });
-      setInvitationLink(result.join_url);
-      setIsCopyLinkModalOpen(true);
-    } catch (err) {
-      console.error('Failed to send invitation:', err);
-      alert('Failed to generate invitation link. Please try again.');
-    }
-  };
-
-  if (providerAccessError) {
-    return (
-      <DashboardLayout>
-        <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500 mb-4">
-            <Users className="w-8 h-8" />
-          </div>
-          <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 mb-2">Access Denied</h2>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-md mb-6">{providerAccessError}</p>
-          {user?.providers?.length > 0 && (
-            <div className="flex flex-col items-center gap-2">
-              <span className="text-xs text-neutral-400 font-medium uppercase tracking-wider">Switch to an authorized business</span>
-              <div className="flex flex-wrap gap-2 justify-center">
-                {user.providers.map((p: any) => (
-                  <button
-                    key={p.id}
-                    onClick={() => router.push(`/${p.slug}/customers`)}
-                    className="px-4 py-2 text-sm font-medium rounded-lg bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 transition-opacity"
-                  >
-                    {p.name || p.display_name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </DashboardLayout>
-    );
+function Details({data,slug,tab}:{data:Profile;slug:string;tab:string}){
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return ()=>clearInterval(timer)},[]);
+  const {history,finance,notes}=data;
+  const past=history.filter(v=>v.status==='completed');
+  const cancelled=history.filter(v=>['cancelled','canceled','rejected','expired','no_show','missed'].includes(v.status));
+  const active=history.filter(v=>!past.includes(v)&&!cancelled.includes(v));
+  const upcoming=active.filter(v=>v.start&&Date.parse(v.start)>now).sort((a,b)=>Date.parse(a.start!)-Date.parse(b.start!));
+  const tx=finance?.transactions??[];
+  const unit=tx[0]?.currency;
+  const net=tx.length&&tx.every(t=>t.currency===unit&&t.gross_amount!=null)&&tx.some(t=>t.type==='payment')
+    ? tx.reduce((sum,t)=>sum+(t.type==='refund'?-Math.abs(Number(t.gross_amount)):Number(t.gross_amount)),0):null;
+  const visit=(v:Visit)=><a key={v.id} href={'/'+slug+'/bookings?appointment='+encodeURIComponent(v.id)} className={row+' flex items-center justify-between gap-2 hover:text-brand'}>
+    <div className="min-w-0"><strong>{v.service||'Appointment'}</strong>
+      <p className="mt-1 text-sm">{date(v.date)} · {v.time||'Time unavailable'} {v.zone}</p>
+      <p className={muted}>{[v.staff,v.location,v.status.replaceAll('_',' ')].filter(Boolean).join(' · ')}</p></div><ChevronRight className="shrink-0" size={16}/></a>;
+  const note=(n:Note)=><div key={n.id} className={row}><p className="whitespace-pre-wrap">{n.note}</p><p className={muted}>{[n.author,date(n.created_at),n.customer_visible?'Client visible':'Internal'].filter(Boolean).join(' · ')}</p></div>;
+  const metric=(name:string,value:ReactNode)=><div className="flex flex-wrap justify-between gap-2 border-b border-edge py-3"><dt className={muted}>{name}</dt><dd className="font-medium">{value}</dd></div>;
+  if(tab==='Appointments')return history.length?<>
+    {Object.entries({'Upcoming':upcoming,'Other appointments':active.filter(v=>!upcoming.includes(v)),'Completed':past,'Cancelled & missed':cancelled}).map(([name,list])=>list.length?<section key={name}><h3 className={heading}>{name}</h3>{list.map(visit)}</section>:null)}
+  </>:<p>No appointments recorded here.</p>;
+  if(tab==='Payments')return finance?<><dl>{metric('Net payments',money(net,unit))}{metric('Outstanding through today',money(finance.balance,finance.currency))}</dl>
+    <p className={muted+' mt-3'}>Completed payments less refunds. Missing amounts and mixed currencies are left unavailable.</p>
+    <h3 className={heading}>Payment history</h3>{tx.length?tx.map(t=><div key={t.id} className={row+' flex flex-wrap justify-between gap-2'}><span>{t.type==='refund'?'Refund':'Payment'} · {date(t.paid_at)}</span><strong>{money(t.gross_amount==null?null:Math.abs(Number(t.gross_amount)),t.currency)}</strong></div>):<p>No completed transactions recorded here.</p>}</>:<p>Payment information is unavailable.</p>;
+  if(tab==='Notes')return <><p className={muted}>Shared specialist notes for this business. Private notes stay with their author.</p>{notes.length?notes.map(note):<p className={row}>No shared notes here.</p>}</>;
+  if(tab==='Preferences'){
+    const explicit=notes.filter(n=>n.note_type==='preference');
+    const counts=new Map<string,number>();
+    for(const v of past)if(v.service)counts.set(v.service,(counts.get(v.service)??0)+1);
+    return <><h3 className={heading}>Recorded preferences</h3>{explicit.length?explicit.map(note):<p>No preferences shared here.</p>}
+      <h3 className={heading}>From completed visits</h3><p className={muted}>Service history only. These are not stated preferences.</p>
+      {[...counts].map(([service,count])=><div className={row} key={service}>{service} · {count}</div>)}{!counts.size&&<p className={row}>No service history available.</p>}</>;
   }
+  return <><h3 className={heading}>Relationship</h3><dl>{metric('Completed visits',past.length)}{metric('Last visit',date(past[0]?.date))}{finance&&metric('Net payments',money(net,unit))}</dl>
+    <h3 className={heading}>Next appointment</h3>{upcoming.length?visit(upcoming[0]):<p className={muted}>No upcoming appointments recorded.</p>}
+    <h3 className={heading}>Recent activity</h3>{history.filter(v=>v.start&&Date.parse(v.start)<=now).slice(0,3).map(visit)}
+    {!history.some(v=>v.start&&Date.parse(v.start)<=now)&&<p className={muted}>No past appointments here.</p>}</>;
+}
 
-  if (!mounted) return null;
-
-  return (
-    <DashboardLayout>
-      <div className="max-w-[1400px] mx-auto font-sans pb-12 overflow-x-hidden">
-
-        {/* No provider assignment state */}
-        {!providerId && user && (
-          <div className="flex flex-col items-center justify-center py-24 text-center">
-            <div className="w-16 h-16 rounded-full bg-gold/10 flex items-center justify-center mb-4">
-              <Users className="w-8 h-8 text-gold" />
-            </div>
-            <h2 className="text-xl font-semibold text-text-primary mb-2">No Provider Access</h2>
-            <p className="text-text-secondary mb-6 max-w-md">
-              You don't have access to this provider's customer management.
-            </p>
-            <button
-              onClick={() => router.push(routes.dashboard)}
-              className="px-6 py-2.5 bg-gold text-black rounded-xl font-medium hover:bg-gold/90 transition-colors"
-            >
-              Dashboard
-            </button>
-          </div>
-        )}
-
-        {/* Customer management UI - only shown when providerId exists */}
-        {providerId && (
-          <>
-            {/* ── Page Header ─────────────────────────────────────── */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-              <div>
-                <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-text-primary tracking-tight">Customers</h1>
-                <p className="text-text-secondary text-sm mt-1">
-                  <span className="text-text-primary font-medium">{stats.total}</span> total ·{' '}
-                  <span className="text-gold font-medium">{stats.vip}</span> VIP ·{' '}
-                  <span className="text-emerald-400 font-medium">{stats.new}</span> new
-                </p>
-              </div>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <button className="flex items-center gap-2 px-4 py-2.5 bg-card text-text-primary border border-border-light rounded-xl font-medium hover:bg-white/8 transition-colors text-sm" aria-label="Export">
-                  <Upload className="w-4 h-4" />
-                  <span className="hidden sm:inline">Export</span>
-                </button>
-                <button
-                  onClick={async () => {
-                    try {
-                      const result = await apiClient.createInvitation({
-                        role: 'customer',
-                      });
-                      setInvitationLink(result.join_url);
-                      setIsCopyLinkModalOpen(true);
-                    } catch (error) {
-                      console.error('Failed to create invitation:', error);
-                    }
-                  }}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border-light text-text-primary rounded-xl font-medium hover:bg-card hover:border-[rgba(255,215,0,0.4)] transition-all text-sm"
-                  aria-label="Create invite link"
-                >
-                  <Mail className="w-4 h-4" /> <span className="hidden sm:inline">Create Invite Link</span>
-                </button>
-                <button
-                  onClick={() => setIsModalOpen(true)}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10 text-sm"
-                  aria-label="Add customer"
-                >
-                  <Plus className="w-4 h-4" /> <span className="hidden sm:inline">New Customer</span>
-                </button>
-              </div>
-            </div>
-
-            {/* ── Stats Row ──────────────────────────────────────── */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-              {[
-                { label: 'Total Clients',  value: stats.total,  color: 'text-text-primary'        },
-                { label: 'Active',         value: stats.active, color: 'text-emerald-400'  },
-                { label: 'New This Month', value: stats.new,    color: 'text-blue-400'     },
-                { label: 'VIP Members',    value: stats.vip,    color: 'text-gold'    },
-              ].map(({ label, value, color }) => (
-                <div key={label} className="bg-card border border-border-medium rounded-xl p-4">
-                  <p className={`text-2xl font-bold ${color}`}>{value}</p>
-                  <p className="text-text-secondary text-xs mt-0.5">{label}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* ── Location Category Selector ─────────────────────── */}
-            {locationCategories.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-5">
-                {locationCategories.map(category => (
-                  <button
-                    key={category.id}
-                    onClick={() => setSelectedLocationCategory(category.id)}
-                    className={`px-3.5 py-2 rounded-xl font-medium text-xs transition-all flex items-center gap-2 ${
-                      selectedLocationCategory === category.id
-                        ? 'bg-[#FFD700]/20 text-gold border border-[#FFD700]/30'
-                        : 'bg-card text-text-secondary hover:bg-white/8 hover:text-text-primary border border-border-medium'
-                    }`}
-                  >
-                    {category.name}
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded ${
-                      selectedLocationCategory === category.id
-                        ? 'bg-[#FFD700]/30 text-gold'
-                        : 'bg-white/5 text-text-secondary'
-                    }`}>
-                      {category.count}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* ── Search + Filters ───────────────────────────────── */}
-            <div className="flex flex-col sm:flex-row gap-3 mb-5">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-text-secondary absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search clients by name, phone or email..."
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-card border border-border-medium rounded-xl text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-[#FFD700]/40 transition-colors text-sm"
-                />
-              </div>
-              <div className="flex gap-2">
-                {['all', 'vip', 'new', 'inactive'].map(filter => (
-                  <button
-                    key={filter}
-                    onClick={() => setSelectedFilter(filter)}
-                    className={`px-3.5 py-2 rounded-xl font-medium text-xs capitalize transition-all ${
-                      selectedFilter === filter
-                        ? 'bg-[#FFD700]/20 text-gold border border-[#FFD700]/30'
-                        : 'bg-card text-text-secondary hover:bg-white/8 hover:text-text-primary border border-border-medium'
-                    }`}
-                  >
-                    {filter}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* ── Customer List ──────────────────────────────────── */}
-            <div className="bg-card border border-border-medium rounded-2xl overflow-hidden">
-              {paginatedCustomers.length === 0 ? (
-                /* ── Luxury empty state ── */
-                <div className="relative overflow-hidden">
-                  <img
-                    src="/images/salon-dark.jpg"
-                    alt=""
-                    className="absolute inset-0 w-full h-full object-cover opacity-[0.06]"
-                  />
-                  <div className="relative flex flex-col items-center justify-center py-20 px-8 text-center gap-5">
-                    <div className="w-16 h-16 rounded-2xl bg-card border border-border-light flex items-center justify-center">
-                      <Users className="w-7 h-7 text-text-primary/20" />
-                    </div>
-                    <div>
-                      <h3 className="text-text-primary/70 font-semibold text-lg">
-                        {selectedLocationCategory === 'all'
-                          ? 'Your client book is empty'
-                          : selectedLocationCategory === 'unassigned'
-                          ? 'No customers with unassigned locations'
-                          : `No customers at ${locationCategories.find(c => c.id === selectedLocationCategory)?.name}`}
-                      </h3>
-                      <p className="text-text-secondary text-sm mt-1 max-w-xs">
-                        {selectedLocationCategory === 'all'
-                          ? 'Add your first client to start building relationships that last.'
-                          : selectedLocationCategory === 'unassigned'
-                          ? 'All customers have been assigned to locations.'
-                          : 'No bookings recorded at this location yet.'}
-                      </p>
-                    </div>
-                    {selectedLocationCategory === 'all' && (
-                      <button
-                        onClick={() => setIsModalOpen(true)}
-                        className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold text-sm hover:opacity-90 transition-opacity"
-                      >
-                        <Plus className="w-4 h-4" /> Add First Client
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                /* ── List rows ── */
-                <div className="divide-y divide-white/5">
-                  {paginatedCustomers.map(customer => (
-                    <motion.div
-                      key={customer.id}
-                      whileHover={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
-                      onClick={() => setSelectedCustomer(customer)}
-                      className="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer transition-colors group"
-                    >
-                      {/* Avatar + Name */}
-                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                        <div className="relative shrink-0">
-                          <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${getAvatarGradient(customer.id)} flex items-center justify-center text-sm font-bold text-text-primary`}>
-                            {getInitials(customer.name)}
-                          </div>
-                          {customer.status === 'active' && (
-                            <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-[#141414] rounded-full" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-text-primary font-medium text-sm truncate">{customer.name}</span>
-                            {customer.isVip && (
-                              <span className="shrink-0 inline-flex items-center gap-0.5 bg-[#FFD700]/10 text-gold text-[10px] px-1.5 py-0.5 rounded font-semibold border border-[#FFD700]/20">
-                                <Crown className="w-2.5 h-2.5" /> VIP
-                              </span>
-                            )}
-                            {customer.status === 'new' && (
-                              <span className="shrink-0 bg-blue-500/10 text-blue-400 text-[10px] px-1.5 py-0.5 rounded font-semibold border border-blue-500/20">New</span>
-                            )}
-                            {(customer as any).locationContext?.hasNullLocationBookings && (
-                              <span className="shrink-0 bg-orange-500/10 text-orange-400 text-[10px] px-1.5 py-0.5 rounded font-semibold border border-orange-500/20">Unassigned</span>
-                            )}
-                            {(customer as any).locationContext?.bookingLocations?.length > 1 && (
-                              <span className="shrink-0 bg-purple-500/10 text-purple-400 text-[10px] px-1.5 py-0.5 rounded font-semibold border border-purple-500/20">
-                                {(customer as any).locationContext.bookingLocations.length} locations
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-text-secondary text-xs mt-0.5 truncate">{customer.phone}</p>
-                        </div>
-                      </div>
-
-                      {/* Stats + Invite */}
-                      <div className="flex items-center gap-3 sm:gap-5 shrink-0 text-right">
-                        <div className="hidden sm:block">
-                          <p className="text-text-primary font-medium text-sm">{customer.visits}</p>
-                          <p className="text-text-secondary text-xs">Visits</p>
-                        </div>
-                        <div className="hidden md:block">
-                          <p className="text-text-primary font-medium text-sm">
-                            {customer.totalSpent ? `UGX ${(customer.totalSpent / 1000).toFixed(0)}K` : '—'}
-                          </p>
-                          <p className="text-text-secondary text-xs">Spent</p>
-                        </div>
-                        <p className="text-text-secondary text-xs hidden lg:block">{customer.lastVisit || '—'}</p>
-                        {/* Invite button — always visible, stops row click propagation */}
-                        <button
-                          title="Invite to Client Portal"
-                          onClick={e => { e.stopPropagation(); handleSendInvitation(customer); }}
-                          className="opacity-0 group-hover:opacity-100 p-2 bg-blue-500/10 border border-blue-500/25 text-blue-400 rounded-lg hover:bg-blue-500/20 transition-all"
-                        >
-                          <Mail className="w-3.5 h-3.5" />
-                        </button>
-                        <ChevronRight className="w-4 h-4 text-text-secondary group-hover:text-text-primary transition-colors" />
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              )}
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="p-4 border-t border-border-medium flex items-center justify-between">
-                  <p className="text-text-secondary text-xs">
-                    {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, filteredCustomers.length)} of {filteredCustomers.length}
-                  </p>
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 text-text-secondary hover:text-text-primary disabled:opacity-30 transition-colors">
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    {Array.from({ length: Math.min(totalPages, 5) }).map((_, i) => (
-                      <button
-                        key={i}
-                        onClick={() => setCurrentPage(i + 1)}
-                        className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors ${
-                          currentPage === i + 1
-                            ? 'bg-[#FFD700]/20 text-gold border border-[#FFD700]/30'
-                            : 'text-text-secondary hover:bg-white/8'
-                        }`}
-                      >
-                        {i + 1}
-                      </button>
-                    ))}
-                    <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 text-text-secondary hover:text-text-primary disabled:opacity-30 transition-colors">
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </>
-        )}
+function Relationship({client,provider,slug,scope,close,open,invite,scopeName}:{client:Client;provider:string;slug:string;scope:string;close:()=>void;open:(panel:Panel)=>void;invite:boolean;scopeName:string}){
+  const [tab,setTab]=useState('Overview');
+  const scrollRef=useRef<HTMLDivElement>(null);
+  const {scrollY}=useScroll({container:scrollRef});
+  const full=useTransform(scrollY,[28,98],[1,0]);
+  const compact=useTransform(scrollY,[65,115],[0,1]);
+  const profile=useQuery<Profile>({retry:false,refetchOnWindowFocus:false,queryKey:['client-profile',provider,scope,client.id],queryFn:()=>apiClient.clientDirectory(provider,scope,client.id)});
+  const denied=isAxiosError(profile.error)&&[403,404].includes(profile.error.response?.status??0);
+  const phone=client.phone?.replace(/[^+0-9]/g,'');
+  const tabs=['Overview','Appointments',...(profile.data?.finance?['Payments']:[]),'Preferences','Notes'];
+  return <section aria-label="Client profile" className="flex h-full min-h-0 flex-col bg-panel text-ink">
+    <header className="flex min-h-14 items-center gap-2 border-b border-edge px-4">
+      <div className="relative min-w-0 flex-1"><motion.span style={{opacity:full}} className={muted}>Client profile</motion.span>
+        <motion.div style={{opacity:compact}} className="absolute inset-0 truncate font-display font-semibold">{client.name}</motion.div></div>
+      {client.editable&&<button className={action} onClick={()=>open('Edit client')}><Pencil size={15}/> Edit</button>}
+      <button aria-label="Close profile" className={action} onClick={close}><X size={18}/></button>
+    </header>
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <motion.div style={{opacity:full}} className="px-4 pt-6 sm:px-6">
+        <CustomerIdentity client={identity(client)} displayName={client.name} caption={'Customer Portal · '+client.portal}/>
+        <p className={muted+' mt-3'}>{client.since?'Client since '+date(client.since):'Joining date unavailable'} · {scopeName}</p>
+      </motion.div>
+      <div className="flex flex-wrap gap-2 px-4 py-4 sm:px-6">
+        <a className={primary} href={'/'+slug+'/booking?client='+encodeURIComponent(client.id)}><CalendarPlus size={16}/>Book appointment</a>
+        {phone&&<><a href={'tel:'+phone} className={action}><Phone size={16}/>Call</a><a href={'sms:'+phone} className={action}><MessageCircle size={16}/>Message</a></>}
+        {client.email&&<a href={'mailto:'+encodeURIComponent(client.email).replace('%40','@')} className={action}><Mail size={16}/>Email</a>}
+        {invite&&client.portal!=='Connected'&&!client.is_guest&&<button className={action} onClick={()=>open('Invite to Customer Portal')}><UserPlus size={16}/>{client.portal==='Invited'?'New invitation':'Invite to portal'}</button>}
       </div>
+      <nav aria-label="Profile sections" className="profile-tabs sticky top-0 z-10 flex gap-3 overflow-x-auto border-b border-edge bg-panel px-4 sm:justify-between">
+        {tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={e=>{setTab(t);const el=scrollRef.current!;if(el.scrollTop>110)el.scrollTop+=e.currentTarget.parentElement!.getBoundingClientRect().top-el.getBoundingClientRect().top}}
+          className={'min-h-12 shrink-0 border-b-2 text-sm font-medium '+(t===tab?'border-brand text-brand':'border-transparent text-ink-soft')}>{t}</button>)}
+      </nav>
+      <div className="min-h-full break-words px-4 pt-4 text-sm sm:px-6">
+        {tab==='Overview'&&<div className="space-y-1 break-all">{client.phone&&<p>{client.phone}</p>}{client.email&&<p>{client.email}</p>}</div>}
+        {denied?<p role="alert">This profile isn’t accessible in the current business or location.</p>:profile.isError?<button className={action} onClick={()=>profile.refetch()}>Profile unavailable · Retry</button>:profile.data?<Details data={profile.data} tab={tab} slug={slug}/>:<WorkspaceSkeleton variant="profile"/>}
+      </div>
+    </div>
+  </section>
+}
 
-      {/* ── Customer Drawer ──────────────────────────────────── */}
-      <AnimatePresence>
-        {selectedCustomer && (
-          <CustomerDrawer
-            customer={selectedCustomer}
-            onClose={() => setSelectedCustomer(null)}
-            onSendInvitation={handleSendInvitation}
-          />
-        )}
-      </AnimatePresence>
+export default function ProviderCustomersPage({params}:{params:Promise<{slug:string}>}){
+  const {slug}=use(params);
+  const {providerId,activeProvider,user,isLoading,providerAccessError,locationId}=useRole();
+  const router=useRouter();
+  useEffect(()=>{if(!isLoading&&!user)router.push('/login?returnTo=/'+slug+'/customers')},[isLoading,user,slug,router]);
+  if(isLoading||!user)return <WorkspaceSkeleton/>;
+  if(!providerId||providerAccessError||activeProvider?.slug?.toLowerCase()!==slug.toLowerCase())return <p role="alert">This business is unavailable.</p>;
+  return <DashboardLayout><Clients key={providerId+locationId+user.id} provider={providerId} slug={slug} initial={locationId||'all'} locations={activeProvider.locations||[]}/></DashboardLayout>;
+}
 
-      <CopyLinkModal 
-        isOpen={isCopyLinkModalOpen} 
-        onClose={() => setIsCopyLinkModalOpen(false)} 
-        link={invitationLink}
-        title="Client Portal Invitation"
-        description="Share this link with your client to give them access to the portal."
-      />
+function Clients({provider,slug,initial,locations}:{provider:string;slug:string;initial:string;locations:{id:string;name:string}[]}){
+  const cache=useQueryClient();
+  const [scope,setScope]=useState(initial);
+  const [filter,setFilter]=useState('Everyone');
+  const [sort,setSort]=useState('Name');
+  const [search,setSearch]=useState('');
+  const [id,setId]=useState('');
+  const [page,setPage]=useState(0);
+  const [panel,setPanel]=useState<Panel>();
+  const [busy,setBusy]=useState(false);
+  const [link,setLink]=useState('');
+  const [message,setMessage]=useState('');
+  const [notice,setNotice]=useState('');
+  const [target,setTarget]=useState<Client>();
+  const directory=useQuery<Directory>({queryKey:['client-directory',provider,scope],queryFn:()=>apiClient.clientDirectory(provider,scope)});
+  const clients=directory.data?.clients??[];
+  useEffect(()=>{
+    const requested=window.location.hash.slice(1);
+    if(requested&&directory.isFetchedAfterMount&&directory.isSuccess){
+      if(directory.data.clients.some(c=>c.id===requested))setId(requested);
+      else setNotice('This client is unavailable in the selected location.');
+      window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);
+    }
+  },[directory.data,directory.isSuccess,directory.isFetchedAfterMount]);
+  const selected=clients.find(c=>c.id===id);
+  const scopes=[...(directory.data?.wide?[{id:'all',name:'All business clients'},{id:'unassigned',name:'Location not recorded'}]:[]),...locations];
+  const scopeName=scopes.find(l=>l.id===scope)?.name||'Current location';
+  const term=search.toLowerCase().trim();
+  const list=clients.filter(c=>(!term||[c.name,c.phone,c.email].some(v=>v?.toLowerCase().includes(term))||
+    (/^[+\d ()-]+$/.test(term)&&/\d/.test(term)&&c.phone?.replace(/\D/g,'').includes(term.replace(/\D/g,''))))&&
+    (filter==='Everyone'||(filter==='Returning'?c.completed>1:filter==='No completed visits'?c.completed===0:c.portal===filter)))
+    .sort((a,b)=>(sort==='Last visit'?(b.last_visit||'').localeCompare(a.last_visit||''):sort==='Newest'?(b.since||'').localeCompare(a.since||''):0)||a.name.localeCompare(b.name));
+  const current=Math.min(page,Math.max(0,Math.ceil(list.length/20)-1));
+  const open=(name:Panel,client?:Client)=>{setPanel(name);setMessage('');setLink('');setTarget(client)};
+  const close=()=>{if(!busy){setPanel(undefined);setLink('');setTarget(undefined)}};
+  const dismiss=()=>setId('');
+  const refresh=()=>Promise.all(['client-directory','customers','client-profile','bookings'].map(key=>cache.invalidateQueries({queryKey:[key,provider]})));
+  async function save(form:FormData){
+    const value=(key:string)=>String(form.get(key)||'').trim();
+    if(panel==='Filters'){
+      const next=value('scope');
+      if(next!==scope)dismiss();
+      setScope(next);setFilter(value('filter'));setPage(0);setNotice('');close();return;
+    }
+    setBusy(true);setMessage('');
+    try{
+      if(panel==='Invite to Customer Portal'){
+        const response=await apiClient.createInvitation({role:'customer',target_id:target?.id,email:target?.email||undefined});
+        if(!response.join_url)throw Error();
+        setLink(response.join_url);
+      }else{
+        const values={name:value('name'),phone:value('phone'),email:value('email')||null};
+        if(!values.name||!values.phone){setMessage('Enter a name and phone number.');return}
+        if(target)await apiClient.updateCustomer(target.id,values);
+        else await apiClient.createCustomer({...values,provider_id:provider});
+        setNotice(target?'Client updated.':'Client added to the business. Location lists reflect appointment history.');
+        setPanel(undefined);
+      }
+      await refresh();
+    }catch{setMessage('Could not complete this request. Check the details and your access, then try again.')}
+    finally{setBusy(false)}
+  }
+  function download(){
+    const cell=(s:string|null)=>'"'+(s||'').replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"';
+    const csv=['Name,Phone,Email,Last visit',...list.map(c=>[c.name,c.phone,c.email,c.last_visit].map(cell).join(','))].join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='clients.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);close();
+  }
+  const profile=selected&&<Relationship key={selected.id+scope} provider={provider} scope={scope} scopeName={scopeName} slug={slug} client={selected} invite={!!directory.data?.invite} open={name=>open(name,selected)} close={dismiss}/>;
 
-      {/* ── Add Customer Modal (Two-panel Experience Screen) ─── */}
-      <AnimatePresence>
-        {isModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-overlay backdrop-blur-md z-50 flex items-center justify-center p-4"
-            onClick={() => setIsModalOpen(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-              onClick={e => e.stopPropagation()}
-              className="bg-[#161616] border border-border-light rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col sm:flex-row"
-            >
-              {/* ── Left: Cinematic photo ── */}
-              <div className="relative hidden sm:block w-[240px] shrink-0 overflow-hidden">
-                <img
-                  src="/images/salon-mirror.jpg"
-                  alt=""
-                  className="absolute inset-0 w-full h-full object-cover"
-                  style={{ objectPosition: 'center 20%' }}
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#161616]" />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/30 to-black/50" />
-                <div className="absolute bottom-8 left-5 right-5">
-                  <p className="text-gold text-xs font-semibold uppercase tracking-widest mb-2">New Client</p>
-                  <p className="text-text-primary text-lg font-semibold leading-snug">
-                    Every great story starts with a name.
-                  </p>
-                </div>
-              </div>
-
-              {/* ── Right: Form ── */}
-              <div className="flex-1 p-6">
-                <div className="flex items-center justify-between mb-5">
-                  <h2 className="text-lg font-semibold text-text-primary">Add New Client</h2>
-                  <button
-                    onClick={() => setIsModalOpen(false)}
-                    className="p-2 bg-card hover:bg-white/10 border border-border-light rounded-lg transition-colors"
-                  >
-                    <X className="w-4 h-4 text-text-secondary" />
-                  </button>
-                </div>
-
-                <form onSubmit={handleAddCustomer} className="space-y-4">
-                  {/* Full Name */}
-                  <div>
-                    <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Full Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.name}
-                      onChange={e => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 focus:bg-white/8 transition-all text-sm"
-                      placeholder="Jane Smith"
-                    />
-                  </div>
-
-                  {/* Phone */}
-                  <div>
-                    <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">Phone Number</label>
-                    <input
-                      type="tel"
-                      required
-                      value={formData.phone}
-                      onChange={e => setFormData({ ...formData, phone: e.target.value })}
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 focus:bg-white/8 transition-all text-sm"
-                      placeholder="+256 700 000 000"
-                    />
-                  </div>
-
-                  {/* Email */}
-                  <div>
-                    <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">
-                      Email <span className="text-text-primary/30 normal-case font-normal">(optional)</span>
-                    </label>
-                    <input
-                      type="email"
-                      value={formData.email}
-                      onChange={e => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 focus:bg-white/8 transition-all text-sm"
-                      placeholder="jane@example.com"
-                    />
-                  </div>
-
-                  {/* Notes */}
-                  <div>
-                    <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">
-                      Notes <span className="text-text-primary/30 normal-case font-normal">(optional)</span>
-                    </label>
-                    <textarea
-                      value={formData.notes}
-                      onChange={e => setFormData({ ...formData, notes: e.target.value })}
-                      rows={2}
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 focus:bg-white/8 transition-all resize-none text-sm"
-                      placeholder="Allergies, preferences..."
-                    />
-                  </div>
-
-                  <div className="flex gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsModalOpen(false)}
-                      className="flex-1 px-4 py-3 bg-transparent border border-border-light rounded-xl text-text-primary hover:bg-card transition-colors font-medium text-sm"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="flex-1 px-4 py-3 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/20 text-sm"
-                    >
-                      Add Client
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </DashboardLayout>
-  );
+  return <main className="mx-auto max-w-[1600px] pb-24 text-ink lg:pb-5">
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h1 className="font-display text-2xl font-semibold tracking-tight">Clients <span className="ml-1 text-base font-normal text-ink-soft">{directory.isSuccess?clients.length:''}</span></h1>
+      <button className={primary} onClick={()=>open('New client')}><Plus size={17}/>New client</button>
+    </header>
+    <div className="overflow-hidden rounded-2xl border border-edge bg-panel">
+      <section aria-label="Client directory" className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2 border-b border-edge p-3">
+          <label className="relative min-w-0 basis-full sm:flex-1 sm:!basis-auto xl:min-w-[190px]"><Search size={17} className="absolute left-3 top-3.5 text-ink-soft"/>
+            <input type="search" aria-label="Find clients" placeholder="Find a client" value={search} className={field+' !pl-9'} onChange={e=>{setSearch(e.target.value);setPage(0)}}/></label>
+          <button className={action+(filter!=='Everyone'||scope!=='all'?' !bg-brand/10':'')} onClick={()=>open('Filters')}><SlidersHorizontal size={16}/>Filters</button>
+          <label className={action+' relative min-w-0 flex-1 sm:flex-none'}><ArrowDownWideNarrow size={16}/>{sort}
+            <select aria-label="Sort clients" className="absolute inset-0 w-full cursor-pointer opacity-0" value={sort} onChange={e=>{setSort(e.target.value);setPage(0)}}>{['Name','Last visit','Newest'].map(s=><option key={s}>{s}</option>)}</select></label>
+          <button aria-label="More actions" className={action} onClick={()=>open('More actions')}><Ellipsis size={18}/></button>
+        </div>
+        <div className="flex flex-wrap justify-between gap-1 px-4 py-3 text-xs font-medium text-ink-soft"><span>{scopeName}{filter!=='Everyone'?' · '+filter:''}</span>{directory.isSuccess&&<span>{list.length} {list.length===1?'client':'clients'}</span>}</div>
+        {notice&&<p role="status" className="px-4 py-2 text-sm">{notice}</p>}
+        <div>
+          {directory.isError?<p role="alert" className="p-5">Clients unavailable. <button onClick={()=>directory.refetch()} className={action}>Retry</button></p>:directory.isLoading?<WorkspaceSkeleton variant="directory"/>:!list.length?<div className="p-6 text-center">
+            <h2 className="mb-3 font-medium">{term||filter!=='Everyone'?'No matching clients':scope==='all'?'Your client directory is empty':'No clients with appointments in this scope'}</h2>
+            <button className={action} onClick={()=>{setSearch('');setFilter('Everyone');setScope(directory.data?.wide?'all':initial);setPage(0)}}>Reset filters</button></div>:
+            list.slice(current*20,current*20+20).map(c=><button key={c.id} onClick={()=>setId(c.id)} aria-pressed={c.id===id}
+              className={'flex min-h-[74px] w-full items-center gap-3 border-t border-edge px-4 py-3 text-left hover:bg-brand/5 '+(id===c.id?'bg-brand/10':'')}>
+              <CustomerIdentity avatarOnly client={identity(c)} displayName={c.name}/>
+              <span className="min-w-0 flex-1"><strong className="block truncate font-medium">{c.name||'Anonymous client'}</strong>
+                <span className="block truncate text-xs text-ink-soft">{c.last_visit?'Last visit · '+date(c.last_visit):'No completed visits'}</span></span>
+              <span className="hidden min-w-0 flex-1 truncate text-sm text-ink-soft md:block">{c.phone||c.email||'Contact unavailable'}</span>
+              <span className="hidden w-40 text-sm text-ink-soft lg:block">{c.portal==='Connected'?'Portal connected':c.portal==='Invited'?'Portal invited':'Not connected'}</span>
+              <ChevronRight size={17} className="shrink-0 text-ink-soft"/>
+            </button>)}
+        </div>
+        {list.length>20&&<footer className="flex items-center justify-between border-t border-edge p-2 text-sm">
+          <button className={action} disabled={!current} onClick={()=>setPage(current-1)}>Previous</button>
+          {current+1} / {Math.ceil(list.length/20)}
+          <button className={action} disabled={(current+1)*20>=list.length} onClick={()=>setPage(current+1)}>Next</button></footer>}
+      </section>
+    </div>
+    {profile&&<Modal name="Client profile" full close={dismiss}>{profile}</Modal>}
+    {panel&&<Modal name={panel} close={close}><form className="grid gap-4 text-sm" onSubmit={e=>{e.preventDefault();void save(new FormData(e.currentTarget))}}>
+      {panel==='Filters'?<>
+        <label>Location<select name="scope" className={field} defaultValue={scope}>{scopes.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+        <p className={muted}>Location lists use appointment records. A client can visit several locations. Clients without appointments appear only in the business directory.</p>
+        <label>Relationship<select className={field} name="filter" defaultValue={filter}>{['Everyone','Returning','No completed visits','Connected',...(directory.data?.invite?['Invited']:[]),'Not connected'].map(f=><option key={f}>{f}</option>)}</select></label>
+        <button className={primary}>Apply filters</button>
+      </>:panel==='More actions'?<>
+        <button disabled={!list.length} type="button" className={action} onClick={download}><Download size={16}/>Export filtered clients</button>
+        {directory.data?.invite&&<button type="button" className={action} onClick={()=>open('Invite to Customer Portal')}><UserPlus size={16}/>Create general invitation</button>}
+      </>:panel==='Invite to Customer Portal'?<>
+        {target&&<CustomerIdentity client={identity(target)} displayName={target.name} caption={target.email||'No email on file'}/>}
+        <p>{target?'Share privately with this client so they can access their appointments in the Customer Portal.':'This general link is not tied to a client. Share it with the intended recipient only.'} The link expires in seven days.</p>
+        {link?<><button type="button" className={primary} onClick={async()=>{try{await navigator.clipboard.writeText(link);setMessage('Invitation copied')}catch{setMessage('Use Show link to copy manually.')}}}><Copy size={16}/>Copy invitation</button>
+          {typeof navigator.share==='function'&&<button type="button" className={action} onClick={()=>navigator.share({url:link}).catch(()=>setMessage('Sharing cancelled or unavailable.'))}><Share2 size={16}/>Share</button>}
+          <details><summary className="cursor-pointer py-2">Show link</summary><input aria-label="Invitation link" readOnly className={field} value={link} onFocus={e=>e.target.select()}/></details></>:<button disabled={busy} className={primary}>Create private link</button>}
+      </>:<>
+        <label>Full name<input required autoComplete="off" name="name" className={field} defaultValue={target?.name}/></label>
+        <label>Phone<input required name="phone" type="tel" className={field} defaultValue={target?.phone||''}/></label>
+        <label>Email (optional)<input type="email" name="email" className={field} defaultValue={target?.email||''}/></label>
+        <button disabled={busy} className={primary}>{busy?'Saving…':target?'Save changes':'Add client'}</button>
+      </>}
+      {message&&<p role="status">{message}</p>}
+    </form></Modal>}
+  </main>
 }

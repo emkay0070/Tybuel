@@ -722,6 +722,7 @@ Route::prefix('v1')->group(function () {
 
 
         // Customers
+        Route::get('client-directory/{customer?}', \App\Http\Controllers\Api\V1\ClientDirectoryController::class);
         Route::apiResource('customers', CustomerController::class);
         
         // Invitations (authenticated — create requires salon context)
