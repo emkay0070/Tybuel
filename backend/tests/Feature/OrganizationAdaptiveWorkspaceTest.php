@@ -420,6 +420,10 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
             'time' => '10:00', 'internal_booking' => true,
         ])->assertSuccessful();
         $booking = \App\Models\Booking::where('provider_id', $provider->id)->sole();
+        $member = \App\Models\Staff::create(['provider_id' => $provider->id, 'location_id' => $location->id,
+            'name' => 'Directory test', 'active' => true]);
+        $this->getJson('/api/v1/staff?directory=1')->assertOk()->assertJsonFragment(['name' => $member->name])
+            ->assertJsonMissingPath('0.user')->assertJsonMissingPath('0.commission_rate');
         $this->getJson('/api/v1/services?activity=1')->assertOk()
             ->assertJsonPath('0.bookings_count', 1)->assertJsonCount(7, '0.activity');
         $service->update(['price' => 9000]);

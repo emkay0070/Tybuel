@@ -1,11 +1,11 @@
 'use client';
-import { useEffect, use } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { useRouter, useParams, usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { useRole } from '@/contexts/RoleContext';
 import { providerRoutes } from '@/lib/routes';
-import BriefingHero from '@/components/intelligence/BriefingHero';
+import Loading from '../loading';
 import SignalsBoard from '@/components/intelligence/SignalsBoard';
 import RevenuePipeline from '@/components/intelligence/RevenuePipeline';
 import ChurnRadar from '@/components/intelligence/ChurnRadar';
@@ -13,95 +13,89 @@ import StaffLeaderboard from '@/components/intelligence/StaffLeaderboard';
 import DemandHeatmap from '@/components/intelligence/DemandHeatmap';
 import { CopilotChat } from '@/components/analytics/CopilotChat';
 import CapabilityGate from '@/components/capabilities/CapabilityGate';
-import { Brain } from 'lucide-react';
+import { money } from '../ReportCharts';
 
-export default function SalonIntelligenceCenterPage({ params }: { params: Promise<{ slug: string }> }) {
+export default function SalonIntelligenceCenterPage() {
   // CE-3: Intelligence Center is Premium+ — denied workspaces get a compact
   // upgrade prompt instead of a denied request / broken page.
   return (
     <CapabilityGate capability="INTELLIGENCE_AI">
-      <SalonIntelligenceCenterContent params={params} />
+      <SalonIntelligenceCenterContent />
     </CapabilityGate>
   );
 }
 
-function SalonIntelligenceCenterContent({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = use(params);
+function SalonIntelligenceCenterContent() {
+  const {slug} = useParams<{slug?:string}>();
+  const path = usePathname();
   const router = useRouter();
-  const { providerId, user, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading } = useRole();
+  const { providerId, locationId, user, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading } = useRole();
   const routes = providerRoutes(providerSlug);
-  const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
+  const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && !!user && (!slug || activeProvider?.slug?.toLowerCase() === slug.toLowerCase());
 
   // Verify user is authenticated
   useEffect(() => {
     if (!isRoleLoading && !user) {
-      router.push(`/login?returnTo=/${slug}/analytics/intelligence`);
+      router.push('/login?returnTo='+path);
       return;
     }
-  }, [user, isRoleLoading, router, slug]);
+  }, [user, isRoleLoading, router, path]);
 
   const { data: intelligence, isLoading, error } = useQuery({
-    queryKey: ['intelligence', providerId],
+    queryKey: ['intelligence', providerId, locationId],
     queryFn: () => apiClient.getIntelligence(),
     enabled: isContextReady,
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-96 gap-4 text-gold">
-        <Brain className="w-12 h-12 animate-pulse" />
-        <p className="animate-pulse">Analyzing operations...</p>
-      </div>
-    );
-  }
+  if (isLoading || isRoleLoading) return <Loading/>;
 
-  if (error || !intelligence) {
+  if (!isContextReady || error || !intelligence) {
     return (
-      <div className="flex items-center justify-center h-96 text-red-400">
+      <div className="flex items-center justify-center h-96 text-ink-soft">
         Failed to load Intelligence Center.
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 pb-24 relative">
+    <div className="space-y-4 pb-24 relative">
       {/* Executive Briefing - Command Center Header */}
-      <div className="bg-gradient-to-br from-surface to-surface-light border border-border-light rounded-2xl p-8 backdrop-blur-xl">
+      <div className="rounded-b-3xl md:rounded-3xl bg-brand text-on-brand p-5 md:p-7">
         {intelligence.briefing && (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-text-primary mb-2">
-                {intelligence.briefing.greeting || 'Good morning.'}
+              <h1 className="text-xl font-semibold text-on-brand mb-2">
+                {intelligence.briefing.greeting || 'Briefing'}
               </h1>
-              <p className="text-text-secondary leading-relaxed">
-                {intelligence.briefing.narrative || 'Intelligence analysis complete.'}
+              <p className="text-on-brand leading-relaxed">
+                {intelligence.briefing.narrative || ''}
               </p>
             </div>
 
             {/* Key Metrics Row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-border-medium">
-              <div className="bg-card rounded-xl p-4 border border-border-light">
-                <div className="text-xs text-text-muted uppercase tracking-wider mb-1">Today's Appointments</div>
-                <div className="text-2xl font-bold text-text-primary">
-                  {intelligence.analytics?.today?.appointments || 0}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-on-brand/20">
+              <div className="min-w-0 break-words">
+                <div className="text-xs text-on-brand uppercase tracking-wider mb-1">Today’s appointments</div>
+                <div className="text-xl font-semibold text-on-brand">
+                  {intelligence.analytics?.today?.appointments ?? '—'}
                 </div>
               </div>
-              <div className="bg-card rounded-xl p-4 border border-border-light">
-                <div className="text-xs text-text-muted uppercase tracking-wider mb-1">Expected Revenue</div>
-                <div className="text-2xl font-bold text-gold">
-                  UGX {((intelligence.analytics?.today?.revenue || 0) / 1000).toFixed(0)}K
+              <div className="min-w-0 break-words">
+                <div className="text-xs text-on-brand uppercase tracking-wider mb-1">Net revenue today</div>
+                <div className="text-xl font-semibold text-on-brand">
+                  {money(intelligence.analytics?.today?.revenue)}
                 </div>
               </div>
-              <div className="bg-card rounded-xl p-4 border border-border-light">
-                <div className="text-xs text-text-muted uppercase tracking-wider mb-1">Active Specialists</div>
-                <div className="text-2xl font-bold text-text-primary">
-                  {intelligence.analytics?.today?.specialists || 0}
+              <div className="min-w-0 break-words">
+                <div className="text-xs text-on-brand uppercase tracking-wider mb-1">Active Specialists</div>
+                <div className="text-xl font-semibold text-on-brand">
+                  {intelligence.analytics?.today?.specialists ?? '—'}
                 </div>
               </div>
-              <div className="bg-card rounded-xl p-4 border border-border-light">
-                <div className="text-xs text-text-muted uppercase tracking-wider mb-1">Net Revenue (Month)</div>
-                <div className="text-2xl font-bold text-gold">
-                  UGX {((intelligence.analytics?.revenue?.net || 0) / 1000000).toFixed(1)}M
+              <div className="min-w-0 break-words">
+                <div className="text-xs text-on-brand uppercase tracking-wider mb-1">Net revenue</div>
+                <div className="text-xl font-semibold text-on-brand">
+                  {money(intelligence.analytics?.revenue?.net)}
                 </div>
               </div>
             </div>
@@ -111,59 +105,33 @@ function SalonIntelligenceCenterContent({ params }: { params: Promise<{ slug: st
 
       {/* Attention Signals Section */}
       {intelligence.signals && intelligence.signals.length > 0 && (
-        <div className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl">
+        <div className="bg-panel rounded-3xl p-5">
           <h2 className="text-lg font-semibold text-text-primary mb-4">Needs Your Attention</h2>
           <SignalsBoard signals={intelligence.signals} />
         </div>
       )}
 
-      {/* Operational Context Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Today's Schedule */}
-        <div className="lg:col-span-2 bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl">
-          <h2 className="text-lg font-semibold text-text-primary mb-4">Today's Schedule</h2>
-          <div className="text-text-secondary text-sm">
-            Schedule view will appear here once appointments are loaded.
-          </div>
-        </div>
-
-        {/* Business Pulse */}
-        <div className="bg-card border border-border-light rounded-2xl p-6 backdrop-blur-2xl">
-          <h2 className="text-lg font-semibold text-text-primary mb-4">Business Pulse</h2>
-          <div className="space-y-4">
-            <div>
-              <div className="text-xs text-text-muted uppercase tracking-wider mb-1">Revenue Trend</div>
-              <div className="text-sm font-medium text-text-primary">Loading trend data...</div>
-            </div>
-            <div>
-              <div className="text-xs text-text-muted uppercase tracking-wider mb-1">Customer Movement</div>
-              <div className="text-sm font-medium text-text-primary">Loading customer data...</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Deep Intelligence Section */}
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-text-primary">Deep Intelligence</h2>
-          <button className="text-sm text-gold hover:underline">Explore full analytics →</button>
+          <button className="text-sm text-brand hover:underline" onClick={()=>router.push(slug ? routes.analytics : '/analytics')} aria-label="Analytics overview">Explore full analytics →</button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <RevenuePipeline revenue={intelligence.analytics?.revenue || {}} fees={intelligence.analytics?.fees || {}} />
           <ChurnRadar risks={intelligence.analytics?.customers?.churn_risks || []} />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <DemandHeatmap demand={intelligence.analytics?.demand || { by_day_of_week: [] }} />
           <StaffLeaderboard staff={intelligence.analytics?.staff || []} />
         </div>
       </div>
 
       {/* Embedded Context-Aware Copilot */}
-      <div className="fixed bottom-6 right-6 z-50">
-        <CopilotChat defaultOpen={false} initialContext={intelligence._copilot_context || {}} />
+      <div className="fixed bottom-24 md:bottom-6 right-4 z-50">
+        <CopilotChat key={String(providerId)+locationId} defaultOpen={false} initialContext={intelligence._copilot_context || {}} />
       </div>
     </div>
   );

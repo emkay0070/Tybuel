@@ -37,7 +37,7 @@ class StaffController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $provider = auth()->user()->currentProvider();
+        $provider = $request->attributes->get('provider') ?? auth()->user()->currentProvider();
         if (!$provider) return response()->json(['message' => 'No provider associated with your account'], 403);
 
         $providerUser = \App\Models\ProviderUser::where('user_id', auth()->id())
@@ -84,6 +84,10 @@ class StaffController extends Controller
 
         $staff = $query->get();
 
+        if ($request->boolean('directory')) {
+            return $this->directory($provider, $staff, $locationId);
+        }
+
         // Append specialist_id from their active SpecialistAssignment for this provider.
         // This is needed by the Walk-in Modal to correctly set specialist_id on a booking.
         // All staff are returned: staff without an active assignment (receptionists,
@@ -116,9 +120,62 @@ class StaffController extends Controller
         return response()->json($staff);
     }
 
+    /** Regular hours are not a guarantee of live availability. */
+    private function directory($provider, $staff, ?string $locationId): JsonResponse
+    {
+        $assignments = \App\Models\SpecialistAssignment::where('provider_id', $provider->id)
+            ->whereIn('staff_id', $staff->modelKeys())->whereIn('status', ['active', 'ACTIVE'])
+            ->when($locationId, fn ($q) => $q->where(fn ($q) => $q->whereNull('location_id')->orWhere('location_id', $locationId)))
+            ->get();
+        $branches = \App\Models\Location::where('provider_id', $provider->id)
+            ->whereIn('id', $staff->pluck('location_id')->merge($assignments->pluck('location_id'))->filter()->unique())
+            ->get()->keyBy('id');
+        $business = \App\Models\ProviderSchedule::where('provider_id', $provider->id)
+            ->where('status', 'ACTIVE')->get()->keyBy('day_of_week');
+        $local = \App\Models\LocationSchedule::whereIn('location_id', $branches->keys())->get()->groupBy('location_id');
+        $personal = \App\Models\AssignmentSchedule::whereIn('assignment_id', $assignments->modelKeys())
+            ->where('status', 'ACTIVE')->get()->groupBy('assignment_id');
+        $skills = DB::table('specialist_service as link')->join('services as s', 's.id', '=', 'link.service_id')
+            ->where('s.provider_id', $provider->id)->where('s.active', true)
+            ->whereIn('link.specialist_id', $assignments->pluck('specialist_id'))
+            ->select('link.specialist_id', 's.name')->get()->groupBy('specialist_id');
+        $resolver = app(\App\Domain\Availability\Resolvers\ScheduleResolver::class);
+        $byStaff = $assignments->groupBy('staff_id');
+        $rows = [];
+        foreach ($staff as $member) {
+            $matches = $byStaff->get($member->id, collect());
+            $assignment = $matches->count() === 1 ? $matches->first() : null;
+            $branch = $branches->get($assignment?->location_id ?? $member->location_id);
+            $zone = app(\App\Services\TimezoneResolverService::class)->resolveBusinessTimezoneForContext($provider, $branch);
+            $hours = [];
+            if ($assignment) {
+                $branchDays = $local->get($branch?->id, collect())->keyBy('day_of_week');
+                $personalDays = $personal->get($assignment->id, collect())->keyBy('day_of_week');
+                foreach ([1,2,3,4,5,6,0] as $index) {
+                    $day = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][$index];
+                    $shift = $resolver->resolve($business->get($index), $branchDays->get($day),
+                        $branch?->schedule_mode ?? 'INHERIT', $personalDays->get($day), $assignment->schedule_mode ?? 'INHERIT');
+                    if (!$shift) continue;
+                    $hours[$day] = $shift->isClosed ? 'Closed' : ($shift->openTime && $shift->closeTime
+                        ? substr($shift->openTime, 0, 5).' – '.substr($shift->closeTime, 0, 5) : 'Not set');
+                    if (!$shift->isClosed && $shift->breakStart && $shift->breakEnd) {
+                        $hours[$day] .= ' · Break '.substr($shift->breakStart, 0, 5).' – '.substr($shift->breakEnd, 0, 5);
+                    }
+                }
+            }
+            $rows[] = [
+                ...$member->only(['id','name','active','job_title','phone','email','created_at','photo_url']),
+                'specialist_id' => $assignment?->specialist_id,
+                'skills' => $skills->get($assignment?->specialist_id, collect())->pluck('name')->unique()->values(),
+                'hours' => $hours, 'timezone' => $zone, 'location' => $branch?->name,
+            ];
+        }
+        return response()->json($rows);
+    }
+
     public function store(Request $request): JsonResponse
     {
-        $provider = auth()->user()->currentProvider();
+        $provider = $request->attributes->get('provider') ?? auth()->user()->currentProvider();
         if (!$provider) return response()->json(['message' => 'No provider associated with your account'], 403);
 
         // Wrap in transaction to prevent race conditions on capacity checks

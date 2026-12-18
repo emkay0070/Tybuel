@@ -22,8 +22,8 @@ interface ChurnRadarProps {
 export default function ChurnRadar({ risks }: ChurnRadarProps) {
   if (risks.length === 0) {
     return (
-      <div className="bg-card border border-border-light rounded-2xl p-6 h-full flex flex-col items-center justify-center text-center">
-        <ShieldAlert className="w-12 h-12 text-green-500/50 mb-4" />
+      <div className="bg-panel min-w-0 rounded-3xl p-4 md:p-6 h-full flex flex-col items-center justify-center text-center">
+        <ShieldAlert className="w-12 h-12 text-ok/50 mb-4" />
         <h3 className="text-text-primary font-medium">Customer base healthy</h3>
         <p className="text-text-secondary text-sm mt-1">No significant churn risks detected.</p>
       </div>
@@ -34,14 +34,14 @@ export default function ChurnRadar({ risks }: ChurnRadarProps) {
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-card border border-border-light rounded-2xl p-6 h-full backdrop-blur-2xl"
+      className="bg-panel min-w-0 rounded-3xl p-4 md:p-6 h-full "
     >
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2">
-          <UserX className="w-5 h-5 text-red-400" />
+          <UserX className="w-5 h-5 text-bad" />
           <h2 className="text-lg font-semibold text-text-primary">Churn Radar</h2>
         </div>
-        <span className="bg-red-500/10 text-red-400 text-xs px-2.5 py-1 rounded-full font-medium">
+        <span className="bg-bad/10 text-bad text-xs px-2.5 py-1 rounded-full font-medium">
           {risks.length} At Risk
         </span>
       </div>
@@ -51,8 +51,8 @@ export default function ChurnRadar({ risks }: ChurnRadarProps) {
           <div key={risk.customer_id} className="bg-surface rounded-xl p-4 border border-border-medium relative overflow-hidden group">
             {/* Risk Indicator Line */}
             <div className={`absolute left-0 top-0 bottom-0 w-1 ${
-              risk.risk_label === 'critical' ? 'bg-red-500' :
-              risk.risk_label === 'high' ? 'bg-orange-500' : 'bg-yellow-500'
+              risk.risk_label === 'critical' ? 'bg-bad' :
+              risk.risk_label === 'high' ? 'bg-warn' : 'bg-warn'
             }`}></div>
 
             <div className="flex justify-between items-start pl-2">
@@ -60,8 +60,8 @@ export default function ChurnRadar({ risks }: ChurnRadarProps) {
                 <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
                   {risk.name}
                   <span className={`text-[10px] uppercase font-bold tracking-wider ${
-                    risk.risk_label === 'critical' ? 'text-red-400' :
-                    risk.risk_label === 'high' ? 'text-orange-400' : 'text-yellow-400'
+                    risk.risk_label === 'critical' ? 'text-bad' :
+                    risk.risk_label === 'high' ? 'text-warn' : 'text-warn'
                   }`}>
                     {risk.risk_score}% RISK
                   </span>
@@ -70,19 +70,19 @@ export default function ChurnRadar({ risks }: ChurnRadarProps) {
                   Last visit: <span className="text-text-primary">{risk.days_since_visit} days ago</span>
                 </p>
                 <p className="text-xs text-text-secondary">
-                  Lifetime Value: <span className="text-gold font-medium">UGX {(risk.lifetime_value || 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                  Lifetime Value: <span className="text-brand font-medium">{risk.lifetime_value == null ? '—' : 'UGX '+risk.lifetime_value.toLocaleString('en-UG')}</span>
                 </p>
               </div>
 
-              <Button size="sm" variant="ghost" className="h-8 px-3 text-xs gap-1.5 bg-white/5 hover:bg-white/10">
+              <Button size="sm" variant="ghost" className="h-8 px-3 text-xs gap-1.5 bg-ink/5 hover:bg-ink/10">
                 <MessageCircle className="w-3.5 h-3.5" />
                 Action
               </Button>
             </div>
             
             <div className="mt-3 pl-2 pt-3 border-t border-border-light">
-              <p className="text-xs text-gold flex items-center gap-1.5 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-gold"></span>
+              <p className="text-xs text-brand flex items-center gap-1.5 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand"></span>
                 Recommend: {risk.recommended_action}
               </p>
             </div>

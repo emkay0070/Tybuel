@@ -132,8 +132,6 @@ class ApiClient {
         // Don't set Content-Type for FormData - let axios set it with boundary
         if (config.data instanceof FormData) {
           delete config.headers['Content-Type'];
-          console.log('[ApiClient] FormData detected for:', config.url);
-          console.log('[ApiClient] FormData entries:', Array.from((config.data as FormData).entries()));
         }
         
         const check = validateUrlPathSegments(config.url);

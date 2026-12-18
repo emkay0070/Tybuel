@@ -12,7 +12,7 @@ import DashboardLayout from '@/components/DashboardLayout';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
 import { DEFAULT_CURRENCY, formatCurrency } from '@/lib/currency';
-import { WorkspaceSkeleton } from '@/components/ui/LoadingSkeleton';
+import { ServicesSkeleton } from '@/components/ui/DirectorySkeletons';
 
 const durationLabel = (minutes: number) => minutes > 0 ? minutes + ' min' : 'Duration not set';
 const serviceImage = (service: Service) => service.image_url || (service.image_path ? '/backend/storage/'+service.image_path : '');
@@ -240,7 +240,8 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
     );
   }
 
-  if (isRoleLoading || !user) return <WorkspaceSkeleton/>;
+  if (isRoleLoading || !user) return <ServicesSkeleton/>;
+  if (isLoading) return <DashboardLayout><ServicesSkeleton/></DashboardLayout>;
   const exportServices = () => {
     const quote = (v:unknown) => '"'+String(v??'').replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"';
     const csv = [['Service','Category','Price ('+DEFAULT_CURRENCY+')','Duration (min)','Status','Bookings'],
@@ -355,7 +356,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
 
             {/* Services Content */}
             <div className="flex-1 overflow-x-auto overflow-y-auto">
-              {isLoading ? <WorkspaceSkeleton variant="directory"/> : isError ?
+              {isError ?
                 <p role="alert" className="p-6">Services unavailable. <button className="underline" onClick={()=>refetch()}>Retry</button></p>
                 : !paginatedServices.length ? (
                   <div className="p-8 text-center text-ink-soft">

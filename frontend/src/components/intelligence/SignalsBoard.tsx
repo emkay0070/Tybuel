@@ -28,20 +28,20 @@ export default function SignalsBoard({ signals }: SignalsBoardProps) {
   };
 
   const priorityConfig = {
-    critical: { label: 'CRITICAL', color: 'text-red-500', border: 'border-red-500/30' },
-    high: { label: 'HIGH', color: 'text-orange-500', border: 'border-orange-500/30' },
-    medium: { label: 'MEDIUM', color: 'text-yellow-500', border: 'border-yellow-500/30' },
-    low: { label: 'LOW', color: 'text-blue-500', border: 'border-blue-500/30' },
+    critical: { label: 'CRITICAL', color: 'text-bad', border: 'border-bad/30' },
+    high: { label: 'HIGH', color: 'text-warn', border: 'border-warn/30' },
+    medium: { label: 'MEDIUM', color: 'text-warn', border: 'border-warn/30' },
+    low: { label: 'LOW', color: 'text-brand', border: 'border-brand/30' },
   };
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-card border border-border-light rounded-2xl p-6 h-full backdrop-blur-2xl"
+      className="bg-panel min-w-0 rounded-3xl p-4 md:p-6 h-full "
     >
       <div className="flex items-center gap-2 mb-6">
-        <AlertTriangle className="w-5 h-5 text-gold" />
+        <AlertTriangle className="w-5 h-5 text-brand" />
         <h2 className="text-lg font-semibold text-text-primary">Intelligence Signals</h2>
       </div>
 
@@ -65,11 +65,11 @@ export default function SignalsBoard({ signals }: SignalsBoardProps) {
                     <p className="text-xs text-text-secondary">{signal.summary}</p>
                     <p className="text-xs text-text-muted italic">{signal.impact}</p>
                     {signal.deep_link ? (
-                      <Link href={signal.deep_link} className="text-xs font-medium text-gold hover:underline inline-flex items-center gap-1 mt-1 transition-transform group-hover:translate-x-1">
+                      <Link href={signal.deep_link} className="text-xs font-medium text-brand hover:underline inline-flex items-center gap-1 mt-1 transition-transform group-hover:translate-x-1">
                         {signal.recommended_action} <ArrowRight className="w-3 h-3" />
                       </Link>
                     ) : (
-                      <div className="text-xs font-medium text-gold mt-1">
+                      <div className="text-xs font-medium text-brand mt-1">
                         {signal.recommended_action}
                       </div>
                     )}

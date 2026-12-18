@@ -24,21 +24,21 @@ export default function DemandHeatmap({ demand }: DemandHeatmapProps) {
   // Normalize intensity to 0-4 scale for heatmap colors
   const getColorClass = (intensity: number) => {
     if (intensity === 0) return 'bg-surface-light border-border-light text-text-muted';
-    if (intensity < 0.3) return 'bg-orange-500/20 border-orange-500/30 text-orange-400';
-    if (intensity < 0.6) return 'bg-orange-500/40 border-orange-500/50 text-orange-300';
-    if (intensity < 0.9) return 'bg-red-500/60 border-red-500/70 text-red-200 font-medium';
-    return 'bg-red-500/80 border-red-500 text-white font-bold shadow-[0_0_10px_rgba(239,68,68,0.4)]';
+    if (intensity < 0.3) return 'bg-brand/10 border-transparent text-ink';
+    if (intensity < 0.6) return 'bg-brand/20 border-transparent text-ink';
+    if (intensity < 0.9) return 'bg-brand/35 border-transparent text-ink font-medium';
+    return 'bg-brand border-transparent text-on-brand font-bold';
   };
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-card border border-border-light rounded-2xl p-6 h-full backdrop-blur-2xl flex flex-col"
+      className="bg-panel min-w-0 rounded-3xl p-4 md:p-6 h-full  flex flex-col"
     >
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap gap-2 items-center justify-between mb-6">
         <div className="flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-gold" />
+          <TrendingUp className="w-5 h-5 text-brand" />
           <h2 className="text-lg font-semibold text-text-primary">Demand Heatmap</h2>
         </div>
         
@@ -48,7 +48,7 @@ export default function DemandHeatmap({ demand }: DemandHeatmapProps) {
               key={v}
               onClick={() => setView(v)}
               className={`px-3 py-1 text-xs rounded-md transition-colors ${
-                view === v ? 'bg-surface border border-border-medium text-gold' : 'text-text-secondary hover:text-text-primary'
+                view === v ? 'bg-surface border border-border-medium text-brand' : 'text-text-secondary hover:text-text-primary'
               }`}
             >
               {v.charAt(0).toUpperCase() + v.slice(1)}
@@ -59,12 +59,13 @@ export default function DemandHeatmap({ demand }: DemandHeatmapProps) {
 
       <div className="flex-1 flex flex-col justify-center">
         {view === 'week' ? (
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-7 gap-1 md:gap-2">
+            {!days.length && <p className="col-span-full py-8 text-center text-sm text-ink-soft">No demand data available</p>}
             {days.map((d) => (
               <div key={d.day} className="flex flex-col gap-2">
                 <div className={`h-24 rounded-xl border flex flex-col items-center justify-center transition-colors ${getColorClass(d.intensity)}`}>
                   <span className="text-lg">{d.bookings}</span>
-                  <span className="text-[10px] uppercase opacity-70">Appts</span>
+                  <span className="hidden md:block text-[10px] uppercase opacity-70">Appts</span>
                 </div>
                 <span className="text-center text-xs text-text-secondary">{d.day.substring(0, 3)}</span>
               </div>
@@ -78,14 +79,10 @@ export default function DemandHeatmap({ demand }: DemandHeatmapProps) {
         )}
       </div>
 
-      <div className="mt-6 pt-4 border-t border-border-light flex items-center justify-between text-xs text-text-muted">
+      <div className="mt-6 pt-4 border-t border-border-light flex flex-wrap gap-2 items-center justify-between text-xs text-text-muted">
         <span>Cold</span>
         <div className="flex gap-1">
-          <div className="w-4 h-4 rounded-sm bg-surface-light border border-border-light"></div>
-          <div className="w-4 h-4 rounded-sm bg-orange-500/20 border border-orange-500/30"></div>
-          <div className="w-4 h-4 rounded-sm bg-orange-500/40 border border-orange-500/50"></div>
-          <div className="w-4 h-4 rounded-sm bg-red-500/60 border border-red-500/70"></div>
-          <div className="w-4 h-4 rounded-sm bg-red-500/80 border border-red-500"></div>
+          {[0,.1,.4,.7,1].map(level=><span key={level} className={'size-4 rounded-sm border '+getColorClass(level)}/>)}
         </div>
         <span>Hot</span>
       </div>

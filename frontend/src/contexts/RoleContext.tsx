@@ -151,7 +151,6 @@ function sanitizeId(value: any): string | null {
 }
 
 export function RoleProvider({ children, initialSlug }: { children: ReactNode; initialSlug?: string }) {
-  console.log('[RoleProvider] Component mounted');
   const params = useParams();
   const currentUrlSlug = initialSlug || (typeof params?.slug === 'string' ? params.slug : (Array.isArray(params?.slug) ? params.slug[0] : undefined));
 

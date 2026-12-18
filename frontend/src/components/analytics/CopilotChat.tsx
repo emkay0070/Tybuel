@@ -45,8 +45,8 @@ function MessageBubble({ msg }: { msg: Message }) {
       {/* Avatar */}
       <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm ${
         isUser
-          ? 'bg-[#6C5CE7] text-white'
-          : 'bg-gradient-to-br from-[#6C5CE7] to-[#A29BFE] text-white'
+          ? 'bg-brand text-on-brand'
+          : 'bg-brand text-on-brand'
       }`}>
         {isUser ? '👤' : <Brain className="w-4 h-4" />}
       </div>
@@ -55,7 +55,7 @@ function MessageBubble({ msg }: { msg: Message }) {
       <div className={`max-w-[80%] flex flex-col gap-2 ${isUser ? 'items-end' : 'items-start'}`}>
         <div className={`px-4 py-3 rounded-2xl text-sm leading-relaxed ${
           isUser
-            ? 'bg-[#6C5CE7] text-white rounded-tr-sm'
+            ? 'bg-brand text-on-brand rounded-tr-sm'
             : 'bg-card border border-border-light text-text-primary rounded-tl-sm'
         }`}>
           {renderText(msg.text)}
@@ -65,7 +65,7 @@ function MessageBubble({ msg }: { msg: Message }) {
         {msg.data && msg.data.length > 0 && (
           <div className="grid grid-cols-2 gap-2 w-full">
             {msg.data.map((d, i) => (
-              <div key={i} className="bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+              <div key={i} className="bg-ink/5 border border-edge-soft rounded-xl px-3 py-2">
                 <p className="text-[10px] text-text-secondary uppercase tracking-wider mb-1">{d.label}</p>
                 <p className="text-sm font-bold text-text-primary">{d.value}</p>
               </div>
@@ -83,7 +83,7 @@ function MessageBubble({ msg }: { msg: Message }) {
 
 interface CopilotChatProps {
   defaultOpen?: boolean;
-  initialContext?: any;
+  initialContext?: Record<string, unknown>;
   isEmbedded?: boolean;
 }
 
@@ -118,7 +118,7 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
     if (!messageText || isLoading) return;
 
     const userMsg: Message = {
-      id: Date.now().toString(),
+      id: 'user-'+messages.length,
       role: 'user',
       text: messageText,
       timestamp: new Date(),
@@ -131,7 +131,7 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
       // Pass the context if available
       const response = await apiClient.copilotChat(messageText, initialContext);
       const assistantMsg: Message = {
-        id: (Date.now() + 1).toString(),
+        id: 'reply-'+messages.length,
         role: 'assistant',
         text: response.message,
         type: response.type,
@@ -139,9 +139,9 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, assistantMsg]);
-    } catch (error) {
+    } catch {
       const errorMsg: Message = {
-        id: (Date.now() + 1).toString(),
+        id: 'reply-'+messages.length,
         role: 'assistant',
         text: "I'm having trouble connecting to the backend. Please make sure the server is running.",
         timestamp: new Date(),
@@ -172,11 +172,11 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
             onClick={() => setIsOpen(true)}
-            className={`${isEmbedded ? 'relative' : 'fixed bottom-8 right-8'} z-50 w-14 h-14 bg-gradient-to-br from-[#6C5CE7] to-[#A29BFE] rounded-full shadow-2xl flex items-center justify-center hover:scale-110 transition-transform`}
+            className={`${isEmbedded ? 'relative' : 'fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-3 md:bottom-8 md:right-8'} z-50 w-14 h-14 bg-brand rounded-full shadow-2xl flex items-center justify-center hover:scale-110 transition-transform`}
           >
-            <Brain className="w-6 h-6 text-white" />
+            <Brain className="w-6 h-6 text-on-brand" />
             {/* Pulse ring */}
-            <span className="absolute inset-0 rounded-full bg-[#6C5CE7] animate-ping opacity-20" />
+            <span className="absolute inset-0 rounded-full bg-brand animate-ping opacity-20" />
           </motion.button>
         )}
       </AnimatePresence>
@@ -189,18 +189,18 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-            className={`${isEmbedded ? 'absolute bottom-0 right-0' : 'fixed bottom-8 right-8'} z-50 ${width} ${height} bg-surface border border-border-light rounded-3xl shadow-2xl flex flex-col overflow-hidden transition-all duration-300`}
+            className={`${isEmbedded ? 'absolute bottom-0 right-0' : 'fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-3 md:bottom-8 md:right-8'} z-50 ${width} ${height} max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] bg-panel border border-edge-soft rounded-3xl shadow-2xl flex flex-col overflow-hidden transition-all duration-300`}
           >
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-border-light bg-card/80 backdrop-blur-sm flex-shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6C5CE7] to-[#A29BFE] flex items-center justify-center shadow-lg">
-                  <Brain className="w-4 h-4 text-white" />
+                <div className="w-9 h-9 rounded-xl bg-brand flex items-center justify-center shadow-lg">
+                  <Brain className="w-4 h-4 text-on-brand" />
                 </div>
                 <div>
                   <p className="text-sm font-bold text-text-primary">Yo Copilot</p>
                   <p className="text-[10px] text-text-secondary flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full inline-block" />
+                    <span className="w-1.5 h-1.5 bg-ok rounded-full inline-block" />
                     Intelligence Engine Active
                   </p>
                 </div>
@@ -208,13 +208,13 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => setIsExpanded(!isExpanded)}
-                  className="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors"
+                  className="w-7 h-7 rounded-lg hover:bg-ink/10 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors"
                 >
                   {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 </button>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors"
+                  className="w-7 h-7 rounded-lg hover:bg-ink/10 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -233,15 +233,15 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
                   animate={{ opacity: 1 }}
                   className="flex gap-3 items-start"
                 >
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#6C5CE7] to-[#A29BFE] flex items-center justify-center">
-                    <Brain className="w-4 h-4 text-white" />
+                  <div className="w-8 h-8 rounded-full bg-brand flex items-center justify-center">
+                    <Brain className="w-4 h-4 text-on-brand" />
                   </div>
                   <div className="bg-card border border-border-light rounded-2xl rounded-tl-sm px-4 py-3">
                     <div className="flex gap-1.5 items-center h-4">
                       {[0, 1, 2].map(i => (
                         <motion.div
                           key={i}
-                          className="w-1.5 h-1.5 bg-[#6C5CE7] rounded-full"
+                          className="w-1.5 h-1.5 bg-brand rounded-full"
                           animate={{ y: [0, -4, 0] }}
                           transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.1 }}
                         />
@@ -260,7 +260,7 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
                   <button
                     key={prompt}
                     onClick={() => sendMessage(prompt)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#6C5CE7]/10 border border-[#6C5CE7]/30 text-[#A29BFE] text-xs font-medium hover:bg-[#6C5CE7]/20 transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand/10 border border-brand/30 text-brand text-xs font-medium hover:bg-brand/20 transition-colors"
                   >
                     <Sparkles className="w-3 h-3" />
                     {prompt}
@@ -285,9 +285,9 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
                 <button
                   onClick={() => sendMessage()}
                   disabled={!input.trim() || isLoading}
-                  className="w-7 h-7 rounded-xl bg-[#6C5CE7] disabled:opacity-40 flex items-center justify-center hover:bg-[#5a4bd6] transition-colors"
+                  className="w-7 h-7 rounded-xl bg-brand disabled:opacity-40 flex items-center justify-center hover:bg-brand transition-colors"
                 >
-                  <Send className="w-3.5 h-3.5 text-white" />
+                  <Send className="w-3.5 h-3.5 text-on-brand" />
                 </button>
               </div>
             </div>
