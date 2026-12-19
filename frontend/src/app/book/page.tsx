@@ -162,17 +162,6 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     }
   }, []);
 
-  const loadServiceData = useCallback(async (serviceId: string) => {
-    try {
-      const service = await apiClient.get(`/services/${serviceId}`);
-      if (service.providers) {
-        setProviders(service.providers);
-      }
-    } catch (err) {
-      console.error('Failed to load service data:', err);
-    }
-  }, []);
-
   const loadSpecialistData = useCallback(async (specialistId: string) => {
     try {
       const specialist = await apiClient.get(`/specialists/${specialistId}`);
@@ -235,9 +224,15 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
         }
       } else if (contextServiceId) {
         try {
-          const service = await apiClient.get(`/v1/services/${contextServiceId}`);
+          const service = await apiClient.getPublicService(contextServiceId);
+          const provider = await apiClient.getProviderBySlug(service.provider.slug);
+          if (provider.id !== service.provider.id) throw new Error('Service provider mismatch');
+          setProviders([provider]);
+          setSelectedProvider(provider);
           setSelectedServices([service]);
-          loadServiceData(service.id);
+          setServices(provider.services);
+          setSpecialists(await apiClient.getAssignableSpecialists(provider.slug));
+          setStep(provider.provider_type === 'independent_specialist' ? 'time' : 'staff');
         } catch (err) {
           console.error('Failed to load service:', err);
         }
@@ -256,7 +251,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     }
     
     loadData();
-  }, [contextServiceId, contextSpecialistId, contextProviderSlug, contextProviderId, preloadedProvider, slugFromPath, loadProviderData, loadServiceData, loadSpecialistData, loadAllProviders]);
+  }, [contextServiceId, contextSpecialistId, contextProviderSlug, contextProviderId, preloadedProvider, slugFromPath, loadProviderData, loadSpecialistData, loadAllProviders]);
 
   // Fetch availability when time step is active and date changes
   useEffect(() => {

@@ -57,13 +57,7 @@ function ServiceDetailPageContent({ serviceId }: { serviceId: string }) {
   useEffect(() => {
     async function loadService() {
       try {
-        const data = await apiClient.get(`/services/${serviceId}`);
-
-        // Load scoped reviews for this service
-        const reviewsData = await apiClient.get(`/reviews?subject_type=service&subject_id=${serviceId}`);
-
-        // Merge reviews into service data
-        setService({ ...data, reviews: reviewsData.data });
+        setService(await apiClient.getPublicService(serviceId));
       } catch (err: any) {
         console.error('Failed to load service:', err);
         setError(err.response?.data?.message || 'Failed to load service');

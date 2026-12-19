@@ -671,6 +671,11 @@ class ApiClient {
     return response.data;
   }
 
+  async getPublicService(id: string) {
+    const response = await this.client.get(`/v1/public/services/${encodeURIComponent(id)}`);
+    return response.data;
+  }
+
   async getService(id: string) {
     const response = await this.client.get(`/v1/services/${id}`);
     return response.data;
@@ -856,12 +861,26 @@ class ApiClient {
 
   // Payments endpoints
   async getPaymentMethods(params?: Record<string, any>) {
-    const response = await this.client.get('/v1/payment-methods', { params });
+    const response = await this.client.get('/v1/payment-methods', { params, headers:params?.provider_id?{'X-Provider-Id':params.provider_id}:{} });
+    return response.data;
+  }
+
+  async editBusinessMethod(providerId: string, id: string, data: {display_name:string; is_primary?:boolean}) {
+    await this.client.put('/v1/payment-methods/'+encodeURIComponent(id), data, {headers:{'X-Provider-Id':providerId}});
+  }
+
+  async paymentPeriod(providerId:string, locationId:string | null | undefined, range?:{from:string;to:string}) {
+    const config = {
+      includeLocationContext:false,
+      params: {workspace:1,...range},
+      headers: {'X-Provider-Id':providerId,'X-Location-Id':locationId || 'all'},
+    };
+    const response = await this.client.get('/v1/transactions',config);
     return response.data;
   }
 
   async addPaymentMethod(data: any) {
-    const response = await this.client.post('/v1/payment-methods', data);
+    const response = await this.client.post('/v1/payment-methods', data, {headers:data.provider_id?{'X-Provider-Id':data.provider_id}:{}});
     return response.data;
   }
 
@@ -883,7 +902,7 @@ class ApiClient {
   }
 
   async getSettlements(params?: Record<string, any>) {
-    const response = await this.client.get('/v1/settlements', { params });
+    const response = await this.client.get('/v1/settlements', { params, headers:params?.provider_id?{'X-Provider-Id':params.provider_id}:{} });
     return response.data;
   }
 
@@ -904,8 +923,9 @@ class ApiClient {
     return response.data;
   }
 
-  async recordManualTransaction(data: any) {
-    const response = await this.client.post('/v1/transactions', data);
+  async recordManualTransaction(data: any, scope?:{providerId:string;locationId?:string|null}) {
+    const config=scope?{includeLocationContext:false,headers:{'X-Provider-Id':scope.providerId,'X-Location-Id':scope.locationId || 'all'}}:undefined;
+    const response = await this.client.post('/v1/transactions', data, config);
     return response.data;
   }
 

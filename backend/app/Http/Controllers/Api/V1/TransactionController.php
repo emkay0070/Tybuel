@@ -31,6 +31,35 @@ class TransactionController extends Controller
             ->where('provider_id', $providerId)
             ->atLocation($request->attributes->get('location_id'));
 
+        if ($request->boolean('workspace')) {
+            $request->validate([
+                'from' => 'required_with:to|date_format:Y-m-d',
+                'to' => 'required_with:from|date_format:Y-m-d|after_or_equal:from',
+            ]);
+            $zone = app(\App\Services\TimezoneResolverService::class)
+                ->resolveBusinessTimezoneById($providerId, $request->attributes->get('location_id'));
+            $today = now($zone)->toDateString();
+            $from = $request->query('from', $today);
+            $to = $request->query('to', $today);
+            $start = \Carbon\CarbonImmutable::parse($from, $zone)->startOfDay()->utc();
+            $end = \Carbon\CarbonImmutable::parse($to, $zone)->startOfDay()->addDay()->utc();
+
+            // Undated attempts remain inspectable, but never count as receipts.
+            $rows = $query->without(['booking', 'customer', 'paymentMethod'])
+                ->with([
+                    'customer' => fn ($q) => $q->select('id', 'name')->where(fn ($c) =>
+                        $c->whereNull('guest_provider_id')->orWhere('guest_provider_id', $providerId)),
+                    'paymentMethod' => fn ($q) => $q->select('id', 'display_name')->where('provider_id', $providerId),
+                ])
+                ->where(fn ($q) => $q->where(fn ($paid) => $paid->where('paid_at', '>=', $start)->where('paid_at', '<', $end))
+                    ->orWhere(fn ($attempt) => $attempt->whereNull('paid_at')
+                        ->where('created_at', '>=', $start)->where('created_at', '<', $end)))
+                ->orderByRaw('COALESCE(paid_at, created_at) DESC')->orderByDesc('id')
+                ->get(['id','customer_id','payment_method_id','internal_reference','created_at','paid_at',
+                    'type','status','currency','gross_amount','gateway_fee','platform_fee','tax_amount','net_amount','notes']);
+            return response()->json(compact('from', 'to', 'zone', 'rows'));
+        }
+
         if ($request->has('type')) {
             $query->where('type', $request->query('type'));
         }

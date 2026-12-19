@@ -27,14 +27,20 @@ import ScheduleMigrationBanner from '@/components/settings/ScheduleMigrationBann
 import CreateBusinessModal from '@/components/console/CreateBusinessModal';
 import LocationConfigModal, { type LocationConfigTarget } from '@/components/locations/LocationConfigModal';
 
-export default function ProviderSettingsPage({ params }: { params: Promise<{ slug: string }> }) {
+export default function ProviderSettingsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{tab?:string}> }) {
   const { slug } = use(params);
+  const { tab } = use(searchParams);
+  const initialTab = tab === 'booking-rules' || tab === 'operating-hours' || tab === 'salon-profile' ? tab : 'my-profile';
+  return <ProviderSettingsForm key={slug + ':' + initialTab} slug={slug} initialTab={initialTab} />;
+}
+
+function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: string }) {
   const router = useRouter();
   const { user, providerId, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading, setActiveProvider, adaptiveWorkspace, refreshUser } = useRole();
   const { terminology } = useCategory();
   const routes = providerRoutes(providerSlug);
   const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
-  const [activeTab, setActiveTab] = useState('my-profile');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [accentColor, setAccentColor] = useState('#FFD700');
   const [notificationSettings, setNotificationSettings] = useState({

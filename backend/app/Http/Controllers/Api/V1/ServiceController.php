@@ -102,15 +102,25 @@ class ServiceController extends Controller
         return response()->json($service->load('provider'), 201);
     }
 
+    public function publicShow(Service $service): JsonResponse
+    {
+        abort_unless($service->active && $service->provider?->active, 404);
+        return $this->show($service);
+    }
+
     public function show(Service $service): JsonResponse
     {
-        $service->load(['provider']);
+        $service->loadMissing(['provider']);
 
         // Get available specialists for this service
         $availableSpecialists = \DB::table('specialists')
             ->join('specialist_service', 'specialists.id', '=', 'specialist_service.specialist_id')
             ->where('specialist_service.service_id', $service->id)
             ->where('specialists.active', true)
+            ->whereIn('specialists.id', \App\Models\Specialist::query()
+                ->select('id')
+                ->whereHas('assignments', fn ($query) => $query
+                    ->where('provider_id', $service->provider_id)->eligible()))
             ->select(
                 'specialists.id',
                 'specialists.name',
@@ -149,6 +159,9 @@ class ServiceController extends Controller
             ->join('bookings', 'reviews.booking_id', '=', 'bookings.id')
             ->join('customers', 'reviews.customer_id', '=', 'customers.id')
             ->where('bookings.service_id', $service->id)
+            ->where('reviews.status', 'approved')
+            ->where('reviews.subject_type', 'service')
+            ->where('reviews.subject_id', $service->id)
             ->select('reviews.id', 'reviews.rating', 'reviews.comment', 'customers.name as customer_name', 'reviews.created_at')
             ->orderBy('reviews.created_at', 'desc')
             ->limit(10)

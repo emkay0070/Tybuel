@@ -1,14 +1,12 @@
 'use client';
 
-import { useState, useCallback, useMemo, useEffect, use } from 'react';
+import { useState, useEffect, use } from 'react';
+import { DEFAULT_CURRENCY } from '@/lib/currency';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  CreditCard, Smartphone, Plus,
-  Settings, Clock, User, Banknote, Wifi, ChevronLeft, ChevronRight,
-  Wallet
-} from 'lucide-react';
+import { ChevronRight, MoreHorizontal, Plus, ShieldCheck } from 'lucide-react';
+import { appearance, type Method } from '@/components/payments/channels';
+import { totals, methodKey, money, type Period } from '@/components/payments/records';
 import DashboardLayout from '@/components/DashboardLayout';
 import AddMethodWizard from '@/components/payments/AddMethodWizard';
 import LedgerTable from '@/components/payments/LedgerTable';
@@ -16,60 +14,17 @@ import ChannelDrawer from '@/components/payments/ChannelDrawer';
 import WalkInSale from '@/components/payments/WalkInSale';
 import { apiClient } from '@/lib/api-client';
 import { useRole } from '@/contexts/RoleContext';
-import { providerRoutes } from '@/lib/routes';
 
-// ─── Config Mapping ───────────────────────────────────────────────────────────
-// We map the backend "provider" string to frontend visual configurations
-const CHANNEL_CONFIG: Record<string, { Icon: React.ElementType; gradient: string; border: string }> = {
-  flutterwave: {
-    Icon: Wifi,
-    gradient: 'linear-gradient(135deg, #4C3EBF, #6C5CE7, #A29BFE, #6C5CE7)',
-    border: 'border-[#6C5CE7]/40',
-  },
-  mtn: {
-    Icon: Smartphone,
-    gradient: 'linear-gradient(135deg, #8B6914, #C9A227, #FFD700, #C9A227)',
-    border: 'border-gold/40',
-  },
-  airtel: {
-    Icon: Smartphone,
-    gradient: 'linear-gradient(135deg, #8B1A10, #C0392B, #FF6B6B, #C0392B)',
-    border: 'border-red-500/40',
-  },
-  visa: {
-    Icon: CreditCard,
-    gradient: 'linear-gradient(135deg, #0D1B6E, #1a237e, #3949AB, #1a237e)',
-    border: 'border-blue-500/40',
-  },
-  cash: {
-    Icon: Banknote,
-    gradient: 'linear-gradient(135deg, #0A3D15, #1B5E20, #43A047, #1B5E20)',
-    border: 'border-emerald-500/40',
-  },
-};
+import { WorkspaceSheet, ResponsiveChoice, RoundedInput } from '@/components/ui/WorkspaceSheets';
+import { Button } from '@/components/ui/button';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 
-const formatCurrency = (amount: number) =>
-  new Intl.NumberFormat('en-UG', { style: 'currency', currency: 'UGX', minimumFractionDigits: 0 }).format(Math.abs(amount));
-
-const gradientStyle = `
-  @keyframes gradientShift {
-    0%   { background-position: 0% 50%; }
-    50%  { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
-  }
-  .card-gradient-animated {
-    background-size: 200% 200%;
-    animation: gradientShift 6s ease infinite;
-  }
-`;
-
-// ─── Component ────────────────────────────────────────────────────────────────
 export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const router = useRouter();
-  const { providerId, organizationId, locationId, user, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading } = useRole();
+  const { providerId, organizationId, locationId, user, activeProvider, providerAccessError, isLoading: isRoleLoading } = useRole();
   const queryClient = useQueryClient();
-  const routes = providerRoutes(providerSlug);
+
   const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
 
   // Verify user is authenticated
@@ -81,16 +36,18 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
   }, [user, isRoleLoading, router, slug]);
 
   // State
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [selection, select] = useState('');
+  const [dates, range] = useState<{from:string;to:string}>();
+  const [drawerId, setDrawerId] = useState('');
   const [isChannelDrawerOpen, setIsChannelDrawerOpen] = useState(false);
   const [isWalkInSaleOpen, setIsWalkInSaleOpen] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
+
   const [isWizardOpen, setIsWizardOpen] = useState(false);
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [depositFormData, setDepositFormData] = useState({
     booking_deposit_enabled: false,
     deposit_type: 'percentage',
-    deposit_value: 30,
+    deposit_value: '' as number | '',
     deposit_required_for: 'all',
     deposit_min_service_amount: 0,
   });
@@ -102,60 +59,41 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
     enabled: isContextReady,
   });
 
-  const { data: paymentMethods = [], isLoading: isMethodsLoading } = useQuery({
-    queryKey: ['payment-methods', providerId],
+  const { data: paymentMethods = [], isLoading: isMethodsLoading, isError: methodsError } = useQuery<Method[]>({
+    queryKey: ['payment-methods', providerId, organizationId, locationId, user?.id],
     queryFn: () => apiClient.getPaymentMethods({ provider_id: providerId }),
     enabled: isContextReady,
   });
-
-  // Calculate active method
-  const activeMethod = useMemo(() => {
-    if (paymentMethods.length === 0) return null;
-    return paymentMethods[activeIndex % paymentMethods.length];
-  }, [paymentMethods, activeIndex]);
-
-  // Fetch transactions only if we have an active method
-  const { data: transactions = [], isLoading: isTxLoading, isError: txError } = useQuery({
-    queryKey: ['transactions', providerId, organizationId, locationId, activeMethod?.id],
-    queryFn: () => apiClient.getTransactions({ 
-      provider_id: providerId, 
-      payment_method_id: activeMethod?.id,
-      today: true
-    }),
-    enabled: isContextReady && !!activeMethod,
-  });
-
-  // Fetch today's summary
-  const { data: summary, isError: summaryError } = useQuery({
-    queryKey: ['transaction-summary', providerId, organizationId, locationId],
-    queryFn: () => apiClient.getTransactionSummary({ provider_id: providerId }),
+  const scope = ['transactions', providerId, organizationId, locationId, user?.id, 'payments'];
+  const today = useQuery<Period>({
+    queryKey: [...scope,'today'],
+    queryFn: () => apiClient.paymentPeriod(providerId!,locationId),
     enabled: isContextReady,
+    refetchInterval: 60000,
   });
+  const history = useQuery<Period>({
+    queryKey: [...scope,dates],
+    queryFn: () => apiClient.paymentPeriod(providerId!,locationId,dates),
+    enabled: isContextReady && !!dates,
+  });
+  const ledger = dates ? history : today;
+  const activeMethod = paymentMethods.find(m=>String(m.id)===drawerId);
+  const rows = today.isError ? undefined : today.data?.rows;
+  const currencies = paymentMethods.map(m=>m.currency).filter((v):v is string=>!!v);
+  const summaries = rows ? totals(rows,currencies) : [];
+  const byMethod = new Map<string,Period['rows']>();
+  for(const row of rows ?? []){
+    const key=methodKey(row);
+    if(!byMethod.has(key)) byMethod.set(key,[]);
+    byMethod.get(key)!.push(row);
+  }
 
   // Fetch settlements
   const { data: settlements } = useQuery({
-    queryKey: ['settlements', providerId, organizationId, locationId],
+    queryKey: ['settlements', providerId, organizationId, locationId, user?.id],
     queryFn: () => apiClient.getSettlements({ provider_id: providerId }),
     enabled: isContextReady && !locationId,
   });
-
-  // Stack Navigation
-  const scrollPrev = useCallback(() => {
-    if (paymentMethods.length > 0) {
-      setActiveIndex(i => (i - 1 + paymentMethods.length) % paymentMethods.length);
-    }
-  }, [paymentMethods.length]);
-  
-  const scrollNext = useCallback(() => {
-    if (paymentMethods.length > 0) {
-      setActiveIndex(i => (i + 1) % paymentMethods.length);
-    }
-  }, [paymentMethods.length]);
-
-  const handleWheel = useCallback((e: React.WheelEvent) => {
-    if (e.deltaY > 0) scrollNext();
-    else scrollPrev();
-  }, [scrollNext, scrollPrev]);
 
   const handleOpenDepositModal = () => {
     const policy = bookingConfigData?.configuration?.payment_policy;
@@ -164,7 +102,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
     setDepositFormData({
       booking_deposit_enabled: policy?.strategy === 'deposit',
       deposit_type: deposit.type === 'fixed' ? 'fixed' : 'percentage',
-      deposit_value: Number(deposit.amount ?? 20),
+      deposit_value: deposit.amount == null ? '' : Number(deposit.amount),
       deposit_required_for: deposit.required_for === 'above' ? 'above' : 'all',
       deposit_min_service_amount: Number(deposit.min_service_amount ?? 0),
     });
@@ -180,6 +118,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
     const enabled = depositFormData.booking_deposit_enabled;
 
     if (enabled) {
+      if (depositFormData.deposit_value === '') return;
       if (depositFormData.deposit_type === 'percentage' && (depositFormData.deposit_value <= 0 || depositFormData.deposit_value > 100)) {
         alert('Deposit percentage must be greater than 0 and at most 100.');
         return;
@@ -211,12 +150,9 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
       ...existingPolicy,
       strategy,
       deposit: {
-        refundable: true,
-        refund_deadline_hours: 24,
-        transferable: false,
         ...existingDeposit,
         type: depositFormData.deposit_type,
-        amount: depositFormData.deposit_value,
+        amount: depositFormData.deposit_value === '' ? existingDeposit.amount : depositFormData.deposit_value,
         required_for: depositFormData.deposit_required_for,
         min_service_amount: depositFormData.deposit_min_service_amount,
       },
@@ -234,392 +170,114 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
     }
   };
 
-  // Loading State
-  if (isMethodsLoading) {
-    return (
-      <DashboardLayout>
-        <div className="max-w-[1400px] mx-auto pb-20 overflow-x-hidden flex items-center justify-center min-h-[60vh]">
-          <div className="animate-pulse w-10 h-10 rounded-full bg-[#6C5CE7]/20 border border-[#6C5CE7]/30" />
-        </div>
-      </DashboardLayout>
-    );
-  }
+  const closeDeposit = () => setIsDepositModalOpen(false);
+  const [register,setRegister]=useState('');
+  const walkIn = () => {setRegister('');setIsWalkInSaleOpen(true)};
+  const add = () => setIsWizardOpen(true);
+  const hasMethods = paymentMethods.length>0;
+  const ready = isContextReady && !isMethodsLoading;
+  const policy = bookingConfigData?.configuration?.payment_policy;
 
-  // ─── Empty State ────────────────────────────────────────────────────────────
-  if (paymentMethods.length === 0) {
-    return (
-      <DashboardLayout>
-        <div className="max-w-[1400px] mx-auto pb-20 overflow-x-hidden">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 gap-6">
-            <div>
-              <h1 className="text-3xl font-bold text-text-primary tracking-tight">Financials & Ledger</h1>
-              <p className="text-text-secondary text-sm mt-1">Configure your payment channels.</p>
-            </div>
+  return <DashboardLayout>
+    <div className="mx-auto min-w-0 max-w-7xl space-y-5 pb-24 text-ink tabular-nums">
+      {!ready ? <LoadingSkeleton className="h-56 w-full rounded-3xl"/> : <>
+        <header className="hidden items-center justify-between md:flex">
+          <h1 className="text-3xl font-semibold tracking-tight">Payments</h1>
+          {hasMethods && <Button onClick={walkIn}><Plus size={17}/>Walk-in sale</Button>}
+        </header>
+        <section className="rounded-3xl bg-brand p-5 text-on-brand md:p-6">
+          <h1 className="mb-5 text-xl font-semibold md:hidden">Payments</h1>
+          <h2 className="mb-4 hidden font-medium md:block">Today’s summary</h2>
+          {!summaries.length && <p role="status">{today.isLoading?'Loading…':today.isError?'Summary unavailable':'No records today'}</p>}
+          {summaries.map(summary=><dl key={summary.code} className="mb-3 grid grid-cols-3 gap-x-2 gap-y-4 md:grid-cols-4">
+            {[['Gross received',summary.gross],['Refunds',summary.refunds],['Payments',summary.count],['Average sale',summary.average]].map(([label,value],i)=><div key={label} className={'flex min-w-0 flex-col gap-1 md:flex-col-reverse '+(i===0?'col-span-3 md:col-span-1':'')}>
+              <dt className="text-xs opacity-90 md:text-sm">{label}{i===0 && <span className="md:hidden"> today</span>}</dt>
+              <dd className={'font-semibold tracking-tight [overflow-wrap:anywhere] md:text-xl xl:text-2xl '+(i===0?'text-4xl':'text-base')}>
+                {value}
+              </dd>
+            </div>)}
+          </dl>)}
+          <div className="mt-5 flex gap-2 text-sm font-semibold md:hidden">
+            {hasMethods && <button onClick={walkIn} className="min-h-12 flex-1 rounded-2xl bg-on-brand text-brand">+ Walk-in sale</button>}
+            <button onClick={add} className="min-h-12 flex-1 rounded-2xl border border-on-brand/40 bg-on-brand/10">+ Add method</button>
           </div>
-
-          <div className="flex flex-col items-center justify-center min-h-[50vh] text-center max-w-md mx-auto">
-            <div className="w-24 h-24 mb-6 rounded-3xl bg-card border border-border-light flex items-center justify-center shadow-2xl relative">
-               <Wallet className="w-10 h-10 text-text-primary/50" />
-               <div className="absolute inset-0 rounded-3xl bg-gradient-to-tr from-transparent via-white/5 to-transparent pointer-events-none" />
-            </div>
-            <h2 className="text-2xl font-bold text-text-primary tracking-tight mb-3">Your wallet is empty</h2>
-            <p className="text-text-secondary leading-relaxed mb-8">
-              Add your first payment channel to start accepting customer payments and tracking revenue.
-            </p>
-            <button 
-              onClick={() => setIsWizardOpen(true)}
-              className="flex items-center gap-2 px-6 py-3.5 bg-white text-black hover:bg-gray-100 rounded-2xl font-semibold transition-colors shadow-lg"
-            >
-              <Plus className="w-5 h-5" />
-              Add Payment Method
-            </button>
+        </section>
+        <section aria-label="Payment methods">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Payment methods</h2>
+            <Button variant="ghost" onClick={add} className="hidden md:inline-flex"><Plus size={16}/>Add method</Button>
           </div>
-        </div>
-
-        <AddMethodWizard 
-          isOpen={isWizardOpen} 
-          onClose={() => setIsWizardOpen(false)} 
-          providerId={providerId || ''} 
-        />
-      </DashboardLayout>
-    );
-  }
-
-  // ─── Main View ──────────────────────────────────────────────────────────────
-  const activeConfig = activeMethod ? (CHANNEL_CONFIG[activeMethod.provider] || CHANNEL_CONFIG['cash']) : null;
-  const ActiveIcon = activeConfig?.Icon || Banknote;
-
-  // Derive stats for the active card based on fetched transactions
-  const collected = transactions.filter((tx: { status: string; type: string }) =>
-    tx.status === 'completed' && tx.type === 'payment');
-  const activeTodayCollected = collected.reduce((sum: number, tx: { gross_amount: string | number }) =>
-    sum + Number(tx.gross_amount), 0);
-  const activeTodayCount = collected.length;
-
-  return (
-    <DashboardLayout>
-      <style>{gradientStyle}</style>
-
-      <div className="max-w-[1400px] mx-auto pb-20 overflow-x-hidden">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 gap-6">
-          <div>
-            <h1 className="text-3xl font-bold text-text-primary tracking-tight">Financials & Ledger</h1>
-            <p className="text-text-secondary text-sm mt-1">Review payments, refunds and settlement activity.</p>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
-            <button 
-              onClick={() => setIsWalkInSaleOpen(true)}
-              className="flex items-center gap-2 px-3 sm:px-5 py-2.5 bg-[#6C5CE7]/ hover:bg-[#5a4bc7] rounded-xl text-white transition-colors font-medium text-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Walk-in Sale</span>
-              <span className="sm:hidden">Walk-in</span>
-            </button>
-            <button 
-              onClick={() => setIsWizardOpen(true)}
-              className="flex items-center gap-2 px-3 sm:px-5 py-2.5 bg-card border border-border-light rounded-xl text-text-primary hover:bg-white/10 transition-colors font-medium text-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Add Method</span>
-              <span className="sm:hidden">Add</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-8">
-          
-          {/* ── Top section: Wallet Stack & Summary ─────────────────────────────── */}
-          <div className="lg:col-span-4 flex flex-col gap-6">
-            <div className="bg-card border border-border-light rounded-3xl p-8 flex flex-col items-center">
-              
-              <div
-                className="relative w-full max-w-sm select-none"
-                style={{ height: '250px' }}
-                onWheel={handleWheel}
-                onMouseEnter={() => setIsHovered(true)}
-                onMouseLeave={() => setIsHovered(false)}
-              >
-                {paymentMethods.map((method: { provider: string; id: number; display_name: string; is_primary: boolean; type: string; account_identifier?: string }, index: number) => {
-                  const config = CHANNEL_CONFIG[method.provider] || CHANNEL_CONFIG['cash'];
-                  const Icon = config.Icon;
-                  const offset = index - activeIndex;
-                  const isActive = offset === 0;
-
-                  const wrappedOffset = ((offset + paymentMethods.length) % paymentMethods.length);
-                  const displayOffset = wrappedOffset <= Math.floor(paymentMethods.length / 2)
-                    ? wrappedOffset
-                    : wrappedOffset - paymentMethods.length;
-
-                  const absOffset = Math.abs(displayOffset);
-                  
-                  // Fanning logic: when hovered, increase the Y gap between cards
-                  const fanSpread = isHovered ? 25 : 14; 
-                  const y = isActive ? 40 : 40 + absOffset * fanSpread;
-                  const scale = isActive ? 1.03 : Math.max(0.78, 0.95 - absOffset * 0.055);
-                  const opacity = isActive ? 1 : Math.max(0.3, 0.85 - absOffset * 0.2);
-                  const zIndex = isActive ? 50 : 50 - absOffset * 5;
-
-                  return (
-                    <motion.div
-                      key={method.id}
-                      onClick={() => {
-                        setActiveIndex(index);
-                        setIsChannelDrawerOpen(true);
-                      }}
-                      animate={{ y, scale, zIndex, opacity }}
-                      transition={{ type: 'spring', stiffness: 340, damping: 34, mass: 0.75 }}
-                      className={`absolute top-0 left-0 w-full h-[200px] rounded-[24px] p-7 cursor-pointer border ${config.border} shadow-2xl flex flex-col justify-between overflow-hidden card-gradient-animated`}
-                      style={{ background: config.gradient }}
-                    >
-                      <div className="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent pointer-events-none rounded-[24px]" />
-                      <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-
-                      {isActive && (
-                        <motion.div
-                          initial={{ scale: 0.8, opacity: 0.25 }}
-                          animate={{ scale: 1.8, opacity: 0 }}
-                          transition={{ duration: 2.5, ease: 'easeOut', repeat: Infinity, repeatDelay: 1.5 }}
-                          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 bg-white/20 rounded-full pointer-events-none"
-                        />
-                      )}
-
-                      <div className="relative z-10 flex justify-between items-start">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
-                            <Icon className="w-4 h-4 text-text-primary" />
-                          </div>
-                          <span className="text-text-primary font-semibold tracking-wide drop-shadow">{method.display_name}</span>
-                        </div>
-                        {method.is_primary ? (
-                          <div className="px-3 py-1 rounded-full bg-surface text-text-primary text-xs font-medium border border-white/20 backdrop-blur-sm">
-                            Primary
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="relative z-10">
-                        <p className="text-text-primary/70 text-xs mb-1 uppercase tracking-wider">
-                          {method.type.replace('_', ' ')}
-                        </p>
-                        
-                        {/* Only show "Today's Collections" if active */}
-                        {isActive ? (
-                          <div className="flex items-end justify-between mt-2">
-                            <div>
-                              <h2 className="text-2xl font-bold text-text-primary tracking-tight drop-shadow-sm">
-                                {isTxLoading || txError ? '—' : formatCurrency(activeTodayCollected)}
-                              </h2>
-                            </div>
-                            <div className="text-right">
-                              <p className="text-text-primary font-bold text-xl">{isTxLoading || txError ? '—' : activeTodayCount}</p>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex items-end justify-between mt-2">
-                            <div className="h-8 flex items-center">
-                              <span className="text-text-primary/40 text-sm italic">Select to view</span>
-                            </div>
-                          </div>
-                        )}
-                        
-                        {method.account_identifier && (
-                          <p className="text-text-primary/40 font-mono text-xs mt-3 tracking-[0.2em]">{method.account_identifier}</p>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-
-              {/* Scroll controls */}
-              <div className="flex items-center gap-4 mt-6">
-                <button
-                  onClick={scrollPrev}
-                  className="w-8 h-8 rounded-full bg-card border border-border-light flex items-center justify-center hover:bg-white/10 transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4 text-text-primary/70" />
-                </button>
-                <div className="flex items-center gap-2">
-                  {paymentMethods.map((m: { id: number }, i: number) => (
-                    <button
-                      key={m.id}
-                      onClick={() => setActiveIndex(i)}
-                      className={`h-1.5 rounded-full transition-all duration-300 ${
-                        i === activeIndex ? 'w-6 bg-[#6C5CE7]' : 'w-1.5 bg-white/20 hover:bg-white/40'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <button
-                  onClick={scrollNext}
-                  className="w-8 h-8 rounded-full bg-card border border-border-light flex items-center justify-center hover:bg-white/10 transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4 text-text-primary/70" />
-                </button>
-              </div>
-
-              {/* Deposit Settings Button */}
-              <button
-                onClick={handleOpenDepositModal}
-                className="flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-[#FFD700]/10 border border-[#FFD700]/30 hover:bg-[#FFD700]/20 transition-colors text-[#FFD700] font-medium text-sm w-full mt-3"
-              >
-                <Settings className="w-4 h-4" />
-                Deposit Policy
-              </button>
-            </div>
-          </div>
-
-          {/* ── Main content: Ledger Table ────────────────────────────── */}
-          <div className="lg:col-span-8">
-            <LedgerTable transactions={transactions} />
-          </div>
-        </div>
-
-        {/* ── Bottom: Summary + Settlements ─────────────────────────────────── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
-          <div className="lg:col-span-8 bg-card border border-border-light rounded-3xl p-8">
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-xl font-bold text-text-primary tracking-tight">Today’s summary</h2>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-              {[
-                { label: 'Gross received', value: summary?.total_received, Icon: Banknote, color: 'bg-text-secondary/20 text-text-secondary' },
-                { label: 'Refunds', value: summary?.total_refunds, Icon: Wallet, color: 'bg-[#6C5CE7]/20 text-[#6C5CE7]' },
-                { label: 'Transactions', value: summary?.transaction_count, Icon: CreditCard, color: 'bg-blue-500/20 text-blue-400' },
-                { label: 'Average sale', value: summary?.average_sale, Icon: Clock, color: 'bg-orange-500/20 text-orange-400' },
-              ].map(stat => (
-                <div key={stat.label}>
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-3 ${stat.color}`}>
-                    <stat.Icon className="w-4 h-4" />
+          {methodsError ? <p role="alert">Payment methods unavailable</p> : !hasMethods ?
+            <p className="rounded-2xl bg-panel p-5 text-sm text-ink-soft">No payment methods configured.</p> :
+            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-2 xl:grid-cols-3">
+              {paymentMethods.map(method=>{
+                const {Icon,style}=appearance(method.provider);
+                const key=String(method.id);
+                const amounts=rows?totals(byMethod.get(key)??[],[method.currency??'']):[];
+                return <article key={method.id} style={style} data-selected={selection===key} className="data-[selected=true]:ring-2 data-[selected=true]:ring-inset data-[selected=true]:ring-current relative isolate flex min-w-0 basis-[88%] shrink-0 snap-start flex-col overflow-hidden rounded-3xl p-5 only:basis-full md:basis-auto">
+                  <svg aria-hidden="true" viewBox="0 0 240 240" className="pointer-events-none absolute -bottom-28 -right-32 -z-10 size-80 opacity-15" fill="none" stroke="currentColor">
+                    {[36,56,76,96,116].map(r=><circle key={r} cx="120" cy="120" r={r}/>)}
+                  </svg>
+                  <div className="flex items-center gap-3">
+                    <Icon size={22} className="shrink-0"/>
+                    <h3 className="min-w-0 flex-1 break-words font-semibold">{method.display_name}{method.is_primary && <span className="block text-xs font-normal">Primary</span>}</h3>
+                    <button aria-label={'Actions for '+method.display_name} aria-haspopup="dialog" onClick={()=>{setDrawerId(key);setIsChannelDrawerOpen(true)}} className="-mr-2 grid size-11 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-current"><MoreHorizontal/></button>
                   </div>
-                  <p className="text-text-secondary text-sm mb-1">{stat.label}</p>
-                  <h3 className="text-xl font-bold text-text-primary mb-2">{summaryError || stat.value == null ? 'Unavailable' : stat.label === 'Transactions' ? stat.value : formatCurrency(stat.value)}</h3>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="lg:col-span-4 bg-card border border-border-light rounded-3xl p-8">
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-xl font-bold text-text-primary tracking-tight">Settlements</h2>
-            </div>
-            
-            <p className="text-sm text-text-secondary">
-              {locationId ? 'Settlements are available at business level only.' : !settlements ? 'Settlements unavailable' :
-                settlements.length === 0 ? 'No settlements recorded.' :
-                `Latest settlement · ${settlements[0].status} · ${settlements[0].currency} ${settlements[0].amount}`}
-            </p>
-          </div>
+                  <button aria-label={method.display_name+" ledger filter"} aria-pressed={selection===key} onClick={()=>select(selection===key?"":key)} className="mt-auto rounded-lg pt-5 text-left focus-visible:ring-2 focus-visible:ring-current">
+                    <span className="text-sm">Recorded payments today</span>
+                    {!amounts.length && <span className="block">{today.isLoading?'Loading…':'Unavailable'}</span>}
+                    {amounts.map(a=><span className="block" key={a.code}>
+                      <strong className="block text-2xl tracking-tight [overflow-wrap:anywhere]">{a.gross}</strong>
+                      <span className="mt-3 flex justify-between border-t border-current/20 pt-3 text-xs">
+                        {a.count} {a.count===1?'payment':'payments'}
+                        <span className="font-semibold tracking-wider">TYBUEL</span>
+                      </span>
+                    </span>)}
+                  </button>
+                </article>
+              })}
+            </div>}
+        </section>
+        <section className="rounded-2xl bg-panel p-2">
+          <h2 className="px-4 pt-2 font-semibold">Payment management</h2>
+        <button disabled={!policy} onClick={handleOpenDepositModal} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-panel px-4 text-left text-sm font-medium hover:bg-panel-2">
+          <ShieldCheck className="text-brand" size={18}/>Booking deposit policy
+          <span className="ml-auto text-xs text-ink-soft">{!policy?'Unavailable':policy.strategy==='deposit'?'Enabled':''}</span><ChevronRight size={17}/>
+        </button>
+        {!locationId && <details className="border-t border-edge-soft px-4 text-sm">
+          <summary className="cursor-pointer py-4 font-medium">Settlements</summary>
+          {!settlements?'Unavailable':!settlements.length?'No settlements recorded':settlements.map((item:{id:string;status:string;currency:string;amount:string})=>
+            <div key={item.id} className="flex justify-between py-2"><span>{item.status}</span>{money(item.amount,item.currency)}</div>)}
+        </details>}
+        </section>
+        <div id="payment-ledger" tabIndex={-1}>
+          <LedgerTable key={[providerId,locationId,user?.id].join(':')} transactions={ledger.isError?[]:ledger.data?.rows ?? []}
+            selection={selection} select={select} options={paymentMethods.map(m=>({value:String(m.id),label:m.display_name}))}
+            zone={ledger.data?.zone} range={range} period={dates?dates.from+' – '+dates.to:'Today'}
+            loading={ledger.isLoading} error={ledger.isError}/>
         </div>
-      </div>
-
-      <ChannelDrawer
-        isOpen={isChannelDrawerOpen}
-        onClose={() => setIsChannelDrawerOpen(false)}
-        channel={activeMethod}
-        transactions={transactions}
-        providerId={providerId || ''}
-      />
-      
-      <WalkInSale key={locationId}
-        isOpen={isWalkInSaleOpen}
-        onClose={() => setIsWalkInSaleOpen(false)}
-        providerId={providerId || ''}
-      />
-      
-      <AddMethodWizard
-        isOpen={isWizardOpen}
-        onClose={() => setIsWizardOpen(false)}
-        providerId={providerId || ''}
-      />
-
-      {/* Deposit Settings Modal */}
-      {isDepositModalOpen && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-[#0c0c0c] border border-white/10 rounded-2xl p-6 w-full max-w-lg"
-          >
-            <h2 className="text-xl font-semibold text-white mb-6">Deposit Policy Settings</h2>
-
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <label className="text-white/70 text-sm">Enable Booking Deposits</label>
-                <input
-                  type="checkbox"
-                  checked={depositFormData.booking_deposit_enabled}
-                  onChange={(e) => setDepositFormData({ ...depositFormData, booking_deposit_enabled: e.target.checked })}
-                  className="w-5 h-5 rounded"
-                />
-              </div>
-
-              <div>
-                <label className="block text-white/70 text-sm mb-2">Deposit Type</label>
-                <select
-                  value={depositFormData.deposit_type}
-                  onChange={(e) => setDepositFormData({ ...depositFormData, deposit_type: e.target.value })}
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
-                >
-                  <option value="percentage">Percentage</option>
-                  <option value="fixed">Fixed Amount</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-white/70 text-sm mb-2">Deposit Value</label>
-                <input
-                  type="number"
-                  value={depositFormData.deposit_value}
-                  onChange={(e) => setDepositFormData({ ...depositFormData, deposit_value: Number(e.target.value) })}
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-white/70 text-sm mb-2">Required For</label>
-                <select
-                  value={depositFormData.deposit_required_for}
-                  onChange={(e) => setDepositFormData({ ...depositFormData, deposit_required_for: e.target.value })}
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
-                >
-                  <option value="all">All Services</option>
-                  <option value="above">Services above minimum amount</option>
-                </select>
-              </div>
-
-              {depositFormData.deposit_required_for === 'above' && (
-                <div>
-                  <label className="block text-white/70 text-sm mb-2">Minimum Service Amount (UGX)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={depositFormData.deposit_min_service_amount}
-                    onChange={(e) => setDepositFormData({ ...depositFormData, deposit_min_service_amount: Number(e.target.value) })}
-                    className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setIsDepositModalOpen(false)}
-                className="flex-1 px-4 py-2 bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 rounded-lg text-white transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveDepositSettings}
-                className="flex-1 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg font-semibold hover:opacity-90 transition-opacity"
-              >
-                Save
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </DashboardLayout>
-  );
+        {activeMethod && isChannelDrawerOpen && <ChannelDrawer key={drawerId} channel={activeMethod} transactions={rows?byMethod.get(drawerId)??[]:undefined}
+          zone={today.data?.zone} view={()=>{select(drawerId);range(undefined)}} save={async data=>{
+            await apiClient.editBusinessMethod(providerId!,String(activeMethod.id),data);
+            await Promise.all(['payment-methods','transactions'].map(key=>queryClient.invalidateQueries({queryKey:[key,providerId]})));
+          }} onClose={()=>setIsChannelDrawerOpen(false)} sale={()=>{setRegister(drawerId);setIsWalkInSaleOpen(true)}}/>}
+        {isWalkInSaleOpen && <WalkInSale register={register} key={locationId} isOpen onClose={()=>setIsWalkInSaleOpen(false)} providerId={providerId!} methods={paymentMethods}/>}
+        {isWizardOpen && <AddMethodWizard isOpen onClose={()=>setIsWizardOpen(false)} providerId={providerId!}/>}
+        {isDepositModalOpen && policy && <WorkspaceSheet full title="Deposit policy" close={closeDeposit}
+          footer={<Button className="w-full" size="lg" form="deposit-policy" type="submit">Save changes</Button>}>
+          <form id="deposit-policy" onSubmit={e=>{e.preventDefault();void handleSaveDepositSettings()}} className="space-y-5 rounded-3xl bg-panel p-4">
+            <label className="flex items-center justify-between border-b border-edge-soft pb-4 font-semibold">Booking deposits
+              <input type="checkbox" role="switch" className="size-6 accent-brand" checked={depositFormData.booking_deposit_enabled} onChange={e=>setDepositFormData({...depositFormData,booking_deposit_enabled:e.target.checked})}/>
+            </label>
+            <p className="text-sm text-ink-soft">Deposit type</p>
+            <ResponsiveChoice title="Deposit type" value={depositFormData.deposit_type} change={deposit_type=>setDepositFormData({...depositFormData,deposit_type})} options={[{value:'percentage',label:'Percentage'},{value:'fixed',label:'Fixed amount'}]}/>
+            <RoundedInput label={depositFormData.deposit_type==='percentage'?'Deposit value (%)':'Deposit value ('+DEFAULT_CURRENCY+')'} type="number" step="any" required={depositFormData.booking_deposit_enabled} value={depositFormData.deposit_value} onChange={e=>setDepositFormData({...depositFormData,deposit_value:e.target.value===''?'':Number(e.target.value)})}/>
+            <p className="text-sm text-ink-soft">Required for</p>
+            <ResponsiveChoice title="Required for" value={depositFormData.deposit_required_for} change={deposit_required_for=>setDepositFormData({...depositFormData,deposit_required_for})} options={[{value:'all',label:'All services'},{value:'above',label:'Services above minimum amount'}]}/>
+            {depositFormData.deposit_required_for==='above' && <RoundedInput label={'Minimum service amount ('+DEFAULT_CURRENCY+')'} type="number" step="any" value={depositFormData.deposit_min_service_amount} onChange={e=>setDepositFormData({...depositFormData,deposit_min_service_amount:Number(e.target.value)})}/>}
+          </form>
+        </WorkspaceSheet>}
+      </>}
+    </div>
+  </DashboardLayout>;
 }

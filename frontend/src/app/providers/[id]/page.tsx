@@ -59,31 +59,29 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
   const [isFavorited, setIsFavorited] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    setError('');
+    setProvider(null);
     async function loadProvider() {
       try {
-        const data = await apiClient.get(`/providers/${unwrappedParams.id}`);
-        
-        // Load scoped reviews for this provider
-        const reviewsData = await apiClient.get(`/reviews?subject_type=provider&subject_id=${unwrappedParams.id}`);
-        
-        // Merge reviews into provider data
-        setProvider({ ...data, reviews: reviewsData.data });
-      } catch (err: any) {
-        console.error('Failed to load provider:', err);
-        setError(err.response?.data?.message || 'Failed to load provider');
+        const data = await apiClient.getProviderBySlug(encodeURIComponent(unwrappedParams.id));
+        if (active) setProvider({ ...data, rating: data.rating == null ? undefined : Number(data.rating), reviews: data.reviews ?? [] });
+      } catch (err) {
+        if (!active) return;
+        const status = (err as { response?: { status?: number } }).response?.status;
+        if (status !== 404) console.error('Failed to load provider:', err);
+        setError(status === 404 ? 'This business could not be found.' : 'Unable to load this business. Please try again.');
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     }
-
-    loadProvider();
+    void loadProvider();
+    return () => { active = false; };
   }, [unwrappedParams.id]);
 
   const handleBook = () => {
-    if (!provider) return;
-    // If provider has locations, let user choose location in booking engine
-    // Otherwise, use provider slug to find associated salon
-    router.push(`/book?provider_id=${provider.id}`);
+    if (provider?.slug) router.push('/book?provider_slug=' + encodeURIComponent(provider.slug));
   };
 
   const handleViewWebsite = () => {
@@ -320,8 +318,8 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
                 id: r.id,
                 author: r.customer_name || 'Customer',
                 rating: r.rating,
-                date: r.date,
-                text: r.comment || 'Great service!',
+                date: r.date ?? r.created_at,
+                text: r.comment ?? '',
                 helpful: r.helpful_count
               }))}
               averageRating={provider.rating}

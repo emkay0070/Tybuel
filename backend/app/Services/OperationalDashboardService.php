@@ -31,13 +31,14 @@ class OperationalDashboardService
         $currencies = $transactions->pluck('currency')->merge($bookings->map(fn ($b) => $b->payment_snapshot['currency'] ?? null))
             ->filter()->unique()->values();
         $currency = $currencies->count() === 1 ? $currencies->first() : null;
+        $revenueNotice = null;
         $financials = $currencies->count() > 1 ? null : [
             'currency' => $currency,
             'booking_value_today' => $this->bookingTotal($bookings->filter(fn ($b) => $b->date->toDateString() === $now->toDateString())),
             'received' => round((float) $transactions->where('type', 'payment')->sum('gross_amount'), 2),
             'refunds' => round((float) $transactions->where('type', 'refund')->sum(fn ($refund) => abs((float) $refund->gross_amount)), 2),
             'outstanding' => $this->outstanding($bookings),
-            'recognized_revenue' => $this->recognizedRevenue($provider, $location, $from, $to, $currency),
+            'recognized_revenue' => $this->recognizedRevenue($provider, $location, $from, $to, $currency, $revenueNotice),
         ];
         return [
             'scope' => ['organization_id' => $provider->organization_id, 'provider_id' => $provider->id,
@@ -45,6 +46,9 @@ class OperationalDashboardService
             'date' => $now->toDateString(), 'timezone' => $timezone,
             'period' => ['from' => $now->startOfMonth()->toDateString(), 'to' => $now->toDateString()],
             'financials' => $financials,
+            'revenue_notice' => $revenueNotice,
+            'payment_activity' => $financials && $currency
+                ? $this->paymentActivity($transactions, $now) : null,
             'financial_notice' => $financials === null ? 'Multiple currencies: review payments separately.' :
                 'Payments and refunds are month to date. Outstanding covers non-cancelled bookings through today. Unavailable means a price snapshot or payment record is missing.',
             'status' => $this->operatingStatus($provider, $location, $now),
@@ -93,12 +97,31 @@ class OperationalDashboardService
         return round($total, 2);
     }
 
-    private function recognizedRevenue(Provider $provider, ?Location $location, CarbonImmutable $from, CarbonImmutable $to, ?string $currency): ?float
+    private function paymentActivity(Collection $transactions, CarbonImmutable $now): array
+    {
+        $days = $transactions->where('type', 'payment')
+            ->groupBy(fn ($tx) => $tx->paid_at->copy()->setTimezone($now->timezone)->toDateString());
+        $activity = [];
+        for ($day = $now->startOfMonth(); $day->lte($now); $day = $day->addDay()) {
+            $date = $day->toDateString();
+            $activity[] = ['date' => $date, 'amount' => round((float) $days->get($date, collect())->sum('gross_amount'), 2)];
+        }
+        return $activity;
+    }
+
+    private function recognizedRevenue(Provider $provider, ?Location $location, CarbonImmutable $from, CarbonImmutable $to, ?string $currency, ?string &$notice): ?float
     {
         $accounts = LedgerAccount::where('owner_type', Provider::class)->where('owner_id', $provider->id)
             ->where('account_type', 'revenue')->get();
-        if ($accounts->isEmpty() || $accounts->pluck('currency')->unique()->count() > 1 ||
-            ($currency && $accounts->contains(fn ($a) => $a->currency !== $currency))) return null;
+        if ($accounts->isEmpty()) {
+            $notice = 'No revenue ledger account exists for this business. Recorded payments alone do not establish revenue.';
+            return null;
+        }
+        if ($accounts->pluck('currency')->unique()->count() > 1 ||
+            ($currency && $accounts->contains(fn ($a) => $a->currency !== $currency))) {
+            $notice = 'Revenue ledger currencies cannot be combined with this payment scope.';
+            return null;
+        }
         $entries = LedgerEntry::whereIn('ledger_account_id', $accounts->pluck('id'))
             ->whereHas('journalEntry', function ($q) use ($provider, $location, $from, $to) {
                 $q->where('status', 'posted')->whereBetween('posted_at', [$from, $to]);

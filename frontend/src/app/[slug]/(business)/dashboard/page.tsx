@@ -26,7 +26,9 @@ export interface ApiBooking {
   operational_state?: string | null;
   notes?: string;
   // Relationships — all nullable/optional to match actual backend responses
-  customer?: { name: string; phone: string; email?: string } | null;
+  staff_id?: string | null;
+  customer_id?: string | null;
+  customer?: { id?:string; name: string; phone: string; email?: string } | null;
   service?:  { id: string; name: string; price: number; duration?: number } | null;
   specialist?: { id: string; name: string } | null;
   staff?:     { id: string; name: string } | null;

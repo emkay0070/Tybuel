@@ -284,6 +284,66 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
         $this->assertNull($service->outstanding(collect([$booking])));
     }
 
+    public function test_public_service_details_resolve_active_service_only(): void
+    {
+        [, , $provider] = $this->createOrgWithProvider();
+        $provider->update(['active' => true]);
+        $service = \App\Models\Service::factory()->create(['provider_id' => $provider->id]);
+        $url = '/api/v1/public/services/'.$service->id;
+        $this->getJson($url)->assertOk()->assertJsonPath('id', $service->id)
+            ->assertJsonPath('provider.id', $provider->id)->assertJsonPath('reviews', []);
+        $service->update(['active' => false]);
+        $this->getJson($url)->assertNotFound();
+        $service->update(['active' => true]);
+        $provider->update(['active' => false]);
+        $this->getJson($url)->assertNotFound();
+    }
+
+    public function test_public_provider_website_resolves_active_slug_and_published_sections(): void
+    {
+        [, , $provider] = $this->createOrgWithProvider();
+        $provider->update(['active' => true]);
+        $url = '/api/v1/providers/'.$provider->slug.'/website';
+        $this->getJson($url)->assertOk()->assertJsonPath('provider.id', $provider->id)
+            ->assertJsonPath('provider.slug', $provider->slug)
+            ->assertJsonStructure(['brand', 'theme', 'colors' => ['primary','secondary','accent'], 'sections', 'navigation']);
+        $config = \App\Models\WebsiteConfiguration::create([
+            'configurable_type' => \App\Models\Provider::class, 'configurable_id' => $provider->id,
+            'enabled_sections' => ['contact','hero'], 'section_order' => ['contact','team','hero'],
+        ]);
+        $this->getJson($url)->assertOk()->assertJsonPath('sections.order', ['contact','hero']);
+        $config->forceFill(['status'=>'DRAFT'])->save();
+        $this->getJson($url)->assertOk()->assertJsonPath('sections.order.0', 'hero');
+        $provider->update(['active'=>false]);
+        $this->getJson($url)->assertNotFound();
+    }
+
+    public function test_payment_workspace_scope_period_and_management(): void
+    {
+        [$owner, $org, $provider, $location] = $this->createOrgWithProvider();
+        $location->update(['timezone' => 'Africa/Kampala']);
+        Sanctum::actingAs($owner);
+        $headers = ['X-Organization-Id'=>$org->id, 'X-Provider-Id'=>$provider->id, 'X-Location-Id'=>$location->id];
+        $method = \App\Models\PaymentMethod::create([
+            'provider_id'=>$provider->id, 'type'=>'cash', 'provider'=>'cash', 'display_name'=>'Cash',
+        ]);
+        foreach ([['2026-12-17 21:00:00',true],['2026-12-18 21:00:00',true],['2026-12-18 10:00:00',false]] as [$paid,$local]) {
+            \App\Models\Transaction::create([
+                'provider_id'=>$provider->id, 'payment_method_id'=>$method->id, 'internal_reference'=>Str::uuid(),
+                'gross_amount'=>'12.34', 'net_amount'=>'12.00', 'currency'=>'USD', 'type'=>'payment',
+                'status'=>'completed', 'paid_at'=>$paid, 'metadata'=>$local ? ['location_id'=>$location->id] : null,
+            ]);
+        }
+        $url = '/api/v1/transactions?workspace=1&from=2026-12-18&to=2026-12-18';
+        $this->withHeaders($headers)->getJson($url)->assertOk()->assertJsonCount(1,'rows')
+            ->assertJsonPath('rows.0.gross_amount','12.34')->assertJsonPath('rows.0.payment_method.display_name','Cash');
+        $this->getJson('/api/v1/transactions?workspace=1&from=2026-12-18&to=2026-12-17')->assertUnprocessable();
+        $this->putJson('/api/v1/payment-methods/'.$method->id,['display_name'=>'Till'])->assertOk()->assertJsonPath('display_name','Till');
+        $this->withHeaders(['X-Location-Id'=>(string) Str::uuid()])->getJson($url)->assertForbidden();
+        $this->withHeaders(['X-Provider-Id'=>(string) Str::uuid()])->putJson('/api/v1/payment-methods/'.$method->id,['display_name'=>'Wrong'])->assertForbidden();
+        $this->assertSame('Till',$method->fresh()->display_name);
+    }
+
     public function test_posted_revenue_and_receipts_remain_separate_across_locations(): void
     {
         [$owner, $org, $provider, $first] = $this->createOrgWithProvider();
@@ -297,6 +357,10 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
         $method = \App\Models\PaymentMethod::create([
             'provider_id' => $provider->id, 'type' => 'cash', 'provider' => 'cash', 'display_name' => 'Cash',
         ]);
+        $this->withHeaders($headers + ['X-Location-Id' => $first->id])
+            ->getJson('/api/v1/dashboard/operations')->assertOk()
+            ->assertJsonPath('financials.recognized_revenue', null)
+            ->assertJsonPath('revenue_notice', fn ($notice) => str_contains($notice, 'No revenue ledger account'));
         $posting = app(\App\Domain\Finance\Journal\JournalPostingService::class);
         // A counter sale, its reversal, a second branch, and an unattributed historical receipt.
         foreach ([[$first->id, 100], [$first->id, -20], [$second->id, 40], [null, 60]] as [$branch, $amount]) {
@@ -327,6 +391,8 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
                 ->assertJsonPath('financials.received', $received)
                 ->assertJsonPath('financials.refunds', $refund)
                 ->assertJsonPath('financials.recognized_revenue', $revenue)
+                ->assertJsonPath('revenue_notice', null)
+                ->assertJsonPath('payment_activity', fn ($days) => array_sum(array_column($days, 'amount')) == $received)
                 ->assertJsonPath('status.public_booking_enabled', $online);
             $this->getJson('/api/v1/transactions/summary')->assertOk()
                 ->assertJsonPath('total_received', $received)->assertJsonPath('total_refunds', $refund);

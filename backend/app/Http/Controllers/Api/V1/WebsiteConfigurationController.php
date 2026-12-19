@@ -9,6 +9,21 @@ use Illuminate\Http\Request;
 
 class WebsiteConfigurationController extends Controller
 {
+    public function publicWebsite(string $slug, \App\Services\WebsiteConfigurationResolver $resolver): JsonResponse
+    {
+        $provider = \App\Models\Provider::active()->where('slug', $slug)->firstOrFail();
+        $site = $resolver->resolve($provider);
+        $brand = $site['brand'];
+        $site['provider'] = $site['salon'] + ['logo_url' => $site['salon']['logo'], 'timezone' => $provider->timezone];
+        unset($site['salon']);
+        $site['colors'] = [
+            'primary' => $brand['primary_color'],
+            'secondary' => $brand['secondary_color'],
+            'accent' => $brand['accent_color'],
+        ];
+        return response()->json($site);
+    }
+
     /**
      * Get website configuration for a salon or provider
      */

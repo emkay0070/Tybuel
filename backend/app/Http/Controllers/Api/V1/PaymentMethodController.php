@@ -12,7 +12,7 @@ class PaymentMethodController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $providerId = auth()->user()->currentProvider()?->id;
+        $providerId = $request->attributes->get('provider_id');
         if (!$providerId) return response()->json(['message' => 'No provider associated with your account'], 403);
 
         $methods = PaymentMethod::where('provider_id', $providerId)
@@ -26,6 +26,8 @@ class PaymentMethodController extends Controller
             'methods' => $methods->pluck('provider'),
         ]);
 
+        $manage = $this->canManage($request);
+        $methods->each(fn ($method) => $method->setAttribute('can_manage', $manage));
         return response()->json($methods);
     }
 
@@ -50,7 +52,7 @@ class PaymentMethodController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $providerId = auth()->user()->currentProvider()?->id;
+        $providerId = $request->attributes->get('provider_id');
         if (!$providerId) return response()->json(['message' => 'No provider associated with your account'], 403);
 
         $validated = $request->validate([
@@ -132,12 +134,20 @@ class PaymentMethodController extends Controller
 
     private function ensureProviderOwns(PaymentMethod $paymentMethod): void
     {
-        abort_unless($paymentMethod->provider_id === auth()->user()?->currentProvider()?->id, 404);
+        abort_unless($paymentMethod->provider_id === request()->attributes->get('provider_id'), 404);
+    }
+
+    private function canManage(Request $request): bool
+    {
+        return \App\Models\ProviderUser::where('provider_id', $request->attributes->get('provider_id'))
+            ->where('user_id', $request->user()->id)->where('role', 'owner')
+            ->where('authority_scope', 'provider_wide')->exists();
     }
 
     public function update(Request $request, PaymentMethod $paymentMethod): JsonResponse
     {
         $this->ensureProviderOwns($paymentMethod);
+        abort_unless($this->canManage($request), 403);
 
         $validated = $request->validate([
             'display_name'           => 'sometimes|string|max:100',

@@ -32,6 +32,9 @@ class WebsiteConfigurationResolver
         return WebsiteConfiguration::where('configurable_type', Provider::class)
             ->where('configurable_id', $provider->id)
             ->where('is_active', true)
+            ->where('status', 'ACTIVE')
+            ->whereNull('deleted_at')
+            ->latest('updated_at')
             ->first();
     }
 
@@ -68,8 +71,8 @@ class WebsiteConfigurationResolver
         $brandExperience = $provider->brandExperience;
 
         // Use custom colors from config if available, otherwise fall back to brand experience
-        $customColors = $config ? json_decode($config->custom_colors, true) : null;
-        $customFonts = $config ? json_decode($config->custom_fonts, true) : null;
+        $customColors = $config ? $config->custom_colors : null;
+        $customFonts = $config ? $config->custom_fonts : null;
 
         return [
             'logo' => $config?->logo ?? $provider->logo_url,
@@ -90,7 +93,7 @@ class WebsiteConfigurationResolver
     protected function resolveTheme(?WebsiteConfiguration $config): array
     {
         $brandExperience = $config?->configurable?->brandExperience;
-        $experienceFamily = $brandExperience?->experience_family ?? 'luxury_noir';
+        $experienceFamily = $config?->theme ?? $brandExperience?->experience_family ?? 'luxury_noir';
         
         $themeConfig = config('experience_families.' . $experienceFamily, config('experience_families.luxury_noir'));
 
@@ -123,8 +126,8 @@ class WebsiteConfigurationResolver
      */
     protected function resolveSections(?WebsiteConfiguration $config): array
     {
-        $enabledSections = $config ? json_decode($config->enabled_sections, true) : ['hero', 'services', 'team', 'contact'];
-        $sectionOrder = $config ? json_decode($config->section_order, true) : ['hero', 'about', 'services', 'team', 'gallery', 'testimonials', 'contact'];
+        $enabledSections = $config ? $config->enabled_sections : ['hero', 'services', 'team', 'contact'];
+        $sectionOrder = $config ? $config->section_order : ['hero', 'about', 'services', 'team', 'gallery', 'testimonials', 'contact'];
 
         // Ensure they are arrays
         $enabledSections = is_array($enabledSections) ? $enabledSections : ['hero', 'services', 'team', 'contact'];

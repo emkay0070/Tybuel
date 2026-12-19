@@ -152,7 +152,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/providers/{id}', [ProviderController::class, 'show']);
 
     // Public service routes (for portal/discover)
-    Route::get('/services/{id}', [ServiceController::class, 'show']);
+    Route::get('/public/services/{service}', [ServiceController::class, 'publicShow']);
 
     // Public review routes (scoped by subject)
     Route::get('/reviews', [ReviewController::class, 'index']);
@@ -317,7 +317,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/staff/by-provider/{providerId}', [StaffController::class, 'byProvider'])->middleware('auth:sanctum');
 
     // Public provider website (slug-based)
-    // Route::get('/providers/{slug}/website', [PublicSalonWebsiteController::class, 'show'])->where('slug', '[a-z0-9-]+'); // TODO: Controller does not exist
+    Route::get('/providers/{slug}/website', [WebsiteConfigurationController::class, 'publicWebsite']);
 
     // Public testimonials
     Route::get('/providers/{slug}/testimonials', [TestimonialController::class, 'publicIndex'])->where('slug', '[a-z0-9-]+');

@@ -11,6 +11,8 @@ export interface OperationalDashboardPayload {
     refunds: number;
     outstanding: number | null;
   } | null;
+  payment_activity: {date:string; amount:number}[] | null;
+  revenue_notice: string | null;
   financial_notice: string;
   status: { public_booking_enabled: boolean | null; hours: 'open' | 'closed' | 'unavailable'; open_time: string | null; close_time: string | null };
 }
