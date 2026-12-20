@@ -91,7 +91,7 @@ class JournalEntry extends Model
      * @throws \Exception If journal doesn't balance
      * @throws \Exception If ledger account not found
      */
-    public static function createWithEntries(string $type, string $description, array $movements, ?string $referenceType = null, ?string $referenceId = null): self
+    public static function createWithEntries(string $type, string $description, array $movements, ?string $referenceType = null, ?string $referenceId = null, ?\DateTimeInterface $effectiveAt = null, ?array $reconciliation = null): self
     {
         $totalDebit = 0;
         $totalCredit = 0;
@@ -112,7 +112,7 @@ class JournalEntry extends Model
         }
 
         // Create the journal entry
-        return DB::transaction(function () use ($type, $description, $movements, $referenceType, $referenceId, $totalDebit, $totalCredit) {
+        return DB::transaction(function () use ($type, $description, $movements, $referenceType, $referenceId, $totalDebit, $totalCredit, $effectiveAt, $reconciliation) {
             $journal = self::create([
                 'journal_number' => self::generateJournalNumber(),
                 'type' => $type,
@@ -122,7 +122,8 @@ class JournalEntry extends Model
                 'total_debit' => $totalDebit,
                 'total_credit' => $totalCredit,
                 'status' => 'posted',
-                'posted_at' => now(),
+                'posted_at' => $effectiveAt ?? now(),
+                'metadata' => $reconciliation ? ['reconciliation' => $reconciliation] : null,
             ]);
 
             // Create ledger entries for each movement
@@ -142,7 +143,7 @@ class JournalEntry extends Model
 
                 // Create the ledger entry
                 // LedgerEntry has immutability guards - cannot be updated/deleted
-                \App\Domain\Finance\Ledger\LedgerEntry::create([
+                $entry = new \App\Domain\Finance\Ledger\LedgerEntry([
                     'journal_entry_id' => $journal->id,
                     'ledger_account_id' => $movement['ledger_account_id'],
                     'type' => $movement['type'],
@@ -153,6 +154,9 @@ class JournalEntry extends Model
                     'reference_id' => $referenceId,
                     'metadata' => $movement['metadata'] ?? [],
                 ]);
+                // Existing daily analytics buckets movements by created_at.
+                if ($effectiveAt) $entry->setCreatedAt($effectiveAt);
+                $entry->save();
 
                 // Update ledger account balance
                 // Using increment/decrement for atomic operations

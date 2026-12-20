@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -92,6 +92,7 @@ export default function RequestPaymentModal({
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [timelineStep, setTimelineStep] = useState(0);
+  const receiptKey = useRef<string | null>(null);
   const queryClient = useQueryClient();
 
   const method = preselectedMethod ?? 'cash';
@@ -120,7 +121,9 @@ export default function RequestPaymentModal({
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['transaction-summary'] });
       setStep('success');
-      onSuccess?.(data.transaction);
+      receiptKey.current = null;
+      queryClient.invalidateQueries({ queryKey: ['operational-dashboard'] });
+      onSuccess?.(data);
     },
     onError: (error: any) => {
       setError(error.response?.data?.message || 'Failed to record transaction. Please try again.');
@@ -231,6 +234,8 @@ export default function RequestPaymentModal({
     if (method === 'cash' || method === 'visa') {
       // Manual payment - booking-linked only
       const payload = {
+        idempotency_key: receiptKey.current ??= crypto.randomUUID(),
+        payment_method_id: paymentMethodId,
         booking_id: bookingId,
         customer_id: customerId,
         type: 'payment',

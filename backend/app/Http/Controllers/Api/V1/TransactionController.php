@@ -10,6 +10,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
 use App\Services\FeeEngine;
 use App\Services\Payments\PaymentRoutingService;
+use App\Domain\Finance\Journal\JournalPostingService;
+use Illuminate\Support\Facades\DB;
 
 class TransactionController extends Controller
 {
@@ -103,17 +105,56 @@ class TransactionController extends Controller
             'payment_method_id' => 'nullable|exists:payment_methods,id',
             'payment_method'    => 'nullable|string',
             'type'              => 'required|in:payment,refund,adjustment',
-            'amount'            => 'required|numeric|min:0',
-            'currency'          => 'sometimes|string|max:10',
+            'amount'            => 'required|numeric|min:0|decimal:0,2',
+            'currency'          => 'sometimes|string|regex:/^[A-Z]{3}$/',
+            'idempotency_key'   => 'required_if:type,payment|uuid',
+            'sale_event'        => ['sometimes', 'in:walk_in_sale', \Illuminate\Validation\Rule::prohibitedIf(
+                $request->filled('booking_id') || $request->input('type') !== 'payment'
+            )],
             'notes'             => 'nullable|string',
             'provider_reference'=> 'nullable|string',
         ]);
 
         $locationId = $request->attributes->get('location_id');
+        return DB::transaction(function () use ($providerId, $locationId, $validated) {
+            return $this->recordManual($providerId, $locationId, $validated);
+        });
+    }
+
+    private function recordManual(string $providerId, ?string $locationId, array $validated): JsonResponse
+    {
+        $isPayment = $validated['type'] === 'payment';
+        $reference = 'TXN-' . strtoupper(Str::random(10));
+        $metadata = $locationId ? ['location_id' => $locationId] : [];
+        if ($isPayment) {
+            abort_if((float) $validated['amount'] <= 0, 422, 'A payment must be positive.');
+            $reference = 'TXN-' . hash('sha256', $providerId.':'.strtolower($validated['idempotency_key']));
+            ksort($validated);
+            $fingerprint = hash('sha256', json_encode([$locationId, $validated], JSON_THROW_ON_ERROR));
+            // Serialize concurrent first attempts, including when no transaction row exists yet.
+            DB::select('select pg_advisory_xact_lock(hashtextextended(?, 0))', [$reference]);
+            $prior = Transaction::where('provider_id', $providerId)->where('internal_reference', $reference)->first();
+            if ($prior) {
+                abort_unless(($prior->metadata['request_hash'] ?? null) === $fingerprint, 409, 'Payment key already used for another request.');
+            }
+            $metadata['request_hash'] = $fingerprint;
+        }
         if (!empty($validated['booking_id'])) {
             $booking = \App\Models\Booking::where('provider_id', $providerId)
                 ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
-                ->findOrFail($validated['booking_id']);
+                ->lockForUpdate()->findOrFail($validated['booking_id']);
+            $metadata['location_id'] = $booking->location_id;
+            abort_if($isPayment && isset($validated['customer_id']) && $validated['customer_id'] !== $booking->customer_id, 422, 'Booking customer mismatch.');
+        }
+
+        if (isset($prior)) {
+            return response()->json($prior->load(['booking', 'customer', 'paymentMethod']), 200);
+        }
+        if ($isPayment && !isset($booking) && isset($validated['customer_id'])) {
+            \App\Models\Customer::whereKey($validated['customer_id'])
+                ->where(fn ($q) => $q->where('guest_provider_id', $providerId)
+                    ->orWhereHas('providers', fn ($providers) => $providers->whereKey($providerId)))
+                ->firstOrFail();
         }
 
         $paymentMethodId = $validated['payment_method_id'] ?? null;
@@ -130,6 +171,25 @@ class TransactionController extends Controller
         }
 
         $paymentMethod = $paymentMethodId ? PaymentMethod::where('provider_id', $providerId)->findOrFail($paymentMethodId) : null;
+        $currency = $validated['currency'] ?? $booking->payment_snapshot['currency'] ?? $paymentMethod?->currency;
+        abort_unless($currency && (!$paymentMethod?->currency || $paymentMethod->currency === $currency)
+            && ($booking->payment_snapshot['currency'] ?? $currency) === $currency, 422, 'Missing or inconsistent payment currency.');
+        if ($isPayment) {
+            abort_unless($paymentMethod, 422, 'Select a payment method.');
+            $metadata['manual_event'] = $validated['sale_event'] ?? 'unallocated';
+            if (isset($booking)) {
+                $metadata['manual_event'] = 'advance';
+                if ($booking->status === 'completed') {
+                    $booking->setRelation('transactions', $booking->transactions()->where('provider_id', $providerId)
+                        ->where('status', 'completed')->get());
+                    $due = app(\App\Services\OperationalDashboardService::class)->outstanding(collect([$booking]));
+                    if ($due !== null && $due >= (float) $validated['amount']
+                        && ($booking->payment_snapshot['currency'] ?? null) === $currency) {
+                        $metadata['manual_event'] = 'completed_service';
+                    }
+                }
+            }
+        }
         $fees = $this->feeEngine->calculateFees((float) $validated['amount'], $paymentMethod);
         
         // Determine payment account
@@ -138,7 +198,7 @@ class TransactionController extends Controller
         $transaction = Transaction::create([
             'provider_id'        => $providerId,
             'booking_id'         => $validated['booking_id'] ?? null,
-            'customer_id'        => $validated['customer_id'] ?? null,
+            'customer_id'        => $validated['customer_id'] ?? ($isPayment ? ($booking->customer_id ?? null) : null),
             'payment_method_id'  => $paymentMethodId,
             'payment_account_id' => $paymentAccount?->id,
             'type'               => $validated['type'],
@@ -147,14 +207,22 @@ class TransactionController extends Controller
             'platform_fee'       => $fees['platform_fee'],
             'tax_amount'         => $fees['tax_amount'],
             'net_amount'         => $fees['net_amount'],
-            'currency'           => $validated['currency'] ?? 'UGX',
+            'currency'           => $currency,
             'notes'              => $validated['notes'] ?? null,
             'provider_reference' => $validated['provider_reference'] ?? null,
             'status'             => 'completed',
-            'internal_reference' => 'TXN-' . strtoupper(Str::random(10)),
+            'internal_reference' => $reference,
             'paid_at'            => now(),
-            'metadata'           => $locationId ? ['location_id' => $locationId] : null,
+            'metadata'           => $metadata ?: null,
         ]);
+
+        if ($isPayment) {
+            app(JournalPostingService::class)->postForTransaction($transaction);
+            if (!\App\Domain\Finance\Journal\JournalEntry::posted()
+                ->where('reference_type', Transaction::class)->where('reference_id', (string) $transaction->id)->exists()) {
+                throw new \RuntimeException('Manual payment did not produce a posted journal.');
+            }
+        }
 
         if (isset($booking) && in_array($transaction->type, ['payment', 'refund'], true)) {
             $booking->setRelation('transactions', $booking->transactions()->where('provider_id', $providerId)

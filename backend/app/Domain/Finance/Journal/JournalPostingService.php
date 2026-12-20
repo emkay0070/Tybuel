@@ -24,6 +24,46 @@ class JournalPostingService
      */
     public function postForTransaction(Transaction $transaction): void
     {
+        DB::transaction(function () use ($transaction) {
+            $source = Transaction::lockForUpdate()->findOrFail($transaction->getKey());
+            if (in_array($source->status, ['completed', 'paid'], true)
+                && in_array($source->type, ['payment', 'refund'], true)) {
+                $this->postLocked($source);
+            }
+        });
+    }
+
+    /** Caller holds the provider-scoped source lock and has checked for partial postings. */
+    public function reconcile(Transaction $transaction, string $event, array $audit): void
+    {
+        if (DB::transactionLevel() < 1 || !$transaction->paid_at || $transaction->type !== 'payment'
+            || !in_array($transaction->status, ['completed', 'paid'], true)) {
+            throw new \LogicException('Expected a locked, completed payment.');
+        }
+        // In-memory only. Do not rewrite the historical source or derive its event on replay.
+        $source = clone $transaction;
+        $source->metadata = array_merge($source->metadata ?? [], ['manual_event' => $event]);
+        $this->postLocked($source, $audit);
+    }
+
+    public function preview(Transaction $transaction, string $event): array
+    {
+        $source = clone $transaction;
+        $source->metadata = array_merge($source->metadata ?? [], ['manual_event' => $event]);
+        $custody = $this->resolveCustodyModel($source);
+        if (in_array($custody, [PaymentAccount::TYPE_SUBACCOUNT, PaymentAccount::TYPE_ROUTING], true)) {
+            return [];
+        }
+        $rows = $this->buildMovements($source, $this->postingPolicyResolver->resolve($source, $custody), true);
+        $this->assertBalance($rows);
+        return array_map(fn ($row) => [
+            'account' => $row['ledger_account_id'], 'side' => $row['type'],
+            'amount' => number_format($row['amount'], 2, '.', ''),
+        ], $rows);
+    }
+
+    private function postLocked(Transaction $transaction, ?array $audit = null): void
+    {
         // The finance reference columns are polymorphic strings: they hold UUID
         // references for other sources and the transactions bigint key as text.
         $transactionId = (string) $transaction->id;
@@ -59,23 +99,35 @@ class JournalPostingService
             return;
         }
 
+        $description = ucfirst($transaction->type) . ($transaction->booking_id
+            ? " for booking #{$transaction->booking_id}" : " #{$transactionId}");
+        if (isset($transaction->metadata['manual_event'])) {
+            foreach ($movements as $index => $movement) {
+                $movements[$index]['description'] = $description.' · '.$transaction->metadata['manual_event'];
+                $movements[$index]['metadata']['location_id'] = $audit['location_id'] ?? $transaction->metadata['location_id'] ?? null;
+            }
+        }
+
         // 6. Assert balance (debit sum == credit sum)
         $this->assertBalance($movements);
 
         // 7. Post inside DB transaction
-        DB::transaction(function () use ($transaction, $transactionId, $movements) {
+        DB::transaction(function () use ($transaction, $transactionId, $movements, $description, $audit) {
             $financialTransaction = FinancialTransaction::createWithJournals(
                 type: $transaction->type === 'refund' ? 'refund' : 'payment',
-                description: ucfirst($transaction->type) . " for booking #{$transaction->booking_id}",
+                description: $description,
                 journalData: [
                     [
                         'type' => $transaction->type === 'refund' ? 'refund' : 'payment',
-                        'description' => ucfirst($transaction->type) . " for booking #{$transaction->booking_id}",
+                        'description' => $description,
                         'movements' => $movements,
+                        'reconciliation' => $audit,
                     ]
                 ],
                 referenceType: Transaction::class,
-                referenceId: $transactionId
+                referenceId: $transactionId,
+                currency: $transaction->currency,
+                effectiveAt: $audit ? $transaction->paid_at : null
             );
 
 
@@ -95,7 +147,7 @@ class JournalPostingService
         };
     }
 
-    protected function buildMovements(Transaction $transaction, $policy): array
+    protected function buildMovements(Transaction $transaction, $policy, bool $preview = false): array
     {
         $movements = [];
         $isRefund = $transaction->type === 'refund';
@@ -105,12 +157,27 @@ class JournalPostingService
         $feeBearer = $policy->gatewayFeeBearer($transaction);
 
         // Get accounts
-        $assetAccount = LedgerAccount::getOrCreateFor(Provider::class, $providerId, $assetType, $transaction->currency);
-        $revenueAccount = LedgerAccount::getOrCreateFor(Provider::class, $providerId, 'revenue', $transaction->currency);
+        $account = function (string $type) use ($transaction, $providerId, $preview) {
+            if ($preview) return $type;
+            $account = LedgerAccount::getOrCreateFor(Provider::class, $providerId, $type, $transaction->currency);
+            if (isset($transaction->metadata['manual_event']) && $account->status !== 'active') {
+                throw new \RuntimeException('Cannot post to an inactive account.');
+            }
+            return $account->id;
+        };
+        $assetAccount = $account($assetType);
+        // Persist the event at receipt time so a later booking status change cannot reclassify a retry.
+        $event = $transaction->metadata['manual_event'] ?? null;
+        $creditType = match ($event) {
+            null, 'completed_service', 'walk_in_sale' => 'revenue',
+            'advance', 'unallocated' => 'customer_advances',
+            default => throw new \LogicException('Unknown manual receipt event.'),
+        };
+        $counterAccount = $account($creditType);
         
         $processingCostAccount = null;
         if ($feeBearer === 'provider') {
-            $processingCostAccount = LedgerAccount::getOrCreateFor(Provider::class, $providerId, 'processing_cost', $transaction->currency);
+            $processingCostAccount = $account('processing_cost');
         }
 
         $grossAmount = (float) $transaction->gross_amount;
@@ -130,7 +197,7 @@ class JournalPostingService
             $absFee = abs($gatewayFee);
 
             $movements[] = [
-                'ledger_account_id' => $revenueAccount->id,
+                'ledger_account_id' => $counterAccount,
                 'type' => 'debit',
                 'amount' => $absGross,
                 'description' => "Refund for booking #{$transaction->booking_id}",
@@ -138,7 +205,7 @@ class JournalPostingService
             ];
 
             $movements[] = [
-                'ledger_account_id' => $assetAccount->id,
+                'ledger_account_id' => $assetAccount,
                 'type' => 'credit',
                 'amount' => $absNet,
                 'description' => "Refund payout for booking #{$transaction->booking_id}",
@@ -148,7 +215,7 @@ class JournalPostingService
             // If fee is not refunded, we still credit processing cost for accounting balance
             if ($processingCostAccount && $absFee > 0) {
                 $movements[] = [
-                    'ledger_account_id' => $processingCostAccount->id,
+                    'ledger_account_id' => $processingCostAccount,
                     'type' => 'credit',
                     'amount' => $absFee,
                     'description' => "Processing cost reversal for refund #{$transaction->booking_id}",
@@ -158,7 +225,7 @@ class JournalPostingService
         } else {
             // PAYMENT JOURNAL
             $movements[] = [
-                'ledger_account_id' => $assetAccount->id,
+                'ledger_account_id' => $assetAccount,
                 'type' => 'debit',
                 'amount' => $netAmount,
                 'description' => "Payment received for booking #{$transaction->booking_id}",
@@ -167,7 +234,7 @@ class JournalPostingService
 
             if ($processingCostAccount && $gatewayFee > 0) {
                 $movements[] = [
-                    'ledger_account_id' => $processingCostAccount->id,
+                    'ledger_account_id' => $processingCostAccount,
                     'type' => 'debit',
                     'amount' => $gatewayFee,
                     'description' => "Processing fee for booking #{$transaction->booking_id}",
@@ -176,7 +243,7 @@ class JournalPostingService
             }
 
             $movements[] = [
-                'ledger_account_id' => $revenueAccount->id,
+                'ledger_account_id' => $counterAccount,
                 'type' => 'credit',
                 'amount' => $grossAmount,
                 'description' => "Service revenue for booking #{$transaction->booking_id}",

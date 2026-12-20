@@ -77,13 +77,18 @@ class FinancialTransaction extends Model
      * 
      * @throws \Exception If journal creation fails
      */
-    public static function createWithJournals(string $type, string $description, array $journalData, ?string $referenceType = null, ?string $referenceId = null): self
+    public static function createWithJournals(string $type, string $description, array $journalData, ?string $referenceType = null, ?string $referenceId = null, ?string $currency = null, ?\DateTimeInterface $effectiveAt = null): self
     {
         // The wrapper, every journal and every ledger movement must commit or
         // roll back together. JournalPostingService used to wrap this call, but
         // RevenueDistributionEngine and direct callers did not, so a failure in
         // the second journal could leave a half-posted financial transaction.
-        $transaction = DB::transaction(function () use ($type, $description, $journalData, $referenceType, $referenceId) {
+        $transaction = DB::transaction(function () use ($type, $description, $journalData, $referenceType, $referenceId, $currency, $effectiveAt) {
+            $accounts = collect($journalData)->pluck('movements')->flatten(1)->pluck('ledger_account_id')->unique();
+            $currencies = Ledger\LedgerAccount::whereKey($accounts->all())->distinct()->pluck('currency');
+            if ($currencies->count() !== 1 || ($currency !== null && $currencies->first() !== $currency)) {
+                throw new \LogicException('A journal must use one matching account currency.');
+            }
             // Step 1: Create the financial transaction wrapper
             // This provides a single point of reference for reconciliation
             $transaction = self::create([
@@ -93,9 +98,9 @@ class FinancialTransaction extends Model
                 'reference_type' => $referenceType,
                 'reference_id' => $referenceId,
                 'total_amount' => 0, // Will be calculated from journals below
-                'currency' => 'UGX',
+                'currency' => $currencies->first(),
                 'status' => 'posted',
-                'posted_at' => now(),
+                'posted_at' => $effectiveAt ?? now(),
             ]);
 
             $totalAmount = 0;
@@ -110,7 +115,9 @@ class FinancialTransaction extends Model
                     description: $journal['description'],
                     movements: $journal['movements'],
                     referenceType: $referenceType,
-                    referenceId: $referenceId
+                    referenceId: $referenceId,
+                    effectiveAt: $effectiveAt,
+                    reconciliation: $journal['reconciliation'] ?? null
                 );
 
                 // Associate journal with this transaction
@@ -129,15 +136,15 @@ class FinancialTransaction extends Model
 
         // Step 4: Dispatch the event only after the journal is committed so
         // listeners never observe a transaction that later rolled back.
-        event(new \App\Domain\Finance\Events\FinancialTransactionPosted(
+        DB::afterCommit(fn () => event(new \App\Domain\Finance\Events\FinancialTransactionPosted(
             transactionId: $transaction->id,
             transactionNumber: $transaction->transaction_number,
             type: $transaction->type,
             totalAmount: (float) $transaction->total_amount,
-            currency: 'UGX',
+            currency: $transaction->currency,
             referenceType: $referenceType,
             referenceId: $referenceId,
-        ));
+        )));
 
         return $transaction;
     }

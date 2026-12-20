@@ -2,6 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Finance\Journal\JournalEntry;
+use App\Domain\Finance\Journal\JournalPostingService;
+use App\Models\Transaction;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use App\Models\BusinessCategory;
 use App\Models\Location;
 use App\Models\Organization;
@@ -344,6 +349,246 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
         $this->assertSame('Till',$method->fresh()->display_name);
     }
 
+    private function manualSaleFixture(): array
+    {
+        [$owner, $org, $provider, $location] = $this->createOrgWithProvider();
+        Sanctum::actingAs($owner);
+        $this->withHeaders(['X-Organization-Id' => $org->id, 'X-Provider-Id' => $provider->id, 'X-Location-Id' => $location->id]);
+        $method = \App\Models\PaymentMethod::create([
+            'provider_id' => $provider->id, 'type' => 'cash', 'provider' => 'cash', 'display_name' => 'Till', 'currency' => 'USD',
+        ]);
+        return [$provider, $location, [
+            'payment_method_id' => $method->id, 'type' => 'payment', 'sale_event' => 'walk_in_sale',
+            'amount' => '18.75', 'currency' => 'USD', 'idempotency_key' => (string) Str::uuid(),
+        ]];
+    }
+
+    private function asRuntimeRole(Provider $provider): void
+    {
+        // Mirror database/scripts/tybuel_db_setup.sql only inside the rolled-back test transaction.
+        $this->assertSame('yo_salon_test', DB::selectOne('select current_database() as db')->db);
+        $this->assertGreaterThan(0, DB::transactionLevel());
+        DB::statement('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO tybuel_app');
+        DB::statement('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO tybuel_app');
+        DB::statement('SET LOCAL ROLE tybuel_app');
+        DB::selectOne("select set_config('app.current_organization_id', ?, true)", [$provider->organization_id]);
+        $role = DB::selectOne('select rolsuper, rolbypassrls from pg_roles where rolname = current_user');
+        $this->assertFalse($role->rolsuper || $role->rolbypassrls);
+    }
+
+    private function historicalFixture(array $changes = []): array
+    {
+        [$provider, $location, $payload] = $this->manualSaleFixture();
+        $source = Transaction::create($changes + [
+            'provider_id'=>$provider->id, 'payment_method_id'=>$payload['payment_method_id'],
+            'internal_reference'=>(string) Str::uuid(), 'currency'=>'USD', 'type'=>'payment',
+            'gross_amount'=>'18.75', 'net_amount'=>'18.75', 'gateway_fee'=>0, 'platform_fee'=>0, 'tax_amount'=>0,
+            'metadata'=>['location_id'=>$location->id], 'status'=>'completed', 'paid_at'=>'2024-01-15 10:30:00',
+        ]);
+        $scope = ['--organization'=>$provider->organization_id, '--provider'=>$provider->id, '--location'=>$location->id];
+        $approval = ['--execute'=>true, '--transaction'=>(string) $source->id, '--approve-reference'=>$source->internal_reference,
+            '--classification'=>'walk_in_sale','--evidence'=>'Reviewed signed till receipt'];
+        return [$source, $provider, $scope, $approval];
+    }
+
+    private function reconcileReport(array $options, int $expected = 0): array
+    {
+        $status = Artisan::call('finance:reconcile-payments', $options);
+        $output = Artisan::output();
+        $this->assertSame($expected, $status, $output);
+        return $status ? [] : json_decode(trim($output), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function test_historical_sale_dry_run_approval_dates_and_replay(): void
+    {
+        [$source,$provider,$scope,$approval] = $this->historicalFixture(['notes'=>'Walk-in sale: 1x Cut']);
+        $this->asRuntimeRole($provider);
+        $before = $source->refresh()->getRawOriginal();
+        $this->assertSame(1, $this->reconcileReport($scope)['counts']['ambiguous']);
+        $this->assertSame(0, $this->reconcileReport($scope + ['--from'=>'2024-01-16'])['examined']);
+        $this->reconcileReport($scope + ['--execute'=>true], 1);
+        $this->reconcileReport(['--approve-reference'=>'wrong'] + $scope + $approval, 1);
+        $preview = $this->reconcileReport(['--execute'=>false] + $scope + $approval);
+        $this->assertSame('18.75', $preview['amounts']['USD']['eligible/payment']);
+        $this->assertSame(['cash','revenue'], array_column($preview['records'][0]['postings'],'account'));
+        $this->assertDatabaseMissing('ledger_accounts',['owner_id'=>$provider->id]);
+        $this->assertDatabaseMissing('journal_entries',['reference_id'=>(string) $source->id]);
+        $this->assertSame(1, $this->reconcileReport($scope + $approval)['counts']['posted']);
+        $this->assertSame(1, $this->reconcileReport($scope + $approval)['counts']['reconciled']);
+        $journal = JournalEntry::forReference(Transaction::class, (string)$source->id)->sole();
+        $this->assertTrue($source->paid_at->equalTo($journal->posted_at));
+        $this->assertTrue($source->paid_at->equalTo($journal->financialTransaction->posted_at));
+        $this->assertTrue($journal->created_at->greaterThan($journal->posted_at));
+        $this->assertSame($approval['--evidence'], $journal->metadata['reconciliation']['evidence']);
+        foreach ($journal->ledgerEntries as $entry) {
+            $this->assertTrue($entry->created_at->equalTo($source->paid_at));
+            $this->assertSame('USD', $entry->ledgerAccount->currency);
+            $this->assertSame($scope['--location'], $entry->metadata['location_id']);
+        }
+        $this->assertSame($before, $source->refresh()->getRawOriginal());
+    }
+
+    public function test_historical_booking_payment_and_advance_use_documented_events(): void
+    {
+        [$source,$provider,$scope,$approval] = $this->historicalFixture();
+        $booking = \App\Models\Booking::factory()->create([
+            'provider_id'=>$provider->id, 'location_id'=>$scope['--location'], 'status'=>'completed',
+            'payment_snapshot'=>['currency'=>'USD','totalAmount'=>50],
+        ]);
+        $source->update(['booking_id'=>$booking->id, 'metadata'=>['manual_event'=>'completed_service']]);
+        $advance = $source->replicate();
+        $advance->internal_reference = (string) Str::uuid();
+        $advance->metadata = ['manual_event'=>'advance'];
+        $advance->save();
+        $this->asRuntimeRole($provider);
+        $this->assertSame(2, $this->reconcileReport($scope)['counts']['eligible']);
+        foreach ([[$source,'revenue'],[$advance,'customer_advances']] as [$payment,$expected]) {
+            $this->reconcileReport(['--transaction'=>(string)$payment->id,'--approve-reference'=>$payment->internal_reference,
+                '--classification'=>$payment->metadata['manual_event'], '--evidence'=>'Documented booking event'] + $scope + $approval);
+            $journal = JournalEntry::forReference(Transaction::class,(string)$payment->id)->sole();
+            $this->assertSame($expected,$journal->ledgerEntries->where('type','credit')->sole()->ledgerAccount->account_type);
+            $this->assertSame($scope['--location'], $journal->ledgerEntries->first()->metadata['location_id']);
+        }
+    }
+
+    public function test_historical_dry_run_separates_currencies_and_unallocated_receipts(): void
+    {
+        [$source,$provider,$scope] = $this->historicalFixture();
+        $source->update(['metadata'=>['location_id'=>$scope['--location'],'manual_event'=>'unallocated']]);
+        $method = \App\Models\PaymentMethod::create([
+            'provider_id'=>$provider->id, 'type'=>'card', 'provider'=>'visa', 'display_name'=>'Terminal', 'currency'=>'EUR',
+        ]);
+        $copy = $source->replicate();
+        $copy->internal_reference = (string) Str::uuid();
+        $copy->currency = 'EUR';
+        $copy->payment_method_id = $method->id;
+        $copy->gross_amount = $copy->net_amount = '28.20';
+        $copy->save();
+        $this->asRuntimeRole($provider);
+        $report = $this->reconcileReport($scope);
+        $this->assertSame('18.75', $report['amounts']['USD']['eligible/payment']);
+        $this->assertSame('28.20', $report['amounts']['EUR']['eligible/payment']);
+        foreach ($report['records'] as $row) {
+            $this->assertSame('customer_advances', $row['postings'][1]['account']);
+        }
+        $this->assertDatabaseMissing('ledger_accounts',['owner_id'=>$provider->id]);
+    }
+
+    public function test_historical_partial_pending_failed_refund_and_foreign_scope(): void
+    {
+        [, $foreign, $other, $branch] = $this->createOrgWithProvider();
+        [$source,$provider,$scope,$approval] = $this->historicalFixture();
+        foreach (['pending','failed','refund'] as $kind) {
+            $copy = $source->replicate();
+            $copy->internal_reference = (string) Str::uuid();
+            if ($kind === 'refund') $copy->type = 'refund';
+            else $copy->status = $kind;
+            $copy->save();
+        }
+        \App\Domain\Finance\FinancialTransaction::create([
+            'transaction_number'=>Str::random(12),'type'=>'payment','description'=>'Partial fixture',
+            'reference_type'=>Transaction::class,'reference_id'=>(string)$source->id,'currency'=>'USD',
+            'status'=>'posted','total_amount'=>18.75,'posted_at'=>now(),
+        ]);
+        $this->asRuntimeRole($provider);
+        $report = $this->reconcileReport($scope);
+        $this->assertSame(2,$report['counts']['skipped']);
+        $this->assertSame(1,$report['counts']['ambiguous']);
+        $this->assertSame(1,$report['counts']['inconsistent']);
+        $this->reconcileReport($scope + $approval, 1);
+        foreach (['--organization'=>$foreign->id,'--provider'=>$other->id,'--location'=>$branch->id] as $key=>$value) {
+            $this->reconcileReport([$key=>$value] + $scope + $approval, 1);
+        }
+        $this->assertDatabaseMissing('journal_entries',['reference_id'=>(string)$source->id]);
+    }
+
+    public function test_historical_concurrent_lock_and_posting_rollback(): void
+    {
+        [$source,$provider,$scope,$approval] = $this->historicalFixture();
+        $this->asRuntimeRole($provider);
+        config(['database.connections.fi2_peer'=>DB::connection()->getConfig()]);
+        $peer = DB::connection('fi2_peer');
+        $peer->beginTransaction();
+        try {
+            $peer->statement('SET LOCAL ROLE tybuel_app');
+            $peer->selectOne('select pg_advisory_xact_lock(hashtextextended(?,0))',['reconcile:'.$provider->id.':'.$source->id]);
+            $this->reconcileReport($scope + $approval, 1);
+        } finally {
+            $peer->rollBack();
+            DB::purge('fi2_peer');
+        }
+        $this->assertDatabaseMissing('ledger_accounts',['owner_id'=>$provider->id]);
+        $original = app(JournalPostingService::class);
+        $this->partialMock(JournalPostingService::class, function ($mock) use ($original) {
+            $mock->shouldReceive('preview')->andReturnUsing([$original,'preview']);
+            $mock->shouldReceive('reconcile')->once()->andReturnUsing(function (...$args) use ($original) {
+                $original->reconcile(...$args);
+                throw new \RuntimeException('Simulated failure after journal creation');
+            });
+        });
+        $this->reconcileReport($scope + $approval, 1);
+        $this->assertDatabaseMissing('ledger_accounts',['owner_id'=>$provider->id]);
+        $this->assertDatabaseMissing('journal_entries',['reference_id'=>(string)$source->id]);
+    }
+
+    public function test_manual_sale_posts_once_under_runtime_role(): void
+    {
+        [, , $otherProvider, $otherLocation] = $this->createOrgWithProvider();
+        [$provider, $location, $payload] = $this->manualSaleFixture();
+        $this->asRuntimeRole($provider);
+        $this->withHeaders(['X-Provider-Id' => $otherProvider->id, 'X-Location-Id' => $otherLocation->id])
+            ->postJson('/api/v1/transactions', $payload)->assertForbidden();
+        $this->withHeaders(['X-Provider-Id' => $provider->id, 'X-Location-Id' => $location->id]);
+        $url = '/api/v1/transactions';
+        $id = $this->postJson($url, $payload)->assertCreated()->assertJsonPath('booking_id', null)
+            ->assertJsonPath('metadata.location_id', $location->id)->json('id');
+        $this->postJson($url, $payload)->assertOk()->assertJsonPath('id', $id);
+        $this->postJson($url, ['amount' => '12.00'] + $payload)->assertConflict();
+        app(JournalPostingService::class)->postForTransaction(Transaction::findOrFail($id));
+        $journal = JournalEntry::posted()->forReference(Transaction::class, (string) $id)->sole();
+        $this->assertSame('USD', $journal->financialTransaction->currency);
+        $rows = $journal->ledgerEntries;
+        $this->assertCount(2, $rows);
+        foreach (['debit' => 'cash', 'credit' => 'revenue'] as $side => $account) {
+            $row = $rows->where('type', $side)->sole();
+            $this->assertEquals('18.75', $row->amount);
+            $this->assertSame($provider->id, $row->ledgerAccount->owner_id);
+            $this->assertSame($account, $row->ledgerAccount->account_type);
+            $this->assertSame('USD', $row->ledgerAccount->currency);
+            $this->assertSame($location->id, $row->metadata['location_id']);
+        }
+    }
+
+    public function test_manual_sale_rejects_foreign_method_wrong_currency_and_failed_posting(): void
+    {
+        [, , $other] = $this->createOrgWithProvider();
+        $foreign = \App\Models\PaymentMethod::create([
+            'provider_id' => $other->id, 'type' => 'cash', 'provider' => 'cash', 'display_name' => 'Other', 'currency' => 'USD',
+        ]);
+        [$provider, , $payload] = $this->manualSaleFixture();
+        $url = '/api/v1/transactions';
+        $this->postJson($url, ['payment_method_id' => $foreign->id] + $payload)->assertNotFound();
+        $this->postJson($url, ['currency' => 'EUR'] + $payload)->assertUnprocessable();
+        $this->mock(JournalPostingService::class)->shouldReceive('postForTransaction')->once()->andThrow(new \RuntimeException('Posting failed'));
+        $this->postJson($url, $payload)->assertStatus(500);
+        $this->assertDatabaseMissing('transactions', ['provider_id' => $provider->id]);
+        $this->assertDatabaseMissing('ledger_accounts', ['owner_id' => $provider->id]);
+    }
+
+    public function test_manual_sale_non_completed_sources_never_post(): void
+    {
+        [$provider, , $payload] = $this->manualSaleFixture();
+        foreach (['pending','failed'] as $status) {
+            $source = Transaction::create([
+                'provider_id'=>$provider->id, 'payment_method_id'=>$payload['payment_method_id'],
+                'status'=>$status, 'internal_reference'=>Str::uuid(), 'currency'=>'USD',
+                'gross_amount'=>18, 'net_amount'=>18, 'type'=>'payment',
+            ]);
+            app(JournalPostingService::class)->postForTransaction($source);
+            $this->assertFalse(JournalEntry::forReference(Transaction::class, (string) $source->id)->exists());
+        }
+    }
+
     public function test_posted_revenue_and_receipts_remain_separate_across_locations(): void
     {
         [$owner, $org, $provider, $first] = $this->createOrgWithProvider();
@@ -378,9 +623,10 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
             )->posted()->count());
         }
 
-        // A completed receipt without a posted journal must affect receipts only.
+        // An unallocated receipt is a liability, not recognized revenue.
         $this->withHeaders($headers + ['X-Location-Id' => $first->id])
             ->postJson('/api/v1/transactions', [
+                'idempotency_key' => (string) Str::uuid(),
                 'payment_method_id' => $method->id, 'type' => 'payment', 'amount' => 15, 'currency' => 'UGX',
             ])->assertCreated()->assertJsonPath('metadata.location_id', $first->id);
 
@@ -432,10 +678,16 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
             'provider_id' => $provider->id, 'type' => 'cash', 'provider' => 'cash', 'display_name' => 'Cash',
         ]);
         foreach ([[2000, 3000, 'partially_paid'], [3000, 0, 'paid']] as [$amount, $due, $status]) {
-            $this->postJson('/api/v1/transactions', [
+            if ($due === 0) $booking->update(['status' => 'completed']);
+            $receipt = $this->postJson('/api/v1/transactions', [
+                'idempotency_key' => (string) Str::uuid(),
                 'payment_method_id' => $method->id, 'booking_id' => $booking->id,
                 'type' => 'payment', 'amount' => $amount, 'currency' => 'UGX',
             ])->assertCreated();
+            $journal = JournalEntry::posted()->forReference(Transaction::class, (string) $receipt->json('id'))->sole();
+            $credit = $journal->ledgerEntries->where('type', 'credit')->sole();
+            $this->assertSame($due === 0 ? 'revenue' : 'customer_advances', $credit->ledgerAccount->account_type);
+            $this->assertEquals($amount, $credit->amount);
             $this->assertSame($status, $booking->refresh()->payment_status);
             $this->getJson('/api/v1/dashboard/operations')->assertOk()
                 ->assertJsonPath('financials.received', 5000 - $due)

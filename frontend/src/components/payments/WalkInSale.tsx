@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { WorkspaceSheet, RoundedInput } from '@/components/ui/WorkspaceSheets';
 import { Button } from '@/components/ui/button';
 import { appearance, type Method } from './channels';
@@ -40,6 +40,7 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
   const options=methods.filter(m=>['cash','mtn','airtel','visa'].includes(m.provider));
   const initial=register || String(options.find(m=>m.provider==='cash')?.id ?? '');
   const [paymentMethod, setPaymentMethod] = useState(initial);
+  const saleKey = useRef<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const queryClient = useQueryClient();
 
@@ -68,6 +69,7 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
   const createTransaction = useMutation({
     mutationFn: (data: Record<string, unknown>) => apiClient.recordManualTransaction(data,{providerId,locationId}),
     onSuccess: () => {
+      saleKey.current = null;
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['transaction-summary'] });
       queryClient.invalidateQueries({ queryKey: ['operational-dashboard'] });
@@ -124,12 +126,14 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
     setIsProcessing(true);
 
     const payload = {
+      idempotency_key: saleKey.current ??= crypto.randomUUID(),
+      sale_event: 'walk_in_sale',
       booking_id: null,
       customer_id: selectedCustomer?.id || null,
       type: 'payment',
       amount: totalAmount,
       payment_method_id: paymentMethod,
-      currency: DEFAULT_CURRENCY,
+      currency: selected.currency || DEFAULT_CURRENCY,
       notes: `Walk-in sale: ${items.map(i => `${i.quantity}x ${i.name}`).join(', ')}`,
       provider_reference: selectedSpecialist?.id ? `staff:${selectedSpecialist.id}` : null,
     };
