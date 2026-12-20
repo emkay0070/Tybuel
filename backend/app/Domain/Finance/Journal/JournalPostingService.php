@@ -134,6 +134,64 @@ class JournalPostingService
         });
     }
 
+    public const ADVANCE_RELEASE = 'booking_advance_release';
+
+    /** Called inside the locked service completion transition. */
+    public function releaseAdvances(\App\Models\Booking $booking): void
+    {
+        if ($booking->status !== 'completed') return;
+        if (!DB::transactionLevel()) throw new \LogicException('Completion must be transactional.');
+        $booking = \App\Models\Booking::where('provider_id',$booking->provider_id)->lockForUpdate()->findOrFail($booking->id);
+        if ($booking->status !== 'completed' || FinancialTransaction::forReference(self::ADVANCE_RELEASE, $booking->id)->exists()) return;
+        $sources = Transaction::where('booking_id',$booking->id)->where('provider_id',$booking->provider_id)
+            ->whereIn('status',['completed','paid'])->whereIn('type',['payment','refund'])->lockForUpdate()->get();
+        if ($sources->isEmpty()) return;
+        $journals = JournalEntry::posted()->where('reference_type',Transaction::class)
+            ->whereIn('reference_id',$sources->map(fn ($t) => (string)$t->id))
+            ->whereHas('financialTransaction',fn ($q) => $q->where('status','posted'))
+            ->with('ledgerEntries.ledgerAccount')->get();
+        $currency = $booking->payment_snapshot['currency'] ?? null;
+        $cap = $booking->payment_snapshot['totalAmount'] ?? null;
+        $liability = $earned = $reversed = 0;
+        $ids = [];
+        $byId = $sources->keyBy('id');
+        foreach ($journals as $journal) {
+            $source = $byId[$journal->reference_id];
+            $event = $source->metadata['manual_event'] ?? $journal->metadata['reconciliation']['event'] ?? null;
+            if ($event === 'unallocated') continue;
+            foreach ($journal->ledgerEntries as $entry) {
+                $account = $entry->ledgerAccount;
+                if ($account->owner_type !== Provider::class || $account->owner_id !== $booking->provider_id) continue;
+                $amount = \App\Services\Finance\FinanceAnalyticsService::cents($entry->amount);
+                if ($account->account_type === 'customer_advances') {
+                    if ($account->currency !== $currency || $account->status !== 'active') throw new \RuntimeException('Advance account mismatch');
+                    if ($entry->type === 'credit') $liability += $amount;
+                    else $reversed += $amount;
+                    $ids[] = $journal->reference_id;
+                    $advance = $account;
+                } elseif ($account->account_type === 'revenue' && $entry->type === 'credit') {
+                    $earned += $amount;
+                }
+            }
+        }
+        if ($liability <= 0) return;
+        if (!is_numeric($cap) || !$currency || $sources->contains(fn ($t) => $t->currency !== $currency)) {
+            throw new \RuntimeException('Advance requires a consistent booking snapshot');
+        }
+        $refunds = $sources->where('type','refund')->sum(fn ($t) => abs(\App\Services\Finance\FinanceAnalyticsService::cents($t->gross_amount)));
+        $amount = min($liability - max($refunds, $reversed), \App\Services\Finance\FinanceAnalyticsService::cents($cap) - $earned);
+        if ($amount <= 0) return;
+        $revenue = LedgerAccount::getOrCreateFor(Provider::class,$booking->provider_id,'revenue',$currency);
+        if ($revenue->status !== 'active') throw new \RuntimeException('Inactive revenue account');
+        $metadata = ['location_id'=>$booking->location_id,'source_transactions'=>$ids];
+        FinancialTransaction::createWithJournals('advance_release','Service delivery '.$booking->id, [[
+            'type'=>'advance_release','description'=>'Recognize delivered service','movements'=>[
+                ['ledger_account_id'=>$advance->id,'type'=>'debit','amount'=>$amount/100,'metadata'=>$metadata],
+                ['ledger_account_id'=>$revenue->id,'type'=>'credit','amount'=>$amount/100,'metadata'=>$metadata],
+            ],
+        ]],self::ADVANCE_RELEASE,$booking->id,$currency);
+    }
+
     protected function resolveCustodyModel(Transaction $transaction): string
     {
         if ($transaction->paymentAccount) {

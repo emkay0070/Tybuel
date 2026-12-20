@@ -9,7 +9,7 @@ test('only completed paid receipts count, separate refunds, attempts, currencies
   const rows=[sale,{...sale,type:'refund',gross_amount:'-2.00'},{...sale,status:'pending'},
     {...sale,paid_at:null},{...sale,type:'adjustment'},{...sale,currency:'UGX',gross_amount:'500.00'}];
   const [usd,ugx]=totals(rows);
-  assert.deepEqual(usd,{code:'USD',gross:'USD 12.34',refunds:'USD 2',count:1,average:'USD 12'});
+  assert.deepEqual(usd,{code:'USD',gross:'USD 12.34',refunds:'USD 2',count:1,average:'USD 12.34'});
   assert.equal(ugx.gross,'UGX 500');
   const row=details(sale,'Africa/Kampala');
   assert.equal(row.fees,'USD 1.20');

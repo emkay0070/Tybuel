@@ -850,6 +850,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/payment-requests/{paymentRequest}/check-status', [PaymentRequestController::class, 'checkStatus'])->middleware('throttle:60,1');
 
         // Transactions — payment-rail/event records (who paid, when, how)
+        Route::get('/transactions/obligations', [TransactionController::class, 'obligations'])->middleware('throttle:60,1');
         Route::get('/transactions/summary', [TransactionController::class, 'summary'])->middleware('throttle:60,1');
         Route::apiResource('transactions', TransactionController::class)->only(['index', 'store', 'show'])->middleware('throttle:60,1');
 

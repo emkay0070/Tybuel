@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowDown, DollarSign } from 'lucide-react';
 
 interface RevenuePipelineProps {
+  currency?:string|null;
   revenue: {
     gross: number;
     gateway_fees: number;
@@ -22,10 +23,10 @@ interface RevenuePipelineProps {
   };
 }
 
-export default function RevenuePipeline({ revenue, fees }: RevenuePipelineProps) {
+export default function RevenuePipeline({ currency, revenue, fees }: RevenuePipelineProps) {
   const formatAmt = (amt: number | null) => {
-    if (amt === null || amt === undefined) return 'N/A';
-    return `UGX ${amt.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+    if (!currency || amt === null || amt === undefined) return 'N/A';
+    return `${currency} ${amt.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
   };
 
   const nodes = [

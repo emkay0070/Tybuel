@@ -6,6 +6,7 @@ export type Method = {
   display_name: string;
   type: string;
   currency?: string;
+  supports_in_person_payment?: boolean;
   can_manage?: boolean;
   is_primary?: boolean;
   account_identifier?: string;

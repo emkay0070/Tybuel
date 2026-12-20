@@ -48,6 +48,7 @@ class BookingController extends Controller
         
         if (!$providerId) return response()->json(['message' => 'Provider context not found'], 403);
         $query = Booking::where('provider_id', $providerId)->with([
+            'transactions' => fn ($q) => $q->where('provider_id', $providerId),
             'provider',
             'location',
             // Project only a registration flag. Portal credentials and contacts stay private.

@@ -9,9 +9,12 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
 use App\Services\FeeEngine;
+use App\Services\Finance\FinanceAnalyticsService;
 use App\Services\Payments\PaymentRoutingService;
 use App\Domain\Finance\Journal\JournalPostingService;
 use Illuminate\Support\Facades\DB;
+
+use App\Services\Finance\BookingObligations;
 
 class TransactionController extends Controller
 {
@@ -22,6 +25,28 @@ class TransactionController extends Controller
     {
         $this->feeEngine = $feeEngine;
         $this->paymentRoutingService = $paymentRoutingService;
+    }
+
+    public function obligations(Request $request, BookingObligations $service): JsonResponse
+    {
+        $provider = $request->attributes->get('provider_id');
+        abort_unless($provider && $request->attributes->get('location_scope'), 403);
+        $rows = $service->bookings($provider, $request->attributes->get('location_id'))
+            ->with(['customer'=>fn ($q) => $q->where(fn ($c) => $c->where('guest_provider_id',$provider)
+                    ->orWhereHas('providers',fn ($p) => $p->whereKey($provider))),
+                    'service'=>fn ($q) => $q->where('provider_id',$provider),
+                    'location'=>fn ($q) => $q->where('provider_id',$provider)])->orderBy('date')->get()
+            ->map(function ($booking) use ($service, $request) {
+                $balance = $service->classify($booking);
+                if (!$balance['due'] && $balance['status'] !== 'review' && $request->query('booking') !== $booking->id) return null;
+                return $balance + [
+                    'id'=>$booking->id, 'date'=>$booking->date?->toDateString(), 'time'=>$booking->time,
+                    'name'=>$booking->customer?->name, 'service'=>$booking->service?->name,
+                    'location'=>$booking->location?->name,
+                    'history'=>$booking->transactions->map->only(['id','type','status','gross_amount','currency','paid_at']),
+                ];
+            })->filter()->values();
+        return response()->json(['rows'=>$rows, 'totals'=>$service->totals($rows)]);
     }
 
     public function index(Request $request): JsonResponse
@@ -59,7 +84,8 @@ class TransactionController extends Controller
                 ->orderByRaw('COALESCE(paid_at, created_at) DESC')->orderByDesc('id')
                 ->get(['id','customer_id','payment_method_id','internal_reference','created_at','paid_at',
                     'type','status','currency','gross_amount','gateway_fee','platform_fee','tax_amount','net_amount','notes']);
-            return response()->json(compact('from', 'to', 'zone', 'rows'));
+            $collections = FinanceAnalyticsService::collections($rows);
+            return response()->json(compact('from', 'to', 'zone', 'rows','collections'));
         }
 
         if ($request->has('type')) {
@@ -100,7 +126,8 @@ class TransactionController extends Controller
         if (!$providerId) return response()->json(['message' => 'No provider associated with your account'], 403);
 
         $validated = $request->validate([
-            'booking_id'        => 'nullable|exists:bookings,id',
+            'booking_id'        => 'required_if:collection,1|nullable|exists:bookings,id',
+            'collection' => 'sometimes|accepted',
             'customer_id'       => 'nullable|exists:customers,id',
             'payment_method_id' => 'nullable|exists:payment_methods,id',
             'payment_method'    => 'nullable|string',
@@ -108,6 +135,14 @@ class TransactionController extends Controller
             'amount'            => 'required|numeric|min:0|decimal:0,2',
             'currency'          => 'sometimes|string|regex:/^[A-Z]{3}$/',
             'idempotency_key'   => 'required_if:type,payment|uuid',
+            'service_lines' => 'sometimes|array|min:1|max:100',
+            'service_lines.*' => 'array:service_id,quantity,staff_id,specialist_id,discount,adjustment',
+            'service_lines.*.service_id' => 'required|uuid',
+            'service_lines.*.quantity' => 'required|integer|min:1|max:1000',
+            'service_lines.*.staff_id' => 'nullable|uuid',
+            'service_lines.*.specialist_id' => 'nullable|uuid',
+            'service_lines.*.discount' => 'sometimes|numeric|decimal:0,2|min:0|max:9999999999',
+            'service_lines.*.adjustment' => 'sometimes|numeric|decimal:0,2|between:-9999999999,9999999999',
             'sale_event'        => ['sometimes', 'in:walk_in_sale', \Illuminate\Validation\Rule::prohibitedIf(
                 $request->filled('booking_id') || $request->input('type') !== 'payment'
             )],
@@ -140,6 +175,11 @@ class TransactionController extends Controller
             $metadata['request_hash'] = $fingerprint;
         }
         if (!empty($validated['booking_id'])) {
+            if ($isPayment) {
+                $lock = DB::selectOne('select pg_try_advisory_xact_lock(hashtextextended(?,0)) as acquired',
+                    ['collect:'.$providerId.':'.$validated['booking_id']]);
+                abort_unless($lock->acquired, 409, 'Another collection is in progress. Refresh the balance.');
+            }
             $booking = \App\Models\Booking::where('provider_id', $providerId)
                 ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
                 ->lockForUpdate()->findOrFail($validated['booking_id']);
@@ -157,6 +197,9 @@ class TransactionController extends Controller
                 ->firstOrFail();
         }
 
+        if (!empty($validated['collection'])) {
+            abort_unless($isPayment && isset($booking, $validated['payment_method_id']), 422);
+        }
         $paymentMethodId = $validated['payment_method_id'] ?? null;
         if (!$paymentMethodId && !empty($validated['payment_method'])) {
             $provider = $validated['payment_method'];
@@ -178,17 +221,24 @@ class TransactionController extends Controller
             abort_unless($paymentMethod, 422, 'Select a payment method.');
             $metadata['manual_event'] = $validated['sale_event'] ?? 'unallocated';
             if (isset($booking)) {
-                $metadata['manual_event'] = 'advance';
-                if ($booking->status === 'completed') {
-                    $booking->setRelation('transactions', $booking->transactions()->where('provider_id', $providerId)
-                        ->where('status', 'completed')->get());
-                    $due = app(\App\Services\OperationalDashboardService::class)->outstanding(collect([$booking]));
-                    if ($due !== null && $due >= (float) $validated['amount']
-                        && ($booking->payment_snapshot['currency'] ?? null) === $currency) {
-                        $metadata['manual_event'] = 'completed_service';
-                    }
-                }
+                abort_unless($paymentMethod->is_active && (empty($validated['collection']) || $paymentMethod->supports_in_person_payment), 422, 'Payment method is inactive.');
+                app(BookingObligations::class)->assertCollectible($booking, $currency, $validated['amount'], !empty($validated['collection']));
+                $metadata['manual_event'] = $booking->status === 'completed' ? 'completed_service' : 'advance';
             }
+        }
+        if ($isPayment) $metadata['recorded_by_user_id'] = auth()->id();
+        if (isset($validated['service_lines'])) {
+            abort_unless(($metadata['manual_event'] ?? null) === 'walk_in_sale' && $paymentMethod->is_active
+                && $paymentMethod->currency === $currency, 422);
+            $items = $validated['service_lines'];
+            if (collect($items)->contains(fn ($line) => ($line['discount'] ?? 0) != 0 || ($line['adjustment'] ?? 0) != 0)) {
+                abort_unless(\App\Models\ProviderUser::where('provider_id',$providerId)->where('user_id',auth()->id())
+                    ->where('role','owner')->where('authority_scope','provider_wide')->exists(),403);
+            }
+            $lines = app(\App\Services\Finance\ServiceLines::class)->capture($providerId,$locationId,$currency,$items,true);
+            abort_unless(array_sum(array_column($lines,'amount')) === FinanceAnalyticsService::cents($validated['amount']),
+                422, 'The service total has changed. Refresh the sale.');
+            $metadata['service_lines'] = $lines;
         }
         $fees = $this->feeEngine->calculateFees((float) $validated['amount'], $paymentMethod);
         
@@ -227,11 +277,23 @@ class TransactionController extends Controller
         if (isset($booking) && in_array($transaction->type, ['payment', 'refund'], true)) {
             $booking->setRelation('transactions', $booking->transactions()->where('provider_id', $providerId)
                 ->where('status', 'completed')->get());
-            $dashboard = app(\App\Services\OperationalDashboardService::class);
-            $due = $dashboard->outstanding(collect([$booking]));
-            if ($due !== null && $dashboard->bookingValue($booking) !== null) {
-                $booking->update(['payment_status' => $due <= 0 ? 'paid' :
-                    ($due >= $dashboard->bookingValue($booking) ? 'refunded' : 'partially_paid')]);
+            $balance = app(BookingObligations::class)->classify($booking);
+            if ($balance['remaining'] !== null) {
+                $booking->update(['payment_status'=>$balance['payment']]);
+                if ($isPayment) {
+                    $pending = $booking->paymentRequests()->where('provider_id',$providerId)
+                        ->where('status','pending')->where('idempotency_key','like','counter:%')->lockForUpdate()->first();
+                    if ($pending) {
+                        $matches = $pending->amount == $transaction->gross_amount && $pending->payment_method_id == $paymentMethodId;
+                        $pending->update(['status'=>$matches ? 'paid' : 'cancelled','completed_at'=>now()]);
+                        if ($matches) $transaction->update(['metadata'=>$metadata + ['payment_request_id'=>$pending->id]]);
+                    }
+                    if ($booking->status === 'pending_payment' && $balance['advance'] === 0 && $booking->service_id) {
+                        $approval = app(\App\Services\BookingConfigurationService::class)
+                            ->requiresApproval($booking->service_id,$providerId,$booking->location_id);
+                        $booking->update(['status'=>$approval ? 'pending' : 'confirmed']);
+                    }
+                }
             }
         }
 
@@ -271,27 +333,21 @@ class TransactionController extends Controller
             ->where('status', 'completed')
             ->get();
 
-        $totalReceived     = $todayTransactions->where('type', 'payment')->sum('gross_amount');
-        $totalRefunds      = $todayTransactions->where('type', 'refund')->sum(fn ($refund) => abs((float) $refund->gross_amount));
-        $transactionCount  = $todayTransactions->where('type', 'payment')->count();
-        $averageSale       = $transactionCount > 0 ? $totalReceived / $transactionCount : 0;
-
-        $prevReceived      = $yesterdayTransactions->where('type', 'payment')->sum('gross_amount');
-        $prevRefunds       = $yesterdayTransactions->where('type', 'refund')->sum(fn ($refund) => abs((float) $refund->gross_amount));
-        $prevCount         = $yesterdayTransactions->where('type', 'payment')->count();
-
-        return response()->json([
-            'date'              => $date,
-            'total_received'    => $totalReceived,
-            'transaction_count' => $transactionCount,
-            'average_sale'      => round($averageSale, 0),
-            'total_refunds'     => $totalRefunds,
-            'vs_yesterday'      => [
-                'total_received'    => $prevReceived > 0 ? round((($totalReceived - $prevReceived) / $prevReceived) * 100, 1) : null,
-                'transaction_count' => $prevCount > 0 ? round((($transactionCount - $prevCount) / $prevCount) * 100, 1) : null,
-                'average_sale'      => $prevCount > 0 && $prevReceived > 0 ? round(($averageSale - ($prevCount > 0 ? $prevReceived / $prevCount : 0)) / ($prevCount > 0 ? $prevReceived / $prevCount : 1) * 100, 1) : null,
-                'total_refunds'     => $prevRefunds > 0 ? round((($totalRefunds - $prevRefunds) / $prevRefunds) * 100, 1) : null,
-            ],
-        ]);
+        $current = FinanceAnalyticsService::collections($todayTransactions);
+        $previous = FinanceAnalyticsService::collections($yesterdayTransactions);
+        $codes = array_unique(array_merge(array_keys($current),array_keys($previous)));
+        $empty = ['total_received'=>0,'total_refunds'=>0,'transaction_count'=>0,'average_sale'=>0,'net_recorded'=>0];
+        $groups = [];
+        foreach ($codes as $code) {
+            $values = $current[$code] ?? $empty;
+            $comparison = [];
+            foreach ($values as $key=>$amount) {
+                $prior = $previous[$code][$key] ?? null;
+                $comparison[$key] = $prior > 0 && $amount !== null ? round(($amount-$prior)/$prior*100,1) : null;
+            }
+            $groups[$code] = $values + ['currency'=>$code,'vs_yesterday'=>$comparison];
+        }
+        $summary = count($groups) === 1 ? reset($groups) : ($groups ? array_fill_keys(array_keys($empty),null) : $empty);
+        return response()->json(['date'=>$date,'by_currency'=>$groups] + $summary + ['currency'=>null,'vs_yesterday'=>null]);
     }
 }

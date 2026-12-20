@@ -1,16 +1,17 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { WorkspaceSheet, RoundedInput } from '@/components/ui/WorkspaceSheets';
+import { WorkspaceSheet, RoundedInput, ResponsiveChoice } from '@/components/ui/WorkspaceSheets';
 import { Button } from '@/components/ui/button';
 import { appearance, type Method } from './channels';
-import { formatCurrency, DEFAULT_CURRENCY } from '@/lib/currency';
+import { money } from './records';
 import { X, Plus } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
 import { apiClient } from '@/lib/api-client';
 
 type SalePerson = { id: string; name: string; phone?: string; role?: string };
+type Performer = SalePerson & {kind:'staff'|'specialist'};
 type SaleProduct = Pick<SaleItem, 'id' | 'name' | 'price'>;
 type Step = 'customer' | 'items' | 'specialist' | 'payment' | 'success';
 
@@ -28,6 +29,9 @@ interface SaleItem {
   name: string;
   price: number;
   quantity: number;
+  performer?: Performer;
+  discount?:string;
+  adjustment?:string;
 }
 
 export default function WalkInSale({ isOpen, onClose, providerId, methods, register }: WalkInSaleProps) {
@@ -36,7 +40,7 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
   const [customerSearch, setCustomerSearch] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<SalePerson | null>(null);
   const [items, setItems] = useState<SaleItem[]>([]);
-  const [selectedSpecialist, setSelectedSpecialist] = useState<SalePerson | null>(null);
+  const [selectedSpecialist, setSelectedSpecialist] = useState<Performer | null>(null);
   const options=methods.filter(m=>['cash','mtn','airtel','visa'].includes(m.provider));
   const initial=register || String(options.find(m=>m.provider==='cash')?.id ?? '');
   const [paymentMethod, setPaymentMethod] = useState(initial);
@@ -53,8 +57,8 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
 
   // Fetch services
   const { data: services = [] } = useQuery({
-    queryKey: ['services', providerId, locationId],
-    queryFn: () => apiClient.getServices({ provider_id: providerId, location_id: locationId }),
+    queryKey: ['sale-catalogue', organizationId, providerId, locationId],
+    queryFn: () => apiClient.getServices({ provider_id: providerId, location_id: locationId, sale_catalogue:1 }),
     enabled: isOpen,
   });
 
@@ -65,6 +69,22 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
     enabled: isOpen,
   });
 
+  const {data:specialists=[]}=useQuery<SalePerson[]>({
+    queryKey:['sale-performers',organizationId,providerId,locationId],
+    queryFn:()=>apiClient.getAssignableSpecialists(providerId,locationId || undefined),
+    enabled:isOpen && !!locationId,
+  });
+  const people:Performer[]=[
+    ...specialists.map(p=>({...p,kind:'specialist' as const})),
+    ...staff.filter((p:SalePerson & {active?:boolean})=>p.active!==false).map((p:SalePerson)=>({...p,kind:'staff' as const})),
+  ];
+  const performers=people.map(p=>({value:p.kind+':'+p.id,label:p.name+' ('+p.kind+')'}));
+  const selected=options.find(m=>String(m.id)===paymentMethod);
+  const formatCurrency=(amount:number)=>money(amount,selected?.currency);
+  function updateLine(index:number,changes:Partial<SaleItem>){
+    setItems(prev=>prev.map((item,i)=>i===index?{...item,...changes}:item));
+  }
+
   // Create transaction mutation
   const createTransaction = useMutation({
     mutationFn: (data: Record<string, unknown>) => apiClient.recordManualTransaction(data,{providerId,locationId}),
@@ -73,6 +93,7 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['transaction-summary'] });
       queryClient.invalidateQueries({ queryKey: ['operational-dashboard'] });
+      queryClient.invalidateQueries({queryKey:['analytics']});
       setStep('success');
       setIsProcessing(false);
     },
@@ -82,7 +103,9 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
     },
   });
 
-  const totalAmount = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const cents=(n:string|number=0)=>Math.round(Number(n)*100);
+  const lineTotal=(item:SaleItem)=>cents(item.price)*item.quantity-cents(item.discount)+cents(item.adjustment);
+  const totalAmount=items.reduce((sum,item)=>sum+lineTotal(item),0)/100;
 
   const handleSelectCustomer = (customer: SalePerson) => {
     setSelectedCustomer(customer);
@@ -93,7 +116,7 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
     const existingIndex = items.findIndex(i => i.id === item.id);
     if (existingIndex >= 0) {
       const updated = [...items];
-      updated[existingIndex].quantity += 1;
+      updated[existingIndex] = {...updated[existingIndex],quantity:updated[existingIndex].quantity+1};
       setItems(updated);
     } else {
       setItems([...items, {
@@ -118,9 +141,8 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
       return;
     }
 
-    const selected=options.find(m=>String(m.id)===paymentMethod);
-    if(!selected || (selected.currency && selected.currency!==DEFAULT_CURRENCY)){
-      alert('Select a method in the service currency ('+DEFAULT_CURRENCY+').');
+    if (!selected?.currency || !(totalAmount>0) || items.some(i=>lineTotal(i)<0)) {
+      alert('Check the payment currency and service amounts.');
       return;
     }
     setIsProcessing(true);
@@ -133,9 +155,14 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
       type: 'payment',
       amount: totalAmount,
       payment_method_id: paymentMethod,
-      currency: selected.currency || DEFAULT_CURRENCY,
+      currency:selected.currency,
+      service_lines:items.map(item=>{
+        const person=item.performer ?? selectedSpecialist;
+        return {service_id:item.id,quantity:item.quantity,discount:item.discount||'0',adjustment:item.adjustment||'0',
+          staff_id:person?.kind==='staff'?person.id:null,specialist_id:person?.kind==='specialist'?person.id:null};
+      }),
       notes: `Walk-in sale: ${items.map(i => `${i.quantity}x ${i.name}`).join(', ')}`,
-      provider_reference: selectedSpecialist?.id ? `staff:${selectedSpecialist.id}` : null,
+
     };
 
     createTransaction.mutate(payload);
@@ -179,21 +206,32 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
         {items.length>0 && <section className={group}>
           <h3 className="font-semibold">Selected items</h3>
           {items.map((item,i)=><div className="flex items-center gap-2 text-sm" key={item.id}>
-            <span className="flex-1">{item.quantity} × {item.name}</span>{formatCurrency(item.price*item.quantity)}
+            <span className="flex-1">{item.quantity} × {item.name}</span>{formatCurrency(lineTotal(item)/100)}
             <button className="grid size-11 place-items-center" aria-label={'Remove '+item.name} onClick={()=>handleRemoveItem(i)}><X size={17}/></button>
           </div>)}
           <strong className="block border-t border-edge-soft pt-3">Total · {formatCurrency(totalAmount)}</strong>
         </section>}
         <section className={group}><h3 className="font-semibold">Services</h3>
           {services.map((service:SaleProduct)=><button key={service.id} className={row} onClick={()=>handleAddItem(service,'service')}>
-            <span className="flex-1">{service.name}</span>{formatCurrency(service.price)}<Plus size={16}/>
+            <span className="flex-1">{service.name}</span>{formatCurrency(Number(service.price))}<Plus size={16}/>
           </button>)}
         </section>
       </>}
       {step==='specialist' && <section className={group}>
-        <h3 className="font-semibold">Specialist</h3>
-        <button className={row+(!selectedSpecialist?' bg-brand/10':'')} aria-pressed={!selectedSpecialist} onClick={()=>setSelectedSpecialist(null)}>Unassigned</button>
-        {staff.map((person:SalePerson)=><button key={person.id} aria-pressed={person.id===selectedSpecialist?.id} className={row+(person.id===selectedSpecialist?.id?' bg-brand/10':'')} onClick={()=>setSelectedSpecialist(person)}>{person.name}<span>{person.role}</span></button>)}
+        <h3 className="font-semibold">Performed by</h3>
+        <ResponsiveChoice title="All services" value={selectedSpecialist?selectedSpecialist.kind+':'+selectedSpecialist.id:''}
+          options={[{value:'',label:'Unassigned'},...performers]}
+          change={v=>setSelectedSpecialist(people.find(p=>p.kind+':'+p.id===v)??null)}/>
+        {items.map((item,i)=><details key={item.id} className="space-y-3">
+          <summary className="cursor-pointer py-2">{item.name} / {item.performer?.name ?? selectedSpecialist?.name ?? 'Unassigned'}</summary>
+          {items.length>1 && <ResponsiveChoice title="Performer" value={item.performer?item.performer.kind+':'+item.performer.id:''}
+            options={[{value:'',label:'Use sale selection'},...performers]}
+            change={v=>updateLine(i,{performer:people.find(p=>p.kind+':'+p.id===v)})}/>}
+          {selected?.can_manage && <div className="grid grid-cols-2 gap-2">
+            <RoundedInput label="Line discount" type="number" step="0.01" min="0" value={item.discount??''} onChange={e=>updateLine(i,{discount:e.target.value})}/>
+            <RoundedInput label="Adjustment" type="number" step="0.01" value={item.adjustment??''} onChange={e=>updateLine(i,{adjustment:e.target.value})}/>
+          </div>}
+        </details>)}
       </section>}
       {(step==='payment'||step==='success') && <div className={group}>
         <h3 className="text-sm text-ink-soft">{step==='success'?'Sale complete':'Amount due'}</h3>

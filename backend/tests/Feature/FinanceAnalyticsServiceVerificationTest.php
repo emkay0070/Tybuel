@@ -44,23 +44,22 @@ class FinanceAnalyticsServiceVerificationTest extends TestCase
         $this->revenueDistributionEngine = app(RevenueDistributionEngine::class);
     }
 
-    public function test_it_returns_zero_facts_when_no_transactions_exist()
+    public function test_it_returns_unavailable_facts_when_no_transactions_exist_and_account_config_missing()
     {
         $provider = Provider::factory()->create();
         $location = Location::factory()->create(['provider_id' => $provider->id]);
 
         $facts = $this->financeAnalyticsService->getIntelligenceFinancialFacts($provider, $location);
 
-        $this->assertEquals(0, $facts['totals']['gross_revenue']);
-        $this->assertEquals(0, $facts['totals']['net_revenue']);
-        $this->assertEquals(0, $facts['totals']['processing_fees']);
-        $this->assertEquals(0, $facts['totals']['today_gross_revenue']);
-        $this->assertEquals(0, $facts['totals']['today_net_revenue']);
+        $this->assertSame('missing_account', $facts['availability']);
+        foreach (['gross_revenue','net_revenue','processing_fees','today_gross_revenue','today_net_revenue'] as $metric) {
+            $this->assertNull($facts['totals'][$metric]);
+        }
         $this->assertEmpty($facts['by_booking']);
         $this->assertEmpty($facts['by_specialist']);
         $this->assertEmpty($facts['by_customer']);
         $this->assertEmpty($facts['by_service']);
-        $this->assertEquals(0, $facts['settlements']['pending_amount']);
+        $this->assertNull($facts['settlements']['pending_amount']);
     }
 
     public function test_it_correctly_accounts_for_cash_payment()

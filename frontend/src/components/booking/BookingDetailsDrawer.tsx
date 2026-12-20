@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeft, CalendarDays, ChevronRight, MapPin, Phone, Scissors } from 'lucide-react';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
+import {money} from '@/components/payments/records';
 import CustomerIdentity from './CustomerIdentity';
 import { civil, temporalLabel, type ClientIdentity } from './schedule';
 
@@ -13,6 +14,7 @@ interface Props {
     customerName: string; customer?: ClientIdentity; date?: string; originalDate?: string;
     time: string; endTime: string; duration?: number; timezone?: string;
     service: string; staffName: string; phone: string; status: string; notes?: string;
+    id?: string; balance?: import('./schedule').RawBooking['balance'];
     booked_price?: number | null; booked_currency?: string | null; location?: {name?: string};
     attention?: boolean; upcoming?: boolean; operational_state?: string;
     resolution?: { outcome?: string; reason_code?: string; notes?: string; follow_up_required?: boolean; follow_up_status?: string } | null;
@@ -26,6 +28,7 @@ interface Props {
   onResolve?: () => void;
   onNoShow?: () => void;
   profileBase?: string;
+  paymentsBase?: string;
   currentUserRole?: string;
   capabilities?: Record<string,boolean> | null;
 }
@@ -133,6 +136,13 @@ export default function BookingDetailsDrawer(props: Props) {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-edge-soft pt-4">
             <span className="text-ink-soft">Booked price</span><strong className="text-lg font-semibold tabular-nums">{amount}</strong>
           </div>
+          {b.balance && b.balance.status!=='void' && <div className="mt-2 space-y-1 text-sm">
+            {b.balance.remaining===null ? <p>Payment needs review</p> : <>
+              <p>Paid {b.balance.currency} {b.balance.paid?.toLocaleString()} / Remaining {b.balance.currency} {b.balance.remaining.toLocaleString()}</p>
+              <p className="text-ink-soft">{b.balance.status.replace('_',' ')} {!!b.balance.due && money(b.balance.due,b.balance.currency)}</p>
+            </>}
+            {props.paymentsBase && b.id && <a className="inline-block py-2 text-brand" href={props.paymentsBase+'?collect='+encodeURIComponent(b.id)}>Review payments</a>}
+          </div>}
         </section>
         <section aria-label="Customer contact" className={surface}>
           {phone && /^\+?\d{7,15}$/.test(phone) && !/^0+$/.test(phone) ?

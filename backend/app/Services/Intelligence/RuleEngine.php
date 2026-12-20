@@ -22,7 +22,7 @@ class RuleEngine
                     'priority' => 'critical',
                     'title' => "{$criticalCount} VIP customers at high churn risk",
                     'summary' => "These customers haven't visited in over 60 days.",
-                    'impact' => "Estimated LTV at risk: UGX " . number_format($data['forecast']['churn_risk_revenue_at_stake']),
+                    'impact' => empty($data['currency']) ? null : "Estimated LTV at risk: {$data['currency']} " . number_format($data['forecast']['churn_risk_revenue_at_stake'], 2),
                     'recommended_action' => 'View Churn Radar',
                     'deep_link' => '/analytics/intelligence#churn',
                     'is_predictive' => true,

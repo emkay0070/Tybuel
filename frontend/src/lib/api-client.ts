@@ -869,6 +869,20 @@ class ApiClient {
     await this.client.put('/v1/payment-methods/'+encodeURIComponent(id), data, {headers:{'X-Provider-Id':providerId}});
   }
 
+  async bookingObligations(providerId:string, locationId:string|null, booking?:string) {
+    const config = {includeLocationContext:false, params:{booking},
+      headers:{'X-Provider-Id':providerId,'X-Location-Id':locationId || 'all'}};
+    return (await this.client.get('/v1/transactions/obligations',config)).data;
+  }
+
+  async collectBooking(providerId:string, locationId:string|null, request:boolean,
+    data:{booking_id:string;amount:string;currency:string;payment_method_id:string;idempotency_key:string}) {
+    const config = {includeLocationContext:false,
+      headers:{'X-Provider-Id':providerId,'X-Location-Id':locationId || 'all'}};
+    return (await this.client.post(request?'/v1/payment-requests':'/v1/transactions',
+      {...data,type:'payment',collection:true},config)).data;
+  }
+
   async paymentPeriod(providerId:string, locationId:string | null | undefined, range?:{from:string;to:string}) {
     const config = {
       includeLocationContext:false,
@@ -931,12 +945,16 @@ class ApiClient {
 
   // Analytics endpoints
   async getAnalytics(params?: Record<string, any>) {
-    const response = await this.client.get('/v1/analytics', { params });
+    const config = { params, includeLocationContext:false,
+      headers:{'X-Provider-Id':params?.provider_id,'X-Location-Id':params?.location_id || 'all'} };
+    const response = await this.client.get('/v1/analytics', config);
     return response.data;
   }
 
-  async getIntelligence() {
-    const response = await this.client.get('/v1/analytics/intelligence');
+  async getIntelligence(scope?:{providerId?:string|null;locationId?:string|null}) {
+    const config = scope ? {includeLocationContext:false,
+      headers:{'X-Provider-Id':scope.providerId,'X-Location-Id':scope.locationId || 'all'}} : undefined;
+    const response = await this.client.get('/v1/analytics/intelligence', config);
     return response.data;
   }
 

@@ -321,6 +321,7 @@ function Workspace({slug}: {slug:string}) {
           <BookingDetailsDrawer
             booking={all.find(b=>b.id===selectedBooking.id) ?? selectedBooking}
             profileBase={'/'+slug+'/customers'}
+            paymentsBase={'/'+slug+'/payments'}
             capabilities={capabilities}
             onNoShow={()=>{
               if (confirm('Mark this appointment as a no-show?')) {

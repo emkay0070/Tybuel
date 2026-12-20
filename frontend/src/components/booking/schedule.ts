@@ -2,6 +2,7 @@ export type Mode = 'agenda' | 'day' | 'work-week' | 'week' | 'month';
 export type Person = { id: string; name: string; specialist_id?: string };
 export type ClientIdentity = { id?: string; name?: string; phone?: string; identity?: 'guest' | 'registered' };
 export interface RawBooking {
+  balance?: {status:string;payment:string;paid:number|null;due:number|null;remaining:number|null;currency:string};
   booked_price?: number | null; booked_currency?: string | null;
   id: string; date: string; time: string; end_time?: string; status: string;
   scheduled?: { date?: string; start_time?: string; end_time?: string; timezone?: string };

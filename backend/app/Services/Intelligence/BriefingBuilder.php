@@ -50,12 +50,13 @@ class BriefingBuilder
     private function generateNarrative(array $data): string
     {
         $parts = [];
+        $currency = $data['currency'] ?? null;
 
         // 1. Revenue
         $net = $data['analytics']['revenue']['net'] ?? 0;
-        if ($net > 0) {
-            $formattedNet = number_format($net / 1000000, 1) . 'M';
-            $parts[] = "Your salon has generated **UGX {$formattedNet}** in net revenue recently.";
+        if ($currency && $net > 0) {
+            $formattedNet = number_format($net, 2);
+            $parts[] = "Your salon has generated **{$currency} {$formattedNet}** in net revenue recently.";
         } else {
             $parts[] = "Your Intelligence Center is ready to analyze your salon's performance once you have booking and revenue data.";
         }
@@ -91,9 +92,9 @@ class BriefingBuilder
         $churnRisks = $data['analytics']['customers']['churn_risks'] ?? [];
         if (!empty($churnRisks)) {
             $criticalCount = collect($churnRisks)->where('risk_label', 'critical')->count();
-            if ($criticalCount > 0) {
-                $atStake = number_format(($data['forecast']['churn_risk_revenue_at_stake'] ?? 0) / 1000000, 1) . 'M';
-                $parts[] = "**{$criticalCount} VIP customers** are at risk of churn, representing **UGX {$atStake}** in lifetime value.";
+            if ($currency && $criticalCount > 0 && isset($data['forecast']['churn_risk_revenue_at_stake'])) {
+                $atStake = number_format(($data['forecast']['churn_risk_revenue_at_stake'] ?? 0), 2);
+                $parts[] = "**{$criticalCount} VIP customers** are at risk of churn, representing **{$currency} {$atStake}** in lifetime value.";
             }
         } else {
             $parts[] = "Your customer base appears healthy with no immediate churn risks detected.";
@@ -101,9 +102,9 @@ class BriefingBuilder
 
         // 5. Settlement
         $pending = $data['analytics']['revenue']['settlement_pending'] ?? 0;
-        if ($pending > 0) {
-            $formattedPending = number_format($pending / 1000000, 1) . 'M';
-            $parts[] = "You have **UGX {$formattedPending}** awaiting settlement.";
+        if ($currency && $pending > 0) {
+            $formattedPending = number_format($pending, 2);
+            $parts[] = "You have **{$currency} {$formattedPending}** awaiting settlement.";
         }
 
         // 6. Data freshness

@@ -11,6 +11,8 @@ export interface OperationalDashboardPayload {
     refunds: number;
     outstanding: number | null;
   } | null;
+  outstanding_by_currency?: Record<string,number>;
+  needs_review?: number;
   payment_activity: {date:string; amount:number}[] | null;
   revenue_notice: string | null;
   financial_notice: string;

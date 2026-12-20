@@ -20,7 +20,7 @@ class StaffAnalyzer implements AnalyzerInterface
             $financeData = $bySpecialistFinance[$specialistId] ?? null;
 
             $bookingCount = $specialistData['booking_count'] ?? 0;
-            $revenueGenerated = $financeData['revenue'] ?? 0;
+            $revenueGenerated = $financeData['revenue'] ?? null;
 
             // Calculate Repeat Clients from operational facts
             $repeatClientsCount = 0;
@@ -45,7 +45,7 @@ class StaffAnalyzer implements AnalyzerInterface
             $intelligenceScore = null;
             $scoreBreakdown = null;
 
-            if ($bookingCount >= 5) { // Minimum threshold for meaningful score
+            if ($bookingCount >= 5 && $revenueGenerated !== null) { // Minimum threshold for meaningful score
                 // Normalize revenue score (assuming 1M is excellent for this demo, adjust dynamically later)
                 $revScore = min(100, ($revenueGenerated / max(1, 1000000)) * 100);
 

@@ -16,10 +16,11 @@ interface ChurnRisk {
 }
 
 interface ChurnRadarProps {
+  currency?: string | null;
   risks: ChurnRisk[];
 }
 
-export default function ChurnRadar({ risks }: ChurnRadarProps) {
+export default function ChurnRadar({ risks, currency }: ChurnRadarProps) {
   if (risks.length === 0) {
     return (
       <div className="bg-panel min-w-0 rounded-3xl p-4 md:p-6 h-full flex flex-col items-center justify-center text-center">
@@ -70,7 +71,7 @@ export default function ChurnRadar({ risks }: ChurnRadarProps) {
                   Last visit: <span className="text-text-primary">{risk.days_since_visit} days ago</span>
                 </p>
                 <p className="text-xs text-text-secondary">
-                  Lifetime Value: <span className="text-brand font-medium">{risk.lifetime_value == null ? '—' : 'UGX '+risk.lifetime_value.toLocaleString('en-UG')}</span>
+                  Lifetime Value: <span className="text-brand font-medium">{!currency || risk.lifetime_value == null ? '—' : currency+' '+risk.lifetime_value.toLocaleString(undefined,{maximumFractionDigits:2})}</span>
                 </p>
               </div>
 

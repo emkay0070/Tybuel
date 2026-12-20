@@ -211,7 +211,9 @@ class OperationalAnalyticsService
      */
     private function getToday(Provider $provider, ?Location $location = null): array
     {
-        $today = Carbon::today();
+        $today = Carbon::now(app(TimezoneResolverService::class)->resolveBusinessTimezoneForContext($provider,$location));
+        $start = $today->copy()->startOfDay()->utc();
+        $end = $today->copy()->startOfDay()->addDay()->utc();
         $todayDate = $today->toDateString();
         $todayTime = $today->format('H:i:s');
 
@@ -222,12 +224,12 @@ class OperationalAnalyticsService
         }
 
         $newBookingsToday = (clone $query)
-            ->whereDate('created_at', $todayDate)
+            ->where('created_at', '>=', $start)->where('created_at', '<', $end)
             ->count();
 
         $paymentsToday = (clone $query)
             ->where('payment_status', 'paid')
-            ->whereDate('updated_at', $todayDate)
+            ->where('updated_at', '>=', $start)->where('updated_at', '<', $end)
             ->count();
 
         $awaitingApproval = (clone $query)

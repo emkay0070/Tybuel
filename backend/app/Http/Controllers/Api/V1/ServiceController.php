@@ -36,6 +36,11 @@ class ServiceController extends Controller
         $provider = $request->attributes->get('provider') ?? auth()->user()->currentProvider();
         if (!$provider) return response()->json(['message' => 'No provider associated with your account'], 403);
 
+        if ($request->boolean('sale_catalogue')) {
+            return response()->json(app(\App\Services\Finance\ServiceLines::class)
+                ->catalogue($provider->id,$request->attributes->get('location_id'))->get()
+                ->map(fn ($s) => ['id'=>$s->id,'name'=>$s->name,'price'=>$s->pivot_price_override ?? $s->price]));
+        }
         // Services are provider-scoped
         $query    = Service::with('provider')->where('provider_id', $provider->id);
         $services = $query->get();

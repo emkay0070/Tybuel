@@ -46,8 +46,10 @@ class DashboardController extends Controller
         // Process auto-approvals during polling (idempotent, safe to call frequently)
         $autoApprovalResult = $this->bookingService->processAutoApprovals($provider->id);
 
-        $cacheKey = "dashboard_stats_{$provider->id}";
-        $today = Carbon::today()->toDateString();
+        $location = $request->attributes->get('location');
+        abort_if($location && $location->provider_id !== $provider->id, 403);
+        $cacheKey = "dashboard_stats_{$provider->id}_".($location?->id ?? 'all');
+        $today = Carbon::now(app(\App\Services\TimezoneResolverService::class)->resolveBusinessTimezoneForContext($provider,$location))->toDateString();
 
         // Try to get from cache first (reduced to 30s for live polling)
         $stats = Cache::get($cacheKey);
@@ -55,10 +57,10 @@ class DashboardController extends Controller
         // If cache doesn't exist or is from a different day, recalculate
         if (!$stats || ($stats['date'] !== $today)) {
             // Get canonical operational facts
-            $operationalFacts = $this->operationalAnalyticsService->getOperationalFacts($provider);
+            $operationalFacts = $this->operationalAnalyticsService->getOperationalFacts($provider,$location);
             
             // Get canonical financial facts for today
-            $financialFacts = $this->financeAnalyticsService->getTodayMetrics($provider);
+            $financialFacts = $this->financeAnalyticsService->getTodayMetrics($provider,$location);
 
             $stats = [
                 'date' => $today,

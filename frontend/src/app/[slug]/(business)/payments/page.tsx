@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, use } from 'react';
+import { Suspense, useState, useEffect, use } from 'react';
 import { DEFAULT_CURRENCY } from '@/lib/currency';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { appearance, type Method } from '@/components/payments/channels';
 import { totals, methodKey, money, type Period } from '@/components/payments/records';
 import DashboardLayout from '@/components/DashboardLayout';
 import AddMethodWizard from '@/components/payments/AddMethodWizard';
+import Collections from '@/components/payments/Collections';
 import LedgerTable from '@/components/payments/LedgerTable';
 import ChannelDrawer from '@/components/payments/ChannelDrawer';
 import WalkInSale from '@/components/payments/WalkInSale';
@@ -80,7 +81,11 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
   const activeMethod = paymentMethods.find(m=>String(m.id)===drawerId);
   const rows = today.isError ? undefined : today.data?.rows;
   const currencies = paymentMethods.map(m=>m.currency).filter((v):v is string=>!!v);
-  const summaries = rows ? totals(rows,currencies) : [];
+  const collections = today.data?.collections;
+  const summaries = !rows ? [] : collections && Object.keys(collections).length ?
+    Object.entries(collections).map(([code,group])=>({code,gross:money(group.total_received,code),
+      refunds:money(group.total_refunds,code),count:group.transaction_count,
+      average:group.transaction_count ? money(group.average_sale,code) : '—'})) : totals(rows,currencies);
   const byMethod = new Map<string,Period['rows']>();
   for(const row of rows ?? []){
     const key=methodKey(row);
@@ -240,6 +245,8 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
         </section>
         <section className="rounded-2xl bg-panel p-2">
           <h2 className="px-4 pt-2 font-semibold">Payment management</h2>
+          <Suspense><Collections key={[organizationId,providerId,locationId,user?.id].join(':')} scopeKey={[organizationId,user?.id].join(':')} provider={providerId!}
+            location={locationId ?? null} slug={slug} methods={paymentMethods}/></Suspense>
         <button disabled={!policy} onClick={handleOpenDepositModal} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-panel px-4 text-left text-sm font-medium hover:bg-panel-2">
           <ShieldCheck className="text-brand" size={18}/>Booking deposit policy
           <span className="ml-auto text-xs text-ink-soft">{!policy?'Unavailable':policy.strategy==='deposit'?'Enabled':''}</span><ChevronRight size={17}/>

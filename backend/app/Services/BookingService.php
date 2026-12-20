@@ -446,6 +446,10 @@ class BookingService
             }
 
             $paymentSnapshotArray = (array) $paymentInstruction;
+            $paymentSnapshotArray['service_lines'] = app(\App\Services\Finance\ServiceLines::class)->capture(
+                $providerId, $locationId, $paymentInstruction->currency,
+                array_map(fn ($id) => ['service_id'=>$id], (array)$data['service_id']), false
+            );
             if ($requiresDeposit && !empty($data['payment_method_id'])) {
                 $paymentSnapshotArray['selected_method_id'] = $data['payment_method_id'];
             }
@@ -685,6 +689,21 @@ class BookingService
         ?string $actorId = null,
         ?string $reason = null
     ): Booking {
+        if ($newStatus === 'completed') {
+            return DB::transaction(function () use ($booking, $newStatus, $actorType, $actorId, $reason) {
+                $locked = Booking::where('provider_id',$booking->provider_id)->lockForUpdate()->findOrFail($booking->id);
+                $result = $this->applyStatus($locked,$newStatus,$actorType,$actorId,$reason);
+                app(\App\Services\Finance\ServiceLines::class)->delivered($result);
+                app(\App\Domain\Finance\Journal\JournalPostingService::class)->releaseAdvances($result);
+                $booking->setRawAttributes($result->getAttributes(), true);
+                return $result;
+            });
+        }
+        return $this->applyStatus($booking,$newStatus,$actorType,$actorId,$reason);
+    }
+
+    private function applyStatus(Booking $booking, string $newStatus, ?string $actorType, ?string $actorId, ?string $reason): Booking
+    {
         // ── Canonical state machine for the full booking lifecycle ────────────────
         //
         // Reservation layer  (managed by booking system):

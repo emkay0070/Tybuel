@@ -21,13 +21,13 @@ class RevenueAnalyzer implements AnalyzerInterface
         $pending = $settlements['pending_amount'];
 
         // Cash in hand is net minus pending
-        $cashInHand = $net - $pending;
+        $cashInHand = $net === null || $pending === null ? null : $net - $pending;
 
-        $grossPct = 100;
-        $gatewayPct = $gross > 0 ? round(($processingFees / $gross) * 100, 1) : 0;
+        $grossPct = $gross > 0 ? 100 : null;
+        $gatewayPct = $gross > 0 ? round(($processingFees / $gross) * 100, 1) : null;
         $platformPct = ($platformFees !== null && $gross > 0) ? round(($platformFees / $gross) * 100, 1) : null;
         $refundsPct = ($refunds !== null && $gross > 0) ? round(($refunds / $gross) * 100, 1) : null;
-        $netPct = $gross > 0 ? round(($net / $gross) * 100, 1) : 0;
+        $netPct = $gross > 0 ? round(($net / $gross) * 100, 1) : null;
 
         // Payment channel breakdown not available from Ledger
         $byChannel = $financialFacts['payment_channels'] ?? null;

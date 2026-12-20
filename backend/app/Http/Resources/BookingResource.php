@@ -50,6 +50,8 @@ class BookingResource extends JsonResource
         $currency = $this->payment_snapshot['currency'] ?? null;
 
         return [
+            'balance' => $this->when($workspace && $this->relationLoaded('transactions'),
+                fn () => app(\App\Services\Finance\BookingObligations::class)->classify($this->resource)),
             'booked_price' => $this->when($workspace, is_numeric($total) && $total >= 0 ? (float) $total : null),
             'booked_currency' => $this->when($workspace, $currency),
             'id' => $this->id,

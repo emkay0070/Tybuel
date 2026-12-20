@@ -42,14 +42,15 @@ class AnalyticsProjectionService
     public function compose(Provider $provider, ?Location $location = null): array
     {
         // Fetch canonical facts from each domain
-        $financeMetrics = $this->financeAnalyticsService->getProviderMetrics($provider);
-        $todayMetrics = $this->financeAnalyticsService->getTodayMetrics($provider);
-        $revenueTrend = $this->financeAnalyticsService->getRevenueTrend($provider);
+        $financeMetrics = $this->financeAnalyticsService->report($provider,$location,attribution:true);
+        $todayMetrics = $financeMetrics;
+        $revenueTrend = $financeMetrics['revenue_trend'];
         $operationalFacts = $this->operationalAnalyticsService->getOperationalFacts($provider, $location);
-        $intelligenceDto = $this->intelligenceEngine->generate($provider, $location);
+        $intelligenceDto = $this->intelligenceEngine->generateFresh($provider, $location);
 
         // Compose legacy-compatible response
         return [
+            'finance' => $financeMetrics,
             // Finance Facts
             'total_bookings' => $operationalFacts['total_bookings'],
             'total_revenue' => $financeMetrics['total_gross_revenue'], // backward compatibility
@@ -63,8 +64,8 @@ class AnalyticsProjectionService
             'revenue_trend' => $revenueTrend,
 
             // Operational Facts (mapped to legacy shape)
-            'service_stats' => $this->mapServiceStats($financeMetrics['revenue_by_service'] ?? []),
-            'staff_stats' => $this->mapStaffStats($financeMetrics['revenue_by_specialist'] ?? []),
+            'service_stats' => $this->mapServiceStats($financeMetrics['attribution']['services']['items'] ?? []),
+            'staff_stats' => $this->mapStaffStats($financeMetrics['attribution']['performers']['items'] ?? []),
             'weekly_bookings' => $operationalFacts['weekly_bookings'],
 
             // Intelligence Facts
@@ -82,10 +83,10 @@ class AnalyticsProjectionService
     {
         return collect($revenueByService)->map(function ($item) {
             return [
-                'service_id' => $item['service_id'] ?? null,
-                'service_name' => $item['service_name'] ?? 'Unknown',
-                'count' => $item['booking_count'] ?? 0,
-                'revenue' => $item['revenue'] ?? 0, // Now from Ledger, not catalog price
+                'service_id' => $item['id'],
+                'service_name' => $item['name'],
+                'count' => $item['sources'],
+                'revenue' => $item['revenue'],
             ];
         })->values()->toArray();
     }
@@ -97,10 +98,12 @@ class AnalyticsProjectionService
     {
         return collect($revenueBySpecialist)->map(function ($item) {
             return [
-                'staff_id' => $item['specialist_id'] ?? null, // Maps specialist_id to staff_id for legacy compatibility
-                'staff_name' => $item['specialist_name'] ?? 'Unknown',
-                'count' => $item['booking_count'] ?? 0,
-                'revenue' => $item['revenue'] ?? 0, // Now from Ledger, not catalog price
+                'staff_id' => $item['kind'] === 'staff' ? $item['id'] : null,
+                'specialist_id' => $item['kind'] === 'specialist' ? $item['id'] : null,
+                'kind' => $item['kind'],
+                'staff_name' => $item['name'],
+                'count' => $item['sources'],
+                'revenue' => $item['revenue'],
             ];
         })->values()->toArray();
     }

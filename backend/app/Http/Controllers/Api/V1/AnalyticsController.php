@@ -21,44 +21,30 @@ class AnalyticsController extends Controller
         $this->newIntelligenceEngine = $newIntelligenceEngine;
     }
 
+    private function scope(Request $request): array
+    {
+        $provider = $request->attributes->get('provider');
+        $location = $request->attributes->get('location');
+        abort_unless($provider && $provider->id === $request->attributes->get('provider_id')
+            && $provider->organization_id === $request->attributes->get('organization_id')
+            && $request->query('provider_id', $provider->id) === $provider->id
+            && $request->query('location_id', $location?->id) === $location?->id
+            && ($location ? $location->provider_id === $provider->id && $location->id === $request->attributes->get('location_id')
+                : $request->attributes->get('location_scope') === 'all'), 403);
+        return [$provider,$location];
+    }
+
     public function intelligence(Request $request): JsonResponse
     {
-        $provider = auth()->user()->currentProvider();
-        if (!$provider) {
-            return response()->json(['error' => 'Provider not found'], 404);
-        }
-
-        $locationId = $request->attributes->get('location_id');
-        $locationScope = $request->attributes->get('location_scope', 'all');
-
-        // Pass location context to intelligence engine for location-scoped analytics
-        // If location_scope is 'specific', filter by location_id
-        // If location_scope is 'all', provide Provider-wide analytics
-        $location = null;
-        if ($locationScope === 'specific' && $locationId) {
-            $location = \App\Models\Location::find($locationId);
-        }
-        $dto = $this->newIntelligenceEngine->generate($provider, $location);
+        [$provider,$location] = $this->scope($request);
+        $dto = $this->newIntelligenceEngine->generateFresh($provider, $location);
 
         return response()->json($dto);
     }
 
     public function index(Request $request): JsonResponse
     {
-        $provider = auth()->user()->currentProvider();
-        if (!$provider) {
-            return response()->json(['error' => 'Provider not found'], 404);
-        }
-
-        $locationId = $request->attributes->get('location_id');
-        $locationScope = $request->attributes->get('location_scope', 'all');
-
-        // Use the projection service to compose canonical facts
-        // Pass location context for location-scoped analytics
-        $location = null;
-        if ($locationScope === 'specific' && $locationId) {
-            $location = \App\Models\Location::find($locationId);
-        }
+        [$provider,$location] = $this->scope($request);
         $analytics = $this->analyticsProjectionService->compose($provider, $location);
 
         return response()->json($analytics);

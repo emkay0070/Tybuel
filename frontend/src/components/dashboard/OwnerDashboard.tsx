@@ -26,7 +26,7 @@ interface OwnerDashboardProps {
 }
 
 function money(value: number | null | undefined, currency?: string | null) {
-  if (value === null || value === undefined) return 'Unavailable';
+  if (!currency || value === null || value === undefined) return 'Unavailable';
   return `${currency ? `${currency} ` : ''}${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 }
 
@@ -57,7 +57,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
   });
   const { data: intelligence } = useQuery({
     queryKey: ['intelligence', organizationId, providerId, locationId],
-    queryFn: () => apiClient.getIntelligence(),
+    queryFn: () => apiClient.getIntelligence({providerId,locationId}),
     enabled: !!providerId && hasCapability('INTELLIGENCE_AI'),
   });
   // A failed refresh must never present cached financial values as current facts.
@@ -92,7 +92,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
     { label: 'Recognized revenue', value: financials?.recognized_revenue, detail: 'Month to date · posted ledger' },
     { label: 'Payments received', value: financials?.received, detail: 'Month to date · before refunds' },
     { label: 'Refunds', value: financials?.refunds, detail: 'Month to date · completed refunds' },
-    { label: 'Outstanding', value: financials?.outstanding, detail: 'Non-cancelled bookings through today' },
+    { label: 'Outstanding', value: financials?.outstanding, detail: 'Due advances and completed services' },
   ];
   const online = data?.status.public_booking_enabled;
   const hours = data?.status.hours;
@@ -135,7 +135,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
           {trend?.length && trend.some(x=>x.amount!==0) ? <TrendChart hero data={trend} dataKey="amount" xAxisKey="label" height={155} formatTooltip={value}/> :
             <p className="my-5 text-sm">{financials?.received===0?'No payments received this month':data?.financial_notice}</p>}
           <div className="mt-auto grid grid-cols-2 gap-3 border-t border-on-brand/25 pt-4 text-sm">
-            <div>Outstanding · through today<strong className="mt-2 block break-words text-lg">{value(financials?.outstanding)}</strong></div>
+            <div>Outstanding · due now<strong className="mt-2 block break-words text-lg">{value(financials?.outstanding)}</strong></div>
             <div>Refunds · this month<strong className="mt-2 block break-words text-lg">{value(financials?.refunds)}</strong></div>
           </div>
           <button className={heading+' mt-4 min-h-11 text-left text-sm'} onClick={()=>setDetails(true)}>View financial details <ArrowRight size={17}/></button>
@@ -185,9 +185,10 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
           <h2 className="flex items-center gap-3 text-base font-semibold">{attention?<CircleAlert className="text-warn"/>:<CircleCheck className="text-ok"/>}{attention?'Needs attention':'Bookings are caught up'}</h2>
           <Link href={routes.bookings} className="flex justify-between py-1">Pending bookings today<strong>{pending.length}</strong></Link>
           <Link href={routes.bookings} className="flex justify-between py-1">Unassigned today<strong>{unassigned}</strong></Link>
-          {financials?.outstanding!=null && financials.outstanding>0 && <div className="border-t border-edge-soft pt-4">
-            <p>Outstanding through today · <strong>{value(financials.outstanding)}</strong></p>
-            <Link className="mt-2 inline-block py-2 text-brand" href={routes.payments}>Review payments →</Link>
+          {(Object.keys(data?.outstanding_by_currency ?? {}).length>0 || !!data?.needs_review) && <div className="border-t border-edge-soft pt-4">
+            {Object.entries(data?.outstanding_by_currency ?? {}).map(([code,due])=><p key={code}>Outstanding now <strong>{money(due,code)}</strong></p>)}
+            {!!data?.needs_review && <p>{data.needs_review} needing review</p>}
+            <Link className="mt-2 inline-block py-2 text-brand" href={routes.payments+'?collect=1'}>Review outstanding payments →</Link>
           </div>}
         </section>
       </div>

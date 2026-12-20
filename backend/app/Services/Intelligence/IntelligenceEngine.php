@@ -73,7 +73,7 @@ class IntelligenceEngine
         $startTime = microtime(true);
 
         // Use provider's configured timezone, fallback to UTC
-        $timezone = $provider->timezone ?? 'UTC';
+        $timezone = app(\App\Services\TimezoneResolverService::class)->resolveBusinessTimezoneForContext($provider,$location);
         $now = Carbon::now($timezone);
 
         // Fetch canonical financial facts from Finance domain
@@ -84,6 +84,8 @@ class IntelligenceEngine
 
         // Initialize the DTO
         $dto = [
+            'currency'=>$financialFacts['currency'],
+            'availability'=>$financialFacts['availability'],
             'schema_version' => 1,
             'algorithm_version' => 'v1',
             'generated_at' => $now->toIso8601String(),
@@ -135,7 +137,7 @@ class IntelligenceEngine
     
     private function getTodayContext(array $operationalFacts, array $financialFacts): array
     {
-        $today = Carbon::today();
+        $today = Carbon::today($financialFacts['timezone']);
         $todayDate = $today->toDateString();
 
         // Get today's bookings from operational facts
@@ -145,7 +147,7 @@ class IntelligenceEngine
         $trend = $financialFacts['trend'] ?? [];
         $todayRevenue = collect($trend)
             ->firstWhere('date', $todayDate);
-        $todayNetRevenue = $todayRevenue['net_revenue'] ?? 0;
+        $todayNetRevenue = $todayRevenue['net_revenue'] ?? null;
 
         // Count active specialists (those with bookings today)
         $bySpecialist = $operationalFacts['by_specialist'] ?? [];
@@ -173,7 +175,7 @@ class IntelligenceEngine
                     'id' => 'churn_reengage_' . $risk['customer_id'],
                     'title' => "Re-engage {$risk['name']}",
                     'body' => "They haven't visited in {$risk['days_since_visit']} days. A personalised message today has a high chance of bringing them back.",
-                    'impact' => "UGX " . number_format($risk['lifetime_value']) . " LTV at risk",
+                    'impact' => $dto['currency'] ? $dto['currency']." " . number_format($risk['lifetime_value'], 2) . " LTV at risk" : null,
                     'action' => 'Send WhatsApp',
                     'customer_id' => $risk['customer_id']
                 ];

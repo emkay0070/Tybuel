@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Domain\Availability\Resolvers\ScheduleResolver;
-use App\Domain\Finance\Ledger\LedgerAccount;
-use App\Domain\Finance\Ledger\LedgerEntry;
+use App\Services\Finance\FinanceAnalyticsService;
+use App\Services\Finance\BookingObligations;
 use App\Models\{Booking, Location, LocationSchedule, Provider, ProviderSchedule, ScheduleException, Transaction};
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -18,27 +18,38 @@ class OperationalDashboardService
         $now = CarbonImmutable::now($timezone);
         $from = $now->startOfMonth()->utc();
         $to = $now->endOfDay()->utc();
-        $bookings = Booking::where('provider_id', $provider->id)
-            ->when($location, fn ($q) => $q->where('location_id', $location->id))
-            ->whereDate('date', '<=', $now->toDateString())
-            ->whereNotIn('status', ['cancelled', 'canceled', 'rejected', 'expired', 'no_show'])
-            ->with(['transactions' => fn ($q) => $q->where('provider_id', $provider->id)->where('status', 'completed')])
-            ->get();
+        $obligations = app(BookingObligations::class);
+        $all = $obligations->bookings($provider->id, $location?->id)->get();
+        $balances = $all->map(fn ($booking) => $obligations->classify($booking));
+        $due = $obligations->totals($balances);
+        $bookings = $all->filter(fn ($booking) => $booking->date?->toDateString() <= $now->toDateString());
         $transactions = Transaction::where('provider_id', $provider->id)
             ->where('status', 'completed')->whereIn('type', ['payment', 'refund'])
             ->atLocation($location?->id)
             ->whereBetween('paid_at', [$from, $to])->get();
+        $finance = app(FinanceAnalyticsService::class)->report($provider,$location,$from);
+        $collections = FinanceAnalyticsService::collections($transactions);
         $currencies = $transactions->pluck('currency')->merge($bookings->map(fn ($b) => $b->payment_snapshot['currency'] ?? null))
-            ->filter()->unique()->values();
+            ->merge(array_keys($due))->filter()->unique()->values();
+        if ($currencies->isEmpty()) $currencies = collect(array_keys($finance['by_currency']));
         $currency = $currencies->count() === 1 ? $currencies->first() : null;
-        $revenueNotice = null;
+        $recognized = $currency === null ? $finance : ($finance['by_currency'][$currency] ?? [
+            'availability'=>'missing_account', 'total_gross_revenue'=>null,
+        ]);
+        $revenueNotice = match ($recognized['availability']) {
+            'available' => null,
+            'missing_account' => 'No revenue ledger account exists for this currency.',
+            'unreconciled' => 'Receipts need reconciliation. Only posted revenue is included.',
+            'multiple_currencies' => 'Multiple currencies. Review each currency separately.',
+            default => 'Revenue unavailable. Check journal integrity.',
+        };
         $financials = $currencies->count() > 1 ? null : [
             'currency' => $currency,
             'booking_value_today' => $this->bookingTotal($bookings->filter(fn ($b) => $b->date->toDateString() === $now->toDateString())),
-            'received' => round((float) $transactions->where('type', 'payment')->sum('gross_amount'), 2),
-            'refunds' => round((float) $transactions->where('type', 'refund')->sum(fn ($refund) => abs((float) $refund->gross_amount)), 2),
-            'outstanding' => $this->outstanding($bookings),
-            'recognized_revenue' => $this->recognizedRevenue($provider, $location, $from, $to, $currency, $revenueNotice),
+            'received' => $collections[$currency]['total_received'] ?? 0,
+            'refunds' => $collections[$currency]['total_refunds'] ?? 0,
+            'outstanding' => $due[$currency] ?? 0,
+            'recognized_revenue' => $recognized['total_gross_revenue'],
         ];
         return [
             'scope' => ['organization_id' => $provider->organization_id, 'provider_id' => $provider->id,
@@ -46,11 +57,15 @@ class OperationalDashboardService
             'date' => $now->toDateString(), 'timezone' => $timezone,
             'period' => ['from' => $now->startOfMonth()->toDateString(), 'to' => $now->toDateString()],
             'financials' => $financials,
+            'collections' => $collections,
+            'outstanding_by_currency' => $due,
+            'needs_review' => $balances->where('status','review')->count(),
+            'revenue_availability' => $recognized['availability'],
             'revenue_notice' => $revenueNotice,
             'payment_activity' => $financials && $currency
                 ? $this->paymentActivity($transactions, $now) : null,
             'financial_notice' => $financials === null ? 'Multiple currencies: review payments separately.' :
-                'Payments and refunds are month to date. Outstanding covers non-cancelled bookings through today. Unavailable means a price snapshot or payment record is missing.',
+                'Payments and refunds are month to date. Outstanding includes due advances and delivered services only. Unavailable means a price snapshot or payment record is missing.',
             'status' => $this->operatingStatus($provider, $location, $now),
         ];
     }
@@ -81,20 +96,11 @@ class OperationalDashboardService
 
     public function outstanding(Collection $bookings): ?float
     {
-        $total = 0;
-        foreach ($bookings as $booking) {
-            if (!$this->billable($booking)) continue;
-            $value = $this->bookingValue($booking);
-            if ($value === null) return null;
-            $payments = $booking->transactions->where('type', 'payment')->sum('gross_amount');
-            $refunds = $booking->transactions->where('type', 'refund')->sum(fn ($refund) => abs((float) $refund->gross_amount));
-            // Old paid/refunded flags without payment facts cannot establish a balance.
-            if ($payments == 0 && ($booking->amount_paid > 0 || in_array($booking->payment_status, ['paid', 'refunded', 'partially_paid'], true))) return null;
-            $currencies = $booking->transactions->pluck('currency')->push($booking->payment_snapshot['currency'] ?? null)->filter()->unique();
-            if ($currencies->count() > 1) return null;
-            $total += max(0, $value - ($payments - $refunds));
-        }
-        return round($total, 2);
+        $service = app(BookingObligations::class);
+        $rows = $bookings->map(fn ($booking) => $service->classify($booking));
+        $totals = $service->totals($rows);
+        if (count($totals) > 1 || $rows->contains('status','review')) return null;
+        return (float) array_sum($totals);
     }
 
     private function paymentActivity(Collection $transactions, CarbonImmutable $now): array
@@ -107,32 +113,6 @@ class OperationalDashboardService
             $activity[] = ['date' => $date, 'amount' => round((float) $days->get($date, collect())->sum('gross_amount'), 2)];
         }
         return $activity;
-    }
-
-    private function recognizedRevenue(Provider $provider, ?Location $location, CarbonImmutable $from, CarbonImmutable $to, ?string $currency, ?string &$notice): ?float
-    {
-        $accounts = LedgerAccount::where('owner_type', Provider::class)->where('owner_id', $provider->id)
-            ->where('account_type', 'revenue')->get();
-        if ($accounts->isEmpty()) {
-            $notice = 'No revenue ledger account exists for this business. Recorded payments alone do not establish revenue.';
-            return null;
-        }
-        if ($accounts->pluck('currency')->unique()->count() > 1 ||
-            ($currency && $accounts->contains(fn ($a) => $a->currency !== $currency))) {
-            $notice = 'Revenue ledger currencies cannot be combined with this payment scope.';
-            return null;
-        }
-        $entries = LedgerEntry::whereIn('ledger_account_id', $accounts->pluck('id'))
-            ->whereHas('journalEntry', function ($q) use ($provider, $location, $from, $to) {
-                $q->where('status', 'posted')->whereBetween('posted_at', [$from, $to]);
-                if ($location) {
-                    // Same Transaction -> Journal attribution used by FinanceAnalyticsService.
-                    $q->where('reference_type', Transaction::class)->whereIn('reference_id',
-                        Transaction::selectRaw('CAST(id AS VARCHAR)')->where('provider_id', $provider->id)
-                            ->atLocation($location->id));
-                }
-            })->get();
-        return round((float) $entries->where('type', 'credit')->sum('amount') - (float) $entries->where('type', 'debit')->sum('amount'), 2);
     }
 
     public function operatingStatus(Provider $provider, ?Location $location, CarbonImmutable $now): array

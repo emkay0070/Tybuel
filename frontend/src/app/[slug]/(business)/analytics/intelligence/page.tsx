@@ -42,8 +42,8 @@ function SalonIntelligenceCenterContent() {
   }, [user, isRoleLoading, router, path]);
 
   const { data: intelligence, isLoading, error } = useQuery({
-    queryKey: ['intelligence', providerId, locationId],
-    queryFn: () => apiClient.getIntelligence(),
+    queryKey: ['intelligence', providerId, locationId,user?.id],
+    queryFn: () => apiClient.getIntelligence({providerId,locationId}),
     enabled: isContextReady,
   });
 
@@ -83,7 +83,7 @@ function SalonIntelligenceCenterContent() {
               <div className="min-w-0 break-words">
                 <div className="text-xs text-on-brand uppercase tracking-wider mb-1">Net revenue today</div>
                 <div className="text-xl font-semibold text-on-brand">
-                  {money(intelligence.analytics?.today?.revenue)}
+                  {money(intelligence.analytics?.today?.revenue,intelligence.currency)}
                 </div>
               </div>
               <div className="min-w-0 break-words">
@@ -95,7 +95,7 @@ function SalonIntelligenceCenterContent() {
               <div className="min-w-0 break-words">
                 <div className="text-xs text-on-brand uppercase tracking-wider mb-1">Net revenue</div>
                 <div className="text-xl font-semibold text-on-brand">
-                  {money(intelligence.analytics?.revenue?.net)}
+                  {money(intelligence.analytics?.revenue?.net,intelligence.currency)}
                 </div>
               </div>
             </div>
@@ -119,13 +119,13 @@ function SalonIntelligenceCenterContent() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <RevenuePipeline revenue={intelligence.analytics?.revenue || {}} fees={intelligence.analytics?.fees || {}} />
-          <ChurnRadar risks={intelligence.analytics?.customers?.churn_risks || []} />
+          <RevenuePipeline currency={intelligence.currency} revenue={intelligence.analytics?.revenue || {}} fees={intelligence.analytics?.fees || {}} />
+          <ChurnRadar currency={intelligence.currency} risks={intelligence.analytics?.customers?.churn_risks || []} />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <DemandHeatmap demand={intelligence.analytics?.demand || { by_day_of_week: [] }} />
-          <StaffLeaderboard staff={intelligence.analytics?.staff || []} />
+          <StaffLeaderboard currency={intelligence.currency} staff={intelligence.analytics?.staff || []} />
         </div>
       </div>
 

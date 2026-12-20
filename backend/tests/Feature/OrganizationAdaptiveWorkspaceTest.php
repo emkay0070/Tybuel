@@ -241,6 +241,14 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('location.name', 'Updated Main Branch');
+
+        $this->asRuntimeRole($provider);
+        $this->withHeaders(['X-Provider-Id'=>$provider->id]);
+        foreach (['all',$otherLocation->id] as $id) {
+            $this->withHeaders(['X-Location-Id'=>$id])->getJson('/api/v1/transactions/summary')->assertForbidden();
+            $this->getJson('/api/v1/analytics')->assertForbidden();
+        }
+        $this->withHeaders(['X-Location-Id'=>$primaryLocation->id])->getJson('/api/v1/transactions/summary')->assertOk();
     }
     public function test_dashboard_respects_location_and_booking_settings(): void
     {
@@ -277,9 +285,11 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
         $booking = new \App\Models\Booking(['status' => 'confirmed', 'payment_snapshot' => ['totalAmount' => 100, 'currency' => 'UGX']]);
         $rows = collect();
         $booking->setRelation('transactions', $rows);
+        $this->assertSame(0.0, $service->outstanding(collect([$booking])));
+        $booking->status = 'completed';
         $this->assertSame(100.0, $service->outstanding(collect([$booking])));
         foreach ([['payment', 30, 70], ['payment', 70, 0], ['refund', 25, 25], ['refund', -5, 30]] as [$type, $amount, $due]) {
-            $rows->push(new \App\Models\Transaction(['type' => $type, 'gross_amount' => $amount, 'currency' => 'UGX', 'status' => 'completed']));
+            $rows->push(new \App\Models\Transaction(['type' => $type, 'gross_amount' => $amount, 'currency' => 'UGX', 'status' => 'completed', 'paid_at' => now()]));
             $this->assertSame((float) $due, $service->outstanding(collect([$booking])));
         }
         $booking->status = 'cancelled';
@@ -347,6 +357,296 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
         $this->withHeaders(['X-Location-Id'=>(string) Str::uuid()])->getJson($url)->assertForbidden();
         $this->withHeaders(['X-Provider-Id'=>(string) Str::uuid()])->putJson('/api/v1/payment-methods/'.$method->id,['display_name'=>'Wrong'])->assertForbidden();
         $this->assertSame('Till',$method->fresh()->display_name);
+    }
+
+    public function test_fi3_currency_scope_dates_and_posted_revenue(): void
+    {
+        [$source,$provider,$scope] = $this->historicalFixture();
+        $provider->update(['timezone'=>'Africa/Kampala']);
+        $location = Location::findOrFail($scope['--location']);
+        $second = Location::create(['provider_id'=>$provider->id,'name'=>'Branch','slug'=>Str::uuid(),'address'=>'Street','is_active'=>true]);
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-18 08:00:00','UTC'));
+        $source->update(['paid_at'=>'2026-12-17 21:00:00']);
+        $finance = app(\App\Services\Finance\FinanceAnalyticsService::class);
+        $this->assertSame('unreconciled',$finance->report($provider,$location)['availability']);
+        $this->assertNull($finance->report($provider,$location)['total_gross_revenue']);
+        $this->assertSame('missing_account',$finance->report($provider,$second)['availability']);
+        $posting = app(JournalPostingService::class);
+        $posting->reconcile($source,'walk_in_sale',['event'=>'walk_in_sale']);
+        $this->assertEquals(0,$finance->report($provider,$second)['total_gross_revenue']);
+        foreach ([['USD',$second->id,'3.11'],['EUR',$second->id,'2.25']] as [$currency,$branch,$value]) {
+            $copy = $source->replicate();
+            $copy->internal_reference = (string) Str::uuid();
+            $copy->currency=$currency;
+            $copy->metadata=['location_id'=>$branch,'manual_event'=>'walk_in_sale'];
+            $copy->gross_amount=$copy->net_amount=$value;
+            $copy->save();
+            $posting->postForTransaction($copy);
+        }
+        $this->asRuntimeRole($provider);
+        $all = $finance->report($provider);
+        $this->assertNull($all['total_gross_revenue']);
+        $this->assertEquals(21.86,$all['by_currency']['USD']['total_gross_revenue']);
+        $groups = $finance->report($provider,attribution:true)['by_currency'];
+        $this->assertEquals(21.86,$groups['USD']['attribution']['services']['unattributed']);
+        $this->assertEquals(2.25,$groups['EUR']['attribution']['services']['unattributed']);
+        $this->assertEquals(18.75,$finance->report($provider,$location,attribution:true)['attribution']['services']['unattributed']);
+        $this->assertEquals(2.25,$all['by_currency']['EUR']['total_gross_revenue']);
+        $local = $finance->report($provider,$location);
+        $this->assertEquals(18.75,$local['today_gross_revenue']);
+        $projection = app(\App\Services\AnalyticsProjectionService::class)->compose($provider,$location);
+        $this->assertEquals(18.75,$projection['today_gross_revenue']);
+        $this->assertEquals(18.75,$local['revenue_trend'][29]['net_revenue']);
+        $this->assertSame('2026-12-18',$local['revenue_trend'][29]['date']);
+        $home = app(\App\Services\OperationalDashboardService::class)->summarize($provider,$location);
+        $this->assertEquals(18.75,$home['financials']['recognized_revenue']);
+        $this->assertEquals(18.75,$home['financials']['received']);
+        $this->getJson('/api/v1/transactions/summary?date=2026-12-18')->assertOk()
+            ->assertJsonPath('total_received',18.75)->assertJsonPath('average_sale',18.75);
+        DB::table('journal_entries')->where('reference_id',(string)$source->id)->update(['status'=>'draft']);
+        $check = $finance->report($provider,$location);
+        $this->assertSame('unreconciled',$check['availability']);
+        $this->assertNotEquals(18.75,$check['total_gross_revenue']);
+    }
+
+    public function test_fi3_foreign_finances_excluded(): void
+    {
+        [$other,$foreign] = $this->historicalFixture();
+        app(JournalPostingService::class)->reconcile($other,'walk_in_sale',['event'=>'walk_in_sale']);
+        [$provider] = $this->manualSaleFixture();
+        $this->asRuntimeRole($provider);
+        $this->assertSame([],app(\App\Services\Finance\FinanceAnalyticsService::class)->report($provider)['by_currency']);
+        $this->withHeaders(['X-Provider-Id'=>$foreign->id])->getJson('/api/v1/transactions/summary')->assertForbidden();
+        $this->getJson('/api/v1/analytics')->assertForbidden();
+    }
+
+    public function test_fi3_partial_refund_limits_release(): void
+    {
+        [$booking,$payment,$provider] = $this->advanceFixture();
+        $refund = $payment->replicate();
+        $refund->type = 'refund';
+        $refund->gross_amount = $refund->net_amount = '4.03';
+        $refund->internal_reference = (string) Str::uuid();
+        $refund->save();
+        $this->asRuntimeRole($provider);
+        app(\App\Services\BookingService::class)->transitionStatus($booking,'completed');
+        $this->assertEquals('14.72',JournalEntry::posted()->forReference(JournalPostingService::ADVANCE_RELEASE,$booking->id)->sole()->total_credit);
+    }
+
+    private function advanceFixture(): array
+    {
+        [$payment,$provider,$scope] = $this->historicalFixture();
+        $booking = \App\Models\Booking::factory()->create([
+            'provider_id'=>$provider->id,'location_id'=>$scope['--location'],'status'=>'in_progress',
+            'payment_snapshot'=>['currency'=>'USD','totalAmount'=>'30.00'],
+        ]);
+        $payment->update(['booking_id'=>$booking->id,'metadata'=>['manual_event'=>'advance']]);
+        app(JournalPostingService::class)->postForTransaction($payment);
+        return [$booking,$payment,$provider];
+    }
+
+    public function test_fi3_partial_advance_released_once_on_delivery(): void
+    {
+        [$booking,$payment,$provider] = $this->advanceFixture();
+        $this->asRuntimeRole($provider);
+        $service = app(\App\Services\BookingService::class);
+        $service->transitionStatus($booking,'completed');
+        app(JournalPostingService::class)->releaseAdvances($booking);
+        $journal = JournalEntry::posted()->forReference(JournalPostingService::ADVANCE_RELEASE,$booking->id)->sole();
+        $this->assertEquals('18.75',$journal->total_credit);
+        $this->assertEquals($journal->total_credit,$journal->total_debit);
+        $this->assertSame('customer_advances',$journal->ledgerEntries->where('type','debit')->sole()->ledgerAccount->account_type);
+        $this->assertEquals(18.75,app(\App\Services\Finance\FinanceAnalyticsService::class)->report($provider,$booking->location)['today_gross_revenue']);
+    }
+
+    public function test_fi3_cancelled_and_refunded_advances_are_excluded(): void
+    {
+        [$booking,$payment] = $this->advanceFixture();
+        $booking->update(['status'=>'cancelled']);
+        app(JournalPostingService::class)->releaseAdvances($booking);
+        $this->assertFalse(JournalEntry::forReference(JournalPostingService::ADVANCE_RELEASE,$booking->id)->exists());
+        [$other,$paid] = $this->advanceFixture();
+        $refund = $paid->replicate();
+        $refund->type='refund';
+        $refund->internal_reference=(string) Str::uuid();
+        $refund->save();
+        app(\App\Services\BookingService::class)->transitionStatus($other,'completed');
+        $this->assertFalse(JournalEntry::forReference(JournalPostingService::ADVANCE_RELEASE,$other->id)->exists());
+    }
+
+    public function test_fi3_posting_failure_rolls_back_completion(): void
+    {
+        [$booking] = $this->advanceFixture();
+        $this->mock(JournalPostingService::class)->shouldReceive('releaseAdvances')->once()->andThrow(new \RuntimeException('Failed release'));
+        try {
+            app(\App\Services\BookingService::class)->transitionStatus($booking,'completed');
+            $this->fail('Expected failure');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Failed release',$e->getMessage());
+        }
+        $this->assertSame('in_progress',$booking->fresh()->status);
+    }
+
+    public function test_fi4_collection_scope_allocation_and_locked_retries(): void
+    {
+        [$foreign,$outside] = $this->manualSaleFixture();
+        [$provider,$location,$sale] = $this->manualSaleFixture();
+        $make = fn ($provider,$location) => \App\Models\Booking::factory()->create([
+            'provider_id'=>$provider->id,'location_id'=>$location->id,'status'=>'completed',
+            'payment_status'=>'not_required','amount_paid'=>0,'amount_due'=>0,'deposit_required'=>false,
+            'payment_snapshot'=>['currency'=>'USD','totalAmount'=>'18.75'],
+        ]);
+        $other = $make($foreign,$outside);
+        $branch = Location::create(['provider_id'=>$provider->id,'name'=>'Branch','slug'=>Str::uuid(),'address'=>'Street','is_active'=>true]);
+        $elsewhere = $make($provider,$branch);
+        $booking = $make($provider,$location);
+        $this->asRuntimeRole($provider);
+        $url = '/api/v1/transactions';
+        $payload = ['booking_id'=>$booking->id,'payment_method_id'=>$sale['payment_method_id'],'type'=>'payment',
+            'amount'=>'8.25','currency'=>'USD','collection'=>true,'idempotency_key'=>(string) Str::uuid()];
+        $this->getJson($url.'/obligations')->assertOk()->assertJsonCount(1,'rows')->assertJsonPath('totals.USD',18.75);
+        $this->getJson('/api/v1/dashboard/operations')->assertOk()->assertJsonPath('financials.outstanding',18.75);
+        foreach ([$other,$elsewhere] as $target) {
+            $this->postJson($url,['booking_id'=>$target->id]+$payload)->assertNotFound();
+        }
+        $this->postJson($url,['currency'=>'EUR']+$payload)->assertUnprocessable();
+        config(['database.connections.fi4_peer'=>DB::connection()->getConfig()]);
+        $peer = DB::connection('fi4_peer');
+        $peer->beginTransaction();
+        try {
+            $peer->statement('SET LOCAL ROLE tybuel_app');
+            $peer->selectOne('select pg_advisory_xact_lock(hashtextextended(?,0))',['collect:'.$provider->id.':'.$booking->id]);
+            $this->postJson($url,$payload)->assertConflict();
+            $this->assertSame(0,$booking->transactions()->count());
+        } finally {
+            $peer->rollBack();
+            DB::purge('fi4_peer');
+        }
+        $this->postJson('/api/v1/payment-requests',$payload)->assertCreated();
+        $this->postJson('/api/v1/payment-requests',$payload)->assertOk();
+        $this->assertSame(0,$booking->transactions()->count());
+        $id = $this->postJson($url,$payload)->assertCreated()->assertJsonPath('booking_id',$booking->id)
+            ->assertJsonPath('metadata.manual_event','completed_service')->json('id');
+        $this->assertSame('paid',$booking->paymentRequests()->sole()->status);
+        $this->postJson($url,$payload)->assertOk()->assertJsonPath('id',$id);
+        $this->getJson($url.'/obligations')->assertJsonPath('rows.0.remaining',10.5)->assertJsonPath('rows.0.payment','partially_paid');
+        $this->getJson('/api/v1/dashboard/operations')->assertJsonPath('financials.outstanding',10.5);
+        $payload['idempotency_key'] = (string) Str::uuid();
+        $this->postJson($url,['amount'=>'10.51']+$payload)->assertUnprocessable();
+        $this->postJson($url,['amount'=>'10.50']+$payload)->assertCreated();
+        $this->postJson($url,['idempotency_key'=>(string) Str::uuid()]+$payload)->assertUnprocessable();
+        $this->getJson($url.'/obligations')->assertJsonCount(0,'rows');
+        $this->assertSame('paid',$booking->fresh()->payment_status);
+    }
+
+    public function test_fi4_due_status_refunds_and_deposit_cap(): void
+    {
+        [$provider,$location,$sale] = $this->manualSaleFixture();
+        $snapshot = ['currency'=>'USD','totalAmount'=>'50.00','amountDueNow'=>'12.50','customerAction'=>'pay_now'];
+        $booking = \App\Models\Booking::factory()->create([
+            'provider_id'=>$provider->id,'location_id'=>$location->id,'status'=>'confirmed','deposit_required'=>true,
+            'payment_status'=>'pending','amount_paid'=>0,'amount_due'=>null,'payment_snapshot'=>$snapshot,
+        ]);
+        $this->asRuntimeRole($provider);
+        $service = app(\App\Services\Finance\BookingObligations::class);
+        $this->assertEquals(12.5,$service->classify($booking)['due']);
+        $this->assertEquals(37.5,$service->classify($booking)['not_due']);
+        $booking->payment_snapshot = $snapshot + ['advanceDueAt'=>now()->addDay()->toIso8601String()];
+        $this->assertEquals(0,$service->classify($booking)['due']);
+        $booking->payment_snapshot = $snapshot + ['advanceDueAt'=>now()->subDay()->toIso8601String()];
+        $this->assertSame('overdue',$service->classify($booking)['status']);
+        unset($sale['sale_event']);
+        $payload = ['booking_id'=>$booking->id,'collection'=>true]+$sale;
+        $this->postJson('/api/v1/transactions',$payload)->assertUnprocessable();
+        $this->postJson('/api/v1/transactions',['amount'=>'12.50']+$payload)->assertCreated()->assertJsonPath('metadata.manual_event','advance');
+        $this->assertEquals(0,$service->classify($booking->fresh())['due']);
+        $booking->refresh()->load('transactions');
+        foreach (['refund','reversal'] as $type) {
+            $row = $booking->transactions->first()->replicate();
+            $row->type = $type;
+            $row->gross_amount = '-1.25';
+            $booking->transactions->push($row);
+        }
+        $this->assertEquals(2.5,$service->classify($booking)['due']);
+        $booking->status='cancelled';
+        $this->assertSame('void',$service->classify($booking)['status']);
+    }
+
+    public function test_fi5_walk_in_snapshots_performers_refund_and_replay(): void
+    {
+        [$provider,$location,$payload] = $this->manualSaleFixture();
+        $a = \App\Models\Service::factory()->create(['provider_id'=>$provider->id,'price'=>5,'active'=>true,'name'=>'Cut']);
+        $b = \App\Models\Service::factory()->create(['provider_id'=>$provider->id,'price'=>10,'active'=>true,'name'=>'Wash']);
+        $staff = \App\Models\Staff::factory()->create(['provider_id'=>$provider->id,'location_id'=>$location->id,'active'=>true]);
+        $person = \App\Models\Specialist::factory()->create();
+        \App\Models\SpecialistAssignment::create(['provider_id'=>$provider->id,'location_id'=>$location->id,
+            'specialist_id'=>$person->id,'status'=>'ACTIVE','is_primary'=>true]);
+        $payload['service_lines'] = [
+            ['service_id'=>$a->id,'quantity'=>2,'discount'=>'1.25','staff_id'=>$staff->id],
+            ['service_id'=>$b->id,'quantity'=>1,'specialist_id'=>$person->id],
+        ];
+        $this->asRuntimeRole($provider);
+        $url = '/api/v1/transactions';
+        $receipt = $this->postJson($url,$payload)->assertCreated()
+            ->assertJsonPath('metadata.service_lines.0.amount',875)
+            ->assertJsonPath('metadata.service_lines.1.performer.kind','specialist')
+            ->assertJsonPath('metadata.recorded_by_user_id',auth()->id());
+        $a->update(['price'=>100,'name'=>'New price']);
+        $this->postJson($url,$payload)->assertOk()->assertJsonPath('id',$receipt->json('id'));
+        $finance = app(\App\Services\Finance\FinanceAnalyticsService::class);
+        $read = fn () => $finance->report($provider,$location,attribution:true)['attribution'];
+        $initial = $read();
+        $this->assertSame('Cut',$initial['services']['items'][0]['name']);
+        $this->assertEquals(8.75,$initial['services']['items'][0]['revenue']);
+        $this->assertEquals(18.75,$initial['performers']['attributed']);
+        $this->assertSame([$staff->id,$person->id],array_column($initial['performers']['items'],'id'));
+        foreach (['-2.01','-16.74'] as $index=>$amount) {
+            $refund = Transaction::findOrFail($receipt->json('id'))->replicate();
+            $refund->type='refund';
+            $refund->gross_amount=$refund->net_amount=$amount;
+            $refund->internal_reference=(string) Str::uuid();
+            $refund->metadata=['original_transaction_id'=>$receipt->json('id'),'location_id'=>$location->id];
+            $refund->save();
+            app(JournalPostingService::class)->postForTransaction($refund);
+            $this->assertEquals($index ? 0 : 16.74,$read()['services']['attributed']);
+        }
+    }
+
+    public function test_fi5_rejects_foreign_service_and_unassigned_performer(): void
+    {
+        [$foreign] = $this->manualSaleFixture();
+        [$provider,$location,$payload] = $this->manualSaleFixture();
+        $make = fn ($p) => \App\Models\Service::factory()->create(['provider_id'=>$p->id,'price'=>20,'active'=>true]);
+        $other = $make($foreign);
+        $service = $make($provider);
+        $this->asRuntimeRole($provider);
+        $url = '/api/v1/transactions';
+        $line = ['service_id'=>$service->id,'quantity'=>1,'discount'=>'1.25'];
+        foreach ([['service_id'=>$other->id],['specialist_id'=>(string) Str::uuid()],['discount'=>'0']] as $override) {
+            $this->postJson($url,$payload+['service_lines'=>[$override+$line]])->assertUnprocessable();
+        }
+        $this->postJson($url,$payload+['service_lines'=>[$line]])->assertCreated();
+        $data = app(\App\Services\AnalyticsProjectionService::class)->compose($provider,$location);
+        $this->assertEquals(18.75,$data['service_stats'][0]['revenue']);
+        $this->assertEquals(18.75,$data['finance']['attribution']['performers']['unattributed']);
+        $this->assertEmpty($data['staff_stats']);
+    }
+
+    public function test_fi5_precision_and_released_partial_advance(): void
+    {
+        $allocator = app(\App\Services\Finance\RevenueAttribution::class);
+        $this->assertSame([34,33,33],$allocator->split(100,[1,1,1]));
+        $this->assertSame([-1,-1,0],$allocator->split(-2,[1,1,1]));
+        [$booking,$payment,$provider] = $this->advanceFixture();
+        $service = \App\Models\Service::factory()->create(['provider_id'=>$provider->id,'price'=>30,'active'=>true]);
+        $booking->update(['service_id'=>$service->id]);
+        $this->asRuntimeRole($provider);
+        $finance = app(\App\Services\Finance\FinanceAnalyticsService::class);
+        $read = fn () => $finance->report($provider,$booking->location,attribution:true);
+        $this->assertEmpty($read()['attribution']['services']['items'] ?? []);
+        app(\App\Services\BookingService::class)->transitionStatus($booking,'completed');
+        $this->assertEquals(18.75,$read()['attribution']['services']['attributed']);
+        $this->assertEquals(18.75,$read()['attribution']['performers']['unattributed']);
     }
 
     private function manualSaleFixture(): array
@@ -673,7 +973,7 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
         $booking = \App\Models\Booking::where('location_id', $location->id)->sole();
         $this->getJson('/api/v1/dashboard/operations')->assertOk()
             ->assertJsonPath('financials.booking_value_today', 5000)
-            ->assertJsonPath('financials.received', 0)->assertJsonPath('financials.outstanding', 5000);
+            ->assertJsonPath('financials.received', 0)->assertJsonPath('financials.outstanding', 0);
         $method = \App\Models\PaymentMethod::create([
             'provider_id' => $provider->id, 'type' => 'cash', 'provider' => 'cash', 'display_name' => 'Cash',
         ]);
@@ -691,7 +991,7 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
             $this->assertSame($status, $booking->refresh()->payment_status);
             $this->getJson('/api/v1/dashboard/operations')->assertOk()
                 ->assertJsonPath('financials.received', 5000 - $due)
-                ->assertJsonPath('financials.outstanding', $due);
+                ->assertJsonPath('financials.outstanding', 0);
         }
     }
 

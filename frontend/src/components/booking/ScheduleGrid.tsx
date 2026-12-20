@@ -23,6 +23,9 @@ export function Agenda({ rows, open }: { rows: Appointment[]; open: (b: Appointm
       <span className={'min-w-0 rounded-xl border border-edge-soft border-l-[3px] p-3 hover:border-brand ' + tone(b)}>
         <span className="flex flex-wrap items-center justify-between gap-1"><strong className="break-words text-sm">{b.customerName}</strong><span className="rounded-full bg-panel px-2 py-1 text-xs capitalize">{stateLabel(b)}</span></span>
         <span className="mt-1 block break-words text-sm">{b.service} · {b.staffName}</span>
+        {b.balance && b.balance.remaining!==null && <span className="mt-1 block text-xs text-ink-soft">
+          {b.balance.payment.replace('_',' ')} / {b.balance.currency} {b.balance.remaining.toLocaleString()} remaining / {b.balance.status.replace('_',' ')}
+        </span>}
         <span className="mt-1 block text-xs text-ink-soft">{b.time}{b.endTime && ' – '+b.endTime} {b.location?.name && ' · '+b.location.name}</span>
       </span>
     </button>)}

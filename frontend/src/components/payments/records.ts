@@ -6,7 +6,7 @@ export type Transaction = {
   paymentMethod?:{display_name:string}; payment_method?:{display_name:string};
 };
 
-export type Period={rows:Transaction[]; zone:string; from:string; to:string};
+export type Period={collections?:Record<string,{total_received:number;total_refunds:number;average_sale:number;transaction_count:number}>;rows:Transaction[]; zone:string; from:string; to:string};
 type Amount=string|number|null|undefined;
 const zero=BigInt(0), hundred=BigInt(100);
 
@@ -49,10 +49,10 @@ export function totals(rows:Transaction[],defaults:string[]=[]){
     const sales=completed.filter(x=>x.type==='payment');
     const gross=sum(sales.map(x=>x.gross_amount));
     const refunds=sum(completed.filter(x=>x.type==='refund').map(x=>x.gross_amount),true);
-    const divisor=BigInt(sales.length)*hundred;
-    // Summary API rounds average sale to whole units, half away from zero.
+    const divisor=BigInt(sales.length);
+    // Round once to the nearest minor unit.
     const average=gross===null || !sales.length ? null :
-      ((gross+(gross<zero?-divisor:divisor)/BigInt(2))/divisor)*hundred;
+      ((gross+(gross<zero?-divisor:divisor)/BigInt(2))/divisor);
     const display=(n:bigint|null)=>money(n===null?null:decimal(n),code);
     return {code,gross:display(gross),refunds:display(refunds),count:sales.length,average:display(average)};
   });

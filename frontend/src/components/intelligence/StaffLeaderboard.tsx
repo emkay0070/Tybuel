@@ -21,10 +21,11 @@ interface StaffIntel {
 }
 
 interface StaffLeaderboardProps {
+  currency?: string | null;
   staff: StaffIntel[];
 }
 
-export default function StaffLeaderboard({ staff }: StaffLeaderboardProps) {
+export default function StaffLeaderboard({ staff, currency }: StaffLeaderboardProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -48,7 +49,7 @@ export default function StaffLeaderboard({ staff }: StaffLeaderboardProps) {
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-text-primary">{member.name}</h3>
-                  <span className="text-brand font-medium">UGX {member.revenue_generated.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                  <span className="text-brand font-medium">{currency && member.revenue_generated != null ? currency+' '+member.revenue_generated.toLocaleString(undefined,{ maximumFractionDigits: 2 }) : '--'}</span>
                 </div>
               </div>
 

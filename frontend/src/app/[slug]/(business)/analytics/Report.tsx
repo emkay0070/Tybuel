@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { ResponsiveChoice } from '@/components/ui/WorkspaceSheets';
+import { useState, useEffect, type ReactNode } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
@@ -11,7 +12,21 @@ import { providerRoutes } from '@/lib/routes';
 import { Breakdown, Empty, money, Plot, Trend, type Entry } from './ReportCharts';
 import Loading from './loading';
 
+type Attribution = {attributed:number;unattributed:number;items:{id:string;name:string;kind:string;revenue:number;sources:number}[]};
+function breakdownRows(group?:Attribution):Entry[]{
+  if(!group) return [];
+  const rows=group.items.map(item=>({name:item.name+(item.kind==='service'?'':' ('+item.kind+')'),amount:item.revenue,count:item.sources}));
+  if(group.unattributed!==0) rows.push({name:'Unattributed',amount:group.unattributed,count:0});
+  return rows;
+}
+type Finance = {
+  attribution?:{services:Attribution;performers:Attribution}|null;
+  currency:string|null; availability:string; total_gross_revenue:number|null;total_net_revenue:number|null;
+  today_gross_revenue:number|null;today_net_revenue:number|null;
+  revenue_trend:{date:string;revenue:number;net_revenue:number}[];
+};
 type Data = {
+  finance:Finance & {by_currency:Record<string,Finance>};
   total_bookings:number; total_revenue:number; total_gross_revenue:number; total_net_revenue:number;
   today_gross_revenue:number; today_net_revenue:number; today_bookings:number;
   status_counts:Record<string,number>;
@@ -44,12 +59,12 @@ function Rows({items}:{items:[string,ReactNode][]}) {
       <dt className="capitalize text-ink-soft">{name.replaceAll('_',' ')}</dt><dd className="font-semibold">{value ?? '—'}</dd>
     </div>)}</dl> : <Empty/>
 }
-function Ranking({entries}:{entries:Entry[]}) {
+function Ranking({entries,currency}:{entries:Entry[];currency:string|null}) {
   const max=Math.max(...entries.map(e=>e.amount));
   if (!entries.length) return <Empty>No revenue breakdown available</Empty>;
   return <div className="space-y-4">{entries.map(({name,count,amount},i)=>
     <div key={i}>
-      <div className="flex flex-wrap justify-between gap-2 text-sm"><span>{name} · {count} bookings</span><strong>{money(amount)}</strong></div>
+      <div className="flex flex-wrap justify-between gap-2 text-sm"><span>{name}{count>0 && ` · ${count} ${count===1?'sale or booking':'sales or bookings'}`}</span><strong>{money(amount,currency)}</strong></div>
       {max>0 && amount>=0 && <div className="mt-2 h-2 rounded-full bg-brand/10"><div className="h-full rounded-full bg-brand" style={{width:amount/max*100+'%'}}/></div>}
     </div>)}</div>
 }
@@ -62,7 +77,7 @@ function Clients({data}:{data:Data}) {
     <section className={hero}><Metric label="Unique clients" value={visits.size || '—'}/></section>
     {visits.size ? <div className={pair}>
       <Section title="Client summary"><Rows items={[
-        ['Average spend',money(Math.round(data.total_revenue/visits.size))],['VIP members',vip]
+        ['Average spend',money(data.total_revenue==null ? null : data.total_revenue/visits.size,data.finance.currency)],['VIP members',vip]
       ]}/></Section>
       <Section title="Visits per client"><Rows items={[
         ['First visit',counts.filter(n=>n===1).length],['Second visit',counts.filter(n=>n===2).length],
@@ -73,17 +88,18 @@ function Clients({data}:{data:Data}) {
 }
 
 export default function Report({kind}:{kind:Kind}) {
+  const [code,setCode]=useState('');
   const {slug}=useParams<{slug?:string}>();
   const pathname=usePathname();
   const router=useRouter();
-  const {providerId,user,activeProvider,providerSlug,locationId,activeLocation,providerAccessError,isLoading:pending}=useRole();
+  const {providerId,user,organizationId,activeProvider,providerSlug,locationId,activeLocation,providerAccessError,isLoading:pending}=useRole();
   const base=slug ? providerRoutes(providerSlug).analytics : '/analytics';
   const ready=!pending && !!user && !!providerId && !providerAccessError && (!slug || activeProvider?.slug?.toLowerCase()===slug.toLowerCase());
   useEffect(()=>{
     if (!pending && !user) router.push('/login?returnTo='+pathname);
   },[pending,user,router,pathname]);
   const {data,isLoading,refetch}=useQuery<Data>({
-    queryKey:['analytics',providerId,locationId],
+    queryKey:['analytics',organizationId,providerId,locationId,user?.id],
     queryFn:()=>apiClient.getAnalytics({provider_id:providerId,...(locationId ? {location_id:locationId} : {})}),
     enabled:ready,
   });
@@ -91,21 +107,35 @@ export default function Report({kind}:{kind:Kind}) {
   if (!ready || !data) return <div className={panel}><Empty>Report unavailable</Empty>
     {ready && <button className="min-h-11 text-brand" onClick={()=>refetch()}>Retry</button>}</div>;
 
-  const services=(data.service_stats ?? []).map(s=>({name:s.service_name,count:s.count,amount:Number(s.revenue)}));
+  const groups=data.finance.by_currency;
+  const codes=Object.keys(groups);
+  const financial=groups[code] ?? groups[codes[0]] ?? data.finance;
+  const currency=financial.currency;
+  const services=breakdownRows(financial.attribution?.services);
+  const selector=codes.length>1 && <ResponsiveChoice title="Currency" value={currency ?? ''} change={setCode}
+    options={codes.map(value=>({value,label:value}))}><span>{currency} ▾</span></ResponsiveChoice>;
   const weekly=(data.weekly_bookings ?? []).map(b=>({label:b.day.slice(0,3),value:b.bookings}));
   const activity=activeLocation?.name ?? (locationId ? 'Selected location' : 'All locations');
   if (kind==='customers') return <Clients data={data}/>;
   if (kind==='services' || kind==='staff') {
     const team=kind==='staff';
-    const entries=team ? (data.staff_stats ?? []).map(s=>({name:s.staff_name,count:s.count,amount:Number(s.revenue)})) : services;
-    if (!entries.length) return <section className={hero}><Empty>{team ? 'Specialist revenue unavailable' : 'Service revenue unavailable'}</Empty></section>;
+    const group=team?financial.attribution?.performers:financial.attribution?.services;
+    const entries=breakdownRows(group);
     return <>
-      <section className={hero}><Metric label={team?'Specialists with recorded revenue':'Services with recorded revenue'} value={entries.length || '—'}/>
-        <p className="mt-2 text-sm opacity-85">All locations · All time</p></section>
-      <div className={pair}>
-        <Section title={team?'Specialist performance':'Top services'}><Ranking entries={team ? entries : entries.slice(0,5)}/></Section>
-        <Section title="Revenue breakdown"><Breakdown entries={entries}/></Section>
-      </div>
+      <section className={hero}>
+        {selector}
+        <Metric label={team?'Revenue by performer':'Revenue by service'} value={money(financial.total_gross_revenue,currency)}/>
+        <p className="mt-2 text-sm opacity-85">{activity} · All time</p>
+        {group ? <div className="mt-4 grid grid-cols-2 gap-3 border-t border-current/20 pt-4">
+          <Metric label="Attributed" value={money(group.attributed,currency)}/>
+          <Metric label="Unattributed" value={money(group.unattributed,currency)}/>
+        </div> : <p role="status">Attribution unavailable</p>}
+        {financial.availability==='unreconciled' && <p role="status">Receipts need reconciliation. Only posted revenue is included.</p>}
+      </section>
+      {group && <div className={pair}>
+        <Section title={team?'Service performers':'Service totals'}><Ranking currency={currency} entries={entries}/></Section>
+        <Section title="Revenue breakdown"><Breakdown currency={currency} entries={entries}/></Section>
+      </div>}
     </>
   }
   const total=data.total_bookings;
@@ -132,18 +162,22 @@ export default function Report({kind}:{kind:Kind}) {
   return <>
     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <section className={hero+(detail?'':' max-md:rounded-b-none')}>
-        <p className="text-sm opacity-90">{detail?'Net':'Gross'} revenue · All locations · All time</p>
+        <p className="text-sm opacity-90">{detail?'Net':'Gross'} revenue · {activity} · All time</p>
         <h2 className="mb-5 mt-2 text-[clamp(1.75rem,6vw,3.5rem)] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
-          {money(detail ? data.total_net_revenue : data.total_gross_revenue)}
+          {money(detail ? financial.total_net_revenue : financial.total_gross_revenue,currency)}
         </h2>
-        <Trend rows={data.revenue_trend ?? []} lines={detail}/>
+        {selector}
+        {financial.availability!=='available' && <p role="status" className="my-3 text-sm">
+          {financial.availability==='unreconciled'?'Receipts need reconciliation. Only posted revenue is included.':
+            financial.availability==='missing_account'?'Revenue account unavailable':'Revenue unavailable. Check journal integrity.'}</p>}
+        <Trend currency={currency} rows={financial.revenue_trend ?? []} lines={detail}/>
       </section>
       {detail ? <Section title="Financial summary"><Rows items={[
-        ['Gross revenue',money(data.total_gross_revenue)],['Net revenue',money(data.total_net_revenue)],
-        ['Gross today',money(data.today_gross_revenue)],['Net today',money(data.today_net_revenue)]
+        ['Gross revenue',money(financial.total_gross_revenue,currency)],['Net revenue',money(financial.total_net_revenue,currency)],
+        ['Gross today',money(financial.today_gross_revenue,currency)],['Net today',money(financial.today_net_revenue,currency)]
       ]}/></Section> : <Link href={base+'/revenue'} className={panel+' grid grid-cols-2 items-center gap-5 max-md:-mt-4 max-md:rounded-t-none max-md:bg-brand max-md:text-on-brand max-md:border-t max-md:border-on-brand/20 lg:grid-cols-1 lg:content-center lg:gap-8'}>
-        <Metric label="Net revenue · All time" value={money(data.total_net_revenue)}/>
-        <Metric label="Gross today" value={money(data.today_gross_revenue)}/>
+        <Metric label="Net revenue · All time" value={money(financial.total_net_revenue,currency)}/>
+        <Metric label="Gross today" value={money(financial.today_gross_revenue,currency)}/>
       </Link>}
     </div>
     {!detail && <Section title={'Business activity · '+activity} href={base+'/bookings'}>
@@ -153,8 +187,8 @@ export default function Report({kind}:{kind:Kind}) {
       </div>
     </Section>}
     <div className={detail && !services.length ? "" : pair}>
-      <Section title="Revenue by service" href={base+'/services'}><Breakdown entries={services}/></Section>
-      {detail && !services.length ? null : detail ? <Section title="Service totals"><Ranking entries={services}/></Section> :
+      <Section title="Revenue by service" href={base+'/services'}>{financial.attribution?<Breakdown currency={currency} entries={services}/>:<Empty>Attribution unavailable</Empty>}</Section>
+      {detail && !services.length ? null : detail ? <Section title="Service totals"><Ranking currency={currency} entries={services}/></Section> :
         <Section title="Appointment activity" href={base+'/bookings'}><Plot points={weekly}/></Section>}
     </div>
     {(data.executive_summary || !!data.insights?.length) && <details className={panel}>
