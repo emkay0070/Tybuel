@@ -114,14 +114,25 @@ class BookingPaymentService
             }
         }
 
-        // Calculate total from all services. Legacy bookings have no
-        // BookingService rows, so fall back to the booking's service price.
-        $totalPrice = (float) $booking->services()->sum('price');
-        if ($totalPrice <= 0 && $booking->service_id) {
-            $totalPrice = (float) (\App\Models\Service::find($booking->service_id)?->price ?? 0);
-        }
-        if ($totalPrice <= 0) {
-            $totalPrice = (float) ($booking->amount_due ?? 0);
+        if ($booking->bookingServices()->count() > 1) {
+            // Never reprice a sequence or collect the full bill in place of its advance.
+            $balance = app(\App\Services\Finance\BookingObligations::class)->classify($booking);
+            $lines = $booking->payment_snapshot['service_lines'] ?? [];
+            if (!$paymentMethod->is_active || $paymentMethod->provider_id !== $booking->provider_id
+                || $paymentMethod->currency !== $balance['currency'] || !($balance['due'] > 0)
+                || count($lines) !== $booking->bookingServices()->count()
+                || array_sum(array_column($lines,'amount')) !== \App\Services\Finance\FinanceAnalyticsService::cents($balance['total'])) {
+                throw new \Exception('No verified multi-service amount is due for this payment method.');
+            }
+            $totalPrice = $balance['due'];
+        } else {
+            $totalPrice = (float) $booking->services()->sum('price');
+            if ($totalPrice <= 0 && $booking->service_id) {
+                $totalPrice = (float) (\App\Models\Service::find($booking->service_id)?->price ?? 0);
+            }
+            if ($totalPrice <= 0) {
+                $totalPrice = (float) ($booking->amount_due ?? 0);
+            }
         }
 
         // Calculate fees

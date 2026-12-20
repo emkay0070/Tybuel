@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Wallet, Calendar, User, Scissors, LogOut, Home, Sparkles } from 'lucide-react';
@@ -24,6 +24,7 @@ const navItems = [
 
 export default function ClientLayout({ children }: ClientLayoutProps) {
   const pathname = usePathname();
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const { customer, salon, logout, isLoading } = usePortalAuth();
   const { brand } = usePortalBrand();
@@ -57,7 +58,7 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
   return (
     <div className="min-h-[100dvh] bg-canvas font-sans text-ink selection:bg-brand/30 flex flex-col overflow-x-hidden">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-50 bg-panel/80 backdrop-blur-2xl border-b border-edge-soft">
+      <header className="sticky top-0 z-50 fluid-frost border-b">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between">
 
           {/* Logo Area */}
@@ -134,14 +135,14 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 overflow-x-hidden max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 pb-24 md:pb-12">
+      <main className="flex-1 min-w-0 overflow-x-hidden max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 pb-[calc(5rem+var(--dock-gap))] md:pb-12">
         <AnimatePresence mode="wait">
           <motion.div
             key={pathname}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: reduceMotion ? 0 : 0.17, ease: [0.16, 1, 0.3, 1] }}
           >
             {children}
           </motion.div>
@@ -149,28 +150,19 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-panel/80 backdrop-blur-xl border-t border-edge-soft px-2 pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-center justify-around h-16">
+      <nav className="md:hidden fixed z-40 fluid-dock fluid-frost border">
+        <div className="flex items-center justify-around min-h-16">
           {navItems.map((item) => {
-            const isActive = pathname.startsWith(item.href);
+            const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none"
+                aria-current={isActive ? 'page' : undefined}
+                className="flex-1 flex flex-col items-center justify-center gap-1 min-h-16 select-none"
               >
-                <motion.div whileTap={{ scale: 0.9 }} className="flex flex-col items-center gap-1">
-                  <item.icon 
-                    className="w-6 h-6"
-                    style={{ color: isActive ? 'var(--brand-primary, var(--brand))' : 'var(--ink-mute)' }}
-                  />
-                  <span 
-                    className="text-[10px] font-medium"
-                    style={{ color: isActive ? 'var(--brand-primary, var(--brand))' : 'var(--ink-mute)' }}
-                  >
-                    {item.label}
-                  </span>
-                </motion.div>
+                <item.icon aria-hidden="true" />
+                <span>{item.label}</span>
               </Link>
             );
           })}

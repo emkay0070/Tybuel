@@ -13,6 +13,7 @@ interface Props {
   booking: {
     customerName: string; customer?: ClientIdentity; date?: string; originalDate?: string;
     time: string; endTime: string; duration?: number; timezone?: string;
+    service_sessions?: import('./schedule').RawBooking['service_sessions'];
     service: string; staffName: string; phone: string; status: string; notes?: string;
     id?: string; balance?: import('./schedule').RawBooking['balance'];
     booked_price?: number | null; booked_currency?: string | null; location?: {name?: string};
@@ -67,11 +68,14 @@ export default function BookingDetailsDrawer(props: Props) {
   const manage = capabilities?.manage_bookings ?? ['manager','owner','receptionist'].includes(role);
   const floor = capabilities?.operate_floor ?? ['manager','owner','receptionist','staff','employee'].includes(role);
   const decision = b.operational_state === 'needs_resolution' && !b.resolution?.outcome;
+  const multi = !!b.service_sessions?.length;
+  const current = b.service_sessions?.find(s => s.status === 'in_progress');
+  const next = b.service_sessions?.find(s => s.status === 'scheduled');
   const actions = [
     {label:'Resolve appointment', show:manage && decision, run:props.onResolve},
     {label:'Check in', show:floor && !decision && status==='confirmed', run:props.onCheckIn},
-    {label:'Start service', show:floor && !decision && arrived, run:props.onStartService},
-    {label:'Complete appointment', show:floor && serving, run:props.onCompleteService},
+    {label:multi ? 'Start next service' : 'Start service', show:floor && !decision && (multi ? (arrived || serving) && next && !current : arrived), run:props.onStartService},
+    {label:multi && next ? 'Complete service' : 'Complete appointment', show:floor && serving && (!multi || current), run:props.onCompleteService},
     {label:'Assign staff', show:manage && ['owner','manager'].includes(role) && (unattended || arrived) && b.staffName==='Unassigned', run:props.onAssignStaff},
     {label:'Reschedule', show:manage && !decision && unattended, run:props.onReschedule},
     {label:'Mark no-show', show:manage && !decision && b.attention && status==='confirmed', run:props.onNoShow, destructive:true},
@@ -129,7 +133,10 @@ export default function BookingDetailsDrawer(props: Props) {
           <div className="flex items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand"><Scissors size={19}/></span>
             <div className="min-w-0">
-              <h3 className="font-display text-base font-semibold">{b.service}</h3>
+              <h3 className="font-display text-base font-semibold">{multi ? 'Services' : b.service}</h3>
+              {b.service_sessions?.map(line => <div key={line.id} className="mt-2 text-sm">
+                {line.name} <span className="text-ink-soft">{line.start} – {line.end} · {line.status.replaceAll('_',' ')}</span>
+              </div>)}
               <p className="mt-1 text-ink-soft">{b.staffName}</p>
             </div>
           </div>

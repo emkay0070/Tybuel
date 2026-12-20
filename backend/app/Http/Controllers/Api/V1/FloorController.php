@@ -38,7 +38,8 @@ class FloorController extends Controller
     {
         $providerId = $request->attributes->get('provider_id');
 
-        return $providerId !== null && $booking->provider_id === $providerId;
+        return $providerId !== null && $booking->provider_id === $providerId
+            && (!$request->attributes->get('location_id') || $request->attributes->get('location_id') === $booking->location_id);
     }
 
     /**
@@ -376,7 +377,9 @@ class FloorController extends Controller
         //   - for in_progress bookings: first 'in_progress' service (handled by formatLiveSession)
         $scheduledService = $booking->bookingServices
             ->where('session_status', 'scheduled')
-            ->first();
+            ->sortBy('start_time')->first();
+        $current = $booking->bookingServices->firstWhere('session_status','in_progress') ?? $scheduledService;
+        $service = $current?->service ?? $booking->service;
 
         return [
             'id'                  => $booking->id,
@@ -397,9 +400,9 @@ class FloorController extends Controller
                 'is_guest' => $booking->customer?->is_guest ?? false,
             ],
             'service'        => [
-                'id'       => $booking->service?->id,
-                'name'     => $booking->service?->name,
-                'duration' => $booking->service?->duration,
+                'id'       => $service?->id,
+                'name'     => $service?->name,
+                'duration' => $service?->duration,
             ],
             'specialist'     => $booking->specialist ? [
                 'id'         => $booking->specialist->id,

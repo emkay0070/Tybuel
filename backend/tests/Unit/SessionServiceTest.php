@@ -79,6 +79,29 @@ class SessionServiceTest extends TestCase
         ];
     }
 
+    public function test_sequential_sessions_require_order_and_final_completion(): void
+    {
+        ['booking'=>$parent,'bookingService'=>$first,'account'=>$actor] = $this->createConfirmedBookingWithSpecialist();
+        $second = BookingService::create(['booking_id'=>$parent->id,'service_id'=>$parent->service_id,
+            'start_time'=>$first->end_time,'end_time'=>$first->end_time->copy()->addHour(),'session_status'=>'scheduled']);
+        foreach (['scheduled','in_progress'] as $state) {
+            try {
+                $this->sessionService->startSession($second,$actor);
+                $this->fail('Out-of-order session accepted');
+            } catch (ValidationException $e) {
+                $this->assertSame('scheduled',$second->fresh()->session_status);
+            }
+            if ($state==='scheduled') $this->sessionService->startSession($first,$actor);
+        }
+        $this->sessionService->completeSession($first,$actor);
+        $this->assertSame('in_progress',$parent->fresh()->status);
+        $this->sessionService->startSession($second,$actor);
+        $this->sessionService->completeSession($second,$actor);
+        $this->assertSame('completed',$parent->fresh()->status);
+        $this->expectException(ValidationException::class);
+        $this->sessionService->completeSession($second,$actor);
+    }
+
     public function test_confirmed_booking_can_start_session()
     {
         ['bookingService' => $bookingService, 'account' => $account] = $this->createConfirmedBookingWithSpecialist();

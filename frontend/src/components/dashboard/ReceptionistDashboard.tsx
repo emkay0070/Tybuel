@@ -1,5 +1,6 @@
 'use client';
 
+import { KpiWatermark } from '@/components/ui/KpiWatermark';
 import { motion } from 'framer-motion';
 import { Calendar, Search, Plus, UserCheck, Clock, DollarSign, RotateCcw, X, Users } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -108,21 +109,22 @@ export default function ReceptionistDashboard({ userName }: ReceptionistDashboar
       {/* Today's Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Total Bookings', value: todayStats.totalBookings, icon: Calendar, color: 'text-brand', bg: 'from-brand/20 to-brand/5' },
-          { label: 'Checked In', value: todayStats.checkedIn, icon: UserCheck, color: 'text-ok', bg: 'from-ok/20 to-ok/5' },
-          { label: 'Pending', value: todayStats.pending, icon: Clock, color: 'text-warn', bg: 'from-warn/20 to-warn/5' },
-          { label: 'Completed', value: todayStats.completed, icon: Users, color: 'text-brand-2', bg: 'from-brand-2/20 to-brand-2/5' },
+          { label: 'Total Bookings', value: todayStats.totalBookings, icon: Calendar, tone: 'primary' },
+          { label: 'Checked In', value: todayStats.checkedIn, icon: UserCheck, tone: 'success' },
+          { label: 'Pending', value: todayStats.pending, icon: Clock, tone: 'attention' },
+          { label: 'Completed', value: todayStats.completed, icon: Users, tone: 'success' },
         ].map((stat, index) => (
           <motion.div
             key={stat.label}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="bg-panel border border-edge-soft rounded-2xl p-4 backdrop-blur-2xl"
+            data-kpi={stat.tone} className="relative isolate rounded-2xl p-4"
           >
+            <KpiWatermark icon={stat.icon}/>
             <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-xl bg-gradient-to-br ${stat.bg}`}>
-                <stat.icon className={`w-5 h-5 ${stat.color}`} />
+              <div className="kpi-symbol rounded-xl p-2">
+                <stat.icon className="w-5 h-5" />
               </div>
               <div>
                 <p className="text-ink-soft text-xs">{stat.label}</p>

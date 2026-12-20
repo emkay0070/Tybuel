@@ -44,6 +44,23 @@ class BookingResource extends JsonResource
             $endTime = \Illuminate\Support\Carbon::parse("{$dateStr} {$this->end_time}", $businessTimezone);
         }
         
+        $occurrences = $this->resource->bookingServices->sortBy('start_time')->values();
+        $sequence = [];
+        if ($occurrences->count() > 1) {
+            foreach ($occurrences as $i => $row) {
+                $snapshot = $this->payment_snapshot['service_lines'][$i] ?? [];
+                $sequence[] = [
+                    'id'=>$row->id, 'status'=>$row->session_status,
+                    'name'=>($snapshot['service_id'] ?? null) === $row->service_id ? $snapshot['name'] : $row->service?->name,
+                    'start'=>$row->start_time?->format('H:i'), 'end'=>$row->end_time?->format('H:i'),
+                ];
+            }
+            if ($bookingDateTime && $occurrences->first()->start_time && $occurrences->last()->end_time) {
+                $durationMinutes = (int)$occurrences->first()->start_time->diffInMinutes($occurrences->last()->end_time);
+                $endTime = $bookingDateTime->copy()->addMinutes($durationMinutes);
+            }
+        }
+
         $workspace = $request->attributes->get('provider_id') === $this->provider_id
             && $request->user() instanceof \App\Models\User;
         $total = $this->payment_snapshot['totalAmount'] ?? null;
@@ -52,6 +69,7 @@ class BookingResource extends JsonResource
         return [
             'balance' => $this->when($workspace && $this->relationLoaded('transactions'),
                 fn () => app(\App\Services\Finance\BookingObligations::class)->classify($this->resource)),
+            'service_sessions' => $this->when((bool)$sequence,$sequence),
             'booked_price' => $this->when($workspace, is_numeric($total) && $total >= 0 ? (float) $total : null),
             'booked_currency' => $this->when($workspace, $currency),
             'id' => $this->id,
@@ -116,8 +134,8 @@ class BookingResource extends JsonResource
             // Service information
             'service' => $this->whenLoaded('service', fn() => [
                 'id' => $this->service?->id,
-                'name' => $this->service?->name,
-                'duration' => $this->service?->duration,
+                'name' => $sequence ? implode(' + ',array_column($sequence,'name')) : $this->service?->name,
+                'duration' => $sequence ? $durationMinutes : $this->service?->duration,
             ]),
             
             // Staff information

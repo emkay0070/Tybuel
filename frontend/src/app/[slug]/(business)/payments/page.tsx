@@ -1,5 +1,6 @@
 'use client';
 
+import { KpiWatermark } from '@/components/ui/KpiWatermark';
 import { Suspense, useState, useEffect, use } from 'react';
 import { DEFAULT_CURRENCY } from '@/lib/currency';
 import { useRouter } from 'next/navigation';
@@ -190,12 +191,15 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
           <h1 className="text-3xl font-semibold tracking-tight">Payments</h1>
           {hasMethods && <Button onClick={walkIn}><Plus size={17}/>Walk-in sale</Button>}
         </header>
-        <section className="rounded-3xl bg-brand p-5 text-on-brand md:p-6">
+        <section className="kpi-hero rounded-3xl bg-brand p-5 text-on-brand md:p-6">
           <h1 className="mb-5 text-xl font-semibold md:hidden">Payments</h1>
           <h2 className="mb-4 hidden font-medium md:block">Today’s summary</h2>
           {!summaries.length && <p role="status">{today.isLoading?'Loading…':today.isError?'Summary unavailable':'No records today'}</p>}
           {summaries.map(summary=><dl key={summary.code} className="mb-3 grid grid-cols-3 gap-x-2 gap-y-4 md:grid-cols-4">
-            {[['Gross received',summary.gross],['Refunds',summary.refunds],['Payments',summary.count],['Average sale',summary.average]].map(([label,value],i)=><div key={label} className={'flex min-w-0 flex-col gap-1 md:flex-col-reverse '+(i===0?'col-span-3 md:col-span-1':'')}>
+            {[
+              ['Gross received',summary.gross], ['Refunds',summary.refunds],
+              ['Payments',summary.count], ['Average sale',summary.average],
+            ].map(([label,value],i)=><div key={label} className={'flex min-w-0 flex-col gap-1 md:flex-col-reverse '+(i===0?'col-span-3 md:col-span-1':'')}>
               <dt className="text-xs opacity-90 md:text-sm">{label}{i===0 && <span className="md:hidden"> today</span>}</dt>
               <dd className={'font-semibold tracking-tight [overflow-wrap:anywhere] md:text-xl xl:text-2xl '+(i===0?'text-4xl':'text-base')}>
                 {value}
@@ -203,14 +207,14 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
             </div>)}
           </dl>)}
           <div className="mt-5 flex gap-2 text-sm font-semibold md:hidden">
-            {hasMethods && <button onClick={walkIn} className="min-h-12 flex-1 rounded-2xl bg-on-brand text-brand">+ Walk-in sale</button>}
-            <button onClick={add} className="min-h-12 flex-1 rounded-2xl border border-on-brand/40 bg-on-brand/10">+ Add method</button>
+            {hasMethods && <button onClick={walkIn} className="min-h-12 flex-1 rounded-2xl border border-on-brand/40 bg-on-brand/10 text-on-brand">+ Walk-in sale</button>}
+            <button onClick={add} className="inline-flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-on-brand text-brand"><Plus size={18} aria-hidden="true"/>Add method</button>
           </div>
         </section>
         <section aria-label="Payment methods">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-semibold">Payment methods</h2>
-            <Button variant="ghost" onClick={add} className="hidden md:inline-flex"><Plus size={16}/>Add method</Button>
+            <button onClick={add} className="fluid-press hidden min-h-11 items-center gap-1.5 rounded-full bg-brand px-4 text-sm font-semibold text-on-brand md:inline-flex"><Plus size={16} aria-hidden="true"/>Add method</button>
           </div>
           {methodsError ? <p role="alert">Payment methods unavailable</p> : !hasMethods ?
             <p className="rounded-2xl bg-panel p-5 text-sm text-ink-soft">No payment methods configured.</p> :
@@ -224,7 +228,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
                     {[36,56,76,96,116].map(r=><circle key={r} cx="120" cy="120" r={r}/>)}
                   </svg>
                   <div className="flex items-center gap-3">
-                    <Icon size={22} className="shrink-0"/>
+                    <KpiWatermark icon={Icon}/><Icon size={22} className="shrink-0"/>
                     <h3 className="min-w-0 flex-1 break-words font-semibold">{method.display_name}{method.is_primary && <span className="block text-xs font-normal">Primary</span>}</h3>
                     <button aria-label={'Actions for '+method.display_name} aria-haspopup="dialog" onClick={()=>{setDrawerId(key);setIsChannelDrawerOpen(true)}} className="-mr-2 grid size-11 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-current"><MoreHorizontal/></button>
                   </div>

@@ -52,7 +52,7 @@ class ProviderController extends Controller
         }
 
         // Load relationships based on type
-        $query->with(['specialists', 'providerType']);
+        $query->with(['specialists', 'providerType', 'businessCategory:id,slug,name']);
 
         $providers = $query->paginate(20);
 
@@ -84,6 +84,7 @@ class ProviderController extends Controller
         // every provider created through onboarding show an empty roster.
         $query = Provider::with([
             'providerType',
+            'businessCategory',
             'services' => function ($query) {
                 $query->where('active', true);
             },
@@ -201,6 +202,9 @@ class ProviderController extends Controller
             'type' => $provider->providerTypeKey(),
             'provider_type' => $provider->providerTypeKey(),
             'status' => $provider->status,
+            'category_slug' => $provider->businessCategory?->slug,
+            'business_category' => $provider->businessCategory?->only(['slug', 'name', 'default_specialist_label', 'default_appointment_label']),
+            'name' => $provider->display_name,
             'display_name' => $provider->display_name,
             'slug' => $provider->slug,
             'description' => $provider->description,

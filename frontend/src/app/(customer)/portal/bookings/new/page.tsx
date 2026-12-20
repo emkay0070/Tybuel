@@ -916,7 +916,7 @@ function ConfirmationStep({ selectedService, selectedProvider, selectedDate, sel
 
         <div className="flex items-center justify-between pt-2">
           <span className="text-lg font-semibold text-text-primary">
-            {isPaymentRequired ? 'Total to Pay Now' : 'Total (Pay at Salon)'}
+            {isPaymentRequired ? 'Total to Pay Now' : 'Total (Pay in person)'}
           </span>
           <span className="text-2xl font-bold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
             {paymentInstruction?.currency || 'UGX'} {isPaymentRequired ? paymentInstruction?.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : selectedService?.price?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}

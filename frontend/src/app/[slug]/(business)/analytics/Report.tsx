@@ -1,5 +1,7 @@
 'use client';
 
+import { KpiWatermark, type KpiTone } from '@/components/ui/KpiWatermark';
+import { type LucideIcon, Users, Scissors, CalendarDays, CalendarCheck, CalendarPlus, CalendarX, Wallet, Receipt, UserCheck, UserMinus } from 'lucide-react';
 import { ResponsiveChoice } from '@/components/ui/WorkspaceSheets';
 import { useState, useEffect, type ReactNode } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
@@ -39,7 +41,7 @@ type Data = {
 };
 type Kind = 'overview'|'bookings'|'customers'|'staff'|'services'|'revenue';
 const panel='min-w-0 rounded-3xl bg-panel p-5 md:p-6';
-const hero='min-w-0 rounded-b-3xl bg-brand p-5 text-on-brand md:rounded-3xl md:p-7';
+const hero='kpi-hero min-w-0 rounded-b-3xl bg-brand p-5 text-on-brand md:rounded-3xl md:p-7';
 const pair='grid gap-4 lg:grid-cols-2';
 
 function Section({title,href,children}:{title:string;href?:string;children:ReactNode}) {
@@ -49,8 +51,8 @@ function Section({title,href,children}:{title:string;href?:string;children:React
     {children}
   </section>
 }
-function Metric({label,value}:{label:string;value:ReactNode}) {
-  return <div className="min-w-0"><p className="text-sm opacity-85">{label}</p>
+function Metric({label,value,icon,tone}:{label:string;value:ReactNode;icon?:LucideIcon;tone?:KpiTone}) {
+  return <div data-kpi={tone} className={tone?"relative isolate min-w-0 rounded-2xl p-3":"relative isolate min-w-0"}>{icon && <KpiWatermark icon={icon}/>}<p className="text-sm opacity-85">{label}</p>
     <p className="mt-2 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] md:text-3xl">{value ?? '—'}</p></div>
 }
 function Rows({items}:{items:[string,ReactNode][]}) {
@@ -74,7 +76,7 @@ function Clients({data}:{data:Data}) {
   const counts=[...visits.values()];
   const vip=counts.filter(n=>n>=10).length;
   return <>
-    <section className={hero}><Metric label="Unique clients" value={visits.size || '—'}/></section>
+    <section className={hero}><Metric icon={Users} label="Unique clients" value={visits.size || '—'}/></section>
     {visits.size ? <div className={pair}>
       <Section title="Client summary"><Rows items={[
         ['Average spend',money(data.total_revenue==null ? null : data.total_revenue/visits.size,data.finance.currency)],['VIP members',vip]
@@ -124,11 +126,11 @@ export default function Report({kind}:{kind:Kind}) {
     return <>
       <section className={hero}>
         {selector}
-        <Metric label={team?'Revenue by performer':'Revenue by service'} value={money(financial.total_gross_revenue,currency)}/>
+        <Metric icon={team?Users:Scissors} label={team?'Revenue by performer':'Revenue by service'} value={money(financial.total_gross_revenue,currency)}/>
         <p className="mt-2 text-sm opacity-85">{activity} · All time</p>
         {group ? <div className="mt-4 grid grid-cols-2 gap-3 border-t border-current/20 pt-4">
-          <Metric label="Attributed" value={money(group.attributed,currency)}/>
-          <Metric label="Unattributed" value={money(group.unattributed,currency)}/>
+          <Metric tone="primary" icon={UserCheck} label="Attributed" value={money(group.attributed,currency)}/>
+          <Metric tone="neutral" icon={UserMinus} label="Unattributed" value={money(group.unattributed,currency)}/>
         </div> : <p role="status">Attribution unavailable</p>}
         {financial.availability==='unreconciled' && <p role="status">Receipts need reconciliation. Only posted revenue is included.</p>}
       </section>
@@ -163,7 +165,7 @@ export default function Report({kind}:{kind:Kind}) {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <section className={hero+(detail?'':' max-md:rounded-b-none')}>
         <p className="text-sm opacity-90">{detail?'Net':'Gross'} revenue · {activity} · All time</p>
-        <h2 className="mb-5 mt-2 text-[clamp(1.75rem,6vw,3.5rem)] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
+        <h2 className="relative isolate mb-5 mt-2 text-on-brand text-[clamp(1.75rem,6vw,3.5rem)] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
           {money(detail ? financial.total_net_revenue : financial.total_gross_revenue,currency)}
         </h2>
         {selector}
@@ -175,15 +177,15 @@ export default function Report({kind}:{kind:Kind}) {
       {detail ? <Section title="Financial summary"><Rows items={[
         ['Gross revenue',money(financial.total_gross_revenue,currency)],['Net revenue',money(financial.total_net_revenue,currency)],
         ['Gross today',money(financial.today_gross_revenue,currency)],['Net today',money(financial.today_net_revenue,currency)]
-      ]}/></Section> : <Link href={base+'/revenue'} className={panel+' grid grid-cols-2 items-center gap-5 max-md:-mt-4 max-md:rounded-t-none max-md:bg-brand max-md:text-on-brand max-md:border-t max-md:border-on-brand/20 lg:grid-cols-1 lg:content-center lg:gap-8'}>
-        <Metric label="Net revenue · All time" value={money(financial.total_net_revenue,currency)}/>
-        <Metric label="Gross today" value={money(financial.today_gross_revenue,currency)}/>
+      ]}/></Section> : <Link href={base+'/revenue'} className={panel+' grid grid-cols-2 items-center gap-y-5 divide-x divide-current/20 [&>*:first-child]:pr-4 [&>*:last-child]:pl-4 lg:divide-x-0 lg:divide-y lg:[&>*:first-child]:pr-0 lg:[&>*:first-child]:pb-4 lg:[&>*:last-child]:pl-0 max-md:-mt-4 max-md:rounded-t-none max-md:bg-brand max-md:text-on-brand max-md:border-t max-md:border-on-brand/20 lg:grid-cols-1 lg:content-center lg:gap-4'}>
+        <Metric icon={Wallet} label="Net revenue · All time" value={money(financial.total_net_revenue,currency)}/>
+        <Metric icon={Receipt} label="Gross today" value={money(financial.today_gross_revenue,currency)}/>
       </Link>}
     </div>
     {!detail && <Section title={'Business activity · '+activity} href={base+'/bookings'}>
-      <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-        <Metric label="Appointments" value={total}/><Metric label="Completed" value={data.status_counts?.completed ?? 0}/>
-        <Metric label="New today" value={data.today_bookings}/><Metric label="Cancelled" value={cancelled}/>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Metric tone="primary" icon={CalendarDays} label="Appointments" value={total}/><Metric tone="success" icon={CalendarCheck} label="Completed" value={data.status_counts?.completed ?? 0}/>
+        <Metric tone="information" icon={CalendarPlus} label="New today" value={data.today_bookings}/><Metric tone="negative" icon={CalendarX} label="Cancelled" value={cancelled}/>
       </div>
     </Section>}
     <div className={detail && !services.length ? "" : pair}>

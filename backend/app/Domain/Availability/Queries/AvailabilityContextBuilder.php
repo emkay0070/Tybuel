@@ -34,7 +34,7 @@ class AvailabilityContextBuilder
         private readonly ScheduleResolver $scheduleResolver,
     ) {}
 
-    public function build(string $assignmentId, CarbonImmutable $date, ?string $serviceId = null): AvailabilityContext
+    public function build(string $assignmentId, CarbonImmutable $date, ?string $serviceId = null, ?string $excludeBookingId = null): AvailabilityContext
     {
         $assignment = SpecialistAssignment::findOrFail($assignmentId);
         $dayOfWeekString  = $date->format('l'); // Monday, Tuesday, etc.
@@ -85,7 +85,9 @@ class AvailabilityContextBuilder
             ->where('provider_id', $assignment->provider_id)
             ->when($assignment->location_id, fn($q) => $q->where('location_id', $assignment->location_id))
             ->where('date', $date->toDateString())
-            ->whereNotIn('status', ['cancelled', 'no_show'])
+            ->when($excludeBookingId, fn($q) => $q->where('id','!=',$excludeBookingId))
+            ->whereNotIn('status', ['cancelled', 'no_show','rescheduled'])
+            ->where(fn($q) => $q->where('status','!=','reserved')->orWhereNull('slot_locked_until')->orWhere('slot_locked_until','>',now()))
             ->get();
 
         // --- 2. Hand OBJECTS to Resolver (no arrays, no DB calls inside Resolver) ---

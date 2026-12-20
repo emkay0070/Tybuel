@@ -51,9 +51,11 @@ class AvailabilityEngine
         string $date,
         ?string $serviceId = null,
         ?string $specialistId = null,
-        int $slotGranularity = self::SLOT_GRANULARITY_MINUTES
+        int $slotGranularity = self::SLOT_GRANULARITY_MINUTES,
+        array $sequence = [], ?string $exclude = null
     ): AvailabilityResult {
         $ctx = new ProviderLocationContext($providerId, $locationId);
+        if ($sequence) return $this->computeAvailableSlots($ctx,$date,$serviceId,$specialistId,$slotGranularity,$sequence,$exclude);
         $cacheKey = $this->getContextCacheKey($ctx, $date, $serviceId, $specialistId);
 
         $cachedData = Cache::remember($cacheKey, 300, function () use (
@@ -116,6 +118,7 @@ class AvailabilityEngine
         ?string $serviceId,
         ?string $specialistId,
         int $slotGranularity,
+        array $sequence = [], ?string $exclude = null,
     ): AvailabilityResult {
         $provider = Provider::with('providerType')->findOrFail($ctx->providerId);
         $location = $ctx->locationId ? \App\Models\Location::find($ctx->locationId) : null;
@@ -203,6 +206,8 @@ class AvailabilityEngine
 
         $existingBookings = $this->getExistingBookingsByContext($ctx, $date, $specialistId);
 
+        if ($exclude) $existingBookings = array_filter($existingBookings, fn($b)=>($b['id'] ?? null) !== $exclude);
+
         // Get live session extensions as an operational extension layer
         $liveSessionExtensions = $this->getLiveSessionExtensionsByContext($ctx, $date, $specialistId);
 
@@ -230,6 +235,7 @@ class AvailabilityEngine
             date: $date,
             timezone: $timezone,
             slotGranularity: $slotGranularity,
+            sequence: $sequence,
             location: $location
         );
 
@@ -454,7 +460,7 @@ class AvailabilityEngine
                 ->whereHas('booking', function ($q) use ($ctx, $date) {
                     $q->where('provider_id', $ctx->providerId)
                       ->where('date', $date)
-                      ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment'])
+                      ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment','arrived','waiting','in_progress'])
                       ->where(function ($query) {
                           // Lifecycle-aware check for reserved status
                           $query->where('status', '!=', 'reserved')
@@ -672,7 +678,8 @@ class AvailabilityEngine
         string $date,
         string $timezone,
         int $slotGranularity,
-        ?\App\Models\Location $location = null
+        ?\App\Models\Location $location = null,
+        array $sequence = [],
     ): Collection {
 
         /** @var Collection<int, array> $slots */
@@ -700,6 +707,10 @@ class AvailabilityEngine
         }
 
         $totalDuration = $serviceDuration + $bufferBefore + $bufferAfter;
+        if ($sequence) {
+            $bufferBefore = $sequence[0]['before'];
+            $totalDuration = array_sum(array_map(fn($s)=>$s['duration']+$s['before']+$s['after'],$sequence));
+        }
 
         $breakStart = $schedule->breakStart
             ? Carbon::createFromFormat('Y-m-d H:i:s', "$date {$schedule->breakStart}", $timezone)
@@ -711,14 +722,16 @@ class AvailabilityEngine
         $currentTime = $openTime->copy();
         while ($currentTime->addMinutes($slotGranularity)->lte($closeTime)) {
             $slotStart = $currentTime->copy()->subMinutes($slotGranularity);
-            $slotEnd   = $slotStart->copy()->addMinutes($totalDuration);
+            $occupiedStart = $slotStart->copy()->subMinutes($sequence ? $bufferBefore : 0);
+            if ($occupiedStart->lt($openTime)) continue;
+            $slotEnd = $occupiedStart->copy()->addMinutes($totalDuration);
 
             if ($slotEnd->gt($closeTime)) {
                 continue;
             }
 
             if ($breakStart && $breakEnd
-                && $slotStart->lt($breakEnd)
+                && $occupiedStart->lt($breakEnd)
                 && $slotEnd->gt($breakStart)) {
                 continue;
             }
@@ -728,7 +741,7 @@ class AvailabilityEngine
                 $bookingStart = Carbon::parse($booking['start_time'], $timezone);
                 $bookingEnd   = Carbon::parse($booking['end_time'], $timezone);
 
-                if ($slotStart->lt($bookingEnd) && $slotEnd->gt($bookingStart)) {
+                if ($occupiedStart->lt($bookingEnd) && $slotEnd->gt($bookingStart)) {
                     $isAvailable = false;
                     break;
                 }

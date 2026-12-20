@@ -153,7 +153,7 @@ class ResourceAllocator
         return $resource->allocations()
             ->whereHas('booking', function ($query) {
                 // Lifecycle-aware status check
-                $query->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment'])
+                $query->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment', 'arrived', 'waiting', 'in_progress'])
                       ->where(function ($q) {
                           $q->where('status', '!=', 'reserved')
                             ->orWhereNull('slot_locked_until')

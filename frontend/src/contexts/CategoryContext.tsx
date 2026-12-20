@@ -47,41 +47,45 @@ const DEFAULT_TERMINOLOGY = {
 };
 
 export function CategoryProvider({ children }: { children: ReactNode }) {
-  const [category, setCategory] = useState<BusinessCategory | null>(null);
+  const [loadedCategory, setCategory] = useState<BusinessCategory | null>(null);
   const [categorySlug, setCategorySlug] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  const category = loadedCategory?.slug === categorySlug ? loadedCategory : null;
   const terminology = {
     specialist: category?.default_specialist_label || DEFAULT_TERMINOLOGY.specialist,
     specialistPlural: category?.default_specialist_plural || DEFAULT_TERMINOLOGY.specialistPlural,
     appointment: category?.default_appointment_label || DEFAULT_TERMINOLOGY.appointment,
-    appointmentPlural: DEFAULT_TERMINOLOGY.appointmentPlural, // Derived from singular
+    appointmentPlural: category?.default_appointment_label ? category.default_appointment_label + 's' : DEFAULT_TERMINOLOGY.appointmentPlural,
     customer: category?.default_customer_term || DEFAULT_TERMINOLOGY.customer,
-    customerPlural: DEFAULT_TERMINOLOGY.customerPlural, // Derived from singular
+    customerPlural: category?.default_customer_term ? category.default_customer_term + 's' : DEFAULT_TERMINOLOGY.customerPlural,
     business: category?.short_name || category?.name || DEFAULT_TERMINOLOGY.business,
   };
 
   useEffect(() => {
+    let current = true;
     const fetchCategory = async () => {
       if (!categorySlug) {
         setCategory(null);
+        setIsLoading(false);
         return;
       }
 
       setIsLoading(true);
       try {
         const data = await apiClient.get(`/v1/business-categories/${categorySlug}`);
-        if (data.data) {
+        if (current && data.data) {
           setCategory(data.data);
         }
       } catch (error) {
         console.error('Failed to fetch business category:', error);
       } finally {
-        setIsLoading(false);
+        if (current) setIsLoading(false);
       }
     };
 
     fetchCategory();
+    return () => { current = false; };
   }, [categorySlug]);
 
   return (

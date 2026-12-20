@@ -18,7 +18,7 @@ function DialogOverlay({ className, ...props }: React.ComponentPropsWithoutRef<t
   return (
     <DialogOverlayBase
       className={cn(
-        'fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-sm',
+        'fixed inset-0 z-50 bg-[var(--overlay)] fluid-overlay',
         'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         className,
       )}
@@ -39,7 +39,7 @@ function DialogContent({
       <DialogContentBase
         className={cn(
           'fixed left-1/2 top-1/2 z-50 w-[calc(100%-1.5rem)] sm:w-full max-w-lg max-h-[90dvh] overflow-y-auto -translate-x-1/2 -translate-y-1/2',
-          'rounded-2xl border border-edge bg-panel p-0 shadow-2xl',
+          'rounded-2xl fluid-solid fluid-overlay border border-edge p-0 shadow-md',
           'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
           className,

@@ -35,7 +35,7 @@ export default function AnalyticsLayout({children}: {children: React.ReactNode})
         !hasCapability('ANALYTICS_ADVANCED') ? <CapabilityUpgradeNotice capability="ANALYTICS_ADVANCED"/> : <>
         <header className="flex min-h-14 items-center gap-2 rounded-t-3xl bg-brand px-4 pt-2 text-on-brand max-md:-mb-4 md:bg-transparent md:px-0 md:pt-0 md:text-ink">
           {!overview && <Link href={analytics} aria-label="Analytics overview" className="-ml-3 grid size-11 shrink-0 place-items-center"><ArrowLeft size={20}/></Link>}
-          <h1 className="flex-1 text-xl font-semibold tracking-tight md:text-3xl">{current?.name ?? 'Analytics'}</h1>
+          <h1 className="flex-1 text-xl text-inherit font-semibold tracking-tight md:text-3xl">{current?.name ?? 'Analytics'}</h1>
           {adaptiveWorkspace.showLocationSwitcher && <div className="flex items-center gap-1 rounded-2xl bg-panel px-1 text-ink">
             <span className="hidden max-w-40 truncate pl-3 text-sm sm:block">{locations.find(l=>l.id===locationId)?.name ?? 'All locations'}</span>
             <ResponsiveChoice title="Location" filterTitle="Activity filters" value={locationId ?? ''}

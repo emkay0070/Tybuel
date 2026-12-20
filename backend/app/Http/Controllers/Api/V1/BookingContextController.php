@@ -31,6 +31,8 @@ class BookingContextController extends Controller
             'location_id' => 'nullable|uuid|exists:locations,id',
             'provider_id' => 'nullable|uuid|exists:providers,id',
             'service_id' => 'required|uuid|exists:services,id',
+            'service_ids' => 'sometimes|array|min:2',
+            'service_ids.*' => 'required|uuid',
         ]);
 
         $locationId = $validated['location_id'] ?? null;
@@ -53,6 +55,21 @@ class BookingContextController extends Controller
                     'code' => 'PROVIDER_DISABLED',
                 ], 422);
             }
+        }
+
+        if (!empty($validated['service_ids'])) {
+            abort_unless($resolvedProviderId && $validated['service_ids'][0] === $serviceId,422);
+            $locationId = app(\App\Services\BookingOrchestrator::class)->resolveAndValidateLocation($validated,$resolvedProviderId);
+            [$instruction,$lines] = app(\App\Services\SequentialBooking::class)->quote($resolvedProviderId,$locationId,$validated['service_ids']);
+            try {
+                $instruction->eligibleMethods = $this->paymentMethodResolver->resolveForProvider($instruction,$resolvedProviderId);
+            } catch (\Exception $e) {
+                return response()->json(['message'=>$e->getMessage()],422);
+            }
+            return response()->json((array)$instruction + ['services'=>array_map(fn($line)=>[
+                'id'=>$line['service_id'],'price'=>$line['unit']/100,'duration'=>$line['duration'],
+                'before'=>$line['buffer_before'],'after'=>$line['buffer_after'],
+            ],$lines)]);
         }
 
         // For location-based context (normal providers with branches)

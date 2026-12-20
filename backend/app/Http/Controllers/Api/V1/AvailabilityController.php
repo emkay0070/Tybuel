@@ -60,8 +60,19 @@ class AvailabilityController extends Controller
     {
         [$provider, $location, $input] = $this->workspaceContext($request);
         try {
+            $sequence = [];
+            $exclude = $request->validate(['moving_booking_id'=>'nullable|uuid'])['moving_booking_id'] ?? null;
+            if ($exclude) {
+                $booking = \App\Models\Booking::where('provider_id',$provider)
+                    ->when($location,fn($q)=>$q->where('location_id',$location))
+                    ->where('specialist_id',$input['specialist_id'] ?? null)->findOrFail($exclude);
+                $location = $booking->location_id;
+                $ids = $booking->bookingServices()->orderBy('start_time')->pluck('service_id')->all();
+                abort_unless(count($ids)>1 && $ids[0] === ($input['service_id'] ?? null),422);
+                $sequence = app(\App\Services\SequentialBooking::class)->timing($provider,$location,$ids,false);
+            }
             $slots = $this->availabilityEngine->getAvailableSlots($provider, $location, $input['date'],
-                $input['service_id'] ?? null, $input['specialist_id'] ?? null, 15);
+                $input['service_id'] ?? null, $input['specialist_id'] ?? null, 15,$sequence,$exclude);
             return response()->json($this->statusMapper->toPublicResponse($slots));
         } catch (\InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
@@ -95,13 +106,24 @@ class AvailabilityController extends Controller
         ]);
 
         try {
+            $sequence = [];
+            $locationId = null;
+            $ids = $request->input('service_ids') ?? ($params['service_ids'] ?? null);
+            if ($ids !== null) {
+                $context = ['location_id'=>$request->input('location_id') ?? ($params['location_id'] ?? null),'service_ids'=>$ids];
+                validator($context,['service_ids'=>'array|min:2','service_ids.*'=>'required|uuid','location_id'=>'nullable|uuid'])->validate();
+                abort_unless(($ids[0] ?? null) === $serviceId,422);
+                $locationId = app(\App\Services\BookingOrchestrator::class)->resolveAndValidateLocation($context,$providerId);
+                $sequence = app(\App\Services\SequentialBooking::class)->timing($providerId,$locationId,$ids,true);
+            }
             $availability = $this->availabilityEngine->getAvailableSlots(
                 $providerId,
-                null, // locationId - not used in this public endpoint
+                $locationId,
                 $date,
                 $serviceId,
                 $specialistId,
-                $slotGranularity
+                $slotGranularity,
+                $sequence
             );
 
             // Map rich internal domain states → stable public statuses.

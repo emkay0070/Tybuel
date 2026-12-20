@@ -21,7 +21,7 @@ import {
   ShieldCheck,
   Building2,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
 import RoleSwitcher from './RoleSwitcher';
 import { NotificationCenter } from './Notifications/NotificationCenter';
@@ -47,6 +47,7 @@ interface NavItem {
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const pathname = usePathname();
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const { sidebarOpen, setSidebarOpen } = useSidebar();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -54,13 +55,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const { providerSlug, activeProvider, role, platformCapabilities, adaptiveWorkspace } = useRole();
   const { terminology, setCategorySlug } = useCategory();
 
-  // Seed CategoryContext so terminology.business reflects the provider's category
+  const categorySlug = activeProvider?.business_category?.slug ?? activeProvider?.businessCategory?.slug ?? activeProvider?.category_slug ?? null;
   useEffect(() => {
-    const slug = activeProvider?.businessCategory?.slug;
-    if (slug) {
-      setCategorySlug(slug);
-    }
-  }, [activeProvider?.businessCategory?.slug]);
+    setCategorySlug(categorySlug);
+  }, [categorySlug, setCategorySlug]);
 
   // Get tenant-aware routes
   const routes = providerRoutes(providerSlug);
@@ -76,7 +74,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       return [
         ...baseItems,
         { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-        { icon: Users, label: 'Clients', routeKey: 'customers', href: '/customers' },
+        { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
         { icon: Scissors, label: 'Services', routeKey: 'services', href: '/services' },
         { icon: UserCheck, label: terminology.specialistPlural, routeKey: 'staff', href: '/staff' },
         { icon: TrendingUp, label: 'Analytics', routeKey: 'analytics', href: '/analytics' },
@@ -93,7 +91,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       return [
         ...baseItems,
         { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-        { icon: Users, label: 'Clients', routeKey: 'customers', href: '/customers' },
+        { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
         { icon: UserCheck, label: terminology.specialistPlural, routeKey: 'staff', href: '/staff' },
         { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
       ];
@@ -112,7 +110,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     return [
       ...baseItems,
       { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-      { icon: Users, label: 'Clients', routeKey: 'customers', href: '/customers' },
+      { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
       { icon: Scissors, label: 'Services', routeKey: 'services', href: '/services' },
       { icon: UserCheck, label: terminology.specialistPlural, routeKey: 'staff', href: '/staff' },
       { icon: TrendingUp, label: 'Analytics', routeKey: 'analytics', href: '/analytics' },
@@ -142,7 +140,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const mobileNavItems: NavItem[] = [
     { icon: LayoutDashboard, label: 'Home', routeKey: 'dashboard', href: '/dashboard' },
     { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-    { icon: Users, label: 'Clients', routeKey: 'customers', href: '/customers' },
+    { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
     { icon: TrendingUp, label: 'Stats', routeKey: 'analytics', href: '/analytics' },
   ];
 
@@ -163,7 +161,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-background flex font-sans overflow-x-hidden relative">
+    <div className="workspace-spatial min-h-[100dvh] bg-background flex font-sans overflow-x-hidden relative">
 
       {/* Global background image texture – very subtle noir depth, hidden in light mode */}
       <div
@@ -181,7 +179,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         animate={{ 
           width: sidebarOpen ? 260 : 80,
         }}
-        className={`hidden lg:flex fixed z-50 flex-col p-4 transition-all duration-300 h-screen overflow-hidden bg-panel/85 backdrop-blur-xl border-r border-edge-soft`}
+        className={`hidden lg:flex fixed z-50 flex-col p-4 transition-all duration-300 h-screen overflow-hidden fluid-solid fluid-rail border-r border-edge-soft`}
         style={{
           WebkitBackdropFilter: 'blur(24px)',
         }}
@@ -228,7 +226,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 href={item.href}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
                   isActive
-                    ? 'bg-brand/15 text-ink border border-brand/25 shadow-sm'
+                    ? 'bg-panel-2 text-ink border border-edge fluid-inset'
                     : 'text-ink-soft hover:text-ink hover:bg-panel-2 border border-transparent'
                 }`}
               >
@@ -257,10 +255,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
       {/* Main Content Area */}
       <main
-        className={`relative z-10 flex-1 min-w-0 overflow-x-hidden transition-all duration-300 pb-20 lg:pb-0 ${sidebarOpen ? 'lg:ml-[260px]' : 'lg:ml-[80px]'}`}
+        className={`relative z-10 flex-1 min-w-0 overflow-x-hidden transition-all duration-300 pb-[calc(5rem+var(--dock-gap))] lg:pb-0 ${sidebarOpen ? 'lg:ml-[260px]' : 'lg:ml-[80px]'}`}
       >
         <div className="px-3.5 py-3 sm:p-5 lg:p-8">
-          <div className="flex items-center justify-between lg:justify-end gap-2 mb-3 lg:mb-5">
+          <div className="workspace-topline flex items-center justify-between lg:justify-end gap-2 mb-3 lg:mb-5">
             <div className="flex items-center gap-2.5 min-w-0 lg:hidden">
               {provider?.logo_url ? (
                 <img
@@ -286,7 +284,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: reduceMotion ? 0 : 0.17, ease: [0.16, 1, 0.3, 1] }}
             >
               {children}
             </motion.div>
@@ -295,39 +293,29 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-panel/90 backdrop-blur-xl border-t border-edge-soft px-2 pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-center justify-between h-16">
+      <nav className="lg:hidden fixed z-40 business-dock fluid-dock fluid-frost border">
+        <div className="flex items-center justify-between min-h-16">
           {currentMobileNavItems.map((item) => {
-            const isActive = pathname.startsWith(item.href);
+            const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none"
+                aria-current={isActive ? 'page' : undefined}
+                className="flex-1 flex flex-col items-center justify-center gap-1 min-h-16 select-none"
               >
-                <motion.div whileTap={{ scale: 0.9 }} className="flex flex-col items-center gap-1">
-                  <item.icon
-                    className={`w-5 h-5 ${isActive ? 'text-brand' : 'text-ink-mute'}`}
-                  />
-                  <span
-                    className={`text-[10px] ${isActive ? 'font-semibold text-ink' : 'font-normal text-ink-mute'}`}
-                  >
-                    {item.label}
-                  </span>
-                </motion.div>
+                <item.icon aria-hidden="true" />
+                <span>{item.label}</span>
               </Link>
             );
           })}
           <button
             onClick={() => setMobileMenuOpen(true)}
-            className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none text-ink-mute"
+            aria-expanded={mobileMenuOpen}
+            className="flex-1 flex flex-col items-center justify-center gap-1 min-h-16 select-none"
           >
-            <motion.div whileTap={{ scale: 0.9 }} className="flex flex-col items-center gap-1">
-              <MoreHorizontal className="w-5 h-5" />
-              <span className="text-[10px] font-normal">
-                More
-              </span>
-            </motion.div>
+            <MoreHorizontal aria-hidden="true" />
+            <span>More</span>
           </button>
         </div>
       </nav>
@@ -337,18 +325,19 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         {mobileMenuOpen && (
           <>
             <motion.div
+              transition={{ duration: reduceMotion ? 0 : 0.17 }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm z-50 lg:hidden"
+              className="fixed inset-0 bg-[var(--overlay)] z-50 lg:hidden"
             />
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-panel border-t border-edge rounded-t-3xl p-4 sm:p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(20px+env(safe-area-inset-bottom))]"
+              transition={{ duration: reduceMotion ? 0 : 0.22, ease: "easeOut" }}
+              className="fixed bottom-0 left-0 right-0 z-50 fluid-solid border-t border-edge rounded-t-3xl p-4 sm:p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(20px+env(safe-area-inset-bottom))]"
             >
               <div className="flex justify-center mb-4">
                 <div className="w-10 h-1 bg-edge-strong rounded-full" />

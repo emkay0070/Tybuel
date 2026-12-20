@@ -118,7 +118,7 @@ export default function SalonBrandingSettingsPage({ params }: { params: Promise<
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-primary mb-2">Brand Experience</h1>
           <p className="text-text-secondary">
-            Customize your salon's visual identity and create a unique experience for your customers.
+            Customize your business visual identity and create a unique experience for your customers.
           </p>
         </div>
 
@@ -143,7 +143,7 @@ export default function SalonBrandingSettingsPage({ params }: { params: Promise<
                 <h2 className="text-xl font-semibold text-text-primary">Experience Family</h2>
               </div>
               <p className="text-text-secondary text-sm mb-4">
-                Choose a design language that defines your salon's personality.
+                Choose a design language that defines your brand personality.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {EXPERIENCE_FAMILIES.map((family) => (
@@ -170,7 +170,7 @@ export default function SalonBrandingSettingsPage({ params }: { params: Promise<
                 <h2 className="text-xl font-semibold text-text-primary">Brand Colors</h2>
               </div>
               <p className="text-text-secondary text-sm mb-4">
-                Define your salon's color palette. These colors will be used throughout your dashboard and customer-facing pages.
+                Define your business color palette. These colors will be used throughout your dashboard and customer-facing pages.
               </p>
               <div className="space-y-4">
                 <div>
@@ -237,7 +237,7 @@ export default function SalonBrandingSettingsPage({ params }: { params: Promise<
                 <h2 className="text-xl font-semibold text-text-primary">Typography</h2>
               </div>
               <p className="text-text-secondary text-sm mb-4">
-                Choose fonts that reflect your salon's style.
+                Choose fonts that reflect your brand style.
               </p>
               <div className="space-y-4">
                 <div>
@@ -285,7 +285,7 @@ export default function SalonBrandingSettingsPage({ params }: { params: Promise<
                     value={formData.logo}
                     onChange={(e) => setFormData({ ...formData, logo: e.target.value })}
                     className="w-full px-4 py-3 rounded-xl bg-background border border-border-light text-text-primary focus:border-gold focus:outline-none"
-                    placeholder="https://your-salon.com/logo.png"
+                    placeholder="https://your-business.com/logo.png"
                   />
                 </div>
                 <div>
@@ -295,7 +295,7 @@ export default function SalonBrandingSettingsPage({ params }: { params: Promise<
                     value={formData.background_image}
                     onChange={(e) => setFormData({ ...formData, background_image: e.target.value })}
                     className="w-full px-4 py-3 rounded-xl bg-background border border-border-light text-text-primary focus:border-gold focus:outline-none"
-                    placeholder="https://your-salon.com/background.jpg"
+                    placeholder="https://your-business.com/background.jpg"
                   />
                 </div>
               </div>
@@ -320,7 +320,7 @@ export default function SalonBrandingSettingsPage({ params }: { params: Promise<
                     value={formData.custom_domain}
                     onChange={(e) => setFormData({ ...formData, custom_domain: e.target.value })}
                     className="w-full px-4 py-3 rounded-xl bg-background border border-border-light text-text-primary focus:border-gold focus:outline-none"
-                    placeholder="salon.yourdomain.com"
+                    placeholder="business.yourdomain.com"
                   />
                 </div>
                 <div className="flex items-center gap-3">

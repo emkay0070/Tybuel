@@ -12,6 +12,7 @@ interface TimePickerProps {
   selectedStylist?: {id:string; specialist_id?:string; available:boolean; nextAvailable?:string};
   specialistId?: string;
   serviceId?: string;
+  movingBookingId?: string;
   selectedDate?: Date;
   selectedService?: { id: string; duration: number };
 }
@@ -63,20 +64,20 @@ const getSlotAvailability = (time: string, availabilityData?: AvailabilityData, 
   return { available: true };
 };
 
-export default function TimePicker({ selectedTime, onTimeSelect, selectedStylist, selectedDate, selectedService, specialistId, serviceId }: TimePickerProps) {
+export default function TimePicker({ selectedTime, onTimeSelect, selectedStylist, selectedDate, selectedService, specialistId, serviceId, movingBookingId }: TimePickerProps) {
   const { providerId, locationId, activeLocation, activeProvider } = useRole();
   const local = clock(new Date(), activeLocation?.timezone || activeProvider?.timezone || 'Africa/Kampala');
   const date = selectedDate ? keyOf(selectedDate) : local.date;
   const specialist = specialistId || selectedStylist?.specialist_id || selectedStylist?.id;
   const service = serviceId || selectedService?.id;
   const { data: availabilityData, isLoading, isError } = useQuery<AvailabilityData>({
-    queryKey: ['availability', providerId, locationId, date, specialist, service],
+    queryKey: ['availability', providerId, locationId, date, specialist, service, movingBookingId],
     queryFn: () => apiClient.get('/v1/bookings/available-slots', {
-      date, location_id: locationId || undefined, specialist_id: specialist, service_id: service,
+      date, moving_booking_id: movingBookingId, location_id: locationId || undefined, specialist_id: specialist, service_id: service,
     }),
     enabled: !!providerId, retry: false, staleTime: 0,
   });
-  const timeSlots = (availabilityData?.slots || []).map(s=>s.start)
+  const timeSlots = (availabilityData?.slots || []).filter(slot=>slot.available !== false).map(s=>s.start)
     .filter(time=>date > local.date || (date === local.date && (minuteOf(time) ?? -1) >= local.minute));
   const formatTimeDisplay = (time: string) => {
     const [hours, minutes] = time.split(':');

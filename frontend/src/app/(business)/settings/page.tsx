@@ -289,7 +289,7 @@ export default function SettingsPage() {
                   animate={{ opacity: 1, x: 0 }}
                   className="space-y-6"
                 >
-                  <h2 className="text-xl font-semibold text-ink mb-6">Salon Branding</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-6">Business Branding</h2>
 
                   <div className="bg-gradient-to-br from-brand/10 via-brand/5 to-transparent border border-brand/25 rounded-xl p-6">
                     <div className="flex items-start gap-4">
@@ -298,7 +298,7 @@ export default function SettingsPage() {
                       </div>
                       <div className="flex-1">
                         <h3 className="text-ink font-semibold mb-1">Brand Experience</h3>
-                        <p className="text-ink-soft text-sm mb-4">Customize your salon's visual identity with colors, fonts, and experience families.</p>
+                        <p className="text-ink-soft text-sm mb-4">Customize your business visual identity with colors, fonts, and experience families.</p>
                         <Link
                           href="/settings/branding"
                           className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
@@ -346,7 +346,7 @@ export default function SettingsPage() {
                     <div className="flex items-center justify-between py-3 border-b border-edge-soft">
                       <div>
                         <p className="text-ink font-medium">Logo & Images</p>
-                        <p className="text-ink-soft text-xs">Upload your salon logo and background</p>
+                        <p className="text-ink-soft text-xs">Upload your business logo and background</p>
                       </div>
                       <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
                         Customize →

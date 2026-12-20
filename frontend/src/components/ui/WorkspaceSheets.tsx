@@ -64,8 +64,8 @@ export function WorkspaceSheet({title,children,close,footer,full,anchor,extra}:S
   },[anchor]);
   return <dialog ref={ref} aria-labelledby={id} onCancel={e=>{e.preventDefault();close()}}
     onClick={e=>{if(e.target===e.currentTarget)close()}}
-    className={'fixed inset-x-0 bottom-auto m-0 w-full max-w-none max-h-none overflow-hidden border-0 bg-transparent p-0 text-ink open:flex open:justify-center md:open:items-center '+(full?'items-stretch ':'items-end ')+(anchor?'backdrop:bg-black/30 md:backdrop:bg-transparent':'backdrop:bg-black/35')}>
-    <div ref={box} className={'flex w-full min-h-0 flex-col overflow-hidden bg-panel shadow-xl md:rounded-3xl '+(full?'h-full md:max-h-[90%] md:max-w-lg':'max-h-[92%] rounded-t-[28px] md:max-w-md')}>
+    className={'fixed inset-x-0 bottom-auto m-0 w-full max-w-none max-h-none overflow-hidden border-0 bg-transparent p-0 text-ink open:flex open:justify-center md:open:items-center '+(full?'items-stretch ':'items-end ')+(anchor?'backdrop:bg-[var(--overlay)] md:backdrop:bg-transparent':'backdrop:bg-[var(--overlay)]')}>
+    <div ref={box} className={'fluid-foreground flex w-full min-h-0 flex-col overflow-hidden md:rounded-3xl '+(full?'fluid-solid h-full md:max-h-[90%] md:max-w-lg':'fluid-frost max-h-[92%] rounded-t-[28px] md:max-w-md')}>
       {!full&&<span className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-ink-soft/20 md:hidden"/>}
       <header className={'flex shrink-0 items-center gap-2 px-4 py-2 '+(full?'bg-brand pt-[max(.5rem,env(safe-area-inset-top))] text-on-brand':'')}>
         {full&&<button type="button" aria-label="Back" onClick={close} className="grid size-11 place-items-center"><ArrowLeft size={19}/></button>}
@@ -73,8 +73,8 @@ export function WorkspaceSheet({title,children,close,footer,full,anchor,extra}:S
         {extra}
         {!full&&<button type="button" aria-label="Close" className="grid size-11 place-items-center" onClick={close}><X size={18}/></button>}
       </header>
-      <div className={'min-h-0 overflow-y-auto overscroll-contain px-4 '+(full?'flex-1 bg-canvas py-5':'pb-[max(1rem,env(safe-area-inset-bottom))]')}>{children}</div>
-      {footer&&<footer className="shrink-0 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{footer}</footer>}
+      <div className={'min-h-0 overflow-y-auto overscroll-contain px-4 '+(full?'flex-1 bg-canvas py-5':'fluid-solid pb-[max(1rem,env(safe-area-inset-bottom))]')}>{children}</div>
+      {footer&&<footer className="fluid-solid shrink-0 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{footer}</footer>}
     </div>
   </dialog>;
 }

@@ -179,7 +179,7 @@ class BookingConflictService
     public function bookingReservesTime(Booking $booking): bool
     {
         // Check status
-        if (!in_array($booking->status, ['confirmed', 'pending', 'reserved', 'pending_payment'])) {
+        if (!in_array($booking->status, ['confirmed', 'pending', 'reserved', 'pending_payment', 'arrived', 'waiting', 'in_progress'])) {
             return false;
         }
         
@@ -205,7 +205,7 @@ class BookingConflictService
      */
     public function hasIntervalConflict(
         string $specialistId,
-        string $locationId,
+        ?string $locationId,
         Carbon $occupiedStart,
         Carbon $occupiedEnd,
         ?string $excludeBookingId = null
@@ -213,7 +213,7 @@ class BookingConflictService
         // Get all bookings for this specialist/location that reserve time
         $query = Booking::where('specialist_id', $specialistId)
             ->where('location_id', $locationId)
-            ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment'])
+            ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment', 'arrived', 'waiting', 'in_progress'])
             ->where(function ($q) {
                 // Lifecycle-aware check for reserved status
                 $q->where('status', '!=', 'reserved')
@@ -225,7 +225,7 @@ class BookingConflictService
             $query->where('id', '!=', $excludeBookingId);
         }
 
-        $bookings = $query->get();
+        $bookings = $query->with(['bookingServices.service','service'])->get();
 
         foreach ($bookings as $booking) {
             // Calculate occupied interval for this booking
@@ -250,11 +250,15 @@ class BookingConflictService
     {
         $service = $booking->service;
 
-        if ($booking->bookingServices()->exists()) {
-            // New booking with BookingService records
-            $bookingService = $booking->bookingServices->first();
-            $serviceStart = $bookingService->start_time;
-            $serviceEnd = $bookingService->end_time;
+        if ($booking->bookingServices->isNotEmpty() && $booking->bookingServices->every(fn($r)=>$r->start_time && $r->end_time)) {
+            $intervals = $booking->bookingServices->sortBy('start_time')->values()->map(function ($row,$i) use ($booking) {
+                $line = $booking->payment_snapshot['service_lines'][$i] ?? [];
+                return [
+                    'start'=>$row->start_time->copy()->subMinutes($line['buffer_before'] ?? $row->service?->buffer_before ?? 0),
+                    'end'=>$row->end_time->copy()->addMinutes($line['buffer_after'] ?? $row->service?->buffer_after ?? 0),
+                ];
+            });
+            return ['start'=>$intervals->min('start'),'end'=>$intervals->max('end')];
         } else {
             // Legacy booking without BookingService records
             // Extract date portion only to avoid double time specification
@@ -299,7 +303,7 @@ class BookingConflictService
     ): bool {
         $query = Booking::where('provider_id', $providerId)
             ->whereNull('specialist_id')
-            ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment'])
+            ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment', 'arrived', 'waiting', 'in_progress'])
             ->where(function ($q) {
                 $q->where('status', '!=', 'reserved')
                   ->orWhereNull('slot_locked_until')
@@ -314,24 +318,11 @@ class BookingConflictService
             $query->where('id', '!=', $excludeBookingId);
         }
         
-        // Check conflicts with BookingService records
-        $hasBookingServiceConflict = $query->whereHas('bookingServices', function ($q) use ($occupiedStart, $occupiedEnd) {
-            $q->where(function ($inner) use ($occupiedStart, $occupiedEnd) {
-                $inner->where('start_time', '<', $occupiedEnd)
-                      ->where('end_time', '>', $occupiedStart);
-            });
-        })->exists();
-        
-        if ($hasBookingServiceConflict) {
-            return true;
+        foreach ($query->with(['bookingServices.service','service'])->get() as $booking) {
+            $interval = $this->calculateBookingOccupiedInterval($booking);
+            if ($this->intervalsOverlap($occupiedStart,$occupiedEnd,$interval['start'],$interval['end'])) return true;
         }
-        
-        // Check conflicts with legacy bookings
-        $hasLegacyConflict = $query->whereDoesntHave('bookingServices')
-            ->whereDate('date', $occupiedStart->toDateString())
-            ->where('time', $occupiedStart->format('H:i'))
-            ->exists();
-        
-        return $hasLegacyConflict;
+        return false;
+
     }
 }

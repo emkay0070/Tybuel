@@ -38,6 +38,7 @@ interface PaymentMethod {
 }
 
 interface PaymentInstruction {
+  services?: {id:string;price:number;duration:number;before:number;after:number}[];
   customerAction?: string;
   amountDueNow?: number;
   amountRemaining?: number;
@@ -98,6 +99,7 @@ function BookPageContent({ slug }: { slug: string }) {
   const [lookupMessage, setLookupMessage] = useState('');
   const [bookingResult, setBookingResult] = useState<BookingResult | null>(null);
   const [services, setServices] = useState<Service[]>([]);
+  const [performer, setPerformer] = useState('Specialist');
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [providerId, setProviderId] = useState<string>('');
   const [primaryLocationId, setPrimaryLocationId] = useState<string>('');
@@ -120,9 +122,10 @@ function BookPageContent({ slug }: { slug: string }) {
           if (provider.primary_location_id) {
             setPrimaryLocationId(provider.primary_location_id);
           }
+          setPerformer(provider.business_category?.default_specialist_label || 'Specialist');
           return Promise.all([
-            apiClient.get(`/providers/${salonSlug}/services`),
-            apiClient.get(`/providers/${salonSlug}/assignable-specialists`),
+            provider.services ?? [],
+            apiClient.getAssignableSpecialists(salonSlug, provider.primary_location_id),
           ]);
         })
         .then(([servicesData, staffData]) => {
@@ -182,9 +185,14 @@ function BookPageContent({ slug }: { slug: string }) {
     try {
       const instructions = await apiClient.getProviderServicePaymentInstructions(
         providerId,
-        selectedServices[0].id
+        selectedServices[0].id,
+        selectedServices.length > 1 ? selectedServices.map(s=>s.id) : undefined,
+        selectedServices.length > 1 ? primaryLocationId || undefined : undefined
       );
       setPaymentInstruction(instructions);
+      if (instructions.services) setSelectedServices(selectedServices.map((service,i)=>({
+        ...service,price:instructions.services[i].price,duration:instructions.services[i].duration,
+      })));
       if (instructions.customerAction === 'pay_now') {
         setStep('payment');
       } else {
@@ -394,14 +402,14 @@ function BookPageContent({ slug }: { slug: string }) {
             const isActive = step === s;
             const stepNames = {
               service: 'Treatment',
-              staff: 'Specialist',
+              staff: performer,
               time: 'Reserve Slot',
               details: 'Profile Details',
               payment: 'Payment',
             };
             const stepSummaries = {
               service: selectedServices.length > 0 ? selectedServices.map(s => s.name).join(', ') : 'Select Treatment',
-              staff: selectedStaff ? selectedStaff.name : 'Preferred Specialist',
+              staff: selectedStaff ? selectedStaff.name : 'Preferred ' + performer,
               time: selectedSlot ? `${selectedDate.toLocaleDateString()} @ ${selectedSlot.start}` : 'Choose Time',
               details: customerDetails.name ? customerDetails.name : 'Your Info',
               payment: paymentInstruction?.customerAction === 'pay_now' ? 'Payment' : '',
@@ -543,14 +551,14 @@ function BookPageContent({ slug }: { slug: string }) {
               transition={{ type: 'spring', stiffness: 200, damping: 20 }}
             >
               <div className="text-left mb-8">
-                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Choose Specialist</h2>
-                <p className="text-ink-soft text-sm">Select your preferred specialist or skip to assign automatically</p>
+                <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-ink mb-2">Choose {performer}</h2>
+                <p className="text-ink-soft text-sm">Select your preferred {performer.toLowerCase()} or skip to assign automatically</p>
               </div>
 
               {staff.length === 0 ? (
                 <div className="flex flex-col items-center justify-center p-12 bg-panel/70 border border-edge-soft rounded-2xl">
                   <Loader2 className="w-8 h-8 text-brand animate-spin mb-4" />
-                  <p className="text-ink-soft text-sm">Loading specialist roster...</p>
+                  <p className="text-ink-soft text-sm">Loading team...</p>
                 </div>
               ) : (
                 <div className="flex overflow-x-auto pb-4 snap-x snap-mandatory hide-scrollbar -mx-4 px-4 md:mx-0 md:px-0 sm:grid sm:grid-cols-2 md:grid-cols-3 sm:overflow-visible flex-nowrap space-x-4 sm:space-x-0 mb-8 gap-0 sm:gap-4">
@@ -586,7 +594,7 @@ function BookPageContent({ slug }: { slug: string }) {
                         
                         <div className="flex items-center gap-1 mt-3">
                           <Star className="w-3.5 h-3.5 text-accent-gold fill-accent-gold" />
-                          <span className="text-[10px] text-accent-gold font-semibold">Featured Specialist</span>
+                          <span className="text-[10px] text-accent-gold font-semibold">Featured {performer}</span>
                         </div>
                       </motion.button>
                     );
@@ -608,7 +616,7 @@ function BookPageContent({ slug }: { slug: string }) {
                   }}
                   className="px-5 py-2.5 bg-panel-2 hover:bg-panel border border-edge rounded-xl text-ink text-xs font-mono font-semibold transition-all cursor-pointer"
                 >
-                  Skip specialist selection →
+                  Skip {performer.toLowerCase()} selection →
                 </button>
               </div>
             </motion.div>
@@ -630,6 +638,8 @@ function BookPageContent({ slug }: { slug: string }) {
               <AvailabilityCalendar
                 providerId={providerId}
                 serviceId={selectedServices[0]?.id}
+                serviceIds={selectedServices.length > 1 ? selectedServices.map(s=>s.id) : undefined}
+                locationId={primaryLocationId || undefined}
                 specialistId={selectedStaff?.id}
                 onSlotSelect={handleSlotSelect}
                 selectedSlot={selectedSlot}
@@ -895,7 +905,7 @@ function BookPageContent({ slug }: { slug: string }) {
                     ))}
                     {selectedStaff && (
                       <div className="flex justify-between items-center py-2.5 border-b border-edge-soft">
-                        <span className="text-ink-soft">Specialist Assigned</span>
+                        <span className="text-ink-soft">{performer} assigned</span>
                         <span className="text-ink font-semibold font-display">{selectedStaff.name}</span>
                       </div>
                     )}
@@ -909,14 +919,14 @@ function BookPageContent({ slug }: { slug: string }) {
                     </div>
                     <div className="flex justify-between items-center py-2.5 border-b border-edge-soft">
                       <span className="text-ink-soft">Total Duration</span>
-                      <span className="text-ink font-mono font-medium">{selectedServices.reduce((sum, s) => sum + s.duration, 0)} minutes</span>
+                      <span className="text-ink font-mono font-medium">{paymentInstruction?.services?.reduce((sum,s,i,rows)=>sum+s.duration+(i?s.before:0)+(i<rows.length-1?s.after:0),0) ?? selectedServices.reduce((sum, s) => sum + Number(s.duration), 0)} minutes</span>
                     </div>
                     
                     {/* Invoice Split total */}
                     <div className="flex justify-between items-center pt-4">
                       <span className="text-ink-soft font-medium">Grand Total</span>
                       <span className="text-brand font-display font-extrabold text-2xl bg-brand/10 px-3 py-1 rounded-xl border border-brand/25 shadow-md">
-                        {selectedServices.reduce((sum, s) => sum + s.price, 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX
+                        {selectedServices.reduce((sum, s) => sum + Number(s.price), 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX
                       </span>
                     </div>
                   </div>

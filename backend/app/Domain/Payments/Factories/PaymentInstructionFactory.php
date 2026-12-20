@@ -34,7 +34,7 @@ class PaymentInstructionFactory
         switch ($strategy) {
             case 'deposit':
                 $instruction->customerAction = 'pay_now';
-                $instruction->message = "Deposit of {$instruction->amountDueNow} {$instruction->currency} required to confirm booking. Remaining balance of {$instruction->amountRemaining} {$instruction->currency} payable at salon.";
+                $instruction->message = "Deposit of {$instruction->amountDueNow} {$instruction->currency} required to confirm booking. Remaining balance of {$instruction->amountRemaining} {$instruction->currency} payable in person.";
                 break;
             case 'full_payment':
                 $instruction->customerAction = 'pay_now';
@@ -42,7 +42,7 @@ class PaymentInstructionFactory
                 break;
             case 'pay_at_salon':
                 $instruction->customerAction = 'pay_at_salon';
-                $instruction->message = 'Reservation confirmed. Pay at the salon.';
+                $instruction->message = 'Reservation confirmed. Pay in person.';
                 break;
             case 'no_payment':
             default:

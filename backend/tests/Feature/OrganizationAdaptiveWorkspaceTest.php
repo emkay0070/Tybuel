@@ -445,6 +445,29 @@ class OrganizationAdaptiveWorkspaceTest extends TestCase
         return [$booking,$payment,$provider];
     }
 
+    public function test_sequential_advance_cannot_release_before_last_service(): void
+    {
+        [$booking,$payment,$provider] = $this->advanceFixture();
+        $service = \App\Models\Service::factory()->create(['provider_id'=>$provider->id]);
+        $booking->update(['service_id'=>$service->id]);
+        foreach (['completed','scheduled'] as $i=>$status) {
+            $row = $booking->bookingServices()->create(['service_id'=>$service->id,'session_status'=>$status,
+                'start_time'=>now()->addHours($i),'end_time'=>now()->addHours($i+1)]);
+        }
+        $this->asRuntimeRole($provider);
+        $lifecycle = app(\App\Services\BookingService::class);
+        try {
+            $lifecycle->transitionStatus($booking,'completed');
+            $this->fail('Premature completion');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertFalse(JournalEntry::forReference(JournalPostingService::ADVANCE_RELEASE,$booking->id)->exists());
+        }
+        $row->update(['session_status'=>'completed']);
+        $lifecycle->transitionStatus($booking,'completed');
+        app(JournalPostingService::class)->releaseAdvances($booking);
+        $this->assertEquals('18.75',JournalEntry::posted()->forReference(JournalPostingService::ADVANCE_RELEASE,$booking->id)->sole()->total_credit);
+    }
+
     public function test_fi3_partial_advance_released_once_on_delivery(): void
     {
         [$booking,$payment,$provider] = $this->advanceFixture();

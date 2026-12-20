@@ -58,7 +58,7 @@ export default function PublicSalonPage() {
         setExperience(resolved);
       } catch (err: any) {
         console.error('Failed to load salon:', err);
-        setError('Salon not found');
+        setError('Business not found');
       } finally {
         setLoading(false);
       }
@@ -79,7 +79,7 @@ export default function PublicSalonPage() {
   if (error || !experience) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas text-ink">
-        <p className="text-xl">{error || 'Salon not found'}</p>
+        <p className="text-xl">{error || 'Business not found'}</p>
       </div>
     );
   }

@@ -20,10 +20,15 @@ class SessionService
      */
     public function startSession(BookingService $bookingService, $actor): BookingService
     {
-        $booking = Booking::find($bookingService->booking_id);
+        return $this->locked($bookingService, $actor, 'start');
+    }
+
+    private function startLocked(BookingService $bookingService, $actor, Booking $booking): BookingService
+    {
 
         // Validate booking is in a valid state
-        if (!in_array($booking->status, ['confirmed', 'arrived', 'waiting'])) {
+        if (!in_array($booking->status, ['confirmed', 'arrived', 'waiting']) &&
+            !($booking->status === 'in_progress' && $booking->bookingServices()->count() > 1)) {
             throw ValidationException::withMessages([
                 'booking' => "Booking must be confirmed, arrived, or waiting before starting a session. Current status: {$booking->status}"
             ]);
@@ -136,7 +141,11 @@ class SessionService
      */
     public function completeSession(BookingService $bookingService, $actor): BookingService
     {
-        $booking = Booking::find($bookingService->booking_id);
+        return $this->locked($bookingService, $actor, 'complete');
+    }
+
+    private function completeLocked(BookingService $bookingService, $actor, Booking $booking): BookingService
+    {
 
         // Validate specialist owns this booking
         if ($booking->specialist_id === null) {
@@ -181,7 +190,7 @@ class SessionService
 
         // Are all sessions for this booking completed?
         $allCompleted = !BookingService::where('booking_id', $booking->id)
-            ->where('session_status', '!=', 'completed')
+            ->where('session_status','!=','completed')
             ->exists();
             
         if ($allCompleted && $booking->status !== 'completed') {
@@ -217,7 +226,11 @@ class SessionService
      */
     public function cancelSession(BookingService $bookingService, $actor): BookingService
     {
-        $booking = Booking::find($bookingService->booking_id);
+        return $this->locked($bookingService, $actor, 'cancel');
+    }
+
+    private function cancelLocked(BookingService $bookingService, $actor, Booking $booking): BookingService
+    {
 
         // Validate specialist owns this booking
         if ($booking->specialist_id === null) {
@@ -266,6 +279,35 @@ class SessionService
     /**
      * Authorize the actor (Specialist or Staff User) for this session operation.
      */
+    private function locked(BookingService $line, $actor, string $action): BookingService
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($line,$actor,$action) {
+            $booking = Booking::lockForUpdate()->findOrFail($line->booking_id);
+            $current = $booking->bookingServices()->lockForUpdate()->findOrFail($line->id);
+            if ($action === 'cancel' && $booking->bookingServices()->count() > 1) {
+                throw ValidationException::withMessages(['session'=>'A priced service cannot be removed independently. Cancel the appointment before service begins.']);
+            }
+            if ($booking->specialist_id) {
+                app(BookingConflictService::class)->acquireSpecialistLock($booking->specialist_id,$booking->provider_id);
+                $eligible = SpecialistAssignment::eligible()->where('provider_id',$booking->provider_id)
+                    ->where('specialist_id',$booking->specialist_id)
+                    ->when($booking->location_id,fn($q)=>$q->where(fn($b)=>$b->whereNull('location_id')->orWhere('location_id',$booking->location_id)))
+                    ->exists();
+                if (!$eligible) throw ValidationException::withMessages(['specialist'=>'The assigned specialist does not have an active assignment at this provider or location.']);
+            }
+            if ($action === 'start' && $current->session_status === 'scheduled' && $booking->bookingServices()->where('session_status','scheduled')
+                ->orderBy('start_time')->orderBy('id')->value('id') !== $current->id) {
+                throw ValidationException::withMessages(['session'=>'Start the next scheduled service in order.']);
+            }
+            if ($action === 'complete' && $booking->status !== 'in_progress') {
+                throw ValidationException::withMessages(['session'=>'Session is not in progress.']);
+            }
+            $result = $this->{$action.'Locked'}($current,$actor,$booking);
+            $line->setRawAttributes($result->getAttributes(),true);
+            return $result;
+        });
+    }
+
     private function authorizeActorForSession($actor, Booking $booking, Specialist $specialist)
     {
         if ($actor instanceof \App\Models\SpecialistAccount) {

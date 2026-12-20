@@ -15,6 +15,7 @@ import { ShareFavoriteActions } from '@/components/destination/ShareFavoriteActi
 
 interface ProviderData {
   id: string;
+  business_category?: { name: string; default_appointment_label?: string } | null;
   provider_type: string | null;
   display_name: string;
   slug: string;
@@ -165,14 +166,14 @@ function ProviderProfilePageContent({ params }: { params: Promise<{ id: string }
         {/* Hero Card */}
         <HeroCard
           title={provider.display_name}
-          subtitle={getTypeLabel(provider.provider_type)}
+          subtitle={provider.business_category?.name || getTypeLabel(provider.provider_type)}
           description={provider.description}
           image={provider.logo || undefined}
           badges={badges}
           rating={provider.rating}
           reviewCount={provider.review_count}
           verified={true}
-          primaryAction={{ label: 'Book Appointment', onClick: handleBook }}
+          primaryAction={{ label: provider.business_category?.default_appointment_label === 'Booking' ? 'Book now' : 'Book Appointment', onClick: handleBook }}
           secondaryActions={[
             ...(provider.slug ? [{ label: 'View Website', onClick: handleViewWebsite }] : []),
             { label: 'View Locations', onClick: () => {} }

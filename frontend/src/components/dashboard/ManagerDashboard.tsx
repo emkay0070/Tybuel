@@ -1,5 +1,6 @@
 'use client';
 
+import { KpiWatermark } from '@/components/ui/KpiWatermark';
 import { motion } from 'framer-motion';
 import { Users, Clock, UserPlus, Calendar, ArrowRight, CheckCircle, AlertCircle, Plus, RotateCcw, X, UserCheck } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -108,20 +109,21 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
       {/* Today's Queue */}
       <div className="grid grid-cols-3 gap-4">
         {[
-          { label: 'Waiting', value: queueStats.waiting, icon: Clock, color: 'text-warn', bg: 'from-warn/20 to-warn/5' },
-          { label: 'In Progress', value: queueStats.inProgress, icon: AlertCircle, color: 'text-brand', bg: 'from-brand/20 to-brand/5' },
-          { label: 'Completed', value: queueStats.completed, icon: CheckCircle, color: 'text-ok', bg: 'from-ok/20 to-ok/5' },
+          { label: 'Waiting', value: queueStats.waiting, icon: Clock, tone: 'attention' },
+          { label: 'In Progress', value: queueStats.inProgress, icon: AlertCircle, tone: 'information' },
+          { label: 'Completed', value: queueStats.completed, icon: CheckCircle, tone: 'success' },
         ].map((stat, index) => (
           <motion.div
             key={stat.label}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="bg-panel border border-edge-soft rounded-2xl p-4 backdrop-blur-2xl"
+            data-kpi={stat.tone} className="relative isolate rounded-2xl p-4"
           >
+            <KpiWatermark icon={stat.icon}/>
             <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-xl bg-gradient-to-br ${stat.bg}`}>
-                <stat.icon className={`w-5 h-5 ${stat.color}`} />
+              <div className="kpi-symbol rounded-xl p-2">
+                <stat.icon className="w-5 h-5" />
               </div>
               <div>
                 <p className="text-ink-soft text-xs">{stat.label}</p>

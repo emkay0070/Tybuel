@@ -36,7 +36,8 @@ class BookingController extends Controller
     {
         $providerId = $this->currentProviderId($request);
 
-        return $providerId !== null && $booking->provider_id === $providerId;
+        return $providerId !== null && $booking->provider_id === $providerId
+            && (!$request->attributes->get('location_id') || $request->attributes->get('location_id') === $booking->location_id);
     }
 
     public function index(Request $request): JsonResponse
@@ -48,6 +49,7 @@ class BookingController extends Controller
         
         if (!$providerId) return response()->json(['message' => 'Provider context not found'], 403);
         $query = Booking::where('provider_id', $providerId)->with([
+            'bookingServices.service',
             'transactions' => fn ($q) => $q->where('provider_id', $providerId),
             'provider',
             'location',
@@ -313,6 +315,15 @@ class BookingController extends Controller
             'notes'        => 'nullable|string',
         ]);
 
+        if ($booking->bookingServices()->count() > 1) {
+            abort_if(array_key_exists('staff_id',$validated) && $validated['staff_id'] !== $booking->staff_id,422,'Use the appointment specialist assignment.');
+            abort_if(isset($validated['status']) && $validated['status'] !== $booking->status
+                && array_intersect(['date','time','specialist_id','location_id'],array_keys($validated)),422,'Move and change status separately.');
+            abort_if(isset($validated['service_id']) && $validated['service_id'] !== $booking->service_id,422,'Cannot replace a service plan with one service.');
+            abort_if(array_key_exists('specialist_id',$validated) && !$validated['specialist_id'],422,'Choose an eligible specialist.');
+            abort_if(array_key_exists('time',$validated) && !$validated['time'],422,'A service plan requires a start time.');
+        }
+
         // Provider ownership is immutable through this endpoint.
         unset($validated['provider_id']);
 
@@ -376,6 +387,9 @@ class BookingController extends Controller
                 $newLocationId,
                 $providerId
             ) {
+                if ($booking->bookingServices()->count() > 1) {
+                    app(\App\Services\SequentialBooking::class)->move($booking,$validated);
+                } else {
                 // Acquire lock for the NEW interval
                 if ($newSpecialistId) {
                     $conflictService->acquireSpecialistLock($newSpecialistId, $providerId);
@@ -421,6 +435,7 @@ class BookingController extends Controller
                     );
                 }
 
+                }
                 // ── Status transition must go through the state machine ─────────────────
                 // All other field updates (notes, specialist, date, etc.) are applied directly.
                 // This ensures the state machine is the single source of truth for booking lifecycle.

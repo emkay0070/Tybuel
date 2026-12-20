@@ -131,6 +131,96 @@ class PublicBookingLocationIntegrityTest extends TestCase
         ], $overrides);
     }
 
+    public function test_sequential_booking_price_conflicts_and_move(): void
+    {
+        [$provider,$location] = $this->makeProviderWithLocation(true);
+        $first = $this->makeServiceAvailableAt($provider,$location);
+        $last = $this->makeServiceAvailableAt($provider,$location);
+        $last->update(['duration'=>45,'price'=>21000]);
+        $person = $this->makeSpecialistAt($provider,$location);
+        $payload = $this->payload($provider,$first,$person,['service_id'=>[$first->id,$last->id],'location_id'=>$location->id]);
+        $url = '/api/v1/bookings/with-account';
+        $other = Service::factory()->create();
+        $this->postJson($url,array_replace($payload,['service_id'=>[$first->id,$other->id]]))->assertStatus(422);
+        $this->postJson($url,array_replace($payload,['time'=>'19:30']))->assertStatus(422);
+        $response = $this->postJson($url,$payload)->assertCreated();
+        $booking = Booking::findOrFail($response->json('booking.id'));
+        $this->assertEquals(71000,$booking->payment_snapshot['totalAmount']);
+        $this->getJson('/api/v1/booking-context/payment?'.http_build_query([
+            'provider_id'=>$provider->id,'location_id'=>$location->id,'service_id'=>$first->id,'service_ids'=>$payload['service_id'],
+        ]))->assertOk()->assertJsonPath('totalAmount',71000);
+        $this->getJson('/api/providers/'.$provider->id.'/availability?'.http_build_query([
+            'date'=>$payload['date'],'location_id'=>$location->id,'service_id'=>$first->id,'service_ids'=>$payload['service_id'],
+            'specialist_id'=>$person->id,
+        ]))->assertOk()->assertJsonPath('slots.0.duration',75);
+        $this->assertSame(75,(new \App\Http\Resources\BookingResource($booking->load('service')))->resolve()['service']['duration']);
+        $this->assertEquals(71000,$booking->amount_due+$booking->amount_remaining);
+        $last->update(['price'=>90000]);
+        $this->assertEquals(2100000,$booking->fresh()->payment_snapshot['service_lines'][1]['unit']);
+        $this->assertSame('11:15',$booking->bookingServices()->orderByDesc('end_time')->first()->end_time->format('H:i'));
+        $conflicts = app(\App\Services\BookingConflictService::class);
+        foreach (['10:10','11:00'] as $time) {
+            $at = \Carbon\Carbon::parse($payload['date'].' '.$time);
+            $this->assertTrue($conflicts->hasIntervalConflict($person->id,$location->id,$at,$at->copy()->addMinutes(5)));
+        }
+        try {
+            DB::transaction(fn()=>app(\App\Services\SequentialBooking::class)->move($booking,['time'=>'19:30']));
+            $this->fail('Reschedule spanning closing time succeeded');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertSame('11:15',$booking->bookingServices()->orderByDesc('end_time')->first()->end_time->format('H:i'));
+        }
+        DB::transaction(fn()=>app(\App\Services\SequentialBooking::class)->move($booking,['time'=>'12:00']));
+        $this->assertSame('13:15',$booking->bookingServices()->orderByDesc('end_time')->first()->end_time->format('H:i'));
+    }
+
+    public function test_sequence_uses_later_deposit_policy_and_resource_only_for_its_interval(): void
+    {
+        [$provider,$location] = $this->makeProviderWithLocation(true);
+        $first = $this->makeServiceAvailableAt($provider,$location);
+        $last = $this->makeServiceAvailableAt($provider,$location);
+        $person = $this->makeSpecialistAt($provider,$location);
+        $payload = $this->payload($provider,$first,$person,['service_id'=>[$first->id,$last->id],'location_id'=>$location->id]);
+        DB::table('location_service')->where('service_id',$last->id)->update(['price_override'=>20000,'duration_override'=>40]);
+        \App\Models\ServiceBookingConfig::create(['service_id'=>$last->id,'payment_policy_override'=>[
+            'strategy'=>'deposit','deposit'=>['type'=>'percentage','amount'=>25,'required_for'=>'all']]]);
+        \App\Models\ResourceRequirement::factory()->create(['service_id'=>$last->id,'resource_type'=>'room','count'=>1]);
+        $url = '/api/v1/bookings/with-account';
+        $this->postJson($url,$payload)->assertStatus(422);
+        $this->assertSame(0,Booking::where('provider_id',$provider->id)->count());
+        \App\Models\Resource::factory()->create(['location_id'=>$location->id,'type'=>'room','is_active'=>true,'turnaround_time'=>0]);
+        $response = $this->postJson($url,$payload)->assertCreated();
+        $booking = Booking::findOrFail($response->json('booking.id'));
+        $this->assertEquals(70000,$booking->payment_snapshot['totalAmount']);
+        $this->assertEquals(5000,$booking->amount_due);
+        $this->assertEquals(65000,$booking->amount_remaining);
+        $last->update(['price'=>90000]);
+        $method = \App\Models\PaymentMethod::create(['provider_id'=>$provider->id,'provider'=>'cash','type'=>'manual',
+            'display_name'=>'Test register','currency'=>$booking->payment_snapshot['currency'],'is_active'=>true]);
+        $checkout = app(\App\Services\Payments\BookingPaymentService::class)->initializeBookingPayment(
+            $booking->id,$method->id,'customer@example.com','Customer'
+        );
+        $this->assertEquals(5000,$checkout['instructions']['amount']);
+        $resource = $booking->resourceAllocations()->sole();
+        config(['database.connections.sequence_peer'=>DB::connection()->getConfig()]);
+        $peer = DB::connection('sequence_peer');
+        foreach (["specialist:{$person->id}:{$provider->id}", "resource:{$resource->resource_id}"] as $key) {
+            $this->assertFalse($peer->selectOne('select pg_try_advisory_xact_lock(hashtextextended(?,0)) as acquired',[$key])->acquired);
+        }
+        DB::disconnect('sequence_peer');
+        $this->assertSame('10:30',$resource->start_time->format('H:i'));
+        $this->assertSame('11:10',$resource->end_time->format('H:i'));
+        $this->assertSame($last->id,$booking->bookingServices()->findOrFail($resource->booking_service_id)->service_id);
+        $allocator = app(\App\Services\ResourceAllocator::class);
+        try {
+            $allocator->allocateResources($last->id,$location->id,$this->testDate,'10:50','11:00');
+            $this->fail('Conflicting resource reserved.');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('Insufficient resources',$e->getMessage());
+        }
+        app(\App\Services\BookingService::class)->transitionStatus($booking,'cancelled');
+        $this->assertCount(1,$allocator->allocateResources($last->id,$location->id,$this->testDate,'10:50','11:00'));
+    }
+
     /** 1. Explicit location is honoured and persisted. */
     public function test_public_guest_booking_with_explicit_location_persists_that_location(): void
     {

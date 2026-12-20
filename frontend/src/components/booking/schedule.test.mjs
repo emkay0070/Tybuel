@@ -2,6 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalize, forDay, layout, temporalLabel, matches } from './schedule.ts';
 
+test('sequential appointment retains its total, full interval and next service',()=>{
+  const row = normalize({id:'sequence',status:'in_progress',date:'2026-12-17',time:'10:00',
+    scheduled:{start_time:'10:00',end_time:'11:15'},service:{name:'Trim + Wash',duration:30},
+    booked_price:71000,service_sessions:[{id:'a',status:'completed'},{id:'b',status:'scheduled'}]},
+    'Africa/Kampala',new Date('2026-12-17T07:30:00Z'));
+  assert.equal(row.duration,75);
+  assert.equal(row.price,71000);
+  assert.equal(row.service_sessions[1].id,'b');
+  assert.equal(row.service,'Trim + Wash');
+});
+
 const make = (time, duration, id = time) => normalize({
   id, time, date:'2026-12-17', status:'confirmed', operational_state:'upcoming',
   service:{name:'Trim', duration, price:9000}, booked_price:5000, specialist:{id:'A', name:'Alex'},

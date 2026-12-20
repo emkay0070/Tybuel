@@ -31,7 +31,7 @@ function DrawerOverlay({
   return (
     <DrawerOverlayBase
       className={cn(
-        'fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-sm',
+        'fixed inset-0 z-50 bg-[var(--overlay)] fluid-overlay',
         'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         className,
       )}
@@ -55,8 +55,8 @@ function DrawerContent({
       <DrawerOverlay />
       <DrawerContentBase
         className={cn(
-          'fixed z-50 flex flex-col bg-panel text-ink shadow-2xl outline-none',
-          'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:duration-300 data-[state=closed]:duration-200',
+          'fixed z-50 flex flex-col fluid-solid fluid-overlay text-ink shadow-md outline-none',
+          'data-[state=open]:animate-in data-[state=closed]:animate-out',
           SIDE_STYLES[side],
           className,
         )}

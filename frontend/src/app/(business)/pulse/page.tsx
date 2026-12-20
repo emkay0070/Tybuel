@@ -212,7 +212,7 @@ function QueueItem({
           )}
 
           {/* waiting → start service (only if specialist is AVAILABLE) */}
-          {booking.status === 'waiting' && (
+          {(booking.status === 'waiting' || (booking.status === 'in_progress' && !booking.session && booking.booking_service_id)) && (
             <ActionButton
               label="Start Service"
               icon={<Play className="w-3.5 h-3.5" />}
@@ -233,7 +233,7 @@ function QueueItem({
           )}
 
           {/* in_progress → complete */}
-          {booking.status === 'in_progress' && (
+          {booking.status === 'in_progress' && booking.session && (
             <ActionButton
               label="Complete Service"
               icon={<CheckCircle className="w-3.5 h-3.5" />}

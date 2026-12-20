@@ -3,6 +3,19 @@
 **Date**: October 6, 2026
 **Status**: Design Document (Not Implemented)
 
+## Sequential multi-service bookings — pilot scope
+
+One booking owns ordered `booking_service` occurrences. One assigned professional occupies the sequence, including service buffers. The server validates each catalogue entry, each reservation and the combined payment instruction. Session actors record who operated the controls. The assigned performer remains separate. Only final delivery can enter the existing booking completion and advance release path. A booking remains the unit of customer collection.
+
+## Collaborative Service Delivery roadmap — DEFERRED
+
+Revisit after commercial pilot feedback, or earlier only for a demonstrated business requirement. The following design is deferred and has no participant table or collaborative split workflow in the pilot.
+
+- **Planned assignments.** Extend each service occurrence with participant relationships referencing existing workforce identities and eligible assignments. Allow different professionals per service, primary, collaborator and assistant roles, customer preferences per service, and participant-specific intervals. Coordinate multi-professional availability for parallel and sequential delivery. Project one appointment onto each involved calendar without duplicating the booking or bill.
+- **Actual participation.** Record joins, departures, responsibility transfers and actual intervals independently of planned assignments and administrative session actors. Preserve participation history even when assignments change.
+- **Financial attribution.** Preserve immutable allocation snapshots for equal, percentage and fixed attribution, explicitly unallocated participation and linked collaborative refund reversals. Apply these rules to collaborative walk-in sales as well. Commissions, compensation, payroll and actual professional payouts remain separate future concerns.
+- **Adaptive Workspace.** Reveal participant and split controls only where needed and authorized. Keep the individual appointment flow simple.
+
 ## Overview
 
 This architecture implements a **booking lifecycle engine** with three distinct layers:

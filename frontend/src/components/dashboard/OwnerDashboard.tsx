@@ -1,9 +1,10 @@
 'use client';
 
+import { KpiWatermark } from '@/components/ui/KpiWatermark';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { CalendarPlus, Clock, Users, ArrowRight, Brain, Copy, Check, Store, Share2, Wallet, UserPlus, SlidersHorizontal, ChevronRight, CircleCheck, CircleAlert, CreditCard, CalendarCog } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Clock, Users, ArrowRight, Brain, Copy, Check, Store, Share2, Wallet, UserPlus, SlidersHorizontal, ChevronRight, CircleCheck, CircleAlert, CreditCard, CalendarCog } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { useRole } from '@/contexts/RoleContext';
 import { useBusinessCapabilities } from '@/hooks/useBusinessCapabilities';
@@ -129,14 +130,14 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
       <OnboardingChecklist variant="banner"/>
       {summary.isError && <p role="alert" className="text-bad">Financial and booking status unavailable. <button className="underline" onClick={()=>void summary.refetch()}>Retry</button></p>}
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <section className="flex min-w-0 flex-col rounded-3xl bg-brand p-5 text-on-brand sm:p-6">
+        <section className="kpi-hero flex min-w-0 flex-col rounded-3xl bg-brand p-5 text-on-brand sm:p-6">
           <div className={heading}><h2>Payments received</h2><span className="rounded-full bg-on-brand/10 px-3 py-2 text-xs">Month to date</span></div>
-          <p className="mt-4 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{value(financials?.received)}</p>
+          <p className="relative isolate mt-4 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{value(financials?.received)}</p>
           {trend?.length && trend.some(x=>x.amount!==0) ? <TrendChart hero data={trend} dataKey="amount" xAxisKey="label" height={155} formatTooltip={value}/> :
             <p className="my-5 text-sm">{financials?.received===0?'No payments received this month':data?.financial_notice}</p>}
           <div className="mt-auto grid grid-cols-2 gap-3 border-t border-on-brand/25 pt-4 text-sm">
-            <div>Outstanding · due now<strong className="mt-2 block break-words text-lg">{value(financials?.outstanding)}</strong></div>
-            <div>Refunds · this month<strong className="mt-2 block break-words text-lg">{value(financials?.refunds)}</strong></div>
+            <div className="min-w-0">Outstanding · due now<strong className="mt-2 block break-words text-lg">{value(financials?.outstanding)}</strong></div>
+            <div className="min-w-0">Refunds · this month<strong className="mt-2 block break-words text-lg">{value(financials?.refunds)}</strong></div>
           </div>
           <button className={heading+' mt-4 min-h-11 text-left text-sm'} onClick={()=>setDetails(true)}>View financial details <ArrowRight size={17}/></button>
         </section>
@@ -158,8 +159,8 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
             <div className="min-w-32 flex-1 space-y-3 text-sm">{slices.map(x=><div key={x.name} className="flex items-center gap-2"><span className="size-2 rounded-full" style={{background:x.color}}/>{x.name}<strong className="ml-auto">{x.value}</strong></div>)}</div>
           </div>
           <div className="grid grid-cols-2 gap-2 border-t border-edge-soft py-5 text-sm text-ink-soft">
-            <div>Booking value today<strong className="mt-2 block break-words text-lg text-ink">{value(financials?.booking_value_today)}</strong></div>
-            <Link href={routes.customers}>{terminology.customerPlural}<strong className="mt-2 block text-lg text-ink">{customers}</strong></Link>
+            <div data-kpi="primary" className="relative isolate rounded-2xl p-3"><KpiWatermark icon={CalendarDays}/>Booking value today<strong className="mt-2 block break-words text-lg text-ink">{value(financials?.booking_value_today)}</strong></div>
+            <Link className="relative isolate" href={routes.customers}><KpiWatermark icon={Users}/>{terminology.customerPlural}<strong className="mt-2 block text-lg text-ink">{customers}</strong></Link>
           </div>
           <Link className="mt-auto py-3 text-sm text-brand" href={routes.bookings}>View appointments →</Link>
         </section>

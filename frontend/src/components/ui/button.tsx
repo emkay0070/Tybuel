@@ -15,7 +15,7 @@ interface ButtonProps extends Omit<HTMLMotionProps<'button'>, 'children'> {
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'primary', size = 'md', className = '', children, ...props }, ref) => {
-    const baseStyles = 'font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer';
+    const baseStyles = 'fluid-press font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer';
     
     const variantStyles: Record<ButtonVariant, string> = {
       primary: 'bg-brand-gradient text-on-brand shadow-sm hover:brightness-110',

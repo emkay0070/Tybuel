@@ -14,7 +14,10 @@ class WebsiteConfigurationController extends Controller
         $provider = \App\Models\Provider::active()->where('slug', $slug)->firstOrFail();
         $site = $resolver->resolve($provider);
         $brand = $site['brand'];
-        $site['provider'] = $site['salon'] + ['logo_url' => $site['salon']['logo'], 'timezone' => $provider->timezone];
+        $site['provider'] = $site['salon'] + [
+            'category_slug' => $provider->businessCategory?->slug,
+            'business_category' => $provider->businessCategory?->only(['slug', 'name', 'default_specialist_label', 'default_appointment_label']),
+            'logo_url' => $site['salon']['logo'], 'timezone' => $provider->timezone];
         unset($site['salon']);
         $site['colors'] = [
             'primary' => $brand['primary_color'],

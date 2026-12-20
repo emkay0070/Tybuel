@@ -650,7 +650,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                   <div className="mb-8">
                     <h3 className="text-xs font-semibold text-text-secondary/60 tracking-widest uppercase mb-4">PROFILE IMAGES</h3>
 
-                    {/* Salon Logo */}
+                    {/* Business Logo */}
                   <div className="flex items-center gap-6 py-6 border-b border-white/[0.04]">
                     <div className="w-20 h-20 rounded-xl bg-card border border-border-light flex items-center justify-center overflow-hidden">
                       {salonLogoPreview ? (
@@ -1182,7 +1182,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                 animate={{ opacity: 1, x: 0 }}
                 className="space-y-6"
               >
-                <h2 className="text-xl font-semibold text-text-primary mb-6">Salon Branding</h2>
+                <h2 className="text-xl font-semibold text-text-primary mb-6">Business Branding</h2>
 
                 {/* Experience Background */}
                 <div className="bg-card border border-border-light rounded-xl p-6">

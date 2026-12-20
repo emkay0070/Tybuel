@@ -19,7 +19,8 @@ interface SalonData {
   logo: string | null;
   logo_url?: string;
   category_id?: string;
-  category_slug?: string;
+  category_slug?: string | null;
+  business_category?: { name: string } | null;
 }
 
 interface Service {
@@ -54,21 +55,12 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
         const salonData = await apiClient.getProviderBySlug(unwrappedParams.slug);
         setSalon(salonData);
 
-        // Set category context if salon has a category
-        if (salonData.category_slug) {
-          setCategorySlug(salonData.category_slug);
-        }
-
-        const [servicesData, staffData] = await Promise.all([
-          apiClient.getProviderServices(unwrappedParams.slug),
-          apiClient.getAssignableSpecialists(unwrappedParams.slug)
-        ]);
-
-        setServices(servicesData);
-        setStaff(staffData);
+        setCategorySlug(salonData.category_slug ?? null);
+        setServices(salonData.services ?? []);
+        setStaff(await apiClient.getAssignableSpecialists(unwrappedParams.slug, salonData.primary_location_id));
 
         // Load scoped reviews for this salon
-        const reviewsData = await apiClient.get(`/reviews?subject_type=salon&subject_id=${salonData.id}`);
+        const reviewsData = await apiClient.get(`/v1/reviews?subject_type=salon&subject_id=${salonData.id}`);
         setSalon(prev => prev ? { ...prev, reviews: reviewsData.data } : prev);
       } catch (err) {
         console.error("Failed to load salon data", err);
@@ -276,6 +268,7 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
               {salon.name}
             </span>
           </motion.h1>
+          {salon.business_category?.name && <p className="text-ink-soft">{salon.business_category.name}</p>}
           
           <motion.p 
             initial={{ opacity: 0, y: 30 }}
@@ -305,7 +298,7 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
               e.currentTarget.style.filter = 'brightness(1)';
             }}
           >
-            Book an Appointment
+            {terminology.appointment === 'Appointment' ? 'Book an Appointment' : 'Book now'}
             <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
           </motion.button>
         </div>

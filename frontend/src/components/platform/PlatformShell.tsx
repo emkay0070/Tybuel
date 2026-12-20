@@ -282,7 +282,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
                       collapsed ? 'justify-center' : ''
                     } ${
                       active
-                        ? 'bg-brand/15 text-ink border-brand/30 shadow-sm'
+                        ? 'fluid-clear text-ink border-brand/30 shadow-sm'
                         : 'text-ink-soft hover:text-ink hover:bg-panel-2 border-transparent'
                     }`}
                   >
@@ -341,7 +341,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
     <div className="min-h-[100dvh] bg-canvas text-ink flex">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] bg-panel/90 backdrop-blur-xl border-r border-edge-soft transition-all duration-200 ${
+        className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] fluid-solid fluid-rail border-r border-edge-soft transition-all duration-200 ${
           sidebarCollapsed ? 'lg:w-20' : 'lg:w-72'
         }`}
       >
@@ -352,10 +352,10 @@ export default function PlatformShell({ children }: PlatformShellProps) {
       {mobileDrawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 bg-[var(--overlay)]"
             onClick={() => setMobileDrawerOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-panel border-r border-edge shadow-2xl">
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full fluid-solid fluid-rail border-r border-edge shadow-2xl">
             {renderSidebarContent(false, true)}
           </aside>
         </div>
@@ -364,7 +364,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Workspace Header */}
-        <header className="sticky top-0 z-30 bg-panel/80 backdrop-blur-xl border-b border-edge-soft px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 fluid-frost border-b px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -448,7 +448,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
                   />
                   <div
                     role="menu"
-                    className="absolute right-0 top-full mt-2 w-72 bg-panel border border-edge rounded-2xl shadow-2xl z-20 overflow-hidden"
+                    className="absolute right-0 top-full mt-2 w-72 fluid-solid border border-edge rounded-2xl shadow-md z-20 overflow-hidden"
                   >
                     <div className="p-4 border-b border-edge-soft space-y-2">
                       <div className="flex items-center justify-between gap-2">

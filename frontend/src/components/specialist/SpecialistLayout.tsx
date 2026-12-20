@@ -19,7 +19,7 @@ import {
   MoreHorizontal,
   Building2,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
 import WorkplaceSwitcher from './WorkplaceSwitcher';
 import { TybuelMark } from '@/components/ui/TybuelLogo';
@@ -30,6 +30,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
   const { specialist, specialistAccount, logout, isLoading, currentWorkplace, workplaces } = useSpecialistAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const reduceMotion = useReducedMotion();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -114,7 +115,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 z-50 h-full bg-panel border-r border-edge-soft transition-all duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 left-0 z-50 h-full fluid-solid fluid-rail border-r border-edge-soft transition-all duration-300 ease-in-out lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         } ${sidebarCollapsed ? 'w-16' : 'w-64'}`}
       >
@@ -160,7 +161,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
                   href={item.href}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors justify-center lg:justify-start border ${
                     isActive
-                      ? 'bg-brand/15 text-ink border-brand/25'
+                      ? 'fluid-clear text-ink border-brand/25'
                       : 'text-ink-soft hover:text-ink hover:bg-panel-2 border-transparent'
                   }`}
                   onClick={() => setSidebarOpen(false)}
@@ -231,9 +232,9 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
       </aside>
 
       {/* Main content */}
-      <main className={`relative z-10 flex-1 min-w-0 overflow-x-hidden transition-all duration-300 pb-20 lg:pb-0 ${sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'}`}>
+      <main className={`relative z-10 flex-1 min-w-0 overflow-x-hidden transition-all duration-300 pb-[calc(5rem+var(--dock-gap))] lg:pb-0 ${sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'}`}>
         {/* Top bar */}
-        <header className="sticky top-0 z-30 bg-panel/80 backdrop-blur-lg border-b border-edge-soft">
+        <header className="sticky top-0 z-30 fluid-frost border-b">
           <div className="flex items-center justify-between px-4 sm:px-6 lg:px-8 h-16">
             <div className="flex items-center gap-4">
               {providerSlug && currentWorkplace ? (
@@ -293,39 +294,29 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-panel/90 backdrop-blur-xl border-t border-edge-soft px-2 pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-center justify-between h-16">
+      <nav className="lg:hidden fixed z-40 fluid-dock fluid-frost border">
+        <div className="flex items-center justify-between min-h-16">
           {mobileNavItems.map((item) => {
-            const isActive = pathname.startsWith(item.href);
+            const isActive = pathname === item.href || (item !== mobileNavItems[0] && pathname.startsWith(item.href + '/'));
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none"
+                aria-current={isActive ? 'page' : undefined}
+                className="flex-1 flex flex-col items-center justify-center gap-1 min-h-16 select-none"
               >
-                <motion.div whileTap={{ scale: 0.9 }} className="flex flex-col items-center gap-1">
-                  <item.icon 
-                    className={`w-5 h-5 ${isActive ? 'text-brand' : 'text-ink-mute'}`}
-                  />
-                  <span 
-                    className={`text-[10px] ${isActive ? 'font-semibold text-ink' : 'font-normal text-ink-mute'}`}
-                  >
-                    {item.label}
-                  </span>
-                </motion.div>
+                <item.icon aria-hidden="true" />
+                <span>{item.label}</span>
               </Link>
             );
           })}
           <button
             onClick={() => setMobileMenuOpen(true)}
-            className="flex-1 flex flex-col items-center justify-center gap-1 h-full select-none text-ink-mute cursor-pointer"
+            aria-expanded={mobileMenuOpen}
+            className="flex-1 flex flex-col items-center justify-center gap-1 min-h-16 select-none"
           >
-            <motion.div whileTap={{ scale: 0.9 }} className="flex flex-col items-center gap-1">
-              <MoreHorizontal className="w-5 h-5" />
-              <span className="text-[10px] font-normal">
-                More
-              </span>
-            </motion.div>
+            <MoreHorizontal aria-hidden="true" />
+            <span>More</span>
           </button>
         </div>
       </nav>
@@ -335,18 +326,19 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
         {mobileMenuOpen && (
           <>
             <motion.div
+              transition={{ duration: reduceMotion ? 0 : 0.17 }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm z-50 lg:hidden"
+              className="fixed inset-0 bg-[var(--overlay)] z-50 lg:hidden"
             />
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-panel border-t border-edge rounded-t-[32px] p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]"
+              transition={{ duration: reduceMotion ? 0 : 0.22, ease: "easeOut" }}
+              className="fixed bottom-0 left-0 right-0 z-50 fluid-solid border-t border-edge rounded-t-[32px] p-6 lg:hidden max-h-[85vh] overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]"
             >
               <div className="flex justify-center mb-6">
                 <div className="w-12 h-1.5 bg-edge-strong rounded-full" />

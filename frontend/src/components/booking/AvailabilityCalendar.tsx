@@ -37,6 +37,7 @@ export type AvailabilityPublicStatusValue =
  * Contains timing, duration, and optional specialist information.
  */
 export interface TimeSlot {
+  available?: boolean;
   start: string;
   end: string;
   duration: number;
@@ -92,6 +93,8 @@ export interface AvailabilityData {
 interface AvailabilityCalendarProps {
   providerId: string;
   serviceId?: string;
+  serviceIds?: string[];
+  locationId?: string;
   specialistId?: string;
   onSlotSelect?: (slot: TimeSlot) => void;
   selectedSlot?: TimeSlot | null;
@@ -99,7 +102,7 @@ interface AvailabilityCalendarProps {
 
 export default function AvailabilityCalendar({
   providerId,
-  serviceId,
+  serviceId, serviceIds, locationId,
   specialistId,
   onSlotSelect,
   selectedSlot,
@@ -112,10 +115,11 @@ export default function AvailabilityCalendar({
   };
 
   const { data: availability, isLoading, refetch } = useQuery({
-    queryKey: ['availability', providerId, formatDate(selectedDate), serviceId, specialistId],
+    queryKey: ['availability', providerId, formatDate(selectedDate), serviceId, specialistId, serviceIds, locationId],
     queryFn: () => apiClient.get(`/providers/${providerId}/availability`, {
       params: {
         date: formatDate(selectedDate),
+        service_ids: serviceIds, location_id: serviceIds ? locationId : undefined,
         service_id: serviceId,
         specialist_id: specialistId,
       },
@@ -135,7 +139,7 @@ export default function AvailabilityCalendar({
   );
 
   const { data: batchAvailability } = useQuery({
-    queryKey: ['batch-availability', providerId, formatDate(currentDate)],
+    queryKey: ['batch-availability', providerId, formatDate(currentDate), serviceId, specialistId, serviceIds, locationId],
     queryFn: () => apiClient.get(`/providers/${providerId}/availability/batch`, {
       params: {
         start_date: formatDate(currentDate),
@@ -144,7 +148,7 @@ export default function AvailabilityCalendar({
         specialist_id: specialistId,
       },
     }),
-    enabled: !!providerId,
+    enabled: !!providerId && !serviceIds,
   });
 
   const goToPreviousDay = () => {
@@ -187,7 +191,7 @@ export default function AvailabilityCalendar({
   const getAvailabilityForDate = (date: Date) => {
     if (!batchAvailability?.dates) return null;
     const dateStr = formatDate(date);
-    return batchAvailability.dates.find((d: any) => d.date === dateStr);
+    return batchAvailability.dates.find((d: {date:string}) => d.date === dateStr);
   };
 
   const renderDays = () => {
@@ -291,6 +295,7 @@ export default function AvailabilityCalendar({
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: index * 0.05 }}
+                  disabled={slot.available === false}
                   onClick={() => onSlotSelect?.(slot)}
                   className={`p-3 rounded-xl text-center transition-all cursor-pointer ${
                     selectedSlot?.start === slot.start

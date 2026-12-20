@@ -22,6 +22,7 @@ interface RescheduleModalProps {
     date?: string;
     originalDate?: string;
     serviceId?: string;
+    service_sessions?: {id:string}[];
     specialist?: { id: string };
   };
   onSuccess?: () => void;
@@ -95,7 +96,7 @@ export default function RescheduleModal({ isOpen, onClose, booking, onSuccess }:
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                   <CalendarPicker selectedDate={selectedDate} onDateSelect={date=>{setSelectedDate(date);setSelectedTime('');}} />
-                  <TimePicker selectedDate={selectedDate} serviceId={booking.serviceId} specialistId={booking.specialist?.id}
+                  <TimePicker movingBookingId={booking.service_sessions?.length ? booking.id : undefined} selectedDate={selectedDate} serviceId={booking.serviceId} specialistId={booking.specialist?.id}
                     selectedTime={selectedTime}
                     onTimeSelect={setSelectedTime}
                   />

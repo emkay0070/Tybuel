@@ -101,7 +101,7 @@ export default function ConsoleShell({ children }: { children: React.ReactNode }
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink flex flex-col lg:flex-row">
       {/* Sidebar (desktop) / header (mobile) */}
-      <aside className="lg:w-68 lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] bg-panel/85 backdrop-blur-xl border-b lg:border-b-0 lg:border-r border-edge-soft">
+      <aside className="lg:w-68 lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] fluid-solid fluid-rail border-b lg:border-b-0 lg:border-r border-edge-soft">
         <div className="p-3.5 sm:p-4 lg:p-5 flex flex-col h-full">
           {/* Organization identity */}
           <div className="flex items-center justify-between gap-3 mb-3 lg:mb-5">
@@ -138,7 +138,7 @@ export default function ConsoleShell({ children }: { children: React.ReactNode }
                   href={item.href}
                   className={`shrink-0 flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-colors ${
                     active
-                      ? 'bg-brand/15 text-ink border-brand/25'
+                      ? 'fluid-clear text-ink border-brand/25'
                       : 'text-ink-soft hover:text-ink hover:bg-panel-2 border-transparent'
                   }`}
                 >

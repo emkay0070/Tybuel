@@ -63,7 +63,7 @@ function SalonCard({ salon, onOpen }: { salon: any; onOpen: (salon: any) => void
         </div>
         <div className="flex-1">
           <h3 className="font-semibold text-text-primary">{salon.name}</h3>
-          <p className="text-xs text-text-secondary">{salon.city || 'Salon'}</p>
+          <p className="text-xs text-text-secondary">{salon.city || salon.business_category?.name || 'Business'}</p>
           <div className="flex items-center gap-1">
             <Clock className="w-3 h-3 text-text-secondary" />
             <span className="text-xs text-text-secondary">Open Now</span>
@@ -190,7 +190,7 @@ export default function DiscoverPage() {
       >
         <div>
           <h1 className="text-3xl font-bold text-text-primary mb-2">Discover</h1>
-          <p className="text-text-secondary">Find salons, specialists, and services near you</p>
+          <p className="text-text-secondary">Find businesses, specialists, and services near you</p>
         </div>
         <button
           onClick={() => setViewMode(viewMode === 'list' ? 'map' : 'list')}
@@ -246,10 +246,10 @@ export default function DiscoverPage() {
           <div className="p-8 sm:p-12">
             <div className="flex items-center gap-2 mb-4">
               <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
-              <span className="text-sm font-medium" style={{ color: 'var(--brand-primary, #FFD700)' }}>Featured Salon</span>
+              <span className="text-sm font-medium" style={{ color: 'var(--brand-primary, #FFD700)' }}>Featured business</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold text-text-primary mb-3">{featuredSalons[0].name}</h2>
-            <p className="text-text-secondary mb-6 max-w-2xl">{featuredSalons[0].address || 'Visit our premium salon for an exceptional experience'}</p>
+            <p className="text-text-secondary mb-6 max-w-2xl">{featuredSalons[0].address || 'View services and availability'}</p>
             <div className="flex items-center gap-6 mb-6">
               <div className="flex items-center gap-2">
                 <Star className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
@@ -432,7 +432,7 @@ export default function DiscoverPage() {
             >
               <div className="flex items-center gap-2 mb-4">
                 <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
-                <h2 className="text-xl font-bold text-text-primary">Featured Salons</h2>
+                <h2 className="text-xl font-bold text-text-primary">Featured businesses</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {featuredSalons.slice(0, 3).map((salon: any) => (
@@ -470,7 +470,7 @@ export default function DiscoverPage() {
             >
               <div className="flex items-center gap-2 mb-4">
                 <Flame className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
-                <h2 className="text-xl font-bold text-text-primary">Trending Salons</h2>
+                <h2 className="text-xl font-bold text-text-primary">Trending businesses</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {trendingSalons.slice(0, 3).map((salon: any) => (

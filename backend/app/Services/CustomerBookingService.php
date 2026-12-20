@@ -413,6 +413,15 @@ class CustomerBookingService
             $newLocationId = $newData['location_id'] ?? $booking->location_id;
             $providerId = $booking->provider_id;
 
+            if ($booking->bookingServices()->count() > 1) {
+                if (Carbon::parse($booking->date->toDateString().' '.$booking->time)->lt(now()->addHours(24))) {
+                    throw new \Exception('Cannot reschedule less than 24 hours before appointment');
+                }
+                app(SequentialBooking::class)->move($booking,$newData,true);
+                app(ReminderService::class)->handleBookingRescheduled($booking->id);
+                return $booking;
+            }
+
             // Acquire lock for the NEW interval first (secure before releasing old)
             if ($newSpecialistId) {
                 $this->conflictService->acquireSpecialistLock($newSpecialistId, $providerId);

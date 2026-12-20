@@ -472,3 +472,384 @@
     background-image: var(--brand-gradient, linear-gradient(135deg, var(--brand), var(--brand-2)));
   }
 }
+
+/* TYBUEL Fluid: theme-local materials for shared shell controls. */
+:root, [data-theme] {
+  --material-solid: var(--panel);
+  /* --material-clear: color-mix(in srgb, var(--brand-primary, var(--brand)) 14%, transparent) */
+  /* --material-frost: color-mix(in srgb, var(--material-solid) 92%, transparent) */
+  /* --material-edge: color-mix(in srgb, var(--ink) 12%, transparent) */
+  /* --material-highlight: color-mix(in srgb, var(--ink) 7%, transparent) */
+  /* --glass-inset: inset 0 1px 3px color-mix(in srgb, var(--on-brand) 46%, transparent),
+    inset 0 -2px 5px var(--material-highlight) */
+  /* Recompute at each theme boundary. Dark surfaces need less reflected light. */
+  /* --fluid-shadow-source: var(--canvas) */
+  /* --fluid-light: color-mix(in srgb, var(--ink) 24%, transparent) */
+  /* --fluid-rim: color-mix(in srgb, var(--ink) 12%, transparent) */
+  /* --fluid-specular: color-mix(in srgb, var(--on-brand) 70%, transparent) */
+  /* --fluid-depth: 45% */
+  /* --fluid-transparency: 65% */
+  /* --fluid-frost: .35 */
+  /* --fluid-control-fill: color-mix(in srgb, transparent var(--fluid-transparency), var(--material-solid)) */
+  /* --fluid-shade: color-mix(in srgb, var(--fluid-shadow-source) 15%, transparent) */
+  /* --fluid-lower: color-mix(in srgb, var(--brand-deep) 11%, transparent) */
+  /* --fluid-edge: inset 0 0 0 1px var(--fluid-light),
+    inset 1px 2px 3px var(--fluid-rim), inset -1px -4px 7px var(--fluid-lower) */
+  /* --fluid-curve: linear-gradient(165deg, var(--fluid-rim), transparent 43%),
+    linear-gradient(to bottom, transparent 48%, var(--fluid-lower)) */
+
+  /* Each level pairs a short contact shadow with a diffuse ambient shadow.
+     Content stays on its existing surface without a shadow. */
+  /* --lift-selection: 0 1px 2px var(--fluid-contact), 0 3px 6px var(--fluid-ambient) */
+  /* Upper control shadows paused.
+  --lift-control: inset 1px 1px 2px var(--fluid-rim),
+    inset 0 -2px 4px color-mix(in srgb, var(--brand-deep) 5%, transparent),
+    0 2px 3px color-mix(in srgb, var(--fluid-shadow-source) 5%, transparent),
+    0 5px 10px color-mix(in srgb, var(--fluid-shadow-source) 7%, transparent);
+  */
+  /* --lift-control: none */
+  /* --lift-dock: 0 4px 7px var(--fluid-contact), 0 9px 26px 2px var(--fluid-ambient) */
+  /* --lift-action: 0 4px 7px var(--fluid-shade), 0 12px 23px 1px var(--fluid-shade) */
+  /* --lift-overlay: 0 3px 10px var(--fluid-shade), 0 0 38px 6px var(--fluid-ambient) */
+  /* --fluid-contact: color-mix(in srgb, var(--fluid-shadow-source) 9%, transparent) */
+  /* --fluid-ambient: color-mix(in srgb, var(--fluid-shadow-source) 12%, transparent) */
+  /* --fluid-reflection: radial-gradient(ellipse 80% 46% at 26% -10%, var(--fluid-light), transparent 86%),
+    var(--fluid-curve) */
+  /* --material-depth: inset 0 1px var(--material-highlight), var(--shadow-sm) */
+  /* --material-blur: 12px */
+  --material-radius: 1.375rem;
+  --motion-press: 120ms;
+  --motion-small: 170ms;
+  --motion-overlay: 220ms;
+  --motion-ease: cubic-bezier(.2,.7,.2,1);
+  --dock-gap: max(.5rem, env(safe-area-inset-bottom, 0px));
+}
+/* [data-theme="light"], [data-theme="apple-store"] {
+  --fluid-shadow-source: color-mix(in srgb, var(--ink) 78%, var(--brand-deep));
+  --fluid-light: var(--fluid-specular);
+  --fluid-rim: color-mix(in srgb, var(--on-brand) 32%, transparent);
+} */
+/* [data-theme="light"] .workspace-spatial {
+  background-image: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--brand) 7%, transparent), transparent 65%),
+    linear-gradient(135deg, var(--canvas), var(--panel) 60%, color-mix(in srgb, var(--canvas) 95%, var(--brand-deep)));
+} */
+/* .fluid-foreground, .fluid-solid.fluid-overlay { box-shadow: var(--lift-overlay); } */
+[data-theme="vision-pro"], [data-theme="modern-glass"] {
+  --material-solid: var(--canvas);
+}
+
+@layer components {
+  .fluid-solid, .fluid-frost { background-color: var(--material-solid); }
+  .fluid-frost {
+    border-color: var(--edge-soft);
+    /* box-shadow: var(--material-depth) */
+  }
+  /* @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media not all and (prefers-reduced-transparency: reduce) {
+      .fluid-frost:not(.fluid-frost .fluid-frost) {
+        background-color: var(--material-frost);
+        -webkit-backdrop-filter: blur(var(--material-blur));
+        backdrop-filter: blur(var(--material-blur));
+      }
+    }
+  } */
+  /* Clear indicators sit on an already legible surface, without a second blur. */
+  .fluid-clear, .fluid-dock [aria-current="page"] svg {
+    background-color: var(--panel-2);
+    /* box-shadow: inset 0 1px var(--material-highlight) */
+  }
+  .fluid-dock {
+    bottom: var(--dock-gap);
+    inset-inline: max(.625rem, env(safe-area-inset-left)) max(.625rem, env(safe-area-inset-right));
+    max-width: 34rem;
+    margin-inline: auto;
+    border-radius: var(--material-radius);
+    padding: .125rem .25rem;
+  }
+  .fluid-dock :is(a,button) {
+    min-width: 0;
+    min-height: 44px;
+    color: var(--ink-soft);
+    border-radius: 1rem;
+    font-size: clamp(.625rem, 2.7vw, .75rem);
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
+    transition: color var(--motion-small) var(--motion-ease), scale var(--motion-press) var(--motion-ease);
+  }
+  .fluid-dock svg {
+    box-sizing: content-box;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: .25rem .625rem;
+    border-radius: 1rem;
+    transition: background-color var(--motion-small) var(--motion-ease);
+  }
+  .fluid-dock [aria-current="page"] { color: var(--ink); font-weight: 600; }
+  .fluid-dock [aria-current="page"] svg { color: color-mix(in srgb, var(--brand-primary, var(--brand)) 65%, var(--ink)); }
+  .fluid-press { transition: background-color var(--motion-small), color var(--motion-small), scale var(--motion-press) var(--motion-ease); }
+  .fluid-dock :is(a, button:enabled):active, .fluid-press:enabled:active { scale: .97; }
+  .fluid-dock :focus-visible, .fluid-press:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .fluid-overlay { animation-duration: var(--motion-overlay); animation-timing-function: var(--motion-ease); }
+  @media (pointer: coarse) {
+    body:has(:is(input:not([type=checkbox],[type=radio],[type=button],[type=submit]),textarea,[contenteditable=true]):focus) .fluid-dock {
+      visibility: hidden;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.fluid-dock, .fluid-frost, .fluid-overlay, .fluid-press, .fluid-clear),
+  :is(.fluid-dock, .fluid-frost, .fluid-overlay, .fluid-rail) * {
+    transition: none !important;
+    animation: none !important;
+    scale: none !important;
+  }
+}
+
+/* Mobile workspace controls */
+.fluid-lens, .business-dock, .business-dock [aria-current="page"] {
+  border: 1px solid var(--edge-soft);
+  border-radius: 999px;
+}
+/* .fluid-inset {
+  box-shadow: var(--glass-inset);
+} */
+.fluid-lens {
+  transition: scale var(--motion-press) var(--motion-ease), background-color var(--motion-small);
+}
+/* Reflections sit above the opaque brand fill, beneath the label. */
+/* .fluid-polished, .fluid-selection {
+  background-image: radial-gradient(ellipse 78% 42% at 31% -6%, var(--fluid-specular), transparent 96%);
+  box-shadow: inset 1px 1px 2px var(--fluid-specular), inset 0 0 0 1px var(--fluid-rim),
+    inset 0 -4px 7px color-mix(in srgb, var(--brand-deep) var(--fluid-depth), transparent),
+    var(--polished-lift, var(--lift-selection));
+} */
+/* .fluid-polished {
+  --polished-lift: var(--lift-action);
+  background-image: radial-gradient(ellipse 92% 42% at 28% -8%, var(--fluid-rim), transparent 100%),
+    linear-gradient(to bottom, transparent 54%, var(--fluid-lower));
+} */
+/* .fluid-polished::after, .fluid-selection::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 2px;
+  border-radius: inherit;
+  border: 1px solid var(--fluid-rim);
+  border-top-color: var(--fluid-specular);
+} */
+/* Follow the upper arc, ending before the right corner. */
+/* .fluid-polished::after {
+  inset: 3px 17% auto 9%;
+  height: 24%;
+  border: 0;
+  border-top: 2px solid var(--fluid-specular);
+  border-radius: 1.1rem .25rem 0 0;
+  mask-image: linear-gradient(to right, transparent, currentColor 9% 90%, transparent);
+} */
+/* .fluid-lens, .fluid-dock, .business-dock [aria-current="page"] {
+  border-color: var(--fluid-light);
+} */
+.business-dock [aria-current="page"] {
+  /* background-image: linear-gradient(155deg, var(--fluid-rim), transparent 58%) */
+  /* box-shadow: inset 0 1px 2px var(--fluid-light), inset 0 -3px 6px var(--fluid-lower), var(--lift-selection) */
+}
+.fluid-dock {
+  /* --material-blur: calc(30px * var(--fluid-frost)) */
+  /* --material-frost: color-mix(in srgb, var(--material-solid) 72%, transparent) */
+  /* background-image: var(--fluid-curve) */
+  /* box-shadow: var(--fluid-edge), var(--lift-dock) */
+}
+@layer components {
+  .fluid-lens { background-color: var(--material-solid); }
+}
+.fluid-lens {
+  /* background-image: var(--fluid-reflection) */
+  /* box-shadow: var(--lift-control) */
+}
+.fluid-lens:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media not all and (prefers-reduced-transparency: reduce) {
+    @layer components {
+      .fluid-lens {
+        background-color: var(--fluid-control-fill);
+      }
+    }
+    .fluid-lens:not(.fluid-frost *),
+    .workspace-topline > div:last-child > button:first-child:not(.fluid-frost *) {
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+    }
+    .workspace-topline > div:last-child > button:first-child {
+      --notification-fill: var(--fluid-control-fill);
+    }
+  }
+} */
+.fluid-lens:active { scale: .97; }
+.business-dock :is(a,button) {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 3.75rem;
+  gap: .25rem;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.business-dock [aria-current="page"] {
+  background-color: var(--panel-2);
+  color: color-mix(in srgb, var(--brand) 70%, var(--ink));
+}
+.business-dock [aria-current="page"] svg {
+  color: inherit;
+}
+.fluid-dock :is(a, button, span, svg) { overflow: visible; }
+.business-dock :is(a,button) svg {
+  border-radius: 0;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  /* box-shadow: none */
+  background: none;
+}
+@media (max-width: 767px) {
+  .workspace-topline > div:last-child > button:first-child {
+    /* background-image: var(--fluid-reflection) */
+    /* box-shadow: var(--lift-control) */
+    border-radius: 50%;
+    min-width: 44px;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    background-color: var(--material-solid);
+    border: 1px solid var(--edge-soft);
+  }
+  .workspace-topline > div:first-child > :first-child {
+    border-radius: .75rem;
+    /* box-shadow: var(--glass-inset) */
+    overflow: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fluid-lens, .fluid-lens:active { transition: none; scale: none; }
+}
+
+/* Solid controls in the business shell. Keep filled actions and form fields intact. */
+.workspace-spatial main :where(button.inline-flex, button.fluid-press, a.inline-flex, select):is(.bg-panel, .bg-panel-2):not(.grid, .bg-brand *, :disabled, [aria-pressed="true"], [aria-selected="true"], [role="switch"], .w-full, .flex-col, dialog *) {
+  border-radius: 999px;
+  border-color: var(--edge-soft);
+  box-shadow: none;
+}
+.workspace-spatial main :is(button[aria-haspopup="dialog"], button[aria-label]):has(> svg:only-child):where(.text-brand, .text-ink-soft, .text-ink):not(.bg-brand *, [aria-pressed="true"], .bg-brand, .bg-brand\/10, dialog *, .fluid-lens) {
+  background-color: var(--material-solid);
+  border-radius: 999px;
+  outline: 1px solid var(--edge-soft);
+  outline-offset: -1px;
+}
+.workspace-spatial main :is(button, a, select):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.workspace-spatial main :is(label,div).bg-panel:has(> input[type="search"]) {
+  border-radius: 999px;
+  outline: 1px solid var(--edge-soft);
+}
+.workspace-spatial main .fluid-press:not(:focus-visible) { box-shadow: none; }
+
+/* KPI materials. The active theme supplies color-scheme and the brand pair. */
+:root, [data-theme] {
+  --kpi-primary: var(--brand);
+  --kpi-success: light-dark(#047857, #6ee7b7);
+  --kpi-information: light-dark(#1d4ed8, #93c5fd);
+  --kpi-attention: light-dark(#a04c05, #fcd34d);
+  --kpi-negative: light-dark(#be123c, #fda4af);
+  --kpi-neutral: light-dark(#475569, #cbd5e1);
+  --kpi-intensity: 33%;
+  --kpi-perimeter: 1.5px;
+  --kpi-icon-size: 140px;
+  --kpi-clip: 8%;
+  --kpi-opacity: .05;
+  --kpi-light: light-dark(white, rgb(255 255 255 / 26%));
+  --kpi-base: var(--material-solid);
+}
+[data-kpi="primary"] { --kpi-accent: var(--kpi-primary); }
+[data-kpi="success"] { --kpi-accent: var(--kpi-success); }
+[data-kpi="information"] { --kpi-accent: var(--kpi-information); }
+[data-kpi="attention"] { --kpi-accent: var(--kpi-attention); }
+[data-kpi="negative"] { --kpi-accent: var(--kpi-negative); }
+[data-kpi="neutral"] { --kpi-accent: var(--kpi-neutral); }
+
+[data-kpi], .kpi-hero {
+  overflow-wrap: anywhere;
+  --kpi-rim: var(--kpi-light);
+  --kpi-foreground: var(--ink);
+  --kpi-chart: var(--kpi-accent);
+  --kpi-watermark: var(--kpi-accent);
+  --kpi-base: var(--material-solid);
+  --kpi-tint: color-mix(in srgb, var(--kpi-accent) 72%, var(--kpi-base));
+  --kpi-surface: linear-gradient(145deg, var(--kpi-base) 12%,
+    color-mix(in srgb, var(--kpi-tint) var(--kpi-intensity), var(--kpi-base)));
+  background-color: var(--kpi-base);
+  background-image: var(--kpi-surface);
+  color: var(--kpi-foreground, var(--ink));
+  box-shadow: inset 0 var(--kpi-perimeter) 0 var(--kpi-rim),
+    inset 0 0 0 var(--kpi-perimeter) color-mix(in srgb, var(--kpi-rim) 88%, transparent);
+}
+.kpi-hero {
+  --kpi-base: var(--brand);
+  --kpi-chart: var(--on-brand);
+  --kpi-foreground: var(--on-brand);
+  --kpi-rim: color-mix(in srgb, var(--kpi-light) 32%, transparent);
+  --kpi-surface: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand-deep) var(--kpi-intensity), var(--brand)));
+}
+[data-kpi] :is(p, strong, dt, dd) { color: inherit; }
+[data-kpi] :is(p, dt) { opacity: 1; }
+.kpi-hero > :is(h1,h2) { color: var(--on-brand); }
+.kpi-symbol {
+  color: color-mix(in srgb, var(--kpi-accent) 75%, var(--ink));
+  background-color: color-mix(in srgb, var(--kpi-accent) 9%, transparent);
+}
+.kpi-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
+.kpi-watermark {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(var(--kpi-icon-size), 72%);
+  height: min(var(--kpi-icon-size), 110%);
+  transform: translate(var(--kpi-clip), var(--kpi-clip)) rotate(-11deg);
+  color: var(--kpi-watermark, currentColor);
+  opacity: var(--kpi-opacity);
+}
+/* A chart is the only illustration on its KPI. */
+:is([data-kpi], .kpi-hero):has(.recharts-wrapper, [data-microchart]) .kpi-art {
+  display: none;
+}
+@media (forced-colors: active) {
+  .kpi-art { display: none; }
+  [data-kpi], .kpi-hero { outline: 1px solid CanvasText; }
+}
+
+/* Native sheets and popups without an existing motion controller. */
+@keyframes workspace-enter {
+  from { opacity: 0; translate: 0 var(--popup-rise, .5rem); }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]:not(:has(> .fluid-foreground)),
+  dialog[open] > .fluid-foreground,
+  .workspace-spatial :is([role="dialog"], [role="menu"], [role="listbox"]):not([data-state], [style*="transform"], [hidden]) {
+    animation: workspace-enter var(--motion-overlay) var(--motion-ease);
+  }
+  dialog[open]::backdrop {
+    --popup-rise: 0px;
+    animation: workspace-enter var(--motion-small) var(--motion-ease);
+  }
+  @media (max-width: 767px) {
+    dialog[open] > .fluid-foreground { --popup-rise: 1.25rem; }
+  }
+}

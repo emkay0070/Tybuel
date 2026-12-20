@@ -50,7 +50,9 @@ class BookingOrchestrator
     {
         // 0. Idempotency Check
         if (!empty($validatedData['idempotency_key'])) {
-            $existingBooking = Booking::where('idempotency_key', $validatedData['idempotency_key'])->first();
+            $existingBooking = Booking::where('provider_id',$validatedData['provider_id'])
+                ->when(!empty($validatedData['location_id']),fn($q)=>$q->where('location_id',$validatedData['location_id']))
+                ->where('idempotency_key', $validatedData['idempotency_key'])->first();
             if ($existingBooking) {
                 // Determine if we need to return full payload (customer/portal) or just booking.
                 // For simplicity, we just return the existing booking.
@@ -152,7 +154,7 @@ class BookingOrchestrator
             // internal_booking bypass: staff walk-ins operate at an arbitrary time (customer
             // is physically present). Only the exact-slot-match constraint is bypassed.
             // Booking conflict detection still runs via the concurrency lock above.
-            if ($assignment && empty($validatedData['internal_booking'])) {
+            if ($assignment && empty($validatedData['internal_booking']) && count((array)$validatedData['service_id']) === 1) {
                 $bookabilityResult = $bookabilityEngine->isSlotBookable(
                     $this->availabilityEngine,
                     $assignment->id,
@@ -189,6 +191,13 @@ class BookingOrchestrator
                 $this->conflictService->acquireSpecialistLock($specialistId, $providerId);
             } else {
                 $this->conflictService->acquireProviderLock($providerId);
+            }
+
+            if (count((array)$validatedData['service_id']) > 1) {
+                if (empty($validatedData['internal_booking'])) {
+                    $validatedData['slot_locked_until'] = CarbonImmutable::now()->addMinutes(10);
+                }
+                return $this->bookingService->createBookingWithAccount($validatedData);
             }
 
             // 3b. Calculate occupied interval for conflict detection
@@ -240,6 +249,8 @@ class BookingOrchestrator
                 if ($resourceAllocations->isNotEmpty()) {
                     $resourceIds = $resourceAllocations->pluck('resource_id')->toArray();
                     $this->conflictService->acquireResourceLocks($resourceIds);
+                    $checked = $this->resourceAllocator->allocateResources($serviceId,$locationId,CarbonImmutable::parse($date),$time,$this->calculateEndTime($time,$serviceId));
+                    if ($checked->pluck('resource_id')->all() !== $resourceIds) throw new \Exception('Resource availability changed.');
                 }
             } catch (\Exception $e) {
                 // If resource allocation fails, throw exception
@@ -282,7 +293,7 @@ class BookingOrchestrator
      * The resolved location is written back into $validatedData so downstream
      * pipeline stages (bookability, conflicts, persistence) use a single value.
      */
-    private function resolveAndValidateLocation(array &$validatedData, string $providerId): ?string
+    public function resolveAndValidateLocation(array &$validatedData, string $providerId): ?string
     {
         $locationId = $validatedData['location_id'] ?? null;
 
@@ -302,7 +313,7 @@ class BookingOrchestrator
         // Omitted: resolve the provider's primary location, then any active location.
         $provider = \App\Models\Provider::with('providerType')->find($providerId);
 
-        $resolved = $provider?->locations()->where('is_primary', true)->first()
+        $resolved = $provider?->locations()->where('is_active',true)->where('is_primary', true)->first()
             ?? $provider?->locations()->where('is_active', true)->first();
 
         if ($resolved) {

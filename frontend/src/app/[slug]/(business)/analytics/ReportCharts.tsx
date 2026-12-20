@@ -16,7 +16,7 @@ export function Empty({children = 'No activity recorded'}: {children?:React.Reac
 export function Plot({points, currency, financial=false, lines=false, hero=false}: {
   points:Point[]; currency?:string|null; financial?:boolean; lines?:boolean; hero?:boolean;
 }) {
-  const ink = hero ? 'var(--on-brand)' : 'var(--brand)';
+  const ink = hero ? 'var(--kpi-chart, var(--on-brand))' : 'var(--kpi-chart, var(--brand))';
   const peak = Math.max(...points.map(p=>p.value));
   const axes = <>
     <CartesianGrid vertical={false} stroke={hero ? ink : 'var(--edge)'} strokeOpacity={hero ? .2 : .8} strokeDasharray="4 5"/>

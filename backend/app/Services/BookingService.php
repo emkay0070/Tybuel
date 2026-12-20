@@ -196,6 +196,9 @@ class BookingService
      */
     public function createGuestBooking(array $data): Booking
     {
+        if (count((array)$data['service_id']) > 1) {
+            return app(BookingOrchestrator::class)->reserveAndBook($data)['booking'];
+        }
         $providerId = $data['provider_id'];
         $locationId = $data['location_id'] ?? null;
         $specialistId = $data['specialist_id'] ?? null;
@@ -432,7 +435,13 @@ class BookingService
             
             // Generate PaymentInstruction snapshot
             $paymentRulesEngine = app(\App\Services\PaymentRulesEngine::class);
-            $paymentInstruction = $paymentRulesEngine->generatePaymentInstructions($serviceId, $providerId, $locationId, $servicePrice);
+            $sequence = app(SequentialBooking::class);
+            $plan = count((array)$data['service_id']) > 1 ? $sequence->reserve($data) : [];
+            if ($plan) {
+                [$paymentInstruction,$lines] = $sequence->price($plan,$providerId,$locationId);
+            } else {
+                $paymentInstruction = $paymentRulesEngine->generatePaymentInstructions($serviceId, $providerId, $locationId, $servicePrice);
+            }
 
             // Determine deposit requirement and payment status
             $requiresDeposit = $paymentInstruction->customerAction === 'pay_now';
@@ -445,8 +454,16 @@ class BookingService
                 $bookingStatus = $this->determineInitialBookingStatus($providerId, $locationId, $serviceId, false);
             }
 
+            if (!$requiresDeposit && $plan) {
+                foreach ($plan as $row) {
+                    if ($this->determineInitialBookingStatus($providerId,$locationId,$row['id'],false) === 'pending') {
+                        $bookingStatus = 'pending';
+                        break;
+                    }
+                }
+            }
             $paymentSnapshotArray = (array) $paymentInstruction;
-            $paymentSnapshotArray['service_lines'] = app(\App\Services\Finance\ServiceLines::class)->capture(
+            $paymentSnapshotArray['service_lines'] = $lines ?? app(\App\Services\Finance\ServiceLines::class)->capture(
                 $providerId, $locationId, $paymentInstruction->currency,
                 array_map(fn ($id) => ['service_id'=>$id], (array)$data['service_id']), false
             );
@@ -480,42 +497,20 @@ class BookingService
                 'slot_locked_until' => $data['slot_locked_until'] ?? null,
             ]);
 
-            // Create BookingService records with timing
-            $serviceIds = is_array($data['service_id']) ? $data['service_id'] : [$data['service_id']];
-            
-            // Get timezone from location or provider
-            $location = $locationId ? \App\Models\Location::find($locationId) : null;
-            $timezone = $location?->timezone ?? $provider?->timezone ?? 'Africa/Kampala';
-            
-            // Normalize time to HH:MM format (strip seconds if present)
-            $normalizedTime = substr($time, 0, 5);
-            $startTime = Carbon::createFromFormat('Y-m-d H:i', "{$date} {$normalizedTime}", $timezone);
-            foreach ($serviceIds as $index => $serviceId) {
-                $service = \App\Models\Service::find($serviceId);
-                $endTime = $startTime->copy()->addMinutes($service->duration);
-
-                $bookingService = BookingServiceModel::create([
-                    'booking_id' => $booking->id,
-                    'service_id' => $serviceId,
-                    'start_time' => $startTime,
-                    'end_time' => $endTime,
-                ]);
-
-                // Create resource allocations if provided
-                if (isset($data['resource_allocations'])) {
-                    foreach ($data['resource_allocations'] as $allocation) {
-                        ResourceAllocation::create([
-                            'booking_id' => $booking->id,
-                            'booking_service_id' => $bookingService->id,
-                            'resource_id' => $allocation['resource_id'],
-                            'start_time' => $startTime,
-                            'end_time' => $endTime,
-                        ]);
-                    }
+            if ($plan) {
+                $sequence->persist($booking,$plan);
+                foreach ($plan as $row) {
+                    $this->invalidateAvailabilityCache($providerId,$locationId,$date,$row['id'],$specialistId);
                 }
-
-                // Advance start time for next service if multiple
-                $startTime = $endTime;
+            } else {
+                $start = Carbon::parse("$date $time", $booking->location?->timezone ?? $provider->timezone);
+                $end = $start->copy()->addMinutes($resolvedService->duration);
+                $line = BookingServiceModel::create(['booking_id'=>$booking->id,'service_id'=>$serviceId,
+                    'start_time'=>$start,'end_time'=>$end]);
+                foreach ($data['resource_allocations'] ?? [] as $resource) {
+                    ResourceAllocation::create(['booking_id'=>$booking->id,'booking_service_id'=>$line->id,
+                        'resource_id'=>$resource['resource_id'],'start_time'=>$start,'end_time'=>$end]);
+                }
             }
 
             // Track customer-specialist relationship if specialist is assigned
@@ -692,6 +687,10 @@ class BookingService
         if ($newStatus === 'completed') {
             return DB::transaction(function () use ($booking, $newStatus, $actorType, $actorId, $reason) {
                 $locked = Booking::where('provider_id',$booking->provider_id)->lockForUpdate()->findOrFail($booking->id);
+                $sessions = $locked->bookingServices()->pluck('session_status');
+                if ($sessions->count() > 1 && $sessions->contains(fn($status)=>$status !== 'completed')) {
+                    throw ValidationException::withMessages(['status'=>'Complete the remaining services first.']);
+                }
                 $result = $this->applyStatus($locked,$newStatus,$actorType,$actorId,$reason);
                 app(\App\Services\Finance\ServiceLines::class)->delivered($result);
                 app(\App\Domain\Finance\Journal\JournalPostingService::class)->releaseAdvances($result);
@@ -762,6 +761,12 @@ class BookingService
         // Schedule reminders when booking is confirmed
         if ($newStatus === 'confirmed') {
             $this->reminderService->scheduleRemindersForBooking($booking);
+        }
+
+        if (in_array($newStatus,['cancelled','rescheduled'],true)) {
+            foreach ($booking->bookingServices()->pluck('service_id')->unique() as $id) {
+                $this->invalidateAvailabilityCache($booking->provider_id,$booking->location_id,$booking->date->toDateString(),$id,$booking->specialist_id);
+            }
         }
 
         // Cancel reminders when booking is cancelled
@@ -1017,6 +1022,14 @@ class BookingService
                 $this->conflictService->acquireProviderLock($booking->provider_id);
             }
 
+            $originalRows = $booking->bookingServices()->orderBy('start_time')->get();
+            if ($originalRows->count() > 1) {
+                $booking = Booking::lockForUpdate()->findOrFail($booking->id);
+                if ($booking->transactions()->exists() || $booking->paymentRequests()->exists() || $booking->amount_paid > 0 ||
+                    $newLocationId !== $booking->location_id || $originalRows->contains(fn($r)=>$r->session_status !== 'scheduled')) {
+                    throw ValidationException::withMessages(['new_booking_data'=>'Cannot transfer collected payments, locations or started services to a replacement booking.']);
+                }
+            }
             // Check for conflicts at the NEW interval
             $service = \App\Models\Service::find($booking->service_id);
             $newServiceStart = Carbon::parse("{$newDate} {$newTime}");
@@ -1079,15 +1092,24 @@ class BookingService
 
             // Create new booking using existing booking creation flow
             // Use internal_booking bypass since conflict check already performed above
-            $newBooking = $this->createGuestBooking(array_merge($newBookingData, [
-                'provider_id' => $booking->provider_id,
-                'location_id' => $newLocationId,
-                'customer_id' => $booking->customer_id,
-                'specialist_id' => $newSpecialistId,
-                'service_id' => $booking->service_id,
-                '_lock_acquired' => true, // Lock already acquired above
-                'internal_booking' => true, // Bypass availability validation - conflict check already done
-            ]));
+            if ($originalRows->count() > 1) {
+                $plan = app(SequentialBooking::class)->reserve([
+                    'provider_id'=>$booking->provider_id,'specialist_id'=>$newSpecialistId,'location_id'=>$newLocationId,
+                    'date'=>$newDate,'time'=>$newTime,'service_id'=>$originalRows->pluck('service_id')->all(),'internal_booking'=>true,
+                ]);
+                $newBooking = Booking::create($booking->only(['provider_id','location_id','customer_id','service_id',
+                    'payment_snapshot','payment_strategy','deposit_required','amount_due','amount_paid','amount_remaining','payment_status','notes']) + [
+                    'specialist_id'=>$newSpecialistId,'date'=>$newDate,'time'=>$newTime,
+                    'status'=>$this->determineInitialBookingStatus($booking->provider_id,$newLocationId,$booking->service_id),
+                ]);
+                app(SequentialBooking::class)->persist($newBooking,$plan);
+            } else {
+                $newBooking = $this->createGuestBooking(array_merge($newBookingData, [
+                    'provider_id'=>$booking->provider_id,'location_id'=>$newLocationId,'customer_id'=>$booking->customer_id,
+                    'specialist_id'=>$newSpecialistId,'service_id'=>$booking->service_id,
+                    '_lock_acquired'=>true,'internal_booking'=>true,
+                ]));
+            }
 
             // Link new booking to original
             $newBooking->update(['rescheduled_from_booking_id' => $booking->id]);

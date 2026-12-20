@@ -1922,9 +1922,9 @@ class ApiClient {
     return response.data;
   }
 
-  async getProviderServicePaymentInstructions(providerId: string, serviceId: string) {
+  async getProviderServicePaymentInstructions(providerId: string, serviceId: string, serviceIds?: string[], locationId?: string) {
     const response = await this.client.get('/v1/booking-context/payment', {
-      params: { provider_id: providerId, service_id: serviceId }
+      params: { provider_id: providerId, service_id: serviceId, service_ids: serviceIds, location_id: locationId }
     });
     return response.data;
   }
