@@ -463,6 +463,16 @@
     .profile-tabs::-webkit-scrollbar {
       display: none;
     }
+
+    /* Keep horizontal strips (category chips etc.) scrollable without
+       showing a scrollbar track. */
+    .no-scrollbar {
+      scrollbar-width: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   .text-brand-gradient {

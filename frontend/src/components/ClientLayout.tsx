@@ -57,8 +57,8 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
 
   return (
     <div className="min-h-[100dvh] bg-canvas font-sans text-ink selection:bg-brand/30 flex flex-col overflow-x-hidden">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-50 fluid-frost border-b">
+      {/* Top Navigation — desktop only; small screens use the bottom dock */}
+      <header className="hidden md:block sticky top-0 z-50 fluid-frost border-b">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between">
 
           {/* Logo Area */}

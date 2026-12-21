@@ -29,7 +29,7 @@ export function ProviderDiscoveryMap({ onProviderSelect }: ProviderDiscoveryMapP
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
-  const [mapStyle, setMapStyle] = useState('dark-v11');
+  const [mapStyle, setMapStyle] = useState('mapbox://styles/mapbox/dark-v11');
   const [mapError, setMapError] = useState(false);
   
   // Default to Kampala, Uganda

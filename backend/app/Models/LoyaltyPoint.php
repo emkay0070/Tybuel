@@ -46,11 +46,12 @@ class LoyaltyPoint extends Model
     }
 
     /**
-     * Get customer's current balance for a provider
+     * Get customer's current balance for a provider.
+     * A null provider scope matches platform-level (provider-less) points.
      */
-    public static function getCustomerBalance(string $customerId, string $providerId): int
+    public static function getCustomerBalance(string $customerId, ?string $providerId = null): int
     {
-        return self::where('customer_id', $customerId)
+        return (int) self::where('customer_id', $customerId)
             ->where('provider_id', $providerId)
             ->sum('balance');
     }
@@ -58,7 +59,7 @@ class LoyaltyPoint extends Model
     /**
      * Get customer's current tier for a provider
      */
-    public static function getCustomerTier(string $customerId, string $providerId): string
+    public static function getCustomerTier(string $customerId, ?string $providerId = null): string
     {
         $latest = self::where('customer_id', $customerId)
             ->where('provider_id', $providerId)
@@ -71,7 +72,7 @@ class LoyaltyPoint extends Model
     /**
      * Get customer's tier progress for a provider
      */
-    public static function getTierProgress(string $customerId, string $providerId): array
+    public static function getTierProgress(string $customerId, ?string $providerId = null): array
     {
         $latest = self::where('customer_id', $customerId)
             ->where('provider_id', $providerId)

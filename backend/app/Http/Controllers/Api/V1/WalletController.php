@@ -43,15 +43,19 @@ class WalletController extends Controller
     /**
      * Get loyalty points history
      */
+    /**
+     * Wallet page transaction history (loyalty points).
+     * Scoped by provider — loyalty_points has no salon_id column.
+     */
     public function transactions(Request $request): JsonResponse
     {
         $customerId = $request->attributes->get('customer_id');
-        $salonId = $request->attributes->get('salon_id');
+        $providerId = $request->attributes->get('provider_id');
         $limit = $request->query('limit', 20);
 
         try {
             $points = \App\Models\LoyaltyPoint::where('customer_id', $customerId)
-                ->where('salon_id', $salonId)
+                ->where('provider_id', $providerId)
                 ->with('offer')
                 ->orderBy('created_at', 'desc')
                 ->limit($limit)
