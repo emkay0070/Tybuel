@@ -1,738 +1,494 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { Calendar, Sparkles, Wallet, User, Scissors, Clock, ChevronRight, Repeat, Gift, TrendingUp, Award, ArrowRight } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+  ArrowRight,
+  Calendar,
+  Car,
+  ChevronRight,
+  Clock,
+  Flower,
+  Hand,
+  Heart,
+  Repeat,
+  Scissors,
+  Sparkles,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import Link from 'next/link';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
-import { usePortalBrand } from '@/contexts/PortalBrandContext';
 import { portalApiClient } from '@/lib/portal-api-client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { FeatureGuard } from '@/components/ui/FeatureGuard';
-import { useRouter } from 'next/navigation';
-import { QuickActionSkeleton, StatCardSkeleton, ServiceCardSkeleton, CardSkeleton } from '@/components/ui/LoadingSkeleton';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useQuery } from '@tanstack/react-query';
 import { ErrorState } from '@/components/ui/error-state';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PortalAvatarBell } from '@/components/portal/PortalAvatarBell';
 
-function formatDate(dateStr: string): string {
+/* ── helpers ─────────────────────────────────────────────────────────── */
+
+/** Shape returned by GET /portal/bookings (upcoming and history items). */
+interface PortalBooking {
+  id: string;
+  provider_id?: string | null;
+  date: string;
+  time?: string | null;
+  status?: string;
+  service?: { id?: string; name?: string; price?: number | string | null } | null;
+  staff?: { name?: string } | null;
+  salon?: { id?: string; name?: string } | null;
+}
+
+interface CategoryItem {
+  id?: string;
+  slug?: string;
+  name?: string;
+  icon?: string;
+}
+
+interface SpecialistItem {
+  id?: string;
+  name?: string;
+  headline?: string;
+  specialties?: string[];
+  photo?: string;
+  photo_url?: string;
+}
+
+interface SalonItem {
+  id?: string;
+  name?: string;
+  display_name?: string;
+  city?: string;
+  logo?: string;
+}
+
+function formatLongDate(dateStr?: string): string {
   if (!dateStr) return '';
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const d = new Date(dateStr.length === 10 ? `${dateStr}T00:00:00` : dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 }
 
-function formatTime(timeStr: string): string {
+function formatTime(timeStr?: string | null): string {
   if (!timeStr) return '';
-  const time = new Date(timeStr);
-  return time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  const m = /^(\d{1,2}):(\d{2})/.exec(timeStr);
+  if (m) {
+    const hour = parseInt(m[1], 10);
+    const suffix = hour >= 12 ? 'PM' : 'AM';
+    const h12 = hour % 12 || 12;
+    return `${h12}:${m[2]} ${suffix}`;
+  }
+  const d = new Date(timeStr);
+  if (isNaN(d.getTime())) return timeStr;
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
 }
+
+function formatPrice(price?: number | string | null): string {
+  if (price == null || price === '') return '';
+  const n = Number(price);
+  if (!isFinite(n)) return '';
+  return `UGX ${n.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+}
+
+function upcomingEyebrow(dateStr: string): string {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const d = new Date(`${dateStr.length === 10 ? dateStr : dateStr.slice(0, 10)}T00:00:00`);
+  if (isNaN(d.getTime())) return 'COMING UP';
+  const diff = Math.round((d.getTime() - today.getTime()) / 86_400_000);
+  if (diff <= 0) return 'COMING UP TODAY';
+  if (diff === 1) return 'COMING UP TOMORROW';
+  return `COMING UP ${d
+    .toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+    .toUpperCase()}`;
+}
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+// The portal UI sends `?service_id=…&provider_id=…` — the booking flow reads
+// exactly these params (it ignores legacy `service`/`staff`/`reschedule` ones).
+function rebookHref(booking: PortalBooking): string {
+  const params = new URLSearchParams();
+  if (booking?.service?.id) params.set('service_id', booking.service.id);
+  if (booking?.provider_id) params.set('provider_id', booking.provider_id);
+  const qs = params.toString();
+  return `/portal/bookings/new${qs ? `?${qs}` : ''}`;
+}
+
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  scissors: Scissors,
+  barber: Scissors,
+  hand: Hand,
+  flower: Flower,
+  heart: Heart,
+  car: Car,
+};
+
+const BRAND_GRADIENT =
+  'linear-gradient(135deg, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))';
+const BRAND_GRADIENT_ALT =
+  'linear-gradient(135deg, var(--brand-secondary, var(--brand-2)), var(--brand-primary, var(--brand)))';
+
+/* ── page ────────────────────────────────────────────────────────────── */
 
 export default function PortalHomePage() {
-  const { customer, salon, isLoading: authLoading } = usePortalAuth();
-  const { brand } = usePortalBrand();
-  const queryClient = useQueryClient();
-  const router = useRouter();
+  const { customer, isLoading: authLoading } = usePortalAuth();
+  const reduceMotion = useReducedMotion();
 
-  const { data: homeData, isLoading: homeLoading, error, refetch } = useQuery({
-    queryKey: ['portal-home'],
-    queryFn: () => portalApiClient.get('/portal/home'),
+  const fade = (delay = 0) => ({
+    initial: { opacity: 0, y: 20 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: reduceMotion ? 0 : 0.5, delay: reduceMotion ? 0 : delay },
+  });
+
+  // Primary state driver: works for every account (the legacy /portal/home
+  // payload is location-gated and returns an empty state otherwise).
+  const {
+    data: bookingsData,
+    isLoading: bookingsLoading,
+    error: bookingsError,
+    refetch,
+  } = useQuery({
+    queryKey: ['portal-bookings', 'summary'],
+    queryFn: () => portalApiClient.get('/portal/bookings'),
     enabled: !!customer,
     retry: 1,
   });
 
-  const cancelMutation = useMutation({
-    mutationFn: (bookingId: string) => portalApiClient.patch(`/portal/bookings/${bookingId}/cancel`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['portal-home'] });
-    },
+  const { data: categoriesData } = useQuery({
+    queryKey: ['portal-home-categories'],
+    queryFn: () => portalApiClient.get('/business-categories'),
+    staleTime: 10 * 60 * 1000,
+    retry: 1,
   });
 
-  if (authLoading || homeLoading) {
+  const { data: specialistsData } = useQuery({
+    queryKey: ['portal-home-specialists'],
+    queryFn: () => portalApiClient.get('/specialists'),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const { data: salonsData } = useQuery({
+    queryKey: ['portal-home-salons'],
+    queryFn: () => portalApiClient.get('/salons'),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  if (authLoading || bookingsLoading) {
     return (
-      <div className="space-y-8">
-        {/* Greeting Skeleton */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="space-y-2"
-        >
-          <Skeleton className="h-10 w-64 rounded-xl" />
-          <Skeleton className="h-5 w-48 rounded-lg" />
-        </motion.div>
-
-        {/* Quick Actions Skeleton */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-          className="grid grid-cols-2 sm:grid-cols-4 gap-4"
-        >
-          <QuickActionSkeleton />
-          <QuickActionSkeleton />
-          <QuickActionSkeleton />
-          <QuickActionSkeleton />
-        </motion.div>
-
-        {/* Next Appointment Skeleton */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-        >
-          <CardSkeleton />
-        </motion.div>
-
-        {/* Stats Cards Skeleton */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.4 }}
-          className="grid grid-cols-2 sm:grid-cols-3 gap-4"
-        >
-          <StatCardSkeleton />
-          <StatCardSkeleton />
-          <StatCardSkeleton />
-        </motion.div>
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-40 rounded-lg" />
+          <Skeleton className="h-9 w-64 rounded-xl" />
+        </div>
+        <Skeleton className="h-56 w-full rounded-3xl" />
+        <div className="grid grid-cols-4 gap-3">
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+        </div>
+        <Skeleton className="h-40 w-full rounded-2xl" />
       </div>
     );
   }
 
-  if (error) {
+  if (bookingsError) {
     return (
       <div className="py-12">
         <ErrorState
-          title="Unable to load portal home"
-          description="Something went wrong loading your upcoming visits and rewards. Please try again."
+          title="Unable to load your home"
+          description="Something went wrong loading your visits. Please try again."
           onRetry={() => refetch()}
         />
       </div>
     );
   }
 
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  };
+  const upcoming: PortalBooking[] = bookingsData?.upcoming || [];
+  const history: PortalBooking[] = bookingsData?.history || [];
+  const nextBooking = upcoming[0];
+  const lastVisit = history[0];
 
-  const upcomingBooking = homeData?.next_appointment;
-  const walletSummary = homeData?.wallet_summary;
-  const loyaltySummary = homeData?.loyalty_summary;
-  const recommendedServices = homeData?.recommended_services || [];
-  const favoriteStylist = homeData?.favorite_stylist;
-  const recentVisits = homeData?.recent_visits || [];
-  const lastBooking = homeData?.last_booking;
-  const offers = homeData?.offers || [];
+  const categories: CategoryItem[] = categoriesData?.data || [];
+  const specialists: SpecialistItem[] = specialistsData?.data || [];
+  const salons: SalonItem[] = salonsData?.data || [];
+
+  const professionals = [
+    ...specialists.slice(0, 3).map((s) => ({
+      key: `s-${s.id}`,
+      name: s.name || 'Specialist',
+      sub: s.headline || s.specialties?.[0] || 'Specialist',
+      photo: s.photo || s.photo_url,
+    })),
+    ...salons.slice(0, 1).map((p) => ({
+      key: `p-${p.id}`,
+      name: p.display_name || p.name || 'Business',
+      sub: p.city || 'Salon',
+      photo: p.logo,
+    })),
+  ].slice(0, 4);
+
+  const quickActions = [
+    { icon: Calendar, label: 'Book now', href: '/portal/bookings/new' },
+    { icon: Clock, label: 'My visits', href: '/portal/bookings' },
+    { icon: Heart, label: 'Saved', href: '/portal/favorites' },
+    { icon: Wallet, label: 'Wallet', href: '/portal/wallet' },
+  ];
+
+  const firstName = customer?.name?.trim().split(' ')[0] || 'there';
+  const dateLine = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
 
   return (
-    <div className="space-y-8">
-        {/* Greeting Section */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <h1 className="text-3xl sm:text-4xl font-bold text-text-primary mb-2">
-            {getGreeting()}, {customer?.name || 'there'}
+    <div className="space-y-6">
+      {/* Scrollable strips (categories, book again) keep native scrolling but hide the track */}
+      <style>{`
+        .home-strip { scrollbar-width: none; }
+        .home-strip::-webkit-scrollbar { display: none; }
+      `}</style>
+
+      {/* Greeting — small avatar + bell on mobile (desktop header has its own) */}
+      <motion.div {...fade(0)} className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm text-ink-soft mb-1">{dateLine}</p>
+          <h1 className="text-3xl sm:text-4xl font-bold text-ink font-display">
+            {getGreeting()}, {firstName}.
           </h1>
-          <p className="text-text-secondary">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-          </p>
-        </motion.div>
+        </div>
+        <div className="md:hidden shrink-0 pt-1">
+          <PortalAvatarBell />
+        </div>
+      </motion.div>
 
-        {/* Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-          className="grid grid-cols-2 sm:grid-cols-4 gap-4"
-        >
-          <QuickActionCard
-            icon={Calendar}
-            label="Book Now"
-            href="/portal/bookings/new"
-            color="from-gold to-dark-gold"
-          />
-          <QuickActionCard
-            icon={Sparkles}
-            label="Discover"
-            href="/portal/discover"
-            color="from-purple-500 to-purple-600"
-          />
-          <QuickActionCard
-            icon={Wallet}
-            label="Wallet"
-            href="/portal/wallet"
-            color="from-emerald-500 to-emerald-600"
-          />
-          <QuickActionCard
-            icon={User}
-            label="Profile"
-            href="/portal/profile"
-            color="from-blue-500 to-blue-600"
-          />
-        </motion.div>
-
-        {/* Today's Appointment Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="bg-surface border border-border-light p-6"
-          style={{
-            borderRadius: 'var(--brand-border-radius, 16px)',
-            boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
-          }}
-        >
-          <div className="flex items-center gap-3 mb-4">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{
-                backgroundColor: 'var(--brand-primary, var(--brand))20',
-                borderRadius: 'var(--brand-border-radius, 16px)'
-              }}
-            >
-              <Clock className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
-            </div>
-            <h2 className="text-lg font-semibold text-text-primary">Today's Appointment</h2>
-          </div>
-          {upcomingBooking && upcomingBooking.date === new Date().toISOString().split('T')[0] ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-surface border border-border-light rounded-xl">
-                <div>
-                  <p className="font-semibold text-text-primary">{upcomingBooking.service?.name}</p>
-                  <p className="text-sm text-text-secondary">{upcomingBooking.staff?.name}</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-semibold text-text-primary">{formatTime(upcomingBooking.time)}</p>
-                  <p className="text-sm text-text-secondary">Today</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => router.push(`/portal/bookings/${upcomingBooking.id}/check-in`)}
-                  className="flex-1 px-4 py-2 text-sm font-medium transition-colors rounded-lg"
-                  style={{
-                    backgroundColor: 'var(--brand-primary, var(--brand))',
-                    borderRadius: 'var(--brand-border-radius, 16px)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.opacity = '0.9';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.opacity = '1';
-                  }}
-                >
-                  Check In
-                </button>
-                <button
-                  onClick={() => router.push(`/portal/bookings/new?reschedule=${upcomingBooking.id}`)}
-                  className="flex-1 px-4 py-2 text-sm font-medium transition-colors rounded-lg"
-                  style={{
-                    backgroundColor: 'var(--brand-primary, var(--brand))20',
-                    color: 'var(--brand-primary, var(--brand))',
-                    borderRadius: 'var(--brand-border-radius, 16px)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, var(--brand))30';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, var(--brand))20';
-                  }}
-                >
-                  Reschedule
-                </button>
-              </div>
-            </div>
-          ) : upcomingBooking ? (
-            <div className="space-y-4">
-              <p className="text-text-secondary text-sm">Your next appointment is:</p>
-              <div className="flex items-center justify-between p-4 bg-surface border border-border-light rounded-xl">
-                <div>
-                  <p className="font-semibold text-text-primary">{upcomingBooking.service?.name}</p>
-                  <p className="text-sm text-text-secondary">{upcomingBooking.staff?.name}</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-semibold text-text-primary">{formatDate(upcomingBooking.date)}</p>
-                  <p className="text-sm text-text-secondary">{formatTime(upcomingBooking.time)}</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => router.push(`/portal/bookings/new?reschedule=${upcomingBooking.id}`)}
-                  className="flex-1 px-4 py-2 text-sm font-medium transition-colors rounded-lg"
-                  style={{
-                    backgroundColor: 'var(--brand-primary, var(--brand))20',
-                    color: 'var(--brand-primary, var(--brand))',
-                    borderRadius: 'var(--brand-border-radius, 16px)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, var(--brand))30';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, var(--brand))20';
-                  }}
-                >
-                  Reschedule
-                </button>
-                <button
-                  onClick={() => router.push('/portal/bookings/new')}
-                  className="flex-1 px-4 py-2 text-sm font-medium transition-colors rounded-lg"
-                  style={{
-                    backgroundColor: 'var(--brand-primary, var(--brand))',
-                    borderRadius: 'var(--brand-border-radius, 16px)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.opacity = '0.9';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.opacity = '1';
-                  }}
-                >
-                  Book Today
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <p className="text-text-secondary mb-2">No appointments today</p>
-              <p className="text-text-secondary text-sm mb-4">Book something for today?</p>
-              <button
-                onClick={() => router.push('/portal/bookings/new')}
-                className="px-6 py-2 text-white text-sm font-medium transition-colors rounded-full"
-                style={{
-                  backgroundColor: 'var(--brand-primary, var(--brand))',
-                  borderRadius: 'var(--brand-border-radius, 16px)'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.opacity = '0.9';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.opacity = '1';
-                }}
-              >
-                Book Now
-              </button>
-            </div>
-          )}
-        </motion.div>
-
-        {/* Continue Last Service */}
-        <FeatureGuard feature="rebook" fallback={null}>
-          {lastBooking && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.25 }}
-              className="p-6"
-              style={{
-                background: `linear-gradient(to right, var(--brand-primary, var(--brand))20, var(--brand-secondary, var(--brand-2))20)`,
-                border: `1px solid var(--brand-primary, var(--brand))30`,
-                borderRadius: 'var(--brand-border-radius, 16px)',
-                boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
-              }}
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center"
-                  style={{
-                    backgroundColor: 'var(--brand-primary, var(--brand))20',
-                    borderRadius: 'var(--brand-border-radius, 16px)'
-                  }}
-                >
-                  <Repeat className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-semibold text-text-primary">Continue where you left off</h2>
-                  <p className="text-sm text-text-secondary">{lastBooking.provider?.display_name}</p>
-                </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-text-primary">{lastBooking.service?.name}</p>
-                  <p className="text-sm text-text-secondary">
-                    {lastBooking.staff?.name} • UGX {lastBooking.service?.price?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                  </p>
-                </div>
-                <button
-                  onClick={() => router.push(`/portal/bookings/new?service=${lastBooking.service?.id}&staff=${lastBooking.staff?.id}`)}
-                  className="px-4 py-2 text-white text-sm font-medium transition-colors rounded-lg flex items-center gap-2"
-                  style={{
-                    backgroundColor: 'var(--brand-primary, var(--brand))',
-                    borderRadius: 'var(--brand-border-radius, 16px)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.opacity = '0.9';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.opacity = '1';
-                  }}
-                >
-                  Book Again <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </FeatureGuard>
-
-        {/* Active Offers */}
-        <FeatureGuard feature="offers" fallback={null}>
-          {offers && offers.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-              className="bg-surface border border-border-light p-6"
-              style={{ 
-                borderRadius: 'var(--brand-border-radius, 16px)',
-                boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
-              }}
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center">
-                  <Gift className="w-5 h-5 text-red-500" />
-                </div>
-                <h2 className="text-lg font-semibold text-text-primary">Active Offers</h2>
-              </div>
-              <div className="flex gap-4 overflow-x-auto pb-2">
-                {offers.slice(0, 3).map((offer: any) => (
-                  <div 
-                    key={offer.id} 
-                    className="flex-shrink-0 w-64 border rounded-xl p-4"
-                    style={{ 
-                      background: 'linear-gradient(to bottom right, rgba(239, 68, 68, 0.1), rgba(249, 115, 22, 0.1))',
-                      borderColor: 'rgba(239, 68, 68, 0.2)',
-                      borderRadius: 'var(--brand-border-radius, 16px)'
-                    }}
-                  >
-                    <p className="font-semibold text-text-primary mb-1">{offer.title}</p>
-                    <p className="text-sm text-text-secondary mb-2">{offer.description}</p>
-                    <p className="text-xs text-red-500 font-medium">
-                      {offer.discount_type === 'percentage' ? `${offer.discount_value}% OFF` : `$${offer.discount_value} OFF`}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </FeatureGuard>
-
-        {/* Recommended for You */}
-        {recommendedServices.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.35 }}
-            className="bg-surface border border-border-light p-6"
-            style={{
-              borderRadius: 'var(--brand-border-radius, 16px)',
-              boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
-            }}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center">
-                  <Sparkles className="w-5 h-5 text-purple-500" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-semibold text-text-primary">Because you liked {lastBooking?.service?.name}</h2>
-                  <p className="text-xs text-text-secondary">Recommended for you</p>
-                </div>
-              </div>
-              <a
-                href="/portal/discover"
-                className="text-sm hover:underline flex items-center gap-1"
-                style={{ color: 'var(--brand-primary, var(--brand))' }}
-              >
-                See all <ChevronRight className="w-4 h-4" />
-              </a>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {recommendedServices.slice(0, 4).map((service: any) => (
-                <QuickServiceCard key={service.id} service={service} />
-              ))}
-            </div>
-          </motion.div>
-        )}
-
-        {/* Loyalty Progress */}
-        <FeatureGuard feature="loyalty" fallback={null}>
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
-            className="bg-surface border border-border-light p-6"
-            style={{ 
-              borderRadius: 'var(--brand-border-radius, 16px)',
-              boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
-            }}
-          >
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center">
-                <Award className="w-5 h-5 text-purple-500" />
-              </div>
-              <h2 className="text-lg font-semibold text-text-primary">Loyalty Progress</h2>
-            </div>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-text-primary capitalize">
-                  {loyaltySummary?.tier || 'Bronze'} Member
-                </span>
-                <span className="text-sm text-text-secondary">
-                  {loyaltySummary?.points || 0} points
-                </span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div
-                  className="h-2 rounded-full transition-all"
-                  style={{ 
-                    width: `${loyaltySummary?.tier_progress || 0}%`,
-                    background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`
-                  }}
-                />
-              </div>
-              {loyaltySummary?.points_to_next && loyaltySummary.points_to_next > 0 && (
-                <p className="text-xs text-text-secondary">
-                  {loyaltySummary.points_to_next} points to {loyaltySummary.next_tier || 'next tier'}
+      {/* Dynamic card — reflects the customer's actual situation */}
+      <motion.div
+        {...fade(0.1)}
+        className="bg-panel border border-edge rounded-3xl overflow-hidden flex flex-col sm:flex-row"
+      >
+        <div className="flex-1 p-6 sm:p-8 flex flex-col justify-between gap-6">
+          <div className="space-y-2">
+            {nextBooking ? (
+              <>
+                <p className="text-[11px] font-semibold tracking-[0.18em] text-ink-mute uppercase">
+                  {upcomingEyebrow(nextBooking.date)}
                 </p>
-              )}
-            </div>
-          </motion.div>
-        </FeatureGuard>
-
-        {/* Recent Visits */}
-        <FeatureGuard feature="loyalty" fallback={null}>
-          {recentVisits && recentVisits.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.45 }}
-              className="bg-surface border border-border-light p-6"
-              style={{ 
-                borderRadius: 'var(--brand-border-radius, 16px)',
-                boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
-              }}
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-blue-500" />
-                </div>
-                <h2 className="text-lg font-semibold text-text-primary">Recent Visits</h2>
-              </div>
-              <div className="space-y-3">
-                {recentVisits.slice(0, 3).map((visit: any) => (
-                  <div
-                    key={visit.id}
-                    className="flex items-center justify-between p-3 bg-surface border border-border-light cursor-pointer transition-all"
-                    style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
-                    onClick={() => router.push(`/portal/bookings/new?service=${visit.service?.id}&staff=${visit.staff?.id}`)}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.borderColor = 'var(--brand-primary, var(--brand))';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.borderColor = '';
-                    }}
-                  >
-                    <div>
-                      <p className="font-medium text-text-primary text-sm">{visit.service?.name}</p>
-                      <p className="text-xs text-text-secondary">{visit.staff?.name}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm text-text-primary">{formatDate(visit.date)}</p>
-                      <p className="text-xs text-text-secondary">{formatTime(visit.time)}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </FeatureGuard>
-
-        {/* My Stylist */}
-        <FeatureGuard feature="my_stylist" fallback={null}>
-          {favoriteStylist && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.5 }}
-              className="p-6"
-              style={{ 
-                background: `linear-gradient(to right, var(--brand-primary, var(--brand))10, var(--brand-secondary, var(--brand-2))10)`,
-                border: `1px solid var(--brand-primary, var(--brand))20`,
-                borderRadius: 'var(--brand-border-radius, 16px)',
-                boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
-              }}
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div 
-                  className="w-10 h-10 rounded-xl flex items-center justify-center"
-                  style={{ 
-                    backgroundColor: 'var(--brand-primary, var(--brand))20',
-                    borderRadius: 'var(--brand-border-radius, 16px)'
-                  }}
-                >
-                  <User className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
-                </div>
-                <h2 className="text-lg font-semibold text-text-primary">Your Stylist</h2>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div 
-                    className="w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold"
-                    style={{ 
-                      background: `linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
-                      borderRadius: 'var(--brand-border-radius, 16px)'
-                    }}
-                  >
-                    {favoriteStylist.name?.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-text-primary">{favoriteStylist.name}</p>
-                    <p className="text-sm text-text-secondary">Preferred Stylist</p>
-                  </div>
-                </div>
-                <button 
-                  onClick={() => router.push(`/portal/bookings/new?staff=${favoriteStylist.id}`)}
-                  className="px-4 py-2 text-white text-sm font-medium transition-colors rounded-lg"
-                  style={{ 
-                    backgroundColor: 'var(--brand-primary, var(--brand))',
-                    borderRadius: 'var(--brand-border-radius, 16px)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.opacity = '0.9';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.opacity = '1';
-                  }}
-                >
-                  Book with {favoriteStylist.name?.split(' ')[0]}
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </FeatureGuard>
-
-        {/* Trending Nearby */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.5 }}
-          className="bg-surface border border-border-light p-6"
-          style={{
-            borderRadius: 'var(--brand-border-radius, 16px)',
-            boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
-          }}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center">
-                <TrendingUp className="w-5 h-5 text-orange-500" />
-              </div>
-              <h2 className="text-lg font-semibold text-text-primary">Trending Nearby</h2>
-            </div>
-            <a
-              href="/portal/discover"
-              className="text-sm hover:underline flex items-center gap-1"
-              style={{ color: 'var(--brand-primary, var(--brand))' }}
-            >
-              See all <ChevronRight className="w-4 h-4" />
-            </a>
+                <h2 className="text-2xl sm:text-3xl font-bold text-ink font-display">
+                  Time for a fresh look.
+                </h2>
+                <p className="text-sm font-medium text-ink">{nextBooking.service?.name}</p>
+                <p className="text-sm text-ink-soft">
+                  {formatTime(nextBooking.time)} ·{' '}
+                  {nextBooking.salon?.name || nextBooking.staff?.name || 'Your salon'}
+                </p>
+              </>
+            ) : lastVisit ? (
+              <>
+                <p className="text-[11px] font-semibold tracking-[0.18em] text-ink-mute uppercase">
+                  PICK UP WHERE YOU LEFT OFF
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-bold text-ink font-display">
+                  Ready for another visit?
+                </h2>
+                <p className="text-sm font-medium text-ink">{lastVisit.service?.name}</p>
+                <p className="text-sm text-ink-soft">
+                  Last visit · {formatLongDate(lastVisit.date)}
+                  {lastVisit.service?.price != null && ` · ${formatPrice(lastVisit.service.price)}`}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-[11px] font-semibold tracking-[0.18em] text-ink-mute uppercase">
+                  THE TYBUEL EXPERIENCE
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-bold text-ink font-display">
+                  Your time. Your beauty.
+                </h2>
+                <p className="text-sm text-ink-soft">
+                  Discover services and professionals around you.
+                </p>
+              </>
+            )}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {recommendedServices.slice(0, 4).map((service: any) => (
-              <QuickServiceCard key={service.id} service={service} />
+          <Link
+            href={
+              nextBooking
+                ? '/portal/bookings'
+                : lastVisit
+                  ? rebookHref(lastVisit)
+                  : '/portal/discover'
+            }
+            className="inline-flex items-center gap-2 self-start rounded-full px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: 'var(--brand-primary, var(--brand))',
+              color: 'var(--brand-on, #fff)',
+            }}
+          >
+            {nextBooking ? 'View booking' : lastVisit ? 'Book again' : 'Explore now'}
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </div>
+        <div
+          aria-hidden="true"
+          className="relative sm:w-56 h-32 sm:h-auto shrink-0 flex items-center justify-center"
+          style={{ background: BRAND_GRADIENT }}
+        >
+          <div className="absolute inset-0 opacity-10" style={{ background: 'radial-gradient(circle at 30% 20%, #fff 0%, transparent 60%)' }} />
+          {nextBooking ? (
+            <Calendar className="w-20 h-20 text-white/30 relative" />
+          ) : lastVisit ? (
+            <Repeat className="w-20 h-20 text-white/30 relative" />
+          ) : (
+            <Sparkles className="w-20 h-20 text-white/30 relative" />
+          )}
+        </div>
+      </motion.div>
+
+      {/* Quick actions */}
+      <motion.div {...fade(0.2)} className="grid grid-cols-4 gap-3">
+        {quickActions.map((action) => (
+          <Link
+            key={action.label}
+            href={action.href}
+            className="flex flex-col items-center gap-2 rounded-2xl bg-panel border border-edge p-4 text-center hover:border-brand/40 transition-colors"
+          >
+            <span className="w-11 h-11 rounded-xl bg-panel-2 border border-edge flex items-center justify-center">
+              <action.icon
+                className="w-5 h-5"
+                style={{ color: 'var(--brand-primary, var(--brand))' }}
+                aria-hidden="true"
+              />
+            </span>
+            <span className="text-xs sm:text-sm font-medium text-ink">{action.label}</span>
+          </Link>
+        ))}
+      </motion.div>
+
+      {/* Explore by category */}
+      {categories.length > 0 && (
+        <motion.section {...fade(0.3)}>
+          <SectionHeader title="Explore by category" action={{ label: 'See all', href: '/portal/discover' }} />
+          <div className="home-strip flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
+            {categories.map((category, index) => {
+              const Icon = CATEGORY_ICONS[category.icon ?? ''] || Sparkles;
+              return (
+                <Link
+                  key={category.id || category.slug}
+                  href="/portal/discover"
+                  className="flex-shrink-0 w-28 group"
+                >
+                  <div
+                    className="h-24 rounded-2xl flex items-center justify-center border border-edge group-hover:opacity-90 transition-opacity"
+                    style={{ background: index % 2 === 0 ? BRAND_GRADIENT : BRAND_GRADIENT_ALT }}
+                  >
+                    <Icon className="w-9 h-9 text-white/70" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs font-medium text-ink mt-2 text-center">{category.name}</p>
+                </Link>
+              );
+            })}
+          </div>
+        </motion.section>
+      )}
+
+      {/* Book again — only when real history exists */}
+      {history.length > 0 && (
+        <motion.section {...fade(0.35)}>
+          <SectionHeader title="Book again" action={{ label: 'History', href: '/portal/bookings' }} />
+          <div className="home-strip flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
+            {history.slice(0, 6).map((booking) => (
+              <Link
+                key={booking.id}
+                href={rebookHref(booking)}
+                className="flex-shrink-0 w-56 rounded-2xl bg-panel border border-edge p-4 hover:border-brand/40 transition-colors"
+              >
+                <p className="font-semibold text-ink text-sm truncate">{booking.service?.name}</p>
+                <p className="text-xs text-ink-soft mt-1">
+                  Last visit · {formatLongDate(booking.date)}
+                </p>
+                {booking.service?.price != null && (
+                  <p
+                    className="text-xs font-semibold mt-3"
+                    style={{ color: 'var(--brand-primary, var(--brand))' }}
+                  >
+                    {formatPrice(booking.service.price)}
+                  </p>
+                )}
+              </Link>
             ))}
           </div>
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.4 }}
-          className="grid grid-cols-2 sm:grid-cols-3 gap-4"
-        >
-          <StatCard
-            icon={Scissors}
-            label="Total Visits"
-            value={customer?.visits || 0}
-          />
-          <StatCard
-            icon={Wallet}
-            label="Wallet Balance"
-            value={`UGX ${(walletSummary?.balance || 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`}
-          />
-          <StatCard
-            icon={Sparkles}
-            label="Loyalty Points"
-            value={loyaltySummary?.points || 0}
-          />
-        </motion.div>
-      </div>
-  );
-}
+        </motion.section>
+      )}
 
-function QuickActionCard({ icon: Icon, label, href, color }: { icon: any, label: string, href: string, color: string }) {
-  return (
-    <a
-      href={href}
-      className="bg-surface border border-border-light p-4 hover:shadow-lg group transition-all"
-      style={{ 
-        borderRadius: 'var(--brand-border-radius, 16px)',
-        boxShadow: 'var(--brand-shadow-sm, 0 2px 8px rgba(0,0,0,0.05))'
-      }}
-    >
-      <div 
-        className={`w-12 h-12 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center mb-3 group-hover:scale-110 transition-transform`}
-        style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
-      >
-        <Icon className="w-6 h-6 text-white" />
-      </div>
-      <p className="text-sm font-medium text-text-primary">{label}</p>
-    </a>
-  );
-}
-
-function StatCard({ icon: Icon, label, value }: { icon: any, label: string, value: string | number }) {
-  return (
-    <div 
-      className="bg-surface border border-border-light p-4"
-      style={{ 
-        borderRadius: 'var(--brand-border-radius, 16px)',
-        boxShadow: 'var(--brand-shadow-sm, 0 2px 8px rgba(0,0,0,0.05))'
-      }}
-    >
-      <div className="flex items-center gap-2 mb-2">
-        <Icon className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
-        <p className="text-xs text-text-secondary">{label}</p>
-      </div>
-      <p className="text-2xl font-bold text-text-primary">{value}</p>
+      {/* Discover professionals */}
+      {professionals.length > 0 && (
+        <motion.section {...fade(0.4)}>
+          <SectionHeader title="Discover professionals" action={{ label: 'Explore', href: '/portal/discover' }} />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {professionals.map((item) => (
+              <Link
+                key={item.key}
+                href="/portal/discover"
+                className="rounded-2xl bg-panel border border-edge p-4 flex flex-col items-center text-center gap-2 hover:border-brand/40 transition-colors"
+              >
+                {item.photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.photo}
+                    alt=""
+                    className="w-14 h-14 rounded-full object-cover border border-edge"
+                  />
+                ) : (
+                  <span className="w-14 h-14 rounded-full bg-panel-2 border border-edge flex items-center justify-center text-lg font-semibold text-ink">
+                    {item.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <span className="text-sm font-semibold text-ink truncate w-full">{item.name}</span>
+                <span className="text-xs text-ink-soft truncate w-full">{item.sub}</span>
+                <span className="text-xs font-medium" style={{ color: 'var(--brand-primary, var(--brand))' }}>
+                  Explore profiles
+                </span>
+              </Link>
+            ))}
+          </div>
+        </motion.section>
+      )}
     </div>
   );
 }
 
-function QuickServiceCard({ service }: { service: any }) {
-  const router = useRouter();
+/* ── local pieces ────────────────────────────────────────────────────── */
+
+function SectionHeader({
+  title,
+  action,
+}: {
+  title: string;
+  action?: { label: string; href: string };
+}) {
   return (
-    <div
-      className="bg-surface border border-border-light p-4 transition-all cursor-pointer"
-      style={{
-        borderRadius: 'var(--brand-border-radius, 16px)',
-        boxShadow: 'var(--brand-shadow-sm, 0 2px 8px rgba(0,0,0,0.05))'
-      }}
-      onClick={() => router.push(`/services/${service.id}`)}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.borderColor = 'var(--brand-primary, var(--brand))';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.borderColor = '';
-      }}
-    >
-      <div
-        className="w-full h-24 bg-surface border border-border-light mb-3 flex items-center justify-center"
-        style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
-      >
-        <Scissors className="w-8 h-8 text-text-secondary" />
-      </div>
-      <p className="font-medium text-text-primary text-sm mb-1">{service.name}</p>
-      <p className="text-xs text-text-secondary">UGX {service.price?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
+    <div className="flex items-center justify-between mb-3">
+      <h2 className="text-lg font-bold text-ink">{title}</h2>
+      {action && (
+        <Link
+          href={action.href}
+          className="text-sm font-medium flex items-center gap-1 hover:opacity-80 transition-opacity"
+          style={{ color: 'var(--brand-primary, var(--brand))' }}
+        >
+          {action.label}
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </Link>
+      )}
     </div>
   );
 }

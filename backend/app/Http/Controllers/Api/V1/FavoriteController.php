@@ -17,11 +17,18 @@ class FavoriteController extends Controller
         $customerId = $request->attributes->get('customer_id');
         $type = $request->query('type');
         $collectionId = $request->query('collection_id');
-        
+
         $query = CustomerFavorite::query()->forCustomer($customerId)->with('favoritable');
-        
+
         if ($type && $type !== 'all') {
-            $query->byType($type);
+            // Accept both singular and plural type aliases (the portal UI sends
+            // `providers`/`specialists`/`services`) and map them to the morph class.
+            $typeMap = [
+                'provider' => Provider::class, 'providers' => Provider::class,
+                'specialist' => Specialist::class, 'specialists' => Specialist::class,
+                'service' => Service::class, 'services' => Service::class,
+            ];
+            $query->byType($typeMap[$type] ?? $type);
         }
         
         if ($collectionId) {

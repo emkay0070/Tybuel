@@ -41,9 +41,11 @@ export default function ProviderDetailsDrawer({ isOpen, onClose, provider }: Pro
   const router = useRouter();
 
   const handleBook = () => {
+    // Stay inside the customer portal — the booking flow reads ?provider_id=…
+    // and loads services, availability and staff for that provider.
     const params = new URLSearchParams();
-    params.set('provider_slug', provider.slug);
-    router.push(`/book?${params.toString()}`);
+    params.set('provider_id', provider.id);
+    router.push(`/portal/bookings/new?${params.toString()}`);
     onClose();
   };
 

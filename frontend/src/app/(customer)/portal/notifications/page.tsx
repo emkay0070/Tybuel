@@ -42,8 +42,8 @@ export default function NotificationsPage() {
     );
   }
 
-  const notifications = notificationsResponse?.data?.notifications?.data || [];
-  const unreadCount = notificationsResponse?.data?.unread_count || 0;
+  const notifications = notificationsResponse?.notifications?.data || [];
+  const unreadCount = notificationsResponse?.unread_count || 0;
 
   // Map notification types to icons and colors
   const getNotificationIcon = (type: string) => {

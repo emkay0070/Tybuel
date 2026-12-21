@@ -386,7 +386,7 @@ Route::prefix('v1')->group(function () {
     // Portal protected routes (require portal authentication)
     Route::middleware(['auth:portal'])->group(function () {
         // Portal context middleware resolves salon through customer relationship
-        Route::middleware(['portal.context'])->group(function () {
+        Route::middleware(['portal.db_context', 'portal.context'])->group(function () {
 
             // Portal home - returns everything needed for initial app load
             Route::get('/portal/context', [PortalAccountController::class, 'context']);
@@ -408,6 +408,11 @@ Route::prefix('v1')->group(function () {
 
             // Portal offers
             Route::get('/portal/offers', [OfferController::class, 'customerOffers']);
+
+            // Portal notifications (portal guard; controller filters by customer)
+            Route::get('/portal/notifications', [NotificationController::class, 'index']);
+            Route::post('/portal/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+            Route::post('/portal/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
             
             // Portal loyalty
             Route::get('/portal/loyalty', [LoyaltyController::class, 'summary']);
@@ -440,7 +445,12 @@ Route::prefix('v1')->group(function () {
             Route::get('/portal/collections/{id}', [CollectionController::class, 'show']);
             Route::put('/portal/collections/{id}', [CollectionController::class, 'update']);
             Route::delete('/portal/collections/{id}', [CollectionController::class, 'destroy']);
-            
+
+            // Portal favorites (saved items)
+            Route::get('/portal/favorites', [FavoriteController::class, 'index']);
+            Route::post('/portal/favorites', [FavoriteController::class, 'store']);
+            Route::delete('/portal/favorites/{id}', [FavoriteController::class, 'destroy']);
+
             // Portal timeline
             Route::get('/portal/timeline', [TimelineController::class, 'index']);
             Route::get('/portal/timeline/{id}', [TimelineController::class, 'show']);

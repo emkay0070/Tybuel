@@ -11,6 +11,45 @@ use Illuminate\Http\JsonResponse;
 
 class DiscoverController extends Controller
 {
+    /**
+     * Shared specialist payload for featured/trending discovery.
+     *
+     * Specialists are linked to businesses through `specialist_assignments`
+     * (their own `provider_id` is usually null), so the provider is resolved
+     * from the first active assignment — the customer portal's specialist
+     * drawer needs `provider.id` to deep-link into the booking flow, and the
+     * assignment rows also carry the location context.
+     */
+    private function specialistPayload(Specialist $specialist): array
+    {
+        $provider = $specialist->provider
+            ?? $specialist->assignments->first()?->provider;
+
+        return [
+            'id'             => $specialist->id,
+            'name'           => $specialist->name,
+            'handle'         => $specialist->handle,
+            'role'           => $specialist->role,
+            'photo'          => $specialist->photo_url,
+            'specialties'    => $specialist->specialties,
+            'rating'         => $specialist->rating ?? 0,
+            'review_count'   => $specialist->review_count ?? 0,
+            'follower_count' => $specialist->follower_count ?? 0,
+            'trending_score' => $specialist->trending_score,
+            'view_count'     => $specialist->view_count,
+            'provider'       => $provider ? [
+                'id'           => $provider->id,
+                'name'         => $provider->display_name,
+                'display_name' => $provider->display_name,
+                'slug'         => $provider->slug,
+            ] : null,
+            'assignments'    => $specialist->assignments->map(fn ($assignment) => [
+                'provider_id' => $assignment->provider_id,
+                'location_id' => $assignment->location_id,
+            ])->values(),
+        ];
+    }
+
     public function featured(Request $request): JsonResponse
     {
         $limit = $request->query('limit', 6);
@@ -66,26 +105,10 @@ class DiscoverController extends Controller
         if (!$type || $type === 'specialist') {
             $data['specialists'] = Specialist::where('is_featured', true)
                 ->where('active', true)
-                ->with(['provider'])
+                ->with(['provider', 'assignments.provider'])
                 ->limit($limit)
                 ->get()
-                ->map(function ($specialist) {
-                    return [
-                        'id'             => $specialist->id,
-                        'name'           => $specialist->name,
-                        'handle'         => $specialist->handle,
-                        'role'           => $specialist->role,
-                        'photo'          => $specialist->photo_url,
-                        'specialties'    => $specialist->specialties,
-                        'rating'         => $specialist->rating ?? 0,
-                        'review_count'   => $specialist->review_count ?? 0,
-                        'follower_count' => $specialist->follower_count ?? 0,
-                        'provider'       => $specialist->provider ? [
-                            'id'           => $specialist->provider->id,
-                            'display_name' => $specialist->provider->display_name,
-                        ] : null,
-                    ];
-                });
+                ->map(fn ($specialist) => $this->specialistPayload($specialist));
         }
 
         return response()->json($data);
@@ -150,28 +173,10 @@ class DiscoverController extends Controller
         if (!$type || $type === 'specialist') {
             $data['specialists'] = Specialist::where('active', true)
                 ->orderBy('trending_score', 'desc')
-                ->with(['provider'])
+                ->with(['provider', 'assignments.provider'])
                 ->limit($limit)
                 ->get()
-                ->map(function ($specialist) {
-                    return [
-                        'id'             => $specialist->id,
-                        'name'           => $specialist->name,
-                        'handle'         => $specialist->handle,
-                        'role'           => $specialist->role,
-                        'photo'          => $specialist->photo_url,
-                        'specialties'    => $specialist->specialties,
-                        'rating'         => $specialist->rating ?? 0,
-                        'review_count'   => $specialist->review_count ?? 0,
-                        'follower_count' => $specialist->follower_count ?? 0,
-                        'trending_score' => $specialist->trending_score,
-                        'view_count'     => $specialist->view_count,
-                        'provider'       => $specialist->provider ? [
-                            'id'           => $specialist->provider->id,
-                            'display_name' => $specialist->provider->display_name,
-                        ] : null,
-                    ];
-                });
+                ->map(fn ($specialist) => $this->specialistPayload($specialist));
         }
 
         return response()->json($data);

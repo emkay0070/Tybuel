@@ -5,17 +5,38 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Notification;
 use App\Models\Customer;
+use App\Models\PortalAccount;
 use App\Models\Staff;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
 class NotificationController extends Controller
 {
+    /**
+     * Classify the authenticated principal for notification scoping.
+     *
+     * Sanctum resolves a bearer token to the model that owns it regardless of
+     * which guard is asked, so a portal token can surface as the default-guard
+     * user too. Classify by model type so portal accounts are always scoped by
+     * their linked customer, never by users.id (a bigint column).
+     *
+     * @return array{0: mixed, 1: mixed}
+     */
+    private function classifyPrincipal($user, $customer): array
+    {
+        if ($customer instanceof PortalAccount) {
+            return [null, $customer];
+        }
+        if ($user instanceof PortalAccount) {
+            return [null, $user];
+        }
+        return [$user, $customer];
+    }
+
     public function index(Request $request): JsonResponse
     {
-        $user = auth()->user();
-        $customer = auth()->guard('portal')->user();
-        
+        [$user, $customer] = $this->classifyPrincipal(auth()->user(), auth()->guard('portal')->user());
+
         $query = Notification::query();
 
         // Filter by authenticated user type and provider context
@@ -27,8 +48,10 @@ class NotificationController extends Controller
             }
             $query->where('user_id', $user->id);
         } elseif ($customer) {
-            // Customer portal - filter by customer only
-            $query->where('customer_id', $customer->id);
+            // Customer portal - filter by customer only.
+            // The portal guard returns a PortalAccount; notifications are keyed
+            // by the linked customer id, not the portal account id.
+            $query->where('customer_id', $customer->customer_id ?? $customer->id);
         }
 
         $query->orderBy('created_at', 'desc');
@@ -44,7 +67,7 @@ class NotificationController extends Controller
             }
             $unreadQuery->where('user_id', $user->id);
         } elseif ($customer) {
-            $unreadQuery->where('customer_id', $customer->id);
+            $unreadQuery->where('customer_id', $customer->customer_id ?? $customer->id);
         }
         $unreadCount = $unreadQuery->whereNull('read_at')->count();
 
@@ -57,9 +80,8 @@ class NotificationController extends Controller
     public function markAsRead(string $id): JsonResponse
     {
         $notification = Notification::findOrFail($id);
-        
-        $user = auth()->user();
-        $customer = auth()->guard('portal')->user();
+
+        [$user, $customer] = $this->classifyPrincipal(auth()->user(), auth()->guard('portal')->user());
         
         // Check authorization based on user type and provider context
         $isAuthorized = false;
@@ -68,7 +90,7 @@ class NotificationController extends Controller
             if ($provider && $notification->provider_id === $provider->id && $notification->user_id === $user->id) {
                 $isAuthorized = true;
             }
-        } elseif ($customer && $notification->customer_id === $customer->id) {
+        } elseif ($customer && $notification->customer_id === ($customer->customer_id ?? $customer->id)) {
             $isAuthorized = true;
         }
         
@@ -83,9 +105,8 @@ class NotificationController extends Controller
 
     public function markAllAsRead(): JsonResponse
     {
-        $user = auth()->user();
-        $customer = auth()->guard('portal')->user();
-        
+        [$user, $customer] = $this->classifyPrincipal(auth()->user(), auth()->guard('portal')->user());
+
         $query = Notification::query();
         
         if ($user) {
@@ -95,7 +116,7 @@ class NotificationController extends Controller
             }
             $query->where('user_id', $user->id);
         } elseif ($customer) {
-            $query->where('customer_id', $customer->id);
+            $query->where('customer_id', $customer->customer_id ?? $customer->id);
         }
         
         $query->whereNull('read_at')->update(['read_at' => now()]);

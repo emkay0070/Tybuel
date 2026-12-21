@@ -9,6 +9,7 @@ import { Wallet, Calendar, User, Scissors, LogOut, Home, Sparkles } from 'lucide
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { usePortalBrand } from '@/contexts/PortalBrandContext';
 import { TybuelMark } from '@/components/ui/TybuelLogo';
+import { PortalAvatarBell } from '@/components/portal/PortalAvatarBell';
 
 interface ClientLayoutProps {
   children: React.ReactNode;
@@ -113,9 +114,7 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
               <LogOut className="w-4 h-4" />
               Logout
             </button>
-            <div className="w-10 h-10 rounded-full bg-panel-2 border border-edge flex items-center justify-center overflow-hidden hover:border-brand/40 transition-colors cursor-pointer shadow-sm">
-              <User className="w-5 h-5 text-ink-soft" />
-            </div>
+            <PortalAvatarBell />
           </div>
 
         </div>

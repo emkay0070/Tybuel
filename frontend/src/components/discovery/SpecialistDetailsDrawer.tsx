@@ -30,6 +30,10 @@ interface SpecialistDetailsDrawerProps {
       price: number;
       duration: number;
     }>;
+    /** The specialists directory nulls out `provider` but embeds the link here. */
+    assignments?:
+      | { provider_id?: string; provider?: { id: string } }
+      | Array<{ provider_id?: string; provider?: { id: string } }>;
   };
 }
 
@@ -37,12 +41,24 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
   const router = useRouter();
 
   const handleBook = () => {
+    // Stay inside the customer portal: the booking flow reads
+    // ?specialist_id=…&provider_id=… and resolves both against the provider
+    // payload, keeping the chosen specialist selected through the steps.
+    // The specialists directory nulls out `provider`, so fall back to the
+    // assignment rows (single object or array) for the provider id.
+    const assignments = specialist.assignments;
+    const assignmentList = Array.isArray(assignments) ? assignments : assignments ? [assignments] : [];
+    const providerId =
+      specialist.provider?.id ??
+      assignmentList[0]?.provider_id ??
+      assignmentList[0]?.provider?.id;
+
     const params = new URLSearchParams();
     params.set('specialist_id', specialist.id);
-    if (specialist.provider?.slug) {
-      params.set('provider_slug', specialist.provider.slug);
+    if (providerId) {
+      params.set('provider_id', providerId);
     }
-    router.push(`/book?${params.toString()}`);
+    router.push(`/portal/bookings/new?${params.toString()}`);
     onClose();
   };
 

@@ -56,8 +56,8 @@ export default function FavoritesPage() {
     );
   }
 
-  const favorites = favoritesResponse?.data?.favorites?.data || [];
-  const collections = collectionsResponse?.data?.collections || [];
+  const favorites = favoritesResponse?.favorites?.data || [];
+  const collections = collectionsResponse?.collections || [];
 
   // Group favorites by type
   const providers = favorites.filter((f: any) => f.favoritable_type === 'App\\Models\\Provider').map((f: any) => ({

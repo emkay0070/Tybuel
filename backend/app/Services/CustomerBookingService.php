@@ -537,6 +537,7 @@ class CustomerBookingService
         return $bookings->map(function ($booking) {
             return [
                 'id' => $booking->id,
+                'provider_id' => $booking->provider_id,
                 'date' => $booking->date,
                 'time' => $booking->time,
                 'status' => $booking->status,
@@ -585,6 +586,7 @@ class CustomerBookingService
         return $bookings->map(function ($booking) {
             return [
                 'id' => $booking->id,
+                'provider_id' => $booking->provider_id,
                 'date' => $booking->date,
                 'time' => $booking->time,
                 'status' => $booking->status,

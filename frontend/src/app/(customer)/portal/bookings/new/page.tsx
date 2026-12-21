@@ -10,11 +10,15 @@ import Link from 'next/link';
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-type FlowStep = {
+type ProviderOption = {
   id: string;
-  title: string;
-  config: any;
+  name: string;
+  display_name?: string | null;
+  visits?: number | null;
+  business_category?: { name: string } | null;
 };
+
+type SpecialistOption = { id: string; name: string; role?: string | null };
 
 function NewBookingPageInner() {
   // We only need `customer` and `salons` (for the multi-salon picker).
@@ -46,23 +50,49 @@ function NewBookingPageInner() {
   const [bookingError, setBookingError] = useState<string>('');
   const [providerContextError, setProviderContextError] = useState<string>('');
 
-  // ── Load the real salon object for the explicit booking context ──────────────
-  // This gives ConfirmationStep (and the payment instructions call) a proper
-  // salon object rather than a minimal { id } stub.
+  // ── Provider options for the "pick a salon" screen ──────────────────────────
+  // The customer's linked salons when they have any; otherwise every bookable
+  // provider. Customers are platform-global, so the flow must work with zero
+  // linked salons — previously a customer with no auth-context salons got the
+  // service screen with no provider context, and every subordinate query
+  // (services, availability, staff) stayed disabled: an empty dead end.
+  const { data: allSalonsData, isLoading: allSalonsLoading, isError: providersFailed, refetch: retryProviders } = useQuery({
+    queryKey: ['portal-booking-providers'],
+    queryFn: () => portalApiClient.get('/salons'),
+    enabled: !bookingProviderId && !selectedProvider && salons.length === 0,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const providerOptions = salons.length > 0 ? salons : (allSalonsData?.data || []);
+  const providerOptionsLoading = salons.length === 0 && allSalonsLoading;
+
+  // Exactly one option: use it implicitly instead of dead-ending on the picker.
+  const autoSelectedProvider =
+    !bookingProviderId && !selectedProvider && providerOptions.length === 1
+      ? providerOptions[0]
+      : null;
+  const providerSelection = selectedProvider ?? autoSelectedProvider;
+
+  // ── Load the real salon object for the active booking context ───────────────
+  // Keyed by whichever provider id is in play (URL param or picker selection)
+  // so a picker-chosen salon also gets its full object — ConfirmationStep and
+  // the payment instructions call need operating hours and specialists, and
+  // the specialist_id deep link resolves against fetchedSalon.specialists.
+  const pickedProviderId = bookingProviderId ?? providerSelection?.id ?? null;
   const { data: fetchedSalon, isLoading: salonLoading } = useQuery({
-    queryKey: ['booking-salon', bookingProviderId],
-    queryFn: () => portalApiClient.get(`/providers/${bookingProviderId}`),
-    enabled: !!bookingProviderId,
+    queryKey: ['booking-salon', pickedProviderId],
+    queryFn: () => portalApiClient.get(`/providers/${pickedProviderId}`),
+    enabled: !!pickedProviderId,
     staleTime: 5 * 60 * 1000,
   });
 
   // resolvedProvider: the authoritative provider for this booking context.
   // Priority: URL-driven fetched provider > multi-provider picker selection > null.
   // Auth-context provider is intentionally excluded.
-  const resolvedProvider = fetchedSalon ?? selectedProvider ?? null;
+  const resolvedProvider = fetchedSalon ?? providerSelection ?? null;
 
   // Active provider ID for all subordinate queries (services, availability, staff)
-  const activeProviderId = resolvedProvider?.id ?? bookingProviderId ?? selectedProvider?.id ?? null;
+  const activeProviderId = resolvedProvider?.id ?? bookingProviderId ?? providerSelection?.id ?? null;
 
   // ── Services for the active provider ───────────────────────────────────────────
   const { data: services, isLoading: servicesLoading } = useQuery({
@@ -96,6 +126,19 @@ function NewBookingPageInner() {
       setCurrentStepIndex(1);
     }
   }, [urlServiceId, services, bookingProviderId]);
+
+  // ── Specialist deep link (Discover → "Book with {name}") ────────────────────
+  // Resolved during render against the provider payload (no effect needed);
+  // the SpecialistStep renders it as a chosen card even though the availability
+  // staff list (RLS-scoped) may not include it.
+  const urlSpecialistId = searchParams.get('specialist_id');
+  const urlSpecialist =
+    urlSpecialistId && fetchedSalon
+      ? (fetchedSalon.specialists || []).find(
+          (s: { id: string }) => s.id === urlSpecialistId
+        ) ?? null
+      : null;
+  const effectiveSpecialist = selectedSpecialist ?? urlSpecialist;
 
   const steps = ['specialist', 'datetime', 'confirm'];
 
@@ -169,7 +212,7 @@ function NewBookingPageInner() {
       service_id:        selectedService.id,
       provider_id:       activeProviderId,
       location_id:       selectedService.location_id ?? selectedService.location?.id,
-      specialist_id:     selectedSpecialist?.id,
+      specialist_id:     effectiveSpecialist?.id,
       date:              selectedDate,
       time:              selectedTime,
       notes:             '',
@@ -177,10 +220,20 @@ function NewBookingPageInner() {
     });
   };
 
-  if (salonLoading || servicesLoading) {
+  if (salonLoading || servicesLoading || providerOptionsLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-text-primary">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!bookingProviderId && !selectedProvider && providerOptions.length === 0) {
+    return (
+      <div className="py-12 text-center space-y-4 text-text-primary">
+        <p role="status">{providersFailed ? 'Could not load businesses.' : 'No businesses are available for booking right now.'}</p>
+        <button className="underline" onClick={() => void retryProviders()}>Try again</button>
+        <Link className="block underline" href="/portal/discover">Back to Discover</Link>
       </div>
     );
   }
@@ -252,7 +305,7 @@ function NewBookingPageInner() {
               </div>
             </div>
 
-            {selectedSpecialist && (
+            {effectiveSpecialist && (
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center"
                   style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
@@ -261,7 +314,7 @@ function NewBookingPageInner() {
                 </div>
                 <div>
                   <p className="text-sm text-text-secondary">Specialist</p>
-                  <p className="font-semibold text-text-primary">{selectedSpecialist?.name}</p>
+                  <p className="font-semibold text-text-primary">{effectiveSpecialist?.name}</p>
                 </div>
               </div>
             )}
@@ -284,8 +337,8 @@ function NewBookingPageInner() {
     );
   }
 
-  // Show provider selection if customer has multiple providers and no provider selected
-  if (salons.length > 1 && !selectedProvider && !selectedService) {
+  // Show provider selection when there is no URL provider and more than one option
+  if (!bookingProviderId && providerOptions.length > 1 && !selectedProvider && !selectedService) {
     return (
       <div className="max-w-2xl mx-auto space-y-6">
         <motion.div
@@ -331,7 +384,7 @@ function NewBookingPageInner() {
           </div>
 
           <div className="grid grid-cols-1 gap-4">
-            {salons.map((salonItem: any) => (
+            {providerOptions.map((salonItem: ProviderOption) => (
               <motion.div
                 key={salonItem.id}
                 initial={{ opacity: 0, scale: 0.95 }}
@@ -343,8 +396,12 @@ function NewBookingPageInner() {
               >
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-semibold text-text-primary">{salonItem.name}</h3>
-                    <p className="text-sm text-text-secondary">{salonItem.visits} visits</p>
+                    <h3 className="font-semibold text-text-primary">{salonItem.display_name || salonItem.name}</h3>
+                    <p className="text-sm text-text-secondary">
+                      {salonItem.visits != null
+                        ? `${salonItem.visits} visits`
+                        : salonItem.business_category?.name || 'Book now'}
+                    </p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-text-secondary" />
                 </div>
@@ -367,7 +424,7 @@ function NewBookingPageInner() {
         >
           <button
             onClick={() => {
-              if (salons.length > 1) {
+              if (providerOptions.length > 1 && selectedProvider) {
                 setSelectedProvider(null);
               } else {
                 router.push('/portal/bookings');
@@ -415,7 +472,12 @@ function NewBookingPageInner() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.2 }}
-                onClick={() => setSelectedService(service)}
+                onClick={() => {
+                  setSelectedService(service);
+                  // A specialist deep link already chose the specialist — the
+                  // specialist step would only re-ask, so go straight to date/time.
+                  if (effectiveSpecialist) setCurrentStepIndex(1);
+                }}
                 className="bg-surface border border-border-light rounded-2xl p-6 cursor-pointer transition-all hover:border-gold/30 hover:shadow-lg"
                 style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
               >
@@ -482,7 +544,7 @@ function NewBookingPageInner() {
             <SpecialistStep
               availableSpecialists={availableSpecialists}
               specialistLoading={specialistLoading}
-              selectedSpecialist={selectedSpecialist}
+              selectedSpecialist={effectiveSpecialist}
               onSelect={setSelectedSpecialist}
               onNext={handleNext}
               onBack={handleBack}
@@ -553,12 +615,14 @@ function NewBookingPageInner() {
 
 function SpecialistStep({ availableSpecialists, specialistLoading, selectedSpecialist, onSelect, onNext }: any) {
   const specialists = availableSpecialists?.available_staff ?? [];
+  // A specialist chosen on Discover arrives via ?specialist_id= and may not be
+  // in the availability list (RLS-scoped) — still show it as a selected card.
+  const displaySpecialists =
+    selectedSpecialist && !specialists.some((s: { id: string }) => s.id === selectedSpecialist.id)
+      ? [selectedSpecialist, ...specialists]
+      : specialists;
 
-  console.log('SpecialistStep - availableSpecialists:', availableSpecialists);
-  console.log('SpecialistStep - specialists:', specialists);
-  console.log('SpecialistStep - specialistLoading:', specialistLoading);
-
-  const handleSelect = (specialist: any) => {
+  const handleSelect = (specialist: SpecialistOption | null) => {
     onSelect(specialist);
     onNext();
   };
@@ -615,12 +679,12 @@ function SpecialistStep({ availableSpecialists, specialistLoading, selectedSpeci
         {/* Specific specialists */}
         {specialistLoading ? (
           <div className="text-center py-6 text-text-secondary text-sm">Loading specialists...</div>
-        ) : specialists.length === 0 ? (
+        ) : displaySpecialists.length === 0 ? (
           <div className="text-center py-6 text-text-secondary text-sm">
             No specific specialists listed — you can still book with any available.
           </div>
         ) : (
-          specialists.map((specialist: any, index: number) => (
+          displaySpecialists.map((specialist: SpecialistOption, index: number) => (
             <motion.div
               key={specialist.id}
               initial={{ opacity: 0, x: -20 }}

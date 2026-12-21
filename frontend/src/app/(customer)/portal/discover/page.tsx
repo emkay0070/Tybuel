@@ -265,7 +265,9 @@ export default function DiscoverPage() {
           className="rounded-2xl overflow-hidden border border-edge"
         >
           <div className="h-[600px]">
-            <ProviderDiscoveryMap />
+            <ProviderDiscoveryMap
+              onBook={(provider) => router.push(`/portal/bookings/new?provider_id=${provider.id}`)}
+            />
           </div>
         </motion.div>
       )}

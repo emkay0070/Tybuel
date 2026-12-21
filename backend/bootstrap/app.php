@@ -28,6 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'provider.context' => \App\Http\Middleware\ResolveProviderContext::class,
             'location.context' => \App\Http\Middleware\ResolveLocationContext::class,
             'portal.context' => \App\Http\Middleware\ResolvePortalContext::class,
+            // Sets PostgreSQL session variable app.current_customer_id (transaction-scoped)
+            // so the bookings RLS policy recognises rows the customer owns.
+            // Must be listed AFTER auth:portal in route middleware chains.
+            'portal.db_context' => \App\Http\Middleware\SetPortalCustomerDbContext::class,
             'track.views' => \App\Http\Middleware\TrackViewCount::class,
             'specialist.capability' => \App\Http\Middleware\SpecialistCapabilityMiddleware::class,
             // CE-2: Organization-level (business) capability enforcement.

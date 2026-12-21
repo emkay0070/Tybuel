@@ -180,11 +180,23 @@ class CustomerBookingController extends Controller
             ], 422);
         }
 
+        // The availability service resolves provider and staff through a
+        // Location id (its "salonId" parameter is a legacy Location ID), so a
+        // provider-only request needs the provider's location derived here.
+        if (!$locationId) {
+            $locationId = \App\Models\Location::where('provider_id', $providerId)->value('id');
+        }
+
+        if (!$locationId) {
+            return response()->json([
+                'message' => 'Location context is required',
+            ], 422);
+        }
+
         try {
             // If date and time are provided, check availability for that specific slot
             if (!empty($validated['date']) && !empty($validated['time'])) {
                 $staff = $this->availabilityService->getAvailableStaff(
-                    $providerId,
                     $locationId,
                     $validated['service_id'],
                     $validated['date'],
@@ -192,7 +204,7 @@ class CustomerBookingController extends Controller
                 );
             } else {
                 // Otherwise, return all specialists who offer this service at the salon
-                $staff = $this->availabilityService->getSpecialistsForService($providerId, $locationId, $validated['service_id']);
+                $staff = $this->availabilityService->getSpecialistsForService($locationId, $validated['service_id']);
             }
 
             return response()->json($staff);

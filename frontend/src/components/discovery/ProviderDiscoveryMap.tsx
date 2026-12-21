@@ -21,9 +21,12 @@ interface Provider {
 
 interface ProviderDiscoveryMapProps {
   onProviderSelect?: (provider: Provider) => void;
+  /** Overrides the default public /book target — the portal passes this to
+   *  keep booking inside /portal/bookings/new. */
+  onBook?: (provider: Provider) => void;
 }
 
-export function ProviderDiscoveryMap({ onProviderSelect }: ProviderDiscoveryMapProps = {}) {
+export function ProviderDiscoveryMap({ onProviderSelect, onBook }: ProviderDiscoveryMapProps = {}) {
   const router = useRouter();
   const [providers, setProviders] = useState<Provider[]>([]);
   const [loading, setLoading] = useState(true);
@@ -159,6 +162,8 @@ export function ProviderDiscoveryMap({ onProviderSelect }: ProviderDiscoveryMapP
                         e.stopPropagation();
                         if (onProviderSelect) {
                           onProviderSelect(provider);
+                        } else if (onBook) {
+                          onBook(provider);
                         } else {
                           router.push(`/book?provider_slug=${provider.slug}`);
                         }
@@ -253,6 +258,8 @@ export function ProviderDiscoveryMap({ onProviderSelect }: ProviderDiscoveryMapP
                   onClick={() => {
                     if (onProviderSelect) {
                       onProviderSelect(selectedProvider);
+                    } else if (onBook) {
+                      onBook(selectedProvider);
                     } else {
                       router.push(`/book?provider_slug=${selectedProvider.slug}`);
                     }
