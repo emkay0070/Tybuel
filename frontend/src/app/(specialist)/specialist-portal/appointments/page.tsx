@@ -293,7 +293,7 @@ export default function AppointmentsPage() {
         {/* Loading */}
         {isLoading && (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="w-8 h-8 text-brand animate-spin" />
+            <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
           </div>
         )}
 
@@ -448,7 +448,7 @@ export default function AppointmentsPage() {
 
             <div className="bg-panel-2 rounded-xl p-6 text-center mb-6">
               <p className="text-sm text-ink-soft mb-2">Session Duration</p>
-              <p className="text-4xl font-bold text-brand font-mono">{sessionDuration}</p>
+              <p className="text-4xl font-bold text-brand-ink font-mono">{sessionDuration}</p>
               <p className="text-xs text-ink-soft mt-1">minutes</p>
             </div>
 

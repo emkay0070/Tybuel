@@ -108,7 +108,7 @@ function InteractiveMockup() {
 
               <div className="flex flex-col gap-1.5">
                 <div className="h-6 rounded-lg bg-brand/15 flex items-center px-2 gap-1.5 border border-brand/25">
-                  <Calendar className="w-3 h-3 text-brand shrink-0" />
+                  <Calendar className="w-3 h-3 text-brand-ink shrink-0" />
                   <div className="h-1.5 w-10 bg-ink-soft/60 rounded" />
                 </div>
                 <div className="h-6 rounded-lg bg-edge-soft flex items-center px-2 gap-1.5">
@@ -150,10 +150,10 @@ function InteractiveMockup() {
               <div className="bg-panel-2/60 border border-edge-soft rounded-xl p-3 flex flex-col justify-between relative overflow-hidden">
                 <div className="flex justify-between items-start z-10">
                   <span className="text-[9px] text-ink-mute font-medium">UPCOMING</span>
-                  <span className="text-[9px] text-brand font-medium">10:30 AM</span>
+                  <span className="text-[9px] text-brand-ink font-medium">10:30 AM</span>
                 </div>
                 <div className="flex items-center gap-2 my-1.5 z-10">
-                  <div className="w-7 h-7 rounded-full bg-brand/20 border border-brand/30 flex items-center justify-center text-xs font-semibold text-brand shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-brand/20 border border-brand/30 flex items-center justify-center text-xs font-semibold text-brand-ink shrink-0">
                     EV
                   </div>
                   <div className="flex flex-col min-w-0">
@@ -177,7 +177,7 @@ function InteractiveMockup() {
                 <div className="flex flex-col gap-1.5 my-1.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1">
-                      <div className="w-3.5 h-3.5 rounded-full bg-brand/20 flex items-center justify-center text-[7px] text-brand font-semibold border border-brand/30">
+                      <div className="w-3.5 h-3.5 rounded-full bg-brand/20 flex items-center justify-center text-[7px] text-brand-ink font-semibold border border-brand/30">
                         J
                       </div>
                       <span className="text-[9px] text-ink-soft">Julian</span>
@@ -214,7 +214,7 @@ function InteractiveMockup() {
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[8px] text-ink-mute">DEPOSIT STATUS</span>
-                  <span className="text-xs font-semibold text-brand">Protected</span>
+                  <span className="text-xs font-semibold text-brand-ink">Protected</span>
                 </div>
               </div>
               <div className="h-5 w-5 rounded bg-edge-soft flex items-center justify-center">
@@ -246,7 +246,7 @@ function AccordionItem({ question, answer, isOpen, onToggle }: AccordionItemProp
         className="w-full px-6 py-5 flex items-center justify-between text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] cursor-pointer group"
         aria-expanded={isOpen}
       >
-        <span className="font-display font-semibold text-base sm:text-lg text-ink group-hover:text-brand transition-colors duration-300 pr-4">
+        <span className="font-display font-semibold text-base sm:text-lg text-ink group-hover:text-brand-ink transition-colors duration-300 pr-4">
           {question}
         </span>
         <motion.div
@@ -294,10 +294,10 @@ export default function WelcomePage() {
   }, []);
 
   const glowColors = {
-    scheduler: '#7C1CF0',
-    analytics: '#AD61F9',
-    wallet: '#D5A2FE',
-    booking: '#3A0299',
+    scheduler: 'var(--brand-vivid)',
+    analytics: 'var(--brand-orchid)',
+    wallet: 'var(--brand-lilac)',
+    booking: 'var(--brand-deep)',
   };
   const glowColor = glowColors[activeTab];
 
@@ -339,7 +339,7 @@ export default function WelcomePage() {
       description: 'Discover salons, spas, and specialists, inspect live availability, and reserve appointments online.',
       badge: 'CLIENT EXPERIENCE',
       icon: Calendar,
-      accent: 'from-[#7C1CF0] to-[#3A0299]',
+      accent: 'from-brand-vivid to-brand-deep',
       action: () => router.push('/book'),
       btnLabel: 'Book Now',
     },
@@ -349,7 +349,7 @@ export default function WelcomePage() {
       description: 'Access your business dashboard, team workspace, or client portal from one unified gateway.',
       badge: 'ACCESS GATEWAY',
       icon: User,
-      accent: 'from-[#AD61F9] to-[#7C1CF0]',
+      accent: 'from-brand-orchid to-brand-vivid',
       action: () => router.push('/login'),
       btnLabel: 'Sign In',
     },
@@ -359,7 +359,7 @@ export default function WelcomePage() {
       description: 'Create your beauty or wellness workspace, set up services and pricing, invite staff, and go live.',
       badge: 'BUSINESS ONBOARDING',
       icon: Sparkles,
-      accent: 'from-[#3A0299] via-[#7C1CF0] to-[#AD61F9]',
+      accent: 'from-brand-deep via-brand-vivid to-brand-orchid',
       action: () => router.push('/register'),
       btnLabel: 'Launch Business',
     },
@@ -481,19 +481,19 @@ export default function WelcomePage() {
 
           {/* Desktop Nav Links */}
           <div className="hidden md:flex items-center gap-8 text-sm text-ink-soft">
-            <button onClick={() => handleLinkClick('gateway')} className="hover:text-brand transition-colors duration-300 cursor-pointer font-medium">
+            <button onClick={() => handleLinkClick('gateway')} className="hover:text-brand-ink transition-colors duration-300 cursor-pointer font-medium">
               Gateway
             </button>
-            <button onClick={() => handleLinkClick('experiences')} className="hover:text-brand transition-colors duration-300 cursor-pointer font-medium">
+            <button onClick={() => handleLinkClick('experiences')} className="hover:text-brand-ink transition-colors duration-300 cursor-pointer font-medium">
               Business Experience
             </button>
-            <button onClick={() => handleLinkClick('features')} className="hover:text-brand transition-colors duration-300 cursor-pointer font-medium">
+            <button onClick={() => handleLinkClick('features')} className="hover:text-brand-ink transition-colors duration-300 cursor-pointer font-medium">
               Capabilities
             </button>
-            <button onClick={() => handleLinkClick('faq')} className="hover:text-brand transition-colors duration-300 cursor-pointer font-medium">
+            <button onClick={() => handleLinkClick('faq')} className="hover:text-brand-ink transition-colors duration-300 cursor-pointer font-medium">
               FAQ
             </button>
-            <button onClick={() => router.push('/pricing')} className="hover:text-brand transition-colors duration-300 cursor-pointer font-medium">
+            <button onClick={() => router.push('/pricing')} className="hover:text-brand-ink transition-colors duration-300 cursor-pointer font-medium">
               Pricing
             </button>
           </div>
@@ -564,7 +564,7 @@ export default function WelcomePage() {
                   onClick={() => setTheme(theme === 'light' ? 'noir' : 'light')}
                   className="py-2.5 px-4 rounded-xl hover:bg-panel-2 text-left text-sm text-ink-soft flex items-center gap-2"
                 >
-                  <Palette className="w-4 h-4 text-brand" />
+                  <Palette className="w-4 h-4 text-brand-ink" />
                   <span>Theme: {theme === 'light' ? 'TYBUEL Light' : 'TYBUEL Noir'}</span>
                 </button>
               )}
@@ -593,7 +593,7 @@ export default function WelcomePage() {
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-          className="px-4 py-1.5 rounded-full bg-panel/80 border border-edge text-xs text-brand font-medium tracking-wide flex items-center gap-2 mb-8 shadow-sm"
+          className="px-4 py-1.5 rounded-full bg-panel/80 border border-edge text-xs text-brand-ink font-medium tracking-wide flex items-center gap-2 mb-8 shadow-sm"
         >
           <TybuelMark size={16} />
           <span className="font-mono uppercase tracking-[0.18em] text-[11px] text-ink-soft">
@@ -687,7 +687,7 @@ export default function WelcomePage() {
                     <Icon className="w-7 h-7 text-white" />
                   </div>
 
-                  <h3 className="font-display text-2xl font-bold mb-3 tracking-tight group-hover:text-brand transition-colors duration-300 text-ink">
+                  <h3 className="font-display text-2xl font-bold mb-3 tracking-tight group-hover:text-brand-ink transition-colors duration-300 text-ink">
                     {path.title}
                   </h3>
 
@@ -696,7 +696,7 @@ export default function WelcomePage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 text-ink group-hover:text-brand font-medium text-sm transition-colors duration-300">
+                <div className="flex items-center gap-2 text-ink group-hover:text-brand-ink font-medium text-sm transition-colors duration-300">
                   <span>{path.btnLabel}</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform duration-300" />
                 </div>
@@ -713,7 +713,7 @@ export default function WelcomePage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* Text descriptions */}
           <div className="lg:col-span-5 flex flex-col justify-center text-left">
-            <span className="text-brand text-xs uppercase tracking-widest font-bold font-mono mb-4 flex items-center gap-2">
+            <span className="text-brand-ink text-xs uppercase tracking-widest font-bold font-mono mb-4 flex items-center gap-2">
               <Scissors className="w-3.5 h-3.5" /> EOXY STUDIO &middot; YO.EXPERIENCE
             </span>
             <h2 className="font-display text-3xl md:text-4xl font-extrabold mb-6 tracking-tight text-ink">
@@ -739,7 +739,7 @@ export default function WelcomePage() {
                     <span className="font-semibold font-display text-sm">{osTabs[key].name}</span>
                     {activeTab === key && (
                       <motion.div layoutId="activeCheck">
-                        <Check className="w-4 h-4 text-brand" />
+                        <Check className="w-4 h-4 text-brand-ink" />
                       </motion.div>
                     )}
                   </div>
@@ -758,12 +758,12 @@ export default function WelcomePage() {
                   style={{
                     background:
                       activeTab === 'scheduler'
-                        ? '#7C1CF0'
+                        ? 'var(--brand-vivid)'
                         : activeTab === 'analytics'
-                        ? '#AD61F9'
+                        ? 'var(--brand-orchid)'
                         : activeTab === 'wallet'
-                        ? '#D5A2FE'
-                        : '#3A0299',
+                        ? 'var(--brand-lilac)'
+                        : 'var(--brand-deep)',
                   }}
                 />
               </div>
@@ -794,7 +794,7 @@ export default function WelcomePage() {
                             <span className="text-[9px] text-ink-mute tracking-wider font-mono">LIVE BOOKINGS TIMELINE</span>
                             <span className="text-[13px] font-semibold font-display text-ink">Today&apos;s Floor</span>
                           </div>
-                          <div className="px-2 py-0.5 rounded-full bg-brand/10 border border-brand/25 text-brand text-[8px] font-medium tracking-wide">
+                          <div className="px-2 py-0.5 rounded-full bg-brand/10 border border-brand/25 text-brand-ink text-[8px] font-medium tracking-wide">
                             Synchronized
                           </div>
                         </div>
@@ -803,7 +803,7 @@ export default function WelcomePage() {
                           <div className="bg-panel border border-edge-soft rounded-xl p-3 flex flex-col gap-2 relative overflow-hidden">
                             <div className="flex justify-between items-center text-[9px]">
                               <span className="text-ink-mute font-medium">10:00 AM - 11:30 AM</span>
-                              <span className="text-brand font-semibold bg-brand/10 px-1.5 py-0.5 rounded text-[8px]">In Progress</span>
+                              <span className="text-brand-ink font-semibold bg-brand/10 px-1.5 py-0.5 rounded text-[8px]">In Progress</span>
                             </div>
                             <div className="flex items-center gap-2.5">
                               <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-brand to-brand-2 flex items-center justify-center text-xs font-semibold text-white">EV</div>
@@ -828,7 +828,7 @@ export default function WelcomePage() {
                               <span className="text-ink-soft bg-panel-2 px-1.5 py-0.5 rounded font-medium text-[8px]">Confirmed</span>
                             </div>
                             <div className="flex items-center gap-2.5">
-                              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#AD61F9] to-[#7C1CF0] flex items-center justify-center text-xs font-semibold text-white">MS</div>
+                              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-brand-orchid to-brand-vivid flex items-center justify-center text-xs font-semibold text-white">MS</div>
                               <div className="flex flex-col">
                                 <span className="text-ink font-medium text-[11px]">Marcus Sterling</span>
                                 <span className="text-ink-soft text-[9px]">Classic Beard Sculpt &middot; Sophia</span>
@@ -862,7 +862,7 @@ export default function WelcomePage() {
                             <span className="text-[9px] text-ink-mute tracking-wider font-mono">BUSINESS INTELLIGENCE</span>
                             <span className="text-[13px] font-semibold font-display text-ink">Performance &amp; Copilot</span>
                           </div>
-                          <div className="px-2 py-0.5 rounded-full bg-brand/10 border border-brand/25 text-brand text-[8px] font-medium tracking-wide">
+                          <div className="px-2 py-0.5 rounded-full bg-brand/10 border border-brand/25 text-brand-ink text-[8px] font-medium tracking-wide">
                             Live Metrics
                           </div>
                         </div>
@@ -870,7 +870,7 @@ export default function WelcomePage() {
                         <div className="grid grid-cols-3 gap-2 mb-3">
                           <div className="bg-panel border border-edge-soft rounded-lg p-2 flex flex-col">
                             <span className="text-ink-mute text-[7px] uppercase font-mono">Revenue Pulse</span>
-                            <span className="text-brand font-bold text-xs font-display mt-0.5">UGX 2.4M</span>
+                            <span className="text-brand-ink font-bold text-xs font-display mt-0.5">UGX 2.4M</span>
                             <span className="text-ok text-[6px] font-medium mt-0.5">Verified bookings</span>
                           </div>
                           <div className="bg-panel border border-edge-soft rounded-lg p-2 flex flex-col">
@@ -880,7 +880,7 @@ export default function WelcomePage() {
                           </div>
                           <div className="bg-panel border border-edge-soft rounded-lg p-2 flex flex-col">
                             <span className="text-ink-mute text-[7px] uppercase font-mono">AI Copilot</span>
-                            <span className="text-brand font-bold text-xs font-display mt-0.5">Ready</span>
+                            <span className="text-brand-ink font-bold text-xs font-display mt-0.5">Ready</span>
                             <span className="text-ink-mute text-[6px] mt-0.5">Ask insights</span>
                           </div>
                         </div>
@@ -915,7 +915,7 @@ export default function WelcomePage() {
                                 <span className="font-semibold text-ink">20%</span>
                               </div>
                               <div className="w-full bg-edge-soft h-1 rounded-full overflow-hidden">
-                                <div className="h-full bg-gradient-to-r from-[#AD61F9] to-[#D5A2FE] rounded-full" style={{ width: '20%' }} />
+                                <div className="h-full bg-gradient-to-r from-brand-orchid to-brand-lilac rounded-full" style={{ width: '20%' }} />
                               </div>
                             </div>
                           </div>
@@ -930,14 +930,14 @@ export default function WelcomePage() {
                             <span className="text-[9px] text-ink-mute tracking-wider font-mono">BOOKING PAYMENT ENGINE</span>
                             <span className="text-[13px] font-semibold font-display text-ink">Deposits &amp; Checkout</span>
                           </div>
-                          <div className="px-2 py-0.5 rounded-full bg-brand/10 border border-brand/25 text-brand text-[8px] font-medium tracking-wide">
+                          <div className="px-2 py-0.5 rounded-full bg-brand/10 border border-brand/25 text-brand-ink text-[8px] font-medium tracking-wide">
                             Server Verified
                           </div>
                         </div>
 
-                        <div className="bg-gradient-to-br from-[#7C1CF0]/12 to-[#3A0299]/10 border border-brand/25 rounded-2xl p-4 mb-3 flex justify-between items-center">
+                        <div className="bg-gradient-to-br from-brand-vivid/12 to-brand-deep/10 border border-brand/25 rounded-2xl p-4 mb-3 flex justify-between items-center">
                           <div className="flex flex-col">
-                            <span className="text-[8px] text-brand uppercase font-mono tracking-wider font-semibold">Booking Protection</span>
+                            <span className="text-[8px] text-brand-ink uppercase font-mono tracking-wider font-semibold">Booking Protection</span>
                             <span className="text-base font-bold font-display text-ink mt-0.5">30% Deposit Policy</span>
                             <span className="text-[7px] text-ink-mute mt-0.5">Provider-scoped Flutterwave checkout</span>
                           </div>
@@ -951,7 +951,7 @@ export default function WelcomePage() {
                         <div className="bg-panel border border-edge-soft rounded-xl p-3 flex flex-col justify-between">
                           <div className="flex justify-between items-center text-[8px] text-ink-mute border-b border-edge-soft pb-2 mb-2">
                             <span>VERIFICATION SAFEGUARDS</span>
-                            <span className="text-brand font-semibold text-[8px] font-mono">Active</span>
+                            <span className="text-brand-ink font-semibold text-[8px] font-mono">Active</span>
                           </div>
 
                           <div className="flex flex-col gap-2 text-[9px]">
@@ -995,13 +995,13 @@ export default function WelcomePage() {
                                   <span className="font-medium text-[8px] text-ink">Silk Press &amp; Ritual</span>
                                   <span className="text-ink-mute text-[6px]">90 min &middot; UGX 85,000</span>
                                 </div>
-                                <Check className="w-2 h-2 text-brand" />
+                                <Check className="w-2 h-2 text-brand-ink" />
                               </div>
 
                               <span className="text-[6px] text-ink-mute uppercase font-mono tracking-wider font-semibold">Select Specialist</span>
                               <div className="flex gap-1.5">
                                 <div className="bg-panel-2 border border-edge rounded-lg p-1.5 flex-1 flex flex-col items-center gap-0.5">
-                                  <div className="w-5 h-5 rounded-full bg-brand/20 border border-brand/30 flex items-center justify-center text-[7px] text-brand font-semibold">J</div>
+                                  <div className="w-5 h-5 rounded-full bg-brand/20 border border-brand/30 flex items-center justify-center text-[7px] text-brand-ink font-semibold">J</div>
                                   <span className="font-medium text-[6px] text-ink">Julian</span>
                                 </div>
                                 <div className="bg-brand/15 border border-brand/40 rounded-lg p-1.5 flex-1 flex flex-col items-center gap-0.5 relative">
@@ -1048,7 +1048,7 @@ export default function WelcomePage() {
           ------------------------------------------------------------- */}
       <section id="features" className="relative z-10 py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-edge-soft">
         <div className="text-center mb-16">
-          <span className="text-brand text-xs uppercase tracking-widest font-bold font-mono mb-4 flex items-center justify-center gap-2">
+          <span className="text-brand-ink text-xs uppercase tracking-widest font-bold font-mono mb-4 flex items-center justify-center gap-2">
             <Award className="w-3.5 h-3.5" /> THE TYBUEL ADVANTAGE
           </span>
           <h2 className="font-display text-3xl md:text-4xl font-bold mb-4 tracking-tight text-ink">
@@ -1070,10 +1070,10 @@ export default function WelcomePage() {
                 className="p-6 text-left flex flex-col justify-between group"
               >
                 <div>
-                  <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge flex items-center justify-center mb-5 text-brand shadow-sm">
+                  <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge flex items-center justify-center mb-5 text-brand-ink shadow-sm">
                     <Icon className="w-5 h-5" />
                   </div>
-                  <h3 className="font-display font-semibold text-lg text-ink mb-2 tracking-tight group-hover:text-brand transition-colors duration-300">
+                  <h3 className="font-display font-semibold text-lg text-ink mb-2 tracking-tight group-hover:text-brand-ink transition-colors duration-300">
                     {feat.title}
                   </h3>
                   <p className="text-ink-soft text-xs md:text-sm leading-relaxed">
@@ -1130,11 +1130,11 @@ export default function WelcomePage() {
 
               <div className="flex flex-col gap-2 mt-1">
                 <div className="flex items-center gap-2 text-ink-soft text-xs">
-                  <Sparkles className="w-4 h-4 text-brand" />
+                  <Sparkles className="w-4 h-4 text-brand-ink" />
                   <span>A New World Is Coming</span>
                 </div>
                 <div className="flex items-center gap-2 text-ink-soft text-xs">
-                  <Mail className="w-4 h-4 text-brand" />
+                  <Mail className="w-4 h-4 text-brand-ink" />
                   <span>EOXY STUDIO &middot; Yo.Experience</span>
                 </div>
               </div>
@@ -1147,22 +1147,22 @@ export default function WelcomePage() {
               </h4>
               <ul className="flex flex-col gap-2 text-xs text-ink-soft">
                 <li>
-                  <button onClick={() => router.push('/book')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                  <button onClick={() => router.push('/book')} className="hover:text-brand-ink transition-colors text-left cursor-pointer">
                     Discover &amp; Book
                   </button>
                 </li>
                 <li>
-                  <button onClick={() => router.push('/portal/login')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                  <button onClick={() => router.push('/portal/login')} className="hover:text-brand-ink transition-colors text-left cursor-pointer">
                     Client Portal
                   </button>
                 </li>
                 <li>
-                  <button onClick={() => router.push('/login')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                  <button onClick={() => router.push('/login')} className="hover:text-brand-ink transition-colors text-left cursor-pointer">
                     Business Sign In
                   </button>
                 </li>
                 <li>
-                  <button onClick={() => router.push('/register')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                  <button onClick={() => router.push('/register')} className="hover:text-brand-ink transition-colors text-left cursor-pointer">
                     Launch Your Business
                   </button>
                 </li>
@@ -1176,27 +1176,27 @@ export default function WelcomePage() {
               </h4>
               <ul className="flex flex-col gap-2 text-xs text-ink-soft">
                 <li>
-                  <button onClick={() => handleLinkClick('gateway')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                  <button onClick={() => handleLinkClick('gateway')} className="hover:text-brand-ink transition-colors text-left cursor-pointer">
                     Portal Gateway
                   </button>
                 </li>
                 <li>
-                  <button onClick={() => handleLinkClick('experiences')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                  <button onClick={() => handleLinkClick('experiences')} className="hover:text-brand-ink transition-colors text-left cursor-pointer">
                     Business Experience
                   </button>
                 </li>
                 <li>
-                  <button onClick={() => handleLinkClick('features')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                  <button onClick={() => handleLinkClick('features')} className="hover:text-brand-ink transition-colors text-left cursor-pointer">
                     Platform Capabilities
                   </button>
                 </li>
                 <li>
-                  <button onClick={() => handleLinkClick('faq')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                  <button onClick={() => handleLinkClick('faq')} className="hover:text-brand-ink transition-colors text-left cursor-pointer">
                     FAQ
                   </button>
                 </li>
                 <li>
-                  <button onClick={() => router.push('/pricing')} className="hover:text-brand transition-colors text-left cursor-pointer">
+                  <button onClick={() => router.push('/pricing')} className="hover:text-brand-ink transition-colors text-left cursor-pointer">
                     Pricing
                   </button>
                 </li>
@@ -1213,7 +1213,7 @@ export default function WelcomePage() {
                 <Shield className="w-3.5 h-3.5 text-ok" /> PostgreSQL RLS Isolated
               </span>
               <span className="flex items-center gap-1.5">
-                <Laptop className="w-3.5 h-3.5 text-brand" /> TYBUEL Design System
+                <Laptop className="w-3.5 h-3.5 text-brand-ink" /> TYBUEL Design System
               </span>
             </div>
           </div>

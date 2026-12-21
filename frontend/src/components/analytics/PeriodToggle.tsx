@@ -21,7 +21,7 @@ export function PeriodToggle({ periods, activePeriod, onChange }: PeriodTogglePr
           {activePeriod === period && (
             <motion.div
               layoutId="periodToggle"
-              className="absolute inset-0 bg-[#FFD700] rounded-lg"
+              className="absolute inset-0 bg-accent-gold rounded-lg"
               initial={false}
               transition={{ type: "spring", stiffness: 400, damping: 30 }}
             />

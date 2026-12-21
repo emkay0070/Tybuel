@@ -127,7 +127,7 @@ const planColors: Record<string, string> = {
   'free':         'from-slate-400 to-slate-500',
   'starter':      'from-slate-400 to-slate-500',
   'professional': 'from-blue-400 to-indigo-500',
-  'premium':      'from-[#FFD700] to-[#C9A227]',
+  'premium':      'from-accent-gold to-accent-gold-2',
   'enterprise':   'from-violet-400 to-purple-500',
 };
 
@@ -203,7 +203,7 @@ function UsageCard({ metric }: { metric: UsageMetric }) {
           <AlertTriangle className="w-4 h-4 text-red-400" />
         )}
         {isUnlimited && (
-          <span className="text-xs font-semibold text-[#FFD700] bg-[#FFD700]/10 px-2 py-0.5 rounded-full">∞</span>
+          <span className="text-xs font-semibold text-accent-gold bg-accent-gold/10 px-2 py-0.5 rounded-full">∞</span>
         )}
       </div>
 
@@ -225,10 +225,10 @@ function UsageCard({ metric }: { metric: UsageMetric }) {
         <div
           className={`h-full rounded-full transition-all ${
             isUnlimited
-              ? 'bg-gradient-to-r from-[#FFD700]/30 to-[#C9A227]/30'
+              ? 'bg-gradient-to-r from-accent-gold/30 to-accent-gold-2/30'
               : isNotIncluded
                 ? (isCritical ? 'bg-red-500' : 'bg-surface')
-                : isCritical ? 'bg-red-500' : isWarning ? 'bg-amber-500' : 'bg-gradient-to-r from-[#FFD700] to-[#C9A227]'
+                : isCritical ? 'bg-red-500' : isWarning ? 'bg-amber-500' : 'bg-gradient-to-r from-accent-gold to-accent-gold-2'
           }`}
           style={{ width: isUnlimited ? '100%' : isNotIncluded ? (isCritical ? '100%' : '0%') : `${Math.min(metric.percentage, 100)}%` }}
         />
@@ -246,7 +246,7 @@ function FeatureList({ features }: { features: string[] | string | null | undefi
     <div className="space-y-2">
       {featuresArray.map((feature, i) => (
         <div key={i} className="flex items-start gap-3">
-          <CheckCircle2 className="w-5 h-5 text-[#FFD700] flex-shrink-0 mt-0.5" />
+          <CheckCircle2 className="w-5 h-5 text-accent-gold flex-shrink-0 mt-0.5" />
           <span className="text-text-primary text-sm">{feature}</span>
         </div>
       ))}
@@ -312,8 +312,8 @@ function TimelineEvent({ event }: { event: TimelineEvent }) {
   return (
     <div className="flex gap-4">
       <div className="flex flex-col items-center">
-        <div className="w-8 h-8 rounded-full bg-[#FFD700]/10 border border-[#FFD700]/25 flex items-center justify-center">
-          <Icon className="w-4 h-4 text-[#FFD700]" />
+        <div className="w-8 h-8 rounded-full bg-accent-gold/10 border border-accent-gold/25 flex items-center justify-center">
+          <Icon className="w-4 h-4 text-accent-gold" />
         </div>
         <div className="w-px h-full bg-border-light mt-2" />
       </div>
@@ -354,16 +354,16 @@ function PlanCard({
     <motion.div
       whileHover={{ y: -4 }}
       className={`relative bg-card border rounded-2xl p-6 ${
-        isCurrent ? 'border-[#FFD700] shadow-lg shadow-[#FFD700]/10' : 'border-border-medium'
+        isCurrent ? 'border-accent-gold shadow-lg shadow-accent-gold/10' : 'border-border-medium'
       }`}
     >
       {isCurrent && (
-        <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black px-3 py-1 rounded-full text-xs font-bold">
+        <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-brand to-brand-2 text-on-brand px-3 py-1 rounded-full text-xs font-bold">
           Current Plan
         </div>
       )}
       {isPopular && !isCurrent && (
-        <div className="absolute -top-2.5 left-4 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1">
+        <div className="absolute -top-2.5 left-4 bg-gradient-to-r from-brand to-brand-2 text-on-brand px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1">
           <Star className="w-2.5 h-2.5" /> Popular
         </div>
       )}
@@ -417,7 +417,7 @@ function PlanCard({
         className={`w-full py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
           disabled || isStarting
             ? 'bg-surface text-text-secondary cursor-not-allowed border border-border-medium'
-            : 'bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black hover:opacity-90 cursor-pointer'
+            : 'bg-gradient-to-r from-brand to-brand-2 text-on-brand hover:opacity-90 cursor-pointer'
         }`}
       >
         {isStarting && <RefreshCw className="w-4 h-4 animate-spin" />}
@@ -687,7 +687,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
             </p>
             <button
               onClick={() => refetchMembership()}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
             >
               <RefreshCw className="w-4 h-4" />
               Try again
@@ -719,7 +719,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
           <div className="bg-card border border-border-medium rounded-2xl p-8 text-center">
             {canStartTrial ? (
               <>
-                <Crown className="w-16 h-16 text-[#FFD700] mx-auto mb-4" />
+                <Crown className="w-16 h-16 text-accent-gold mx-auto mb-4" />
                 <h2 className="text-text-primary text-2xl font-bold mb-2">Start your 30-day free trial</h2>
                 <p className="text-text-secondary mb-2">
                   Pick the plan that fits your business. Each organisation can use the trial once.
@@ -750,7 +750,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
                   type="button"
                   onClick={() => manualBilling.setBillingCycle('monthly')}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    manualBilling.billingCycle === 'monthly' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'
+                    manualBilling.billingCycle === 'monthly' ? 'bg-brand text-on-brand' : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   Monthly
@@ -759,7 +759,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
                   type="button"
                   onClick={() => manualBilling.setBillingCycle('yearly')}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    manualBilling.billingCycle === 'yearly' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'
+                    manualBilling.billingCycle === 'yearly' ? 'bg-brand text-on-brand' : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   Annual
@@ -1028,11 +1028,11 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
         )}
 
         {/* ── Hero Section ─────────────────────────────────────────────────── */}
-        <div className="bg-gradient-to-br from-[#FFD700]/10 via-[#FFD700]/5 to-transparent border border-[#FFD700]/25 rounded-2xl p-8">
+        <div className="bg-gradient-to-br from-accent-gold/10 via-accent-gold/5 to-transparent border border-accent-gold/25 rounded-2xl p-8">
           <div className="flex items-start justify-between mb-6">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <Crown className="w-6 h-6 text-[#FFD700]" />
+                <Crown className="w-6 h-6 text-accent-gold" />
                 <h1 className="text-text-primary text-2xl font-bold">Your Workspace</h1>
               </div>
               <p className="text-text-secondary">
@@ -1097,7 +1097,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
           )}
 
           {membership?.scheduled_plan && (
-            <div className="mb-6 rounded-xl border border-[#FFD700]/30 bg-[#FFD700]/10 p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div className="mb-6 rounded-xl border border-accent-gold/30 bg-accent-gold/10 p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
               <div>
                 <p className="font-semibold text-text-primary">
                   Scheduled downgrade to {membership.scheduled_plan.name} ({membership.scheduled_plan.billing_cycle})
@@ -1129,7 +1129,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
                       membership.scheduled_plan!.billing_cycle === 'yearly' ? 'yearly' : 'monthly',
                     )
                   }
-                  className="px-3 py-1.5 rounded-lg bg-[#FFD700] text-black text-xs font-semibold hover:opacity-90 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-brand text-on-brand text-xs font-semibold hover:opacity-90 cursor-pointer"
                 >
                   Pay Scheduled Renewal
                 </button>
@@ -1140,7 +1140,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
           <div className="flex gap-3">
             <button
               onClick={() => setShowUpgradeModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
             >
               <ArrowUpRight className="w-4 h-4" />
               Upgrade Plan
@@ -1161,7 +1161,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
         {/* ── Usage Cards ───────────────────────────────────────────────────── */}
         <div>
           <h2 className="text-text-primary text-lg font-semibold mb-4 flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-[#FFD700]" />
+            <TrendingUp className="w-5 h-5 text-accent-gold" />
             Usage Overview
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -1174,7 +1174,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
         {/* ── Membership Benefits ─────────────────────────────────────────────── */}
         <div>
           <h2 className="text-text-primary text-lg font-semibold mb-4 flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#FFD700]" />
+            <Sparkles className="w-5 h-5 text-accent-gold" />
             Included Features
           </h2>
           <div className="bg-card border border-border-medium rounded-2xl p-6">
@@ -1189,7 +1189,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
         {/* ── Billing Timeline ───────────────────────────────────────────────── */}
         <div>
           <h2 className="text-text-primary text-lg font-semibold mb-4 flex items-center gap-2">
-            <Clock className="w-5 h-5 text-[#FFD700]" />
+            <Clock className="w-5 h-5 text-accent-gold" />
             Account History
           </h2>
           <div className="bg-card border border-border-medium rounded-2xl p-6">
@@ -1256,7 +1256,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
                       type="button"
                       onClick={() => manualBilling.setBillingCycle('monthly')}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        manualBilling.billingCycle === 'monthly' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'
+                        manualBilling.billingCycle === 'monthly' ? 'bg-brand text-on-brand' : 'text-text-secondary hover:text-text-primary'
                       }`}
                     >
                       Monthly
@@ -1265,7 +1265,7 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
                       type="button"
                       onClick={() => manualBilling.setBillingCycle('yearly')}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        manualBilling.billingCycle === 'yearly' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'
+                        manualBilling.billingCycle === 'yearly' ? 'bg-brand text-on-brand' : 'text-text-secondary hover:text-text-primary'
                       }`}
                     >
                       Annual

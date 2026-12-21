@@ -117,7 +117,7 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
           className="bg-gradient-to-br from-brand/15 to-brand-2/5 border-2 border-brand/30 rounded-2xl p-6"
         >
           <div className="flex items-center gap-2 mb-4">
-            <Clock className="w-5 h-5 text-brand" />
+            <Clock className="w-5 h-5 text-brand-ink" />
             <h2 className="font-display text-lg font-semibold text-ink">Next Client</h2>
           </div>
           
@@ -159,7 +159,7 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
           </div>
           <div className="relative z-10">
             <div className="w-16 h-16 mx-auto rounded-full bg-panel border border-edge-soft flex items-center justify-center mb-4">
-              <Clock className="w-8 h-8 text-brand" />
+              <Clock className="w-8 h-8 text-brand-ink" />
             </div>
             <h2 className="font-display text-xl font-semibold text-ink mb-2">No upcoming appointments</h2>
             <p className="text-ink-soft">Time to rest, organize, or catch up on training.</p>
@@ -207,7 +207,7 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
           className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
           <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-brand" />
+            <MessageSquare className="w-5 h-5 text-brand-ink" />
             Customer Notes
           </h2>
           
@@ -221,7 +221,7 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
           </div>
           
           <div className="mt-4 p-4 rounded-xl bg-brand/10 border border-brand/25">
-            <p className="text-brand text-sm">
+            <p className="text-brand-ink text-sm">
               Adding notes helps clients feel remembered and elevates their experience.
             </p>
           </div>
@@ -239,7 +239,7 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
         <div className="grid grid-cols-3 gap-4">
           <div className="p-4 rounded-xl bg-panel-2 border border-edge">
             <div className="flex items-center gap-2 mb-2">
-              <DollarSign className="w-4 h-4 text-brand" />
+              <DollarSign className="w-4 h-4 text-brand-ink" />
               <p className="text-ink-soft text-sm">Earnings</p>
             </div>
             <p className="font-display text-2xl font-bold text-ink">UGX {performance.earnings.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
@@ -247,7 +247,7 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
           
           <div className="p-4 rounded-xl bg-panel-2 border border-edge">
             <div className="flex items-center gap-2 mb-2">
-              <Users className="w-4 h-4 text-brand" />
+              <Users className="w-4 h-4 text-brand-ink" />
               <p className="text-ink-soft text-sm">Customers</p>
             </div>
             <p className="font-display text-2xl font-bold text-ink">{performance.customers}</p>

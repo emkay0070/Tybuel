@@ -52,8 +52,8 @@ export default function ProfilePage() {
         transition={{ delay: 0.1 }}
         className="relative overflow-hidden rounded-2xl p-8"
         style={{
-          background: `linear-gradient(135deg, var(--brand-primary, #FFD700)20, var(--brand-secondary, #C9A227)20)`,
-          border: `1px solid var(--brand-primary, #FFD700)30`,
+          background: `linear-gradient(135deg, var(--brand-primary, var(--brand))20, var(--brand-secondary, var(--brand-2))20)`,
+          border: `1px solid var(--brand-primary, var(--brand))30`,
           borderRadius: 'var(--brand-border-radius, 16px)',
           boxShadow: 'var(--brand-shadow-lg, 0 8px 24px rgba(0,0,0,0.10))'
         }}
@@ -62,7 +62,7 @@ export default function ProfilePage() {
           <div
             className="w-24 h-24 rounded-2xl flex items-center justify-center flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
             style={{
-              background: `linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+              background: `linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
               borderRadius: 'var(--brand-border-radius, 16px)'
             }}
           >
@@ -72,8 +72,8 @@ export default function ProfilePage() {
             <h2 className="text-2xl font-bold text-text-primary mb-1">{customer?.name || 'Guest'}</h2>
             <p className="text-text-secondary mb-3">{profileData?.customer?.visits || 0} visits • Member since 2026</p>
             <div className="flex items-center gap-2">
-              <Award className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} />
-              <span className="text-sm capitalize" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+              <Award className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
+              <span className="text-sm capitalize" style={{ color: 'var(--brand-primary, var(--brand))' }}>
                 {profileData?.loyalty_summary?.tier || 'Bronze'} Tier
               </span>
             </div>
@@ -105,7 +105,7 @@ export default function ProfilePage() {
             }`}
             style={{
               ...(activeTab === tab.id
-                ? { backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }
+                ? { backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }
                 : { borderRadius: 'var(--brand-border-radius, 16px)' })
             }}
           >
@@ -182,7 +182,7 @@ function IdentityContent({ customer, profileData }: { customer: any, profileData
             <button
               onClick={() => setIsEditing(true)}
               className="flex items-center gap-2 text-sm font-medium"
-              style={{ color: 'var(--brand-primary, #FFD700)' }}
+              style={{ color: 'var(--brand-primary, var(--brand))' }}
             >
               <Edit className="w-4 h-4" />
               Edit
@@ -248,7 +248,7 @@ function IdentityContent({ customer, profileData }: { customer: any, profileData
                 disabled={isSaving}
                 className="flex-1 px-4 py-3 rounded-xl text-white font-medium disabled:opacity-50"
                 style={{
-                  background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+                  background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
                   borderRadius: 'var(--brand-border-radius, 16px)'
                 }}
               >
@@ -267,8 +267,8 @@ function IdentityContent({ customer, profileData }: { customer: any, profileData
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}>
-                  <User className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}>
+                  <User className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 </div>
                 <div>
                   <p className="text-sm text-text-secondary">Name</p>
@@ -279,8 +279,8 @@ function IdentityContent({ customer, profileData }: { customer: any, profileData
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}>
-                  <Mail className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}>
+                  <Mail className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 </div>
                 <div>
                   <p className="text-sm text-text-secondary">Email</p>
@@ -291,8 +291,8 @@ function IdentityContent({ customer, profileData }: { customer: any, profileData
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}>
-                  <Phone className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}>
+                  <Phone className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 </div>
                 <div>
                   <p className="text-sm text-text-secondary">Phone</p>
@@ -303,8 +303,8 @@ function IdentityContent({ customer, profileData }: { customer: any, profileData
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}>
-                  <Cake className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}>
+                  <Cake className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 </div>
                 <div>
                   <p className="text-sm text-text-secondary">Birthday</p>
@@ -315,8 +315,8 @@ function IdentityContent({ customer, profileData }: { customer: any, profileData
             </div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}>
-                  <MapPin className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}>
+                  <MapPin className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 </div>
                 <div>
                   <p className="text-sm text-text-secondary">Address</p>
@@ -432,7 +432,7 @@ function GroomingProfilesContent({ profileData }: { profileData: any }) {
             <button
               onClick={() => setEditingSection('hair')}
               className="flex items-center gap-2 text-sm font-medium"
-              style={{ color: 'var(--brand-primary, #FFD700)' }}
+              style={{ color: 'var(--brand-primary, var(--brand))' }}
             >
               <Edit className="w-4 h-4" />
               Edit
@@ -498,7 +498,7 @@ function GroomingProfilesContent({ profileData }: { profileData: any }) {
                 disabled={isSaving}
                 className="flex-1 px-4 py-3 rounded-xl text-white font-medium disabled:opacity-50"
                 style={{
-                  background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+                  background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
                   borderRadius: 'var(--brand-border-radius, 16px)'
                 }}
               >
@@ -533,7 +533,7 @@ function GroomingProfilesContent({ profileData }: { profileData: any }) {
             <button
               onClick={() => setEditingSection('beard')}
               className="flex items-center gap-2 text-sm font-medium"
-              style={{ color: 'var(--brand-primary, #FFD700)' }}
+              style={{ color: 'var(--brand-primary, var(--brand))' }}
             >
               <Edit className="w-4 h-4" />
               Edit
@@ -577,7 +577,7 @@ function GroomingProfilesContent({ profileData }: { profileData: any }) {
                 disabled={isSaving}
                 className="flex-1 px-4 py-3 rounded-xl text-white font-medium disabled:opacity-50"
                 style={{
-                  background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+                  background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
                   borderRadius: 'var(--brand-border-radius, 16px)'
                 }}
               >
@@ -611,7 +611,7 @@ function GroomingProfilesContent({ profileData }: { profileData: any }) {
             <button
               onClick={() => setEditingSection('skin')}
               className="flex items-center gap-2 text-sm font-medium"
-              style={{ color: 'var(--brand-primary, #FFD700)' }}
+              style={{ color: 'var(--brand-primary, var(--brand))' }}
             >
               <Edit className="w-4 h-4" />
               Edit
@@ -663,7 +663,7 @@ function GroomingProfilesContent({ profileData }: { profileData: any }) {
                 disabled={isSaving}
                 className="flex-1 px-4 py-3 rounded-xl text-white font-medium disabled:opacity-50"
                 style={{
-                  background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+                  background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
                   borderRadius: 'var(--brand-border-radius, 16px)'
                 }}
               >
@@ -722,7 +722,7 @@ function RelationshipsContent({ customer }: { customer: any }) {
       {/* Pending Invitations */}
       <div className="bg-surface border border-border-light rounded-2xl p-6" style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}>
         <h3 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-          <UserPlus className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+          <UserPlus className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
           Pending Invitations
         </h3>
         
@@ -775,7 +775,7 @@ function RelationshipsContent({ customer }: { customer: any }) {
       {/* Active Relationships */}
       <div className="bg-surface border border-border-light rounded-2xl p-6" style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}>
         <h3 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-          <Building2 className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+          <Building2 className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
           Active Relationships
         </h3>
         <div className="text-center text-text-secondary py-4">
@@ -832,8 +832,8 @@ function ProfileSection({ title, items }: { title: string, items: { icon: any, l
         {items.map((item, index) => (
           <div key={index} className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}>
-                <item.icon className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}>
+                <item.icon className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
               </div>
               <div>
                 <p className="text-sm text-text-secondary">{item.label}</p>
@@ -860,7 +860,7 @@ function ConnectedAccount({ provider, connected }: { provider: string, connected
           <p className="text-sm text-text-secondary">{connected ? 'Connected' : 'Not connected'}</p>
         </div>
       </div>
-      <button className="px-4 py-2 text-sm font-medium rounded-lg" style={{ backgroundColor: connected ? 'rgba(16, 185, 129, 0.1)' : 'var(--brand-primary, #FFD700)20', color: connected ? '#10B981' : 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }}>
+      <button className="px-4 py-2 text-sm font-medium rounded-lg" style={{ backgroundColor: connected ? 'rgba(16, 185, 129, 0.1)' : 'var(--brand-primary, var(--brand))20', color: connected ? '#10B981' : 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }}>
         {connected ? 'Disconnect' : 'Connect'}
       </button>
     </div>

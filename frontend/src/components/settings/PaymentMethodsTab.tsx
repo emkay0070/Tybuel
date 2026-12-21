@@ -19,7 +19,7 @@ export default function PaymentMethodsTab() {
   if (isLoading) {
     return (
       <div className="flex justify-center items-center py-20">
-        <Loader2 className="w-8 h-8 text-[#FFD700] animate-spin" />
+        <Loader2 className="w-8 h-8 text-accent-gold animate-spin" />
       </div>
     );
   }
@@ -27,13 +27,13 @@ export default function PaymentMethodsTab() {
   return (
     <div className="space-y-6">
       <h2 className="text-xl font-semibold text-text-primary mb-6 flex items-center gap-2">
-        <CreditCard className="w-5 h-5 text-[#FFD700]" />
+        <CreditCard className="w-5 h-5 text-accent-gold" />
         Payment Methods
       </h2>
 
-      <div className="bg-gradient-to-br from-[#FFD700]/10 via-[#FFD700]/5 to-transparent border border-[#FFD700]/25 rounded-xl p-6">
+      <div className="bg-gradient-to-br from-accent-gold/10 via-accent-gold/5 to-transparent border border-accent-gold/25 rounded-xl p-6">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center flex-shrink-0">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent-gold to-accent-gold-2 flex items-center justify-center flex-shrink-0">
             <Settings className="w-6 h-6 text-black" />
           </div>
           <div className="flex-1">
@@ -52,7 +52,7 @@ export default function PaymentMethodsTab() {
           </div>
           <button 
             onClick={() => setConfiguring('mtn')}
-            className="text-[#FFD700] text-sm font-medium hover:underline"
+            className="text-accent-gold text-sm font-medium hover:underline"
           >
             Configure →
           </button>
@@ -66,7 +66,7 @@ export default function PaymentMethodsTab() {
           </div>
           <button 
             onClick={() => setConfiguring('airtel')}
-            className="text-[#FFD700] text-sm font-medium hover:underline"
+            className="text-accent-gold text-sm font-medium hover:underline"
           >
             Configure →
           </button>
@@ -80,7 +80,7 @@ export default function PaymentMethodsTab() {
           </div>
           <button 
             onClick={() => setConfiguring('manual')}
-            className="text-[#FFD700] text-sm font-medium hover:underline"
+            className="text-accent-gold text-sm font-medium hover:underline"
           >
             Configure →
           </button>

@@ -351,7 +351,7 @@ function BookPageContent({ slug }: { slug: string }) {
               onClick={() => setShowNearbySalons(!showNearbySalons)}
               className="flex items-center gap-2 px-3 py-2 bg-panel-2 border border-edge rounded-xl hover:border-brand/40 transition-all text-sm cursor-pointer"
             >
-              <MapPin className="w-4 h-4 text-brand" />
+              <MapPin className="w-4 h-4 text-brand-ink" />
               <span className="text-ink-soft">Nearby Destinations</span>
             </button>
           </div>
@@ -423,7 +423,7 @@ function BookPageContent({ slug }: { slug: string }) {
                       isActive
                         ? 'bg-gradient-to-br from-brand to-brand-2 text-on-brand border-brand shadow-md shadow-brand/15'
                         : isCompleted
-                        ? 'bg-brand/15 text-brand border-brand/30'
+                        ? 'bg-brand/15 text-brand-ink border-brand/30'
                         : 'bg-panel-2 text-ink-mute border-edge-soft'
                     }`}
                   >
@@ -434,7 +434,7 @@ function BookPageContent({ slug }: { slug: string }) {
                     )}
                   </div>
                   <div className="hidden sm:flex flex-col text-left">
-                    <span className={`text-[10px] font-semibold tracking-wider font-mono uppercase ${isActive ? 'text-brand' : 'text-ink-mute'}`}>
+                    <span className={`text-[10px] font-semibold tracking-wider font-mono uppercase ${isActive ? 'text-brand-ink' : 'text-ink-mute'}`}>
                       {stepNames[s as keyof typeof stepNames]}
                     </span>
                     <span className="text-[11px] text-ink-soft max-w-[120px] truncate font-medium">
@@ -473,7 +473,7 @@ function BookPageContent({ slug }: { slug: string }) {
 
               {services.length === 0 ? (
                 <div className="flex flex-col items-center justify-center p-12 bg-panel/70 border border-edge-soft rounded-2xl">
-                  <Loader2 className="w-8 h-8 text-brand animate-spin mb-4" />
+                  <Loader2 className="w-8 h-8 text-brand-ink animate-spin mb-4" />
                   <p className="text-ink-soft text-sm">Loading service menu...</p>
                 </div>
               ) : (
@@ -505,7 +505,7 @@ function BookPageContent({ slug }: { slug: string }) {
                           <div>
                             <div className="flex justify-between items-start gap-4 mb-2 pr-6">
                               <h3 className="text-ink font-display font-semibold text-base tracking-tight leading-snug">{service.name}</h3>
-                              <span className="text-brand font-display font-bold text-sm tracking-wide whitespace-nowrap bg-brand/10 px-2.5 py-0.5 rounded-lg border border-brand/20">
+                              <span className="text-brand-ink font-display font-bold text-sm tracking-wide whitespace-nowrap bg-brand/10 px-2.5 py-0.5 rounded-lg border border-brand/20">
                                 {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX
                               </span>
                             </div>
@@ -515,7 +515,7 @@ function BookPageContent({ slug }: { slug: string }) {
                           </div>
                           
                           <div className="flex items-center gap-1.5 text-ink-soft text-xs mt-4">
-                            <Clock className="w-3.5 h-3.5 text-brand" />
+                            <Clock className="w-3.5 h-3.5 text-brand-ink" />
                             <span>{service.duration} min duration</span>
                           </div>
                         </motion.button>
@@ -557,7 +557,7 @@ function BookPageContent({ slug }: { slug: string }) {
 
               {staff.length === 0 ? (
                 <div className="flex flex-col items-center justify-center p-12 bg-panel/70 border border-edge-soft rounded-2xl">
-                  <Loader2 className="w-8 h-8 text-brand animate-spin mb-4" />
+                  <Loader2 className="w-8 h-8 text-brand-ink animate-spin mb-4" />
                   <p className="text-ink-soft text-sm">Loading team...</p>
                 </div>
               ) : (
@@ -569,7 +569,7 @@ function BookPageContent({ slug }: { slug: string }) {
                       emma: { gradient: 'from-emerald-500/20 to-teal-500/10', border: 'border-emerald-500/20', text: 'text-emerald-400' }
                     };
                     const nameKey = staffMember.name.toLowerCase();
-                    const stylistTheme = stylistThemes[nameKey] || { gradient: 'from-brand/20 to-brand-2/10', border: 'border-brand/25', text: 'text-brand' };
+                    const stylistTheme = stylistThemes[nameKey] || { gradient: 'from-brand/20 to-brand-2/10', border: 'border-brand/25', text: 'text-brand-ink' };
                     const initial = staffMember.name.split(' ').map(n => n[0]).join('');
 
                     return (
@@ -693,7 +693,7 @@ function BookPageContent({ slug }: { slug: string }) {
                         {isLookingUp ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Lookup'}
                       </button>
                     </div>
-                    {lookupMessage && <p className="text-brand text-xs mt-2">{lookupMessage}</p>}
+                    {lookupMessage && <p className="text-brand-ink text-xs mt-2">{lookupMessage}</p>}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -729,7 +729,7 @@ function BookPageContent({ slug }: { slug: string }) {
                       type="checkbox"
                       checked={createAccount}
                       onChange={(e) => setCreateAccount(e.target.checked)}
-                      className="w-5 h-5 rounded border-field-border text-brand focus:ring-brand bg-field mt-1 cursor-pointer accent-brand"
+                      className="w-5 h-5 rounded border-field-border text-brand-ink focus:ring-brand bg-field mt-1 cursor-pointer accent-brand"
                     />
                     <div className="flex flex-col gap-0.5">
                       <span className="text-ink font-semibold text-sm font-display">Create a Client Portal Account</span>
@@ -829,7 +829,7 @@ function BookPageContent({ slug }: { slug: string }) {
                   <div className="bg-panel/80 border border-edge-soft rounded-2xl p-6 mb-8">
                     <div className="flex justify-between items-center mb-4">
                       <span className="text-ink-soft font-medium">Amount Due Now</span>
-                      <span className="text-brand font-display font-bold text-xl">
+                      <span className="text-brand-ink font-display font-bold text-xl">
                         {paymentInstruction.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}
                       </span>
                     </div>
@@ -848,7 +848,7 @@ function BookPageContent({ slug }: { slug: string }) {
                           }`}
                         >
                           <span className="font-medium">{method.display_name || method.name || method.provider}</span>
-                          {selectedPaymentMethod?.id === method.id.toString() && <CheckCircle2 className="w-5 h-5 text-brand" />}
+                          {selectedPaymentMethod?.id === method.id.toString() && <CheckCircle2 className="w-5 h-5 text-brand-ink" />}
                         </button>
                       ))}
                     </div>
@@ -925,7 +925,7 @@ function BookPageContent({ slug }: { slug: string }) {
                     {/* Invoice Split total */}
                     <div className="flex justify-between items-center pt-4">
                       <span className="text-ink-soft font-medium">Grand Total</span>
-                      <span className="text-brand font-display font-extrabold text-2xl bg-brand/10 px-3 py-1 rounded-xl border border-brand/25 shadow-md">
+                      <span className="text-brand-ink font-display font-extrabold text-2xl bg-brand/10 px-3 py-1 rounded-xl border border-brand/25 shadow-md">
                         {selectedServices.reduce((sum, s) => sum + Number(s.price), 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX
                       </span>
                     </div>
@@ -1035,7 +1035,7 @@ function BookPageContent({ slug }: { slug: string }) {
                   </div>
                   <button 
                     onClick={() => router.push('/portal/create-account')}
-                    className="w-full py-3 bg-panel-2 hover:bg-panel border border-brand/30 hover:border-brand/50 transition-all text-brand rounded-xl font-semibold shadow-inner flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 bg-panel-2 hover:bg-panel border border-brand/30 hover:border-brand/50 transition-all text-brand-ink rounded-xl font-semibold shadow-inner flex items-center justify-center gap-2 cursor-pointer"
                   >
                     Create Account Now <ArrowRight className="w-4 h-4" />
                   </button>
@@ -1063,11 +1063,11 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
   }, [params]);
 
   if (!slug || slug.length === 0) {
-    return <div className="min-h-screen flex items-center justify-center bg-canvas"><Loader2 className="w-8 h-8 text-brand animate-spin" /></div>;
+    return <div className="min-h-screen flex items-center justify-center bg-canvas"><Loader2 className="w-8 h-8 text-brand-ink animate-spin" /></div>;
   }
 
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-canvas"><Loader2 className="w-8 h-8 text-brand animate-spin" /></div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-canvas"><Loader2 className="w-8 h-8 text-brand-ink animate-spin" /></div>}>
       <BookPageContent slug={slug} />
     </Suspense>
   );

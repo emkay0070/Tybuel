@@ -146,7 +146,7 @@ function ProfileDrawer({member,onClose,slug,edit}:{edit?:()=>void;member:StaffMe
         </div>
         <div className="min-h-[calc(100dvh-60px-env(safe-area-inset-top))] space-y-4 px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-sm">
           <a href={'/'+slug+'/bookings'} className="flex min-h-14 items-center gap-3 rounded-[20px] bg-brand/10 px-4 font-semibold transition hover:bg-brand/15">
-            <CalendarDays size={19} className="text-brand"/>Appointments<ChevronRight size={17} className="ml-auto"/>
+            <CalendarDays size={19} className="text-brand-ink"/>Appointments<ChevronRight size={17} className="ml-auto"/>
           </a>
           {edit&&<button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-panel px-4 font-medium" onClick={edit}><Pencil size={17}/>Edit specialist</button>}
           <section className="rounded-[22px] bg-panel p-4">
@@ -159,17 +159,17 @@ function ProfileDrawer({member,onClose,slug,edit}:{edit?:()=>void;member:StaffMe
               <span className="mt-1 block text-xs text-ink-soft">{b.customerName} · {b.status.replaceAll('_',' ')}</span></span><ChevronRight size={15}/></a>)}
           </section>
           <details className="group rounded-[22px] bg-panel">
-            <summary className={summary}><Scissors size={18} className="text-brand"/>Services
+            <summary className={summary}><Scissors size={18} className="text-brand-ink"/>Services
               <span className="ml-auto text-ink-soft">{member.skills.length||''}</span><ChevronDown size={17} className="transition-transform group-open:rotate-180"/></summary>
             <div className="space-y-2 px-4 pb-4 text-ink-soft">{member.skills.length?member.skills.map(skill=><p key={skill}>{skill}</p>):'No linked services recorded.'}</div>
           </details>
           <details className="group rounded-[22px] bg-panel">
-            <summary className={summary}><Clock size={18} className="text-brand"/>Working hours<ChevronDown size={17} className="ml-auto transition-transform group-open:rotate-180"/></summary>
+            <summary className={summary}><Clock size={18} className="text-brand-ink"/>Working hours<ChevronDown size={17} className="ml-auto transition-transform group-open:rotate-180"/></summary>
             <div className="px-4 pb-4">
               {Object.keys(member.hours).length?<><p className="mb-2 text-xs text-ink-soft">Regular week · {member.timezone}</p>
                 {hoursForWeek(member.hours,today).map(group=>{
                   const first=group.days[0];
-                  return <div key={first} className={'flex justify-between gap-3 py-2.5 '+(first===today?'font-semibold text-brand':'text-ink')}>
+                  return <div key={first} className={'flex justify-between gap-3 py-2.5 '+(first===today?'font-semibold text-brand-ink':'text-ink')}>
                     <span className="shrink-0">{first===today?'Today · ':''}{first.slice(0,3)}{group.days.length>1?' – '+group.days.at(-1)?.slice(0,3):''}</span>
                     <span className="text-right tabular-nums">{group.hours}</span>
                   </div>;
@@ -362,7 +362,7 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
         {!providerId && user && (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <div className="w-16 h-16 rounded-full bg-brand/10 flex items-center justify-center mb-4">
-              <Users className="w-8 h-8 text-brand" />
+              <Users className="w-8 h-8 text-brand-ink" />
             </div>
             <h2 className="text-xl font-semibold text-ink mb-2">No business access</h2>
             <p className="text-ink-soft mb-6 max-w-md">
@@ -433,7 +433,7 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
                 </Button></div>}>
               <form id="specialist-form" onSubmit={handleAddStaff} className="grid gap-4">
                 <div className="text-center">
-                  <label className="inline-flex cursor-pointer flex-col items-center gap-2 rounded-2xl text-sm font-medium text-brand focus-within:ring-2">
+                  <label className="inline-flex cursor-pointer flex-col items-center gap-2 rounded-2xl text-sm font-medium text-brand-ink focus-within:ring-2">
                     <input type="file" accept="image/*" className="sr-only" onChange={handlePhotoUpload} disabled={isSubmitting}/>
                     <span className="grid size-20 place-items-center overflow-hidden rounded-full bg-brand/10">
                       {staffPhotoPreview||editing?.photo_url?<Image unoptimized src={staffPhotoPreview||editing?.photo_url||''} width={80} height={80} alt="Specialist preview" className="size-full object-cover"/>:<Camera size={25}/>}

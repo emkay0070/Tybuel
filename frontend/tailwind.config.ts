@@ -76,6 +76,7 @@ const config = {
         "brand-vivid": "var(--brand-vivid)",
         "brand-orchid": "var(--brand-orchid)",
         "brand-lilac": "var(--brand-lilac)",
+        "brand-ink": "var(--brand-ink, var(--brand))",
         "on-brand": "var(--on-brand)",
         "accent-gold": "var(--accent-gold)",
         "accent-gold-2": "var(--accent-gold-2)",

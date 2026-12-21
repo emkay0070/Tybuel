@@ -196,7 +196,7 @@ export default function LocationPicker({
           <button
             type="button"
             onClick={handleDetectLocation}
-            className="text-xs text-brand hover:underline font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="text-xs text-brand-ink hover:underline font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <MapPin className="w-3.5 h-3.5" />
             Detect Location Automatically
@@ -216,7 +216,7 @@ export default function LocationPicker({
             className="w-full pl-10 pr-9 py-3 rounded-xl bg-field border border-field-border hover:border-field-border-hover text-ink placeholder:text-ink-mute focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all text-sm"
           />
           {searching ? (
-            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-brand animate-spin" />
+            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-ink animate-spin" />
           ) : searchQuery ? (
             <button
               type="button"
@@ -242,7 +242,7 @@ export default function LocationPicker({
                     index !== searchResults.length - 1 ? 'border-b border-edge-soft' : ''
                   }`}
                 >
-                  <MapPin className="w-4 h-4 text-brand mt-0.5 shrink-0" />
+                  <MapPin className="w-4 h-4 text-brand-ink mt-0.5 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-ink truncate">
                       {place.place_name.split(',')[0]}
@@ -312,7 +312,7 @@ export default function LocationPicker({
                   <div className="relative">
                     <div className="absolute inset-0 bg-brand rounded-full blur-sm opacity-60 animate-pulse" />
                     <div className="w-8 h-8 bg-canvas border-2 border-brand rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(124,28,240,0.6)] relative z-10">
-                      <MapPin className="w-4 h-4 text-brand" />
+                      <MapPin className="w-4 h-4 text-brand-ink" />
                     </div>
                   </div>
                 </div>
@@ -399,7 +399,7 @@ export default function LocationPicker({
             <button
               type="button"
               onClick={() => setMapError(false)}
-              className="text-brand hover:underline text-xs font-semibold cursor-pointer"
+              className="text-brand-ink hover:underline text-xs font-semibold cursor-pointer"
             >
               Retry
             </button>

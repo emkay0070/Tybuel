@@ -43,13 +43,13 @@ export default function BookingSummary({
         {service && (
           <div className="flex items-start gap-2.5 lg:gap-4">
             <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center flex-shrink-0">
-              <Clock className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand" />
+              <Clock className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand-ink" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-ink-soft text-[10px] lg:text-sm">Service</p>
               <p className="text-ink font-semibold mt-0.5 lg:mt-1 text-xs lg:text-base truncate">{service.name}</p>
               <div className="flex items-center gap-1.5 lg:gap-3 mt-0.5 lg:mt-1">
-                <span className="text-brand text-xs lg:text-sm font-medium">UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                <span className="text-brand-ink text-xs lg:text-sm font-medium">UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
                 <span className="text-ink-mute text-[10px] lg:text-sm">•</span>
                 <span className="text-ink-soft text-[10px] lg:text-sm">{service.duration} min</span>
               </div>
@@ -61,7 +61,7 @@ export default function BookingSummary({
         {stylist && (
           <div className="flex items-start gap-2.5 lg:gap-4">
             <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center flex-shrink-0">
-              <User className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand" />
+              <User className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand-ink" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-ink-soft text-[10px] lg:text-sm">Specialist</p>
@@ -74,7 +74,7 @@ export default function BookingSummary({
         {date && (
           <div className="flex items-start gap-2.5 lg:gap-4">
             <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center flex-shrink-0">
-              <Calendar className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand" />
+              <Calendar className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand-ink" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-ink-soft text-[10px] lg:text-sm">Date</p>
@@ -87,7 +87,7 @@ export default function BookingSummary({
         {time && (
           <div className="flex items-start gap-2.5 lg:gap-4">
             <div className="w-7 h-7 lg:w-10 lg:h-10 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center flex-shrink-0">
-              <Clock className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand" />
+              <Clock className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-brand-ink" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-ink-soft text-[10px] lg:text-sm">Time</p>
@@ -102,10 +102,10 @@ export default function BookingSummary({
         <div className="mt-3 lg:mt-6 pt-3 lg:pt-6 border-t border-edge-soft">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 lg:gap-2">
-              <span className="text-brand font-bold text-xs lg:text-sm">UGX</span>
+              <span className="text-brand-ink font-bold text-xs lg:text-sm">UGX</span>
               <span className="text-ink font-semibold text-xs lg:text-base">Total</span>
             </div>
-            <span className="text-lg lg:text-2xl font-display font-bold text-brand">UGX {totalPrice.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+            <span className="text-lg lg:text-2xl font-display font-bold text-brand-ink">UGX {totalPrice.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
           </div>
         </div>
       )}

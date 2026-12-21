@@ -91,7 +91,7 @@ export default function PlatformInvoicesWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand-ink text-xs font-semibold mb-2">
             <Shield className="w-3.5 h-3.5" />
             <span>TYBUEL Platform Finance Governance</span>
           </div>
@@ -102,7 +102,7 @@ export default function PlatformInvoicesWorkspace() {
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-panel border border-edge text-xs text-ink-soft">
-          <ReceiptText className="w-4 h-4 text-brand" />
+          <ReceiptText className="w-4 h-4 text-brand-ink" />
           <span>{meta ? `${meta.total} invoice(s)` : 'Loading…'}</span>
         </div>
       </header>
@@ -190,7 +190,7 @@ export default function PlatformInvoicesWorkspace() {
         <div className="bg-panel border border-edge rounded-2xl overflow-hidden">
           {listQuery.isLoading ? (
             <div className="p-10 flex items-center justify-center gap-2 text-sm text-ink-soft">
-              <Loader2 className="w-5 h-5 animate-spin text-brand" />
+              <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
               <span>Loading invoices…</span>
             </div>
           ) : listQuery.isError ? (
@@ -229,7 +229,7 @@ export default function PlatformInvoicesWorkspace() {
                             className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase mb-1 ${
                               inv.billing_domain === 'organization'
                                 ? 'bg-indigo-500/15 text-indigo-300'
-                                : 'bg-brand/15 text-brand'
+                                : 'bg-brand/15 text-brand-ink'
                             }`}
                           >
                             {inv.billing_domain}
@@ -277,7 +277,7 @@ export default function PlatformInvoicesWorkspace() {
                           <button
                             type="button"
                             onClick={() => setSelected({ domain: inv.billing_domain, id: inv.id })}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand-ink border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>Inspect</span>
@@ -346,7 +346,7 @@ export default function PlatformInvoicesWorkspace() {
             <div className="p-4 space-y-4 text-xs">
               {detailQuery.isLoading ? (
                 <div className="p-8 flex items-center justify-center gap-2 text-ink-soft">
-                  <Loader2 className="w-5 h-5 animate-spin text-brand" />
+                  <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
                   <span>Loading invoice detail…</span>
                 </div>
               ) : detailQuery.isError ? (
@@ -363,7 +363,7 @@ export default function PlatformInvoicesWorkspace() {
                       <p className="text-ink-mute uppercase tracking-wider text-[10px]">Owner</p>
                       <p className="font-semibold text-ink">{detailQuery.data.owner.name}</p>
                       <p className="text-ink-soft">{detailQuery.data.owner.email ?? '—'}</p>
-                      <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-brand/15 text-brand text-[10px] font-semibold uppercase">
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-brand/15 text-brand-ink text-[10px] font-semibold uppercase">
                         {detailQuery.data.billing_domain}
                       </span>
                     </div>
@@ -479,7 +479,7 @@ export default function PlatformInvoicesWorkspace() {
                         {detailQuery.data.audit_logs.map((log) => (
                           <div key={log.id} className="p-3 flex items-start justify-between gap-2">
                             <div className="space-y-0.5">
-                              <p className="font-mono font-bold text-brand">{log.action}</p>
+                              <p className="font-mono font-bold text-brand-ink">{log.action}</p>
                               <p className="text-ink-soft">Actor: {log.actor_name ?? 'System'}</p>
                               {log.metadata && (
                                 <p className="font-mono text-[10px] text-ink-mute break-all">

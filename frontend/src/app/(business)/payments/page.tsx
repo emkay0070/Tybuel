@@ -577,7 +577,7 @@ export default function PaymentsPage() {
               {/* Deposit Settings Button */}
               <button
                 onClick={handleOpenDepositModal}
-                className="flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-[#FFD700]/10 border border-[#FFD700]/30 hover:bg-[#FFD700]/20 transition-colors text-[#FFD700] font-medium text-sm w-full mt-3"
+                className="flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-accent-gold/10 border border-accent-gold/30 hover:bg-accent-gold/20 transition-colors text-accent-gold font-medium text-sm w-full mt-3"
               >
                 <Settings className="w-4 h-4" />
                 Deposit Policy
@@ -671,7 +671,7 @@ export default function PaymentsPage() {
                   value={settingsFormData.merchant_id}
                   onChange={(e) => setSettingsFormData({ ...settingsFormData, merchant_id: e.target.value })}
                   placeholder="Your merchant ID from MTN developer portal"
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                 />
               </div>
 
@@ -682,7 +682,7 @@ export default function PaymentsPage() {
                   value={settingsFormData.api_key}
                   onChange={(e) => setSettingsFormData({ ...settingsFormData, api_key: e.target.value })}
                   placeholder="Your MTN API key (used for authentication)"
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                 />
               </div>
 
@@ -693,7 +693,7 @@ export default function PaymentsPage() {
                   value={settingsFormData.api_subscription_key}
                   onChange={(e) => setSettingsFormData({ ...settingsFormData, api_subscription_key: e.target.value })}
                   placeholder="Your MTN subscription key (Ocp-Apim-Subscription-Key header)"
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                 />
               </div>
 
@@ -704,7 +704,7 @@ export default function PaymentsPage() {
                   value={settingsFormData.api_secret}
                   onChange={(e) => setSettingsFormData({ ...settingsFormData, api_secret: e.target.value })}
                   placeholder="Your MTN API secret (if required)"
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                 />
               </div>
 
@@ -713,7 +713,7 @@ export default function PaymentsPage() {
                 <select
                   value={settingsFormData.environment}
                   onChange={(e) => setSettingsFormData({ ...settingsFormData, environment: e.target.value })}
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                 >
                   <option value="sandbox">Sandbox (Testing)</option>
                   <option value="production">Production (Live)</option>
@@ -737,7 +737,7 @@ export default function PaymentsPage() {
               </button>
               <button
                 onClick={handleSaveSettings}
-                className="flex-1 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg font-semibold hover:opacity-90 transition-opacity"
+                className="flex-1 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg font-semibold hover:opacity-90 transition-opacity"
               >
                 Save
               </button>
@@ -770,7 +770,7 @@ export default function PaymentsPage() {
                 <select
                   value={addFormData.provider}
                   onChange={(e) => setAddFormData({ ...addFormData, provider: e.target.value })}
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                 >
                   <option value="mtn_momo">MTN MoMo</option>
                   <option value="airtel_money">Airtel Money</option>
@@ -786,7 +786,7 @@ export default function PaymentsPage() {
                   value={addFormData.display_name}
                   onChange={(e) => setAddFormData({ ...addFormData, display_name: e.target.value })}
                   placeholder="e.g., MTN Mobile Money"
-                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                  className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                 />
               </div>
 
@@ -799,7 +799,7 @@ export default function PaymentsPage() {
                       value={addFormData.merchant_id}
                       onChange={(e) => setAddFormData({ ...addFormData, merchant_id: e.target.value })}
                       placeholder="Your merchant ID from provider portal"
-                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                     />
                   </div>
 
@@ -810,7 +810,7 @@ export default function PaymentsPage() {
                       value={addFormData.api_key}
                       onChange={(e) => setAddFormData({ ...addFormData, api_key: e.target.value })}
                       placeholder="Your API key"
-                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                     />
                   </div>
 
@@ -821,7 +821,7 @@ export default function PaymentsPage() {
                       value={addFormData.api_subscription_key}
                       onChange={(e) => setAddFormData({ ...addFormData, api_subscription_key: e.target.value })}
                       placeholder="Your subscription key"
-                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                     />
                   </div>
 
@@ -832,7 +832,7 @@ export default function PaymentsPage() {
                       value={addFormData.api_secret}
                       onChange={(e) => setAddFormData({ ...addFormData, api_secret: e.target.value })}
                       placeholder="Your API secret (if required)"
-                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                     />
                   </div>
 
@@ -841,7 +841,7 @@ export default function PaymentsPage() {
                     <select
                       value={addFormData.environment}
                       onChange={(e) => setAddFormData({ ...addFormData, environment: e.target.value })}
-                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                     >
                       <option value="sandbox">Sandbox</option>
                       <option value="production">Production</option>
@@ -900,7 +900,7 @@ export default function PaymentsPage() {
                     <select
                       value={depositFormData.deposit_type}
                       onChange={(e) => setDepositFormData({ ...depositFormData, deposit_type: e.target.value })}
-                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                     >
                       <option value="percentage">Percentage</option>
                       <option value="fixed">Fixed Amount</option>
@@ -916,7 +916,7 @@ export default function PaymentsPage() {
                       value={depositFormData.deposit_value}
                       onChange={(e) => setDepositFormData({ ...depositFormData, deposit_value: Number(e.target.value) })}
                       placeholder={depositFormData.deposit_type === 'percentage' ? '30' : '10000'}
-                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                     />
                   </div>
 
@@ -925,7 +925,7 @@ export default function PaymentsPage() {
                     <select
                       value={depositFormData.deposit_required_for}
                       onChange={(e) => setDepositFormData({ ...depositFormData, deposit_required_for: e.target.value })}
-                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                     >
                       <option value="all">All bookings</option>
                       <option value="above">Services above minimum amount</option>
@@ -941,7 +941,7 @@ export default function PaymentsPage() {
                         value={depositFormData.deposit_min_service_amount}
                         onChange={(e) => setDepositFormData({ ...depositFormData, deposit_min_service_amount: Number(e.target.value) })}
                         placeholder="0"
-                        className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#FFD700]"
+                        className="w-full bg-white/[0.05] border border-white/10 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-accent-gold"
                       />
                     </div>
                   )}

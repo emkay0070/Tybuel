@@ -97,15 +97,15 @@ export default function ServiceDetailsDrawer({ isOpen, onClose, service }: Servi
           <div className="flex items-center gap-2 mb-2">
             <span className="text-xs font-medium px-2 py-0.5 rounded-full"
               style={{
-                backgroundColor: 'var(--brand-primary, #FFD700)20',
-                color: 'var(--brand-primary, #FFD700)'
+                backgroundColor: 'var(--brand-primary, var(--brand))20',
+                color: 'var(--brand-primary, var(--brand))'
               }}
             >
               {service.category}
             </span>
             {service.rating && (
               <div className="flex items-center gap-1">
-                <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+                <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
                 <span className="text-xs text-text-secondary">{service.rating}</span>
                 <span className="text-xs text-text-secondary">({service.review_count || 0})</span>
               </div>
@@ -122,7 +122,7 @@ export default function ServiceDetailsDrawer({ isOpen, onClose, service }: Servi
           transition={{ delay: 0.2 }}
           className="flex items-center gap-6 p-4 rounded-xl"
           style={{
-            backgroundColor: 'var(--brand-primary, #FFD700)10',
+            backgroundColor: 'var(--brand-primary, var(--brand))10',
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >
@@ -131,8 +131,8 @@ export default function ServiceDetailsDrawer({ isOpen, onClose, service }: Servi
             <span className="text-sm text-text-primary">{service.duration} min</span>
           </div>
           <div className="flex items-center gap-2">
-            <DollarSign className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} />
-            <span className="text-sm font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+            <DollarSign className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
+            <span className="text-sm font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
               {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
             </span>
           </div>
@@ -157,7 +157,7 @@ export default function ServiceDetailsDrawer({ isOpen, onClose, service }: Servi
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold"
                   style={{
-                    background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+                    background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                 >
@@ -201,7 +201,7 @@ export default function ServiceDetailsDrawer({ isOpen, onClose, service }: Servi
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-white text-xs font-bold"
                       style={{
-                        background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))'
+                        background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))'
                       }}
                     >
                       {specialist.name.charAt(0)}
@@ -223,7 +223,7 @@ export default function ServiceDetailsDrawer({ isOpen, onClose, service }: Servi
           onClick={handleBook}
           className="w-full py-3 text-white font-semibold rounded-xl transition-all flex items-center justify-center gap-2"
           style={{
-            backgroundColor: 'var(--brand-primary, #FFD700)',
+            backgroundColor: 'var(--brand-primary, var(--brand))',
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >

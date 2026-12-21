@@ -93,7 +93,7 @@ export default function TeamScene() {
   return (
     <SceneLayout nextLabel={staff.length > 0 ? 'Continue' : 'Skip for now'}>
       <div className="text-center mb-8">
-        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3 font-mono">Your Team</p>
+        <p className="text-brand-ink text-xs font-semibold tracking-widest uppercase mb-3 font-mono">Your Team</p>
         <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
           Who&apos;s on your team?
         </h2>
@@ -125,7 +125,7 @@ export default function TeamScene() {
                 <img src={m.photo} alt={m.name} className="w-14 h-14 rounded-xl mx-auto mb-2 object-cover" />
               ) : (
                 <div className="w-14 h-14 rounded-xl bg-brand/15 border border-brand/25 mx-auto mb-2 flex items-center justify-center">
-                  <User className="w-7 h-7 text-brand" />
+                  <User className="w-7 h-7 text-brand-ink" />
                 </div>
               )}
               <div className="text-sm font-semibold text-ink truncate">{m.name}</div>
@@ -144,7 +144,7 @@ export default function TeamScene() {
           className="border-2 border-dashed border-field-border rounded-2xl p-4 flex flex-col items-center justify-center gap-2 hover:border-brand hover:bg-panel-2 transition-all duration-300 min-h-[120px] cursor-pointer bg-panel/60"
         >
           <div className="w-10 h-10 rounded-full bg-panel-2 border border-edge flex items-center justify-center">
-            <Plus className="w-5 h-5 text-brand" />
+            <Plus className="w-5 h-5 text-brand-ink" />
           </div>
           <span className="text-xs font-medium text-ink-soft">Add member</span>
         </button>

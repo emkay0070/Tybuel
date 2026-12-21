@@ -85,30 +85,17 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
           </Link>
 
           {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-1 bg-panel p-1 rounded-full border border-edge-soft shadow-sm">
+          <nav className="optical-segment hidden md:flex items-center gap-1 rounded-full border border-edge-soft p-1">
             {navItems.map(item => {
               const isActive = pathname.startsWith(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all"
-                  style={{
-                    backgroundColor: isActive ? 'var(--brand-primary, var(--brand))' : 'transparent',
-                    color: isActive ? 'var(--on-brand)' : 'var(--ink-soft)',
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.backgroundColor = 'color-mix(in oklab, var(--brand-primary, var(--brand)) 15%, transparent)';
-                      e.currentTarget.style.color = 'var(--brand-primary, var(--brand))';
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                      e.currentTarget.style.color = 'var(--ink-soft)';
-                    }
-                  }}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all ${
+                    isActive ? 'font-semibold' : 'text-ink-soft hover:text-ink'
+                  }`}
                 >
                   <item.icon className="w-4 h-4" />
                   {item.label}
@@ -150,7 +137,7 @@ export default function ClientLayout({ children }: ClientLayoutProps) {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed z-40 fluid-dock fluid-frost border">
+      <nav className="md:hidden fixed z-40 fluid-dock fluid-frost optical-refract border">
         <div className="flex items-center justify-around min-h-16">
           {navItems.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + '/');

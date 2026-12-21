@@ -149,19 +149,19 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
 
                 {/* Walk-in badge */}
                 <div className="absolute top-5 left-5">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand/20 border border-brand/30 rounded-full text-brand text-xs font-bold backdrop-blur-sm">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand/20 border border-brand/30 rounded-full text-brand-ink text-xs font-bold backdrop-blur-sm">
                     ✦ Walk-in
                   </span>
                 </div>
 
                 {/* Tagline */}
                 <div className="relative p-6">
-                  <p className="text-brand text-xs font-semibold uppercase tracking-widest mb-2">
+                  <p className="text-brand-ink text-xs font-semibold uppercase tracking-widest mb-2">
                     Welcome
                   </p>
                   <p className="text-white text-lg font-semibold leading-snug">
                     Walk-in?{' '}
-                    <span className="text-brand">We&apos;ve got you.</span>
+                    <span className="text-brand-ink">We&apos;ve got you.</span>
                   </p>
                   <p className="text-white/50 text-xs mt-2 leading-relaxed">
                     Every great visit starts right here.
@@ -287,7 +287,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                                 <p className="text-white/50 text-xs">{service.duration} min</p>
                               </div>
                             </div>
-                            <span className={`text-sm font-bold ${selectedService?.id === service.id ? 'text-brand' : 'text-white/50'}`}>
+                            <span className={`text-sm font-bold ${selectedService?.id === service.id ? 'text-brand-ink' : 'text-white/50'}`}>
                               UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                             </span>
                           </motion.button>

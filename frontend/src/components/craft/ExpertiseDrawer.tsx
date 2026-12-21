@@ -136,12 +136,12 @@ export default function ExpertiseDrawer({
               className="flex items-center gap-4 p-4 bg-panel-2 border border-edge backdrop-blur-xl rounded-2xl shadow-lg"
             >
               <div className="w-14 h-14 rounded-full bg-brand/15 border border-brand/25 flex items-center justify-center">
-                <Award className="w-7 h-7 text-brand" />
+                <Award className="w-7 h-7 text-brand-ink" />
               </div>
               <div>
                 <h3 className="text-xl font-bold text-ink">{expertise.name}</h3>
                 {expertise.craft_taxonomy_name && (
-                  <p className="text-sm text-brand">{expertise.craft_taxonomy_name}</p>
+                  <p className="text-sm text-brand-ink">{expertise.craft_taxonomy_name}</p>
                 )}
               </div>
             </motion.div>
@@ -152,7 +152,7 @@ export default function ExpertiseDrawer({
               <motion.div 
                 whileHover={{ scale: 1.05 }}
                 className={`inline-flex px-5 py-2.5 rounded-full text-sm font-medium backdrop-blur-xl border ${
-                  expertise.skill_level === 'expert' ? 'bg-brand/20 border-brand/30 text-brand' :
+                  expertise.skill_level === 'expert' ? 'bg-brand/20 border-brand/30 text-brand-ink' :
                   expertise.skill_level === 'advanced' ? 'bg-purple-500/20 border-purple-500/30 text-purple-400' :
                   expertise.skill_level === 'intermediate' ? 'bg-blue-500/20 border-blue-500/30 text-blue-400' :
                   'bg-ok/20 border-ok/30 text-ok'
@@ -213,7 +213,7 @@ export default function ExpertiseDrawer({
                 whileHover={{ scale: 1.02, y: -2 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleEdit}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-panel-2 border border-edge backdrop-blur-xl hover:border-brand/50 hover:text-brand transition-all text-ink shadow-lg cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-panel-2 border border-edge backdrop-blur-xl hover:border-brand/50 hover:text-brand-ink transition-all text-ink shadow-lg cursor-pointer"
               >
                 <Edit className="w-4 h-4" />
                 Edit Expertise

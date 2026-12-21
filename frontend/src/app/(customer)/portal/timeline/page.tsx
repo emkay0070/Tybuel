@@ -68,7 +68,7 @@ export default function TimelinePage() {
           <ChevronLeft className="w-5 h-5 text-text-secondary" />
         </button>
         <div className="flex items-center gap-2">
-          <Calendar className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+          <Calendar className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
           <span className="text-lg font-semibold text-text-primary">
             {selectedMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </span>
@@ -110,7 +110,7 @@ export default function TimelinePage() {
             }`}
             style={{
               ...(filter === f.id
-                ? { backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }
+                ? { backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }
                 : { borderRadius: 'var(--brand-border-radius, 16px)' })
             }}
           >
@@ -168,7 +168,7 @@ function TimelineEntry({ entry, delay }: { entry: any, delay: number }) {
     >
       {/* Timeline Dot */}
       <div className="w-16 flex flex-col items-center">
-        <div className="w-4 h-4 rounded-full border-4 border-surface" style={{ backgroundColor: 'var(--brand-primary, #FFD700)' }} />
+        <div className="w-4 h-4 rounded-full border-4 border-surface" style={{ backgroundColor: 'var(--brand-primary, var(--brand))' }} />
       </div>
 
       {/* Content */}
@@ -180,7 +180,7 @@ function TimelineEntry({ entry, delay }: { entry: any, delay: number }) {
           </div>
           {entry.rating && (
             <div className="flex items-center gap-1">
-              <Star className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+              <Star className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
               <span className="font-semibold text-text-primary">{entry.rating}</span>
             </div>
           )}
@@ -202,7 +202,7 @@ function TimelineEntry({ entry, delay }: { entry: any, delay: number }) {
           {entry.price && (
             <div className="flex items-center gap-2 text-sm text-text-secondary">
               <span>Price:</span>
-              <span className="font-medium" style={{ color: 'var(--brand-primary, #FFD700)' }}>UGX {entry.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+              <span className="font-medium" style={{ color: 'var(--brand-primary, var(--brand))' }}>UGX {entry.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
             </div>
           )}
         </div>
@@ -251,7 +251,7 @@ function TimelineStat({ label, value, icon: Icon }: { label: string, value: stri
   return (
     <div className="bg-surface border border-border-light rounded-2xl p-4" style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}>
       <div className="flex items-center gap-2 mb-2">
-        <Icon className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+        <Icon className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
         <span className="text-xs text-text-secondary">{label}</span>
       </div>
       <p className="text-xl font-bold text-text-primary">{value}</p>

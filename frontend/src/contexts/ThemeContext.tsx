@@ -27,14 +27,14 @@ interface ThemePresetConfig {
 const THEME_PRESETS: Record<ThemePreset, ThemePresetConfig> = {
   noir: {
     name: 'TYBUEL Noir',
-    description: 'Deep obsidian-violet, electric purple & soft lilac',
+    description: 'Neutral near-black, violet accent, crisp text',
     colors: {
-      background: '#050112',
-      surface: '#0F0224',
-      card: '#1A073D',
-      border: 'rgba(173, 97, 249, 0.22)',
-      text: '#F9F6FF',
-      textSecondary: '#CDB7F6',
+      background: '#0E0D12',
+      surface: '#16151D',
+      card: '#1E1C27',
+      border: 'rgba(255, 255, 255, 0.12)',
+      text: '#ECEAF3',
+      textSecondary: '#A5A1B8',
       accent: '#7C1CF0',
     },
     effects: {
@@ -104,7 +104,7 @@ const THEME_PRESETS: Record<ThemePreset, ThemePresetConfig> = {
       background: '#FAF8FF',
       surface: '#F2EBFD',
       card: '#FFFFFF',
-      border: 'rgba(58, 2, 153, 0.18)',
+      border: 'rgba(18, 6, 43, 0.14)',
       text: '#12062B',
       textSecondary: '#46336E',
       accent: '#7C1CF0',

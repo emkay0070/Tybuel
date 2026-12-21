@@ -116,10 +116,10 @@ export default function ConsoleOverviewPage() {
         <h2 className="font-semibold text-ink">Administrative attention</h2>
         <p className="text-xs text-ink-mute">Organization administration across all businesses. Operational and financial figures belong in each business workspace.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-          <Link href="/console/businesses" className="text-ink-soft hover:text-brand">Businesses requiring review: {providers.filter(p => p.status && p.status !== 'active').length}</Link>
-          <Link href="/console/locations" className="text-ink-soft hover:text-brand">Inactive locations: {locationsData?.locations.filter(l => l.is_active === false).length ?? 'Unavailable'}</Link>
-          <Link href="/console/locations" className="text-ink-soft hover:text-brand">Locations with public booking paused: {locationsData?.locations.filter(l => l.accepting_online_bookings === false).length ?? 'Unavailable'}</Link>
-          <Link href="/console/people" className="text-ink-soft hover:text-brand">Organization members: {membersCount ?? 'Unavailable'}</Link>
+          <Link href="/console/businesses" className="text-ink-soft hover:text-brand-ink">Businesses requiring review: {providers.filter(p => p.status && p.status !== 'active').length}</Link>
+          <Link href="/console/locations" className="text-ink-soft hover:text-brand-ink">Inactive locations: {locationsData?.locations.filter(l => l.is_active === false).length ?? 'Unavailable'}</Link>
+          <Link href="/console/locations" className="text-ink-soft hover:text-brand-ink">Locations with public booking paused: {locationsData?.locations.filter(l => l.accepting_online_bookings === false).length ?? 'Unavailable'}</Link>
+          <Link href="/console/people" className="text-ink-soft hover:text-brand-ink">Organization members: {membersCount ?? 'Unavailable'}</Link>
         </div>
         {workforce.isError && <p role="alert" className="text-sm text-bad">Workforce unavailable. <button className="underline cursor-pointer" onClick={() => void workforce.refetch()}>Retry</button></p>}
       </section>
@@ -144,7 +144,7 @@ export default function ConsoleOverviewPage() {
                   {organization.status}
                 </span>
               )}
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-brand/15 text-brand border border-brand/25">
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-brand/15 text-brand-ink border border-brand/25">
                 {roleLabel}
               </span>
             </div>
@@ -161,7 +161,7 @@ export default function ConsoleOverviewPage() {
             return (
               <div key={item.label} className="bg-panel border border-edge rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-3">
-                  <Icon className="w-4 h-4 text-brand" />
+                  <Icon className="w-4 h-4 text-brand-ink" />
                   <span className="text-ink-soft text-sm font-medium">{item.label}</span>
                 </div>
                 <p
@@ -183,7 +183,7 @@ export default function ConsoleOverviewPage() {
           <h2 className="text-ink text-lg font-semibold">Businesses</h2>
           <Link
             href={`${ORGANIZATION_CONSOLE_ROUTE}/businesses`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-ink hover:underline"
           >
             View all
             <ArrowRight className="w-4 h-4" />
@@ -235,7 +235,7 @@ export default function ConsoleOverviewPage() {
                   {provider.slug ? (
                     <Link
                       href={providerRoutes(provider.slug).dashboard}
-                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-brand/15 text-brand border border-brand/25 text-sm font-semibold hover:bg-brand/20 transition-colors"
+                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-brand/15 text-brand-ink border border-brand/25 text-sm font-semibold hover:bg-brand/20 transition-colors"
                     >
                       Enter Workspace
                       <ArrowUpRight className="w-4 h-4" />
@@ -260,14 +260,14 @@ export default function ConsoleOverviewPage() {
             href={`${ORGANIZATION_CONSOLE_ROUTE}/businesses`}
             className="bg-panel border border-edge rounded-2xl p-5 hover:border-brand/40 transition-colors flex items-center gap-3"
           >
-            <Building2 className="w-5 h-5 text-brand shrink-0" />
+            <Building2 className="w-5 h-5 text-brand-ink shrink-0" />
             <span className="text-ink text-sm font-medium">View Businesses</span>
           </Link>
           <Link
             href={ORGANIZATION_SUBSCRIPTION_ROUTE}
             className="bg-panel border border-edge rounded-2xl p-5 hover:border-brand/40 transition-colors flex items-center gap-3"
           >
-            <CreditCard className="w-5 h-5 text-brand shrink-0" />
+            <CreditCard className="w-5 h-5 text-brand-ink shrink-0" />
             <span className="text-ink text-sm font-medium">Manage Subscription</span>
           </Link>
           {providerSlugLink(providers) ? (
@@ -275,7 +275,7 @@ export default function ConsoleOverviewPage() {
               href={providerSlugLink(providers)!}
               className="bg-panel border border-edge rounded-2xl p-5 hover:border-brand/40 transition-colors flex items-center gap-3"
             >
-              <Zap className="w-5 h-5 text-brand shrink-0" />
+              <Zap className="w-5 h-5 text-brand-ink shrink-0" />
               <span className="text-ink text-sm font-medium">Enter a Workspace</span>
             </Link>
           ) : (

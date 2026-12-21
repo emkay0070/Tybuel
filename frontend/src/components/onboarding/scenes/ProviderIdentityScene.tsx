@@ -34,7 +34,7 @@ export default function ProviderIdentityScene() {
   return (
     <SceneLayout nextDisabled={!isValid} hint="You can change this at any time from Settings.">
       <div className="text-center mb-10">
-        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3">Your Space</p>
+        <p className="text-brand-ink text-xs font-semibold tracking-widest uppercase mb-3">Your Space</p>
         <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
           What&apos;s your {category?.short_name?.toLowerCase() || category?.name?.toLowerCase() || 'space'} called?
         </h2>
@@ -58,7 +58,7 @@ export default function ProviderIdentityScene() {
                 <img src={logoPreview} alt="Logo preview" className="w-full h-full object-cover rounded-2xl" />
               ) : (
                 <>
-                  <Upload className="w-6 h-6 text-ink-mute group-hover:text-brand transition-colors duration-300" />
+                  <Upload className="w-6 h-6 text-ink-mute group-hover:text-brand-ink transition-colors duration-300" />
                   <p className="text-xs text-ink-mute mt-2">Logo</p>
                 </>
               )}

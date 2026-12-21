@@ -27,31 +27,34 @@
   --brand-orchid: #AD61F9;
   --brand-lilac: #D5A2FE;
 
-  /* Surfaces — deep obsidian-violet from the TYBUEL logo board */
-  --canvas: #050112;
-  --panel: #0F0224;
-  --panel-2: #1A073D;
+  /* Surfaces — neutral near-black steps with a whisper of violet (≤5%) */
+  --canvas: #0E0D12;
+  --panel: #16151D;
+  --panel-2: #1E1C27;
 
   /* Form Fields — clearly delineated in both dark and light modes */
-  --field: #14052E;
-  --field-border: rgba(173, 97, 249, 0.28);
-  --field-border-hover: rgba(213, 162, 254, 0.45);
+  --field: #1A1922;
+  --field-border: rgba(255, 255, 255, 0.14);
+  --field-border-hover: rgba(255, 255, 255, 0.26);
 
-  /* Text — crisp luminous white & soft board lilac */
-  --ink: #F9F6FF;
-  --ink-soft: #CDB7F6;
-  --ink-mute: #8D74BD;
+  /* Text — near-white primary, neutral secondaries (AA on --panel) */
+  --ink: #ECEAF3;
+  --ink-soft: #A5A1B8;
+  --ink-mute: #8A86A0;
 
-  /* Borders — luminous orchid glass edges */
-  --edge: rgba(173, 97, 249, 0.22);
-  --edge-soft: rgba(173, 97, 249, 0.12);
-  --edge-strong: rgba(213, 162, 254, 0.36);
+  /* Borders — neutral glass edges, no purple cast */
+  --edge: rgba(255, 255, 255, 0.12);
+  --edge-soft: rgba(255, 255, 255, 0.07);
+  --edge-strong: rgba(255, 255, 255, 0.20);
 
-  /* Brand / accent — balanced for AA contrast on dark & white on-brand */
+  /* Brand / accent — full-strength violet reserved for FILLS (CTA, selection).
+     --brand-ink is the lighter sibling used for text/links/icons on dark so
+     body-size violet text clears 4.5:1. */
   --brand: #9644F7;
   --brand-2: #7C1CF0;
+  --brand-ink: #B98CFF;
   --on-brand: #FFFFFF;
-  --focus: #AD61F9;
+  --focus: #B98CFF;
   --brand-gradient: linear-gradient(135deg, #AD61F9 0%, #7C1CF0 55%, #3A0299 100%);
   --brand-text-gradient: linear-gradient(90deg, #D5A2FE 0%, #AD61F9 52%, #7C1CF0 100%);
 
@@ -65,7 +68,7 @@
   --bad: #EF4444;
 
   /* Overlay */
-  --overlay: rgba(5, 1, 18, 0.78);
+  --overlay: rgba(14, 13, 18, 0.78);
 
   /* ── Legacy tokens (mapped to TYBUEL palette) ── */
   --color-obsidian: #040210;
@@ -84,11 +87,11 @@
   --color-border-medium: var(--edge-strong);
   --color-card: var(--panel);
 
-  /* Shadows — atmospheric violet glow shadows */
-  --shadow-sm: 0 4px 14px rgba(4, 2, 16, 0.45);
-  --shadow-md: 0 8px 24px rgba(4, 2, 16, 0.6), 0 0 1px rgba(173, 97, 249, 0.14);
-  --shadow-lg: 0 14px 36px rgba(4, 2, 16, 0.72), 0 0 28px rgba(124, 28, 240, 0.14);
-  --shadow-xl: 0 20px 48px rgba(4, 2, 16, 0.82), 0 0 44px rgba(124, 28, 240, 0.18);
+  /* Shadows — neutral depth, no violet glow */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.50);
+  --shadow-xl: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
 
 /* ── Light preset (TYBUEL Daylight Violet) ────────────────────────────────── */
@@ -106,19 +109,20 @@
 
   /* Crisp high-contrast field surfaces in light mode */
   --field: #FFFFFF;
-  --field-border: rgba(58, 2, 153, 0.24);
+  --field-border: rgba(18, 6, 43, 0.16);
   --field-border-hover: rgba(124, 28, 240, 0.50);
 
   --ink: #12062B;
   --ink-soft: #46336E;
   --ink-mute: #6F5D99;
 
-  --edge: rgba(58, 2, 153, 0.18);
-  --edge-soft: rgba(58, 2, 153, 0.12);
-  --edge-strong: rgba(58, 2, 153, 0.34);
+  --edge: rgba(18, 6, 43, 0.14);
+  --edge-soft: rgba(18, 6, 43, 0.08);
+  --edge-strong: rgba(18, 6, 43, 0.22);
 
   --brand: #7C1CF0;
   --brand-2: #3A0299;
+  --brand-ink: #6D14E0;
   --on-brand: #FFFFFF;
   --focus: #7C1CF0;
   --brand-gradient: linear-gradient(135deg, #7C1CF0 0%, #3A0299 100%);
@@ -133,7 +137,7 @@
   --warn: #B45309;
   --bad: #DC2626;
 
-  --overlay: rgba(18, 6, 43, 0.45);
+  --overlay: rgba(14, 13, 18, 0.45);
 
   --shadow-sm: 0 2px 8px rgba(58, 2, 153, 0.06);
   --shadow-md: 0 8px 20px rgba(58, 2, 153, 0.08);
@@ -476,6 +480,11 @@
 /* TYBUEL Fluid: theme-local materials for shared shell controls. */
 :root, [data-theme] {
   --material-solid: var(--panel);
+
+  /* Legacy brand aliases used by inline styles across the app — they follow
+     whatever the active theme/branding sets for --brand / --brand-2. */
+  --brand-primary: var(--brand);
+  --brand-secondary: var(--brand-2);
   /* --material-clear: color-mix(in srgb, var(--brand-primary, var(--brand)) 14%, transparent) */
   /* --material-frost: color-mix(in srgb, var(--material-solid) 92%, transparent) */
   /* --material-edge: color-mix(in srgb, var(--ink) 12%, transparent) */
@@ -696,7 +705,7 @@
 }
 .business-dock [aria-current="page"] {
   background-color: var(--panel-2);
-  color: color-mix(in srgb, var(--brand) 70%, var(--ink));
+  color: color-mix(in srgb, var(--brand-ink, var(--brand)) 78%, var(--ink));
 }
 .business-dock [aria-current="page"] svg {
   color: inherit;
@@ -732,13 +741,14 @@
   .fluid-lens, .fluid-lens:active { transition: none; scale: none; }
 }
 
-/* Solid controls in the business shell. Keep filled actions and form fields intact. */
-.workspace-spatial main :where(button.inline-flex, button.fluid-press, a.inline-flex, select):is(.bg-panel, .bg-panel-2):not(.grid, .bg-brand *, :disabled, [aria-pressed="true"], [aria-selected="true"], [role="switch"], .w-full, .flex-col, dialog *) {
+/* Solid controls in the business shell. Keep filled actions and form fields intact.
+   Optical surfaces carry their own layered edge, so they are excluded here. */
+.workspace-spatial main :where(button.inline-flex, button.fluid-press, a.inline-flex, select):is(.bg-panel, .bg-panel-2):not(.grid, .bg-brand *, :disabled, [aria-pressed="true"], [aria-selected="true"], [role="switch"], .w-full, .flex-col, dialog *, .optical-clear, .optical-solid, .optical-pearl, .fluid-lens, .fluid-dock, .fluid-clear, .fluid-inset, .fluid-selection, .fluid-polished, .fluid-frost) {
   border-radius: 999px;
   border-color: var(--edge-soft);
   box-shadow: none;
 }
-.workspace-spatial main :is(button[aria-haspopup="dialog"], button[aria-label]):has(> svg:only-child):where(.text-brand, .text-ink-soft, .text-ink):not(.bg-brand *, [aria-pressed="true"], .bg-brand, .bg-brand\/10, dialog *, .fluid-lens) {
+.workspace-spatial main :is(button[aria-haspopup="dialog"], button[aria-label]):has(> svg:only-child):where(.text-brand, .text-ink-soft, .text-ink):not(.bg-brand *, [aria-pressed="true"], .bg-brand, .bg-brand\/10, dialog *, .fluid-lens, .optical-clear, .optical-pearl, .optical-solid) {
   background-color: var(--material-solid);
   border-radius: 999px;
   outline: 1px solid var(--edge-soft);
@@ -752,7 +762,246 @@
   border-radius: 999px;
   outline: 1px solid var(--edge-soft);
 }
-.workspace-spatial main .fluid-press:not(:focus-visible) { box-shadow: none; }
+.workspace-spatial main .fluid-press:not(:focus-visible):not([class*="optical-"], .fluid-selection, .fluid-polished, .fluid-clear, .fluid-inset, .fluid-dock, .fluid-lens) { box-shadow: none; }
+
+/* ============================================================================
+   TYBUEL SHARED SURFACES — FLAT MODE (CSS-only rollback of the optical glass
+   experiment; JSX class names left in place, ready to re-enable materials)
+   ----------------------------------------------------------------------------
+      .optical-clear / .fluid-lens   plain panel + hairline border
+      .optical-pearl                 plain white + one small subtle shadow
+      .optical-solid                 flat solid violet (primary actions)
+      .optical-nav  / .fluid-dock    flat navigation surfaces
+      .optical-tactile               flat switch, states/motion preserved
+   No gradients, no specular rims, no backdrop filters, no refraction band.
+   ========================================================================== */
+
+:root, [data-theme] {
+  /* Environment the material reads from */
+  --optical-tint: color-mix(in srgb, var(--panel) 58%, transparent);
+
+  /* Directional illumination — light enters from the upper left */
+  --optical-specular: light-dark(rgb(255 255 255 / 95%), rgb(255 255 255 / 58%));
+  --optical-rim: light-dark(rgb(255 255 255 / 78%), rgb(255 255 255 / 32%));
+  --optical-rim-soft: light-dark(rgb(255 255 255 / 44%), rgb(255 255 255 / 15%));
+  --optical-shade: light-dark(rgb(58 2 153 / 15%), rgb(2 0 8 / 60%));
+  --optical-bounce: light-dark(rgb(173 97 249 / 26%), rgb(173 97 249 / 34%));
+  --optical-contact: light-dark(rgb(58 2 153 / 22%), rgb(0 0 0 / 65%));
+  --optical-ambient: light-dark(rgb(58 2 153 / 16%), rgb(0 0 0 / 52%));
+
+  /* Pearlescent internal diffusion — violet · lavender · blue */
+  --optical-pearl-white: light-dark(rgb(255 255 255 / 96%), rgb(255 255 255 / 48%));
+  --optical-pearl-violet: light-dark(rgb(173 97 249 / 32%), rgb(196 170 255 / 44%));
+  --optical-pearl-blue: light-dark(rgb(124 28 240 / 18%), rgb(126 168 255 / 26%));
+
+  /* Spatial elevation — a short contact shadow paired with an ambient shadow */
+  --optical-lift-1: 0 1px 2px var(--optical-contact), 0 4px 10px -6px var(--optical-ambient);
+  --optical-lift-2: 0 1px 2px var(--optical-contact), 0 8px 18px -8px var(--optical-ambient);
+  --optical-lift-3: 0 2px 4px -1px var(--optical-contact), 0 14px 30px -12px var(--optical-ambient);
+  --optical-lift-4: 0 2px 5px -1px var(--optical-contact), 0 18px 36px -14px var(--optical-ambient),
+    0 0 24px -12px color-mix(in srgb, var(--brand) 55%, transparent);
+  --optical-lift-5: 0 10px 26px -12px var(--optical-contact), 0 34px 64px -28px var(--optical-ambient);
+
+  /* One coherent optical edge, intensity varying around the perimeter:
+     base thickness → secondary reflected illumination → right rim → left rim →
+     directional top specular. */
+  --optical-edge:
+    inset 0 -12px 18px -14px var(--optical-shade),
+    inset 0 10px 16px -14px color-mix(in srgb, var(--optical-bounce) 80%, transparent),
+    inset 0 -1px 0 var(--optical-shade),
+    inset -1px 0 0 color-mix(in srgb, var(--optical-rim-soft) 55%, transparent),
+    inset 1px 0 0 var(--optical-rim-soft),
+    inset 0 1px 0 var(--optical-rim);
+}
+
+/* FLAT MODE — materials reduced to plain surfaces (CSS-only rollback).
+   A — clear controls: solid panel, hairline border, no gradients, no lift. */
+.optical-clear, .fluid-lens {
+  background-color: var(--panel);
+  background-image: none;
+  box-shadow: none;
+  border-color: var(--edge-soft);
+  transition: background-color var(--motion-small) var(--motion-ease),
+    border-color var(--motion-small) var(--motion-ease);
+}
+.optical-clear:hover, .fluid-lens:hover { background-color: var(--panel-2); }
+.optical-clear:active, .fluid-lens:active { scale: 1; }
+
+/* B — pearlescent: plain white surface with one small, subtle shadow. */
+.optical-pearl {
+  position: relative;
+  background-color: light-dark(rgb(255 255 255), rgb(255 255 255 / 14%));
+  background-image: none;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+  border-color: var(--edge-soft);
+  transition: background-color var(--motion-small) var(--motion-ease),
+    box-shadow var(--motion-small) var(--motion-ease);
+}
+.optical-pearl:hover { box-shadow: 0 2px 4px rgb(0 0 0 / 12%); }
+.optical-pearl:active { scale: 1; }
+
+/* C — polished solid violet: flat brand fill, no specular or depth layers. */
+.optical-solid {
+  background-color: var(--brand);
+  background-image: none;
+  box-shadow: none;
+  color: var(--on-brand);
+  border-color: transparent;
+  transition: filter var(--motion-small) var(--motion-ease),
+    background-color var(--motion-small) var(--motion-ease);
+}
+.optical-solid:hover { filter: brightness(1.06); box-shadow: none; }
+.optical-solid:active { scale: 1; filter: brightness(.97); }
+.optical-danger { background-color: var(--bad); }
+
+/* D — navigation docks: flat panel, hairline border, no blur, no rim. */
+.optical-nav, .fluid-dock {
+  background-color: var(--material-solid);
+  background-image: none;
+  box-shadow: none;
+  border-color: var(--edge-soft);
+}
+.fluid-dock [aria-current="page"], .business-dock [aria-current="page"] {
+  background-color: var(--panel-2);
+  background-image: none;
+  box-shadow: none;
+  color: var(--brand-ink, var(--brand));
+  transition: background-color var(--motion-overlay) var(--motion-ease),
+    color var(--motion-small) var(--motion-ease);
+}
+.fluid-dock :is(a, button) { transition: color var(--motion-small) var(--motion-ease), scale var(--motion-press) var(--motion-ease), background-color var(--motion-small) var(--motion-ease); }
+.fluid-dock [aria-current="page"] svg { scale: 1.08; transition: scale var(--motion-overlay) var(--motion-ease); }
+
+/* Segmented controls: flat inset track, flat selected pill. */
+.optical-segment {
+  background-color: var(--panel-2);
+  background-image: none;
+  box-shadow: none;
+  border-color: var(--edge-soft);
+}
+.optical-segment :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"]) {
+  background-color: var(--panel);
+  background-image: none;
+  box-shadow: none;
+  color: var(--brand-ink, var(--brand));
+  transition: background-color var(--motion-overlay) var(--motion-ease),
+    color var(--motion-small) var(--motion-ease);
+}
+
+/* Frost surfaces → flat opaque panels (popovers keep one functional shadow). */
+.fluid-frost, .optical-popover {
+  background-color: var(--material-solid);
+  background-image: none;
+  box-shadow: none;
+  border-color: var(--edge-soft);
+}
+.optical-popover { box-shadow: 0 8px 24px -14px rgb(0 0 0 / 35%); }
+
+/* Opaque structural surfaces: plain fill, no rim. */
+.fluid-solid {
+  background-color: var(--material-solid);
+  box-shadow: none;
+}
+
+/* Selected-item lens (sidebars, contextual groups) and selected calendar day. */
+.fluid-clear, .fluid-inset {
+  background-color: var(--panel-2);
+  background-image: none;
+  box-shadow: none;
+  border-color: var(--edge-soft) !important;
+  transition: background-color var(--motion-small) var(--motion-ease);
+}
+.fluid-selection, .fluid-polished {
+  background-color: var(--brand);
+  background-image: none;
+  box-shadow: none;
+  color: var(--on-brand);
+  border-color: transparent;
+}
+.fluid-polished:active { scale: 1; }
+.fluid-lens:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* E — tactile switch: flat track + flat knob (motion and states preserved). */
+.optical-tactile {
+  --switch-w: 3rem;
+  --switch-h: 1.5rem;
+  --switch-knob: 1.25rem;
+  --switch-travel: calc(var(--switch-w) - var(--switch-knob) - 6px);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  padding: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  cursor: pointer;
+  background-color: var(--panel-2);
+  background-image: none;
+  box-shadow: none;
+  transition: background-color var(--motion-small) var(--motion-ease);
+}
+.optical-tactile[aria-checked="true"] {
+  background-color: var(--brand);
+  background-image: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+.optical-tactile:active { scale: 1; }
+.optical-tactile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.optical-tactile:disabled { opacity: .5; cursor: not-allowed; }
+.optical-tactile-knob {
+  display: block;
+  width: var(--switch-knob);
+  height: var(--switch-knob);
+  border-radius: 999px;
+  transform: translateX(0);
+  background-color: rgb(255 255 255);
+  background-image: none;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  transition: transform var(--motion-overlay) var(--motion-ease);
+}
+.optical-tactile[aria-checked="true"] .optical-tactile-knob { transform: translateX(var(--switch-travel)); }
+
+/* Selective refraction disabled in flat mode — no displacement band, no
+   backdrop filters anywhere. Popovers/docks fall back to plain fills. */
+.optical-refract::after { content: none; }
+/* Belt-and-braces: even if a utility class asks for blur, these surfaces
+   stay flat (unlayered rules beat Tailwind's utility layer). */
+.optical-clear, .optical-pearl, .optical-solid, .optical-danger, .optical-nav,
+.optical-segment, .optical-tactile, .optical-popover, .optical-refract,
+.fluid-lens, .fluid-dock, .fluid-frost, .fluid-solid, .fluid-clear,
+.fluid-inset, .fluid-selection, .fluid-polished {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Reduced motion: materials stay, movement stops. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.optical-clear, .optical-pearl, .optical-solid, .optical-nav, .optical-tactile,
+      .fluid-lens, .fluid-dock, .fluid-clear, .fluid-inset, .fluid-selection,
+      .fluid-polished, .fluid-frost, .fluid-solid),
+  :is(.optical-clear, .optical-pearl, .optical-solid, .optical-nav, .optical-tactile,
+      .fluid-lens, .fluid-dock, .fluid-clear, .fluid-inset, .fluid-selection,
+      .fluid-polished, .fluid-frost, .fluid-solid) * {
+    transition: none !important;
+    animation: none !important;
+    scale: none !important;
+  }
+}
+
+/* Forced colors: the material collapses to native, fully legible surfaces. */
+@media (forced-colors: active) {
+  :is(.optical-clear, .optical-pearl, .optical-solid, .optical-nav, .fluid-lens,
+      .optical-segment, .fluid-frost, .fluid-clear, .fluid-inset, .fluid-selection, .fluid-polished) {
+    background-image: none;
+    background-color: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+}
 
 /* KPI materials. The active theme supplies color-scheme and the brand pair. */
 :root, [data-theme] {

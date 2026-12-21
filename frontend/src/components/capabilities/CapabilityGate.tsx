@@ -36,7 +36,7 @@ export function CapabilityUpgradeNotice({
       </p>
       <Link
         href={routes.settings}
-        className="text-xs font-medium text-brand hover:opacity-80 whitespace-nowrap transition-opacity"
+        className="text-xs font-medium text-brand-ink hover:opacity-80 whitespace-nowrap transition-opacity"
       >
         Upgrade &rarr;
       </Link>
@@ -70,7 +70,7 @@ export function CapabilityRetryNotice({
       <button
         type="button"
         onClick={onRetry}
-        className="text-xs font-medium text-brand hover:opacity-80 whitespace-nowrap transition-opacity"
+        className="text-xs font-medium text-brand-ink hover:opacity-80 whitespace-nowrap transition-opacity"
       >
         Retry
       </button>

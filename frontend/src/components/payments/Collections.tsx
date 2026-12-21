@@ -37,13 +37,13 @@ export default function Collections(props:Props) {
   return <>
     <button className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-sm font-medium hover:bg-panel-2"
       onClick={()=>router.push(base+'?collect=1',{scroll:false})}>
-      <Receipt size={18} className="text-brand"/>Outstanding payments<ChevronRight size={17} className="ml-auto"/>
+      <Receipt size={18} className="text-brand-ink"/>Outstanding payments<ChevronRight size={17} className="ml-auto"/>
     </button>
     {target && <WorkspaceSheet full title="Outstanding payments" close={close}>
       {notice && <p role="status" className="mb-3 text-sm">{notice}</p>}
       {query.isPending ? <p>Loading payments...</p> : query.isError ? <button onClick={()=>query.refetch()}>Payments unavailable. Retry</button> :
       id ? <>
-        <button className="mb-3 text-sm text-brand" onClick={()=>{select(undefined);setNotice('');router.replace(base+'?collect=1',{scroll:false})}}>All obligations</button>
+        <button className="mb-3 text-sm text-brand-ink" onClick={()=>{select(undefined);setNotice('');router.replace(base+'?collect=1',{scroll:false})}}>All obligations</button>
         {current ? <Payment key={id} {...props} row={current} notify={setNotice}/> : <p>Booking unavailable in this location.</p>}
       </> : <>
         {Object.entries(query.data.totals).map(([code,value])=><p key={code} className="mb-3 text-xl font-semibold">Due now {money(value,code)}</p>)}
@@ -52,7 +52,7 @@ export default function Collections(props:Props) {
           {query.data.rows.map(row=><button key={row.id} onClick={()=>select(row.id)} className="flex w-full items-center justify-between gap-2 py-4 text-left text-sm">
             <span>{row.name || 'Unnamed customer'}<small className="block text-ink-soft">{row.date} {row.time} / {row.service} / {row.location}</small></span>
             <span className="text-right">{row.status==='review'?'Needs review':money(row.due,row.currency)}
-              <small className="block text-brand">{row.advance?'Advance ':''}{row.status.replace('_',' ')}</small></span>
+              <small className="block text-brand-ink">{row.advance?'Advance ':''}{row.status.replace('_',' ')}</small></span>
           </button>)}
         </div>
       </>}
@@ -104,7 +104,7 @@ function Payment({row,methods,provider,location,slug,notify}:Props & {row:Row;no
   return <div className="space-y-3 text-sm">
     <section className="space-y-2 rounded-2xl bg-panel p-4">
       <h3 className="text-lg font-semibold">{row.name || 'Unnamed customer'}</h3>
-      <Link className="block text-brand" href={'/'+slug+'/bookings?appointment='+encodeURIComponent(row.id)}>{row.date} {row.time} / {row.service} / {row.location} &rarr;</Link>
+      <Link className="block text-brand-ink" href={'/'+slug+'/bookings?appointment='+encodeURIComponent(row.id)}>{row.date} {row.time} / {row.service} / {row.location} &rarr;</Link>
       <p>{row.payment.replace('_',' ')} / {row.status.replace('_',' ')}</p>
       {Object.entries({Total:row.total,Paid:row.paid,Remaining:row.remaining,[row.advance?'Advance due now':'Due now']:row.due}).map(([label,value])=>
         <div className="flex justify-between" key={label}>{label}<strong>{formatted(value)}</strong></div>)}
@@ -113,8 +113,8 @@ function Payment({row,methods,provider,location,slug,notify}:Props & {row:Row;no
       <ResponsiveChoice title="In-person method" value={String(method.id)} options={options.map(m=>({label:m.display_name,value:String(m.id)}))} change={value=>{setChoice(value);setMessage('')}}/>
       <RoundedInput label={'Amount ('+row.currency+')'} required type="number" min="0.01" max={row.due} step="0.01" inputMode="decimal" value={amount} onChange={e=>{setAmount(e.target.value);setMessage('')}}/>
       <button disabled={busy} className="min-h-12 w-full rounded-2xl bg-brand font-semibold text-on-brand">Record received payment</button>
-      <button disabled={busy} type="button" onClick={()=>submit(true)} className="min-h-11 w-full font-semibold text-brand">Request in-person payment</button>
-      {message && <><p>{message}</p><button type="button" className="text-brand" onClick={share}>Share or copy request</button></>}
+      <button disabled={busy} type="button" onClick={()=>submit(true)} className="min-h-11 w-full font-semibold text-brand-ink">Request in-person payment</button>
+      {message && <><p>{message}</p><button type="button" className="text-brand-ink" onClick={share}>Share or copy request</button></>}
     </form> : <p>No matching in-person method configured.</p>)}
     <section className="space-y-2 rounded-2xl bg-panel p-4">
       <h3 className="font-semibold">Payment history</h3>

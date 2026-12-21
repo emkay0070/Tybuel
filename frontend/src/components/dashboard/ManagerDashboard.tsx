@@ -148,7 +148,7 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
               <div key={staff.name} className="flex items-center justify-between p-3 rounded-xl bg-panel-2 border border-edge">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand/20 to-brand-2/5 border border-brand/20 flex items-center justify-center">
-                    <Users className="w-5 h-5 text-brand" />
+                    <Users className="w-5 h-5 text-brand-ink" />
                   </div>
                   <p className="text-ink font-medium">{staff.name}</p>
                 </div>
@@ -168,7 +168,7 @@ export default function ManagerDashboard({ userName }: ManagerDashboardProps) {
           className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
           <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-brand" />
+            <UserPlus className="w-5 h-5 text-brand-ink" />
             Walk-ins
           </h2>
           

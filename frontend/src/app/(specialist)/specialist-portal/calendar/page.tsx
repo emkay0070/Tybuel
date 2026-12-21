@@ -171,7 +171,7 @@ export default function CalendarPage() {
       {/* Loading */}
       {isLoading && (
         <div className="flex items-center justify-center py-24">
-          <Loader2 className="w-8 h-8 text-brand animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
         </div>
       )}
 
@@ -220,7 +220,7 @@ export default function CalendarPage() {
                   <span className="text-xs font-semibold text-ink-soft uppercase tracking-widest">
                     {DAY_SHORT[i]}
                   </span>
-                  <span className={`text-xl font-bold leading-none ${isToday ? 'text-brand' : 'text-ink'}`}>
+                  <span className={`text-xl font-bold leading-none ${isToday ? 'text-brand-ink' : 'text-ink'}`}>
                     {dayNum}
                   </span>
                 </div>

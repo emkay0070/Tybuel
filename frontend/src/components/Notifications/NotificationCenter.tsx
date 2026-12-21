@@ -72,30 +72,33 @@ export function NotificationCenter() {
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-lg hover:bg-white/10 transition-colors"
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+        aria-expanded={isOpen}
+        className="optical-pearl relative grid size-10 place-items-center rounded-full text-ink-soft transition-colors cursor-pointer hover:text-ink"
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-[var(--panel)]" />
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 bg-[#1C1C22] border border-white/10 rounded-xl shadow-2xl z-50">
-          <div className="p-4 border-b border-white/10 flex items-center justify-between">
-            <h3 className="font-semibold text-white">Notifications</h3>
+        <div className="absolute right-0 mt-2 w-80 optical-popover optical-refract fluid-overlay border rounded-xl shadow-2xl z-50">
+          <div className="p-4 border-b border-edge-soft flex items-center justify-between">
+            <h3 className="font-semibold text-ink">Notifications</h3>
             <div className="flex items-center gap-2">
               {unreadCount > 0 && (
                 <button
                   onClick={markAllAsRead}
-                  className="text-xs text-gold hover:text-white transition-colors"
+                  className="text-xs text-gold hover:text-ink transition-colors"
                 >
                   Mark all read
                 </button>
               )}
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1 hover:bg-white/10 rounded-lg transition-colors"
+                aria-label="Close notifications"
+                className="p-1 hover:bg-panel-2 rounded-lg transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -104,15 +107,15 @@ export function NotificationCenter() {
 
           <div className="max-h-96 overflow-y-auto">
             {notifications.length === 0 ? (
-              <div className="p-8 text-center text-gray-400">
+              <div className="p-8 text-center text-ink-mute">
                 No notifications
               </div>
             ) : (
               notifications.map((notification) => (
                 <div
                   key={notification.id}
-                  className={`p-4 border-b border-white/5 hover:bg-white/5 transition-colors cursor-pointer ${
-                    !notification.read_at ? 'bg-white/5' : ''
+                  className={`p-4 border-b border-edge-soft hover:bg-panel-2 transition-colors cursor-pointer ${
+                    !notification.read_at ? 'bg-panel-2/60' : ''
                   }`}
                   onClick={() => !notification.read_at && markAsRead(notification.id)}
                 >
@@ -121,13 +124,13 @@ export function NotificationCenter() {
                       {getNotificationIcon(notification.type)}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-white">
+                      <p className="text-sm font-medium text-ink">
                         {notification.title}
                       </p>
-                      <p className="text-xs text-gray-400 mt-1">
+                      <p className="text-xs text-ink-soft mt-1">
                         {notification.message}
                       </p>
-                      <p className="text-xs text-gray-500 mt-2">
+                      <p className="text-xs text-ink-mute mt-2">
                         {new Date(notification.created_at).toLocaleString()}
                       </p>
                     </div>

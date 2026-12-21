@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
         >
           <div className="flex items-center justify-center mb-8">
             <div className="bg-brand/15 border border-brand/25 rounded-full p-4">
-              <CheckCircle className="w-10 h-10 text-brand" />
+              <CheckCircle className="w-10 h-10 text-brand-ink" />
             </div>
           </div>
           <h1 className="font-display text-3xl font-bold text-ink mb-4 tracking-tight">Check Your Email</h1>
@@ -67,13 +67,13 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen flex overflow-hidden bg-canvas text-ink">
       {/* Left: Image Panel (dark editorial overlay) */}
-      <div className="hidden lg:flex lg:w-[50%] relative overflow-hidden bg-[#050112]">
+      <div className="hidden lg:flex lg:w-[50%] relative overflow-hidden bg-canvas">
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-60"
           style={{ backgroundImage: `url('/images/salon-station.jpg')` }}
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#050112]/40 via-[#0F0224]/50 to-[#050112]/90" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050112]/95 via-transparent to-[#050112]/50" />
+        <div className="absolute inset-0 bg-gradient-to-r from-canvas/40 via-[#0F0224]/50 to-canvas/90" />
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas/95 via-transparent to-canvas/50" />
 
         <div className="relative z-10 flex flex-col justify-between p-12 w-full h-full">
           <div>
@@ -86,13 +86,13 @@ export default function ForgotPasswordPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.25, duration: 0.7 }}
             >
-              <h2 className="font-display text-4xl font-bold text-[#F9F6FF] leading-tight mb-4">
+              <h2 className="font-display text-4xl font-bold text-ink leading-tight mb-4">
                 Regain Access to<br />
-                <span className="bg-gradient-to-r from-[#D5A2FE] via-[#AD61F9] to-[#7C1CF0] bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-brand-lilac via-brand-orchid to-brand-vivid bg-clip-text text-transparent">
                   Your Space
                 </span>
               </h2>
-              <p className="text-[#CDB7F6] text-base max-w-sm leading-relaxed">
+              <p className="text-ink-soft text-base max-w-sm leading-relaxed">
                 Enter your email and we&apos;ll help you securely reset your password.
               </p>
             </motion.div>
@@ -141,7 +141,7 @@ export default function ForgotPasswordPage() {
                 Email Address
               </label>
               <div className="relative group">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute group-focus-within:text-brand transition-colors duration-200" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-mute group-focus-within:text-brand-ink transition-colors duration-200" />
                 <input
                   type="email"
                   value={email}
@@ -175,7 +175,7 @@ export default function ForgotPasswordPage() {
           <div className="mt-8">
             <Link
               href="/login"
-              className="inline-flex items-center text-ink-soft hover:text-brand text-sm font-medium transition-colors group"
+              className="inline-flex items-center text-ink-soft hover:text-brand-ink text-sm font-medium transition-colors group"
             >
               <ArrowLeft className="w-4 h-4 mr-2 group-hover:-translate-x-1 transition-transform" />
               Back to Login

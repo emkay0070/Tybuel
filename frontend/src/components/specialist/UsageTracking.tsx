@@ -88,10 +88,10 @@ export default function UsageTracking({ capabilities }: UsageTrackingProps) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <BarChart3 className="w-5 h-5 text-brand" />
+          <BarChart3 className="w-5 h-5 text-brand-ink" />
           <h3 className="font-semibold text-ink">Usage Overview</h3>
         </div>
-        <button className="text-sm text-brand hover:underline flex items-center gap-1 cursor-pointer">
+        <button className="text-sm text-brand-ink hover:underline flex items-center gap-1 cursor-pointer">
           View Details
           <ArrowRight className="w-4 h-4" />
         </button>

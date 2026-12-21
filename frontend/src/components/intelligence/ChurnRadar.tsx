@@ -71,7 +71,7 @@ export default function ChurnRadar({ risks, currency }: ChurnRadarProps) {
                   Last visit: <span className="text-text-primary">{risk.days_since_visit} days ago</span>
                 </p>
                 <p className="text-xs text-text-secondary">
-                  Lifetime Value: <span className="text-brand font-medium">{!currency || risk.lifetime_value == null ? '—' : currency+' '+risk.lifetime_value.toLocaleString(undefined,{maximumFractionDigits:2})}</span>
+                  Lifetime Value: <span className="text-brand-ink font-medium">{!currency || risk.lifetime_value == null ? '—' : currency+' '+risk.lifetime_value.toLocaleString(undefined,{maximumFractionDigits:2})}</span>
                 </p>
               </div>
 
@@ -82,7 +82,7 @@ export default function ChurnRadar({ risks, currency }: ChurnRadarProps) {
             </div>
             
             <div className="mt-3 pl-2 pt-3 border-t border-border-light">
-              <p className="text-xs text-brand flex items-center gap-1.5 font-medium">
+              <p className="text-xs text-brand-ink flex items-center gap-1.5 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-brand"></span>
                 Recommend: {risk.recommended_action}
               </p>

@@ -38,7 +38,7 @@ export default function DemandHeatmap({ demand }: DemandHeatmapProps) {
     >
       <div className="flex flex-wrap gap-2 items-center justify-between mb-6">
         <div className="flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-brand" />
+          <TrendingUp className="w-5 h-5 text-brand-ink" />
           <h2 className="text-lg font-semibold text-text-primary">Demand Heatmap</h2>
         </div>
         
@@ -48,7 +48,7 @@ export default function DemandHeatmap({ demand }: DemandHeatmapProps) {
               key={v}
               onClick={() => setView(v)}
               className={`px-3 py-1 text-xs rounded-md transition-colors ${
-                view === v ? 'bg-surface border border-border-medium text-brand' : 'text-text-secondary hover:text-text-primary'
+                view === v ? 'bg-surface border border-border-medium text-brand-ink' : 'text-text-secondary hover:text-text-primary'
               }`}
             >
               {v.charAt(0).toUpperCase() + v.slice(1)}

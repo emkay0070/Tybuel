@@ -107,7 +107,7 @@ export default function BookingDetailsDrawer(props: Props) {
         className="h-full overflow-y-auto overscroll-contain scroll-pt-[calc(60px+env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="rounded-b-[30px] bg-brand px-5 pb-4 pt-[calc(64px+env(safe-area-inset-top))] text-on-brand">
           <motion.div style={{opacity:hero}}>
-        <div className="[&_h3]:text-xl [&_h3]:text-on-brand [&_p]:text-sm [&_p]:text-on-brand/90 [&_a]:text-on-brand [&_a]:decoration-on-brand/50 [&_div[aria-hidden=true]]:size-16 [&_div[aria-hidden=true]]:border-0 [&_div[aria-hidden=true]]:bg-panel-2 [&_div[aria-hidden=true]]:text-xl [&_div[aria-hidden=true]]:text-brand">
+        <div className="[&_h3]:text-xl [&_h3]:text-on-brand [&_p]:text-sm [&_p]:text-on-brand/90 [&_a]:text-on-brand [&_a]:decoration-on-brand/50 [&_div[aria-hidden=true]]:size-16 [&_div[aria-hidden=true]]:border-0 [&_div[aria-hidden=true]]:bg-panel-2 [&_div[aria-hidden=true]]:text-xl [&_div[aria-hidden=true]]:text-brand-ink">
           <CustomerIdentity client={b.customer} displayName={b.customerName} profileBase={props.profileBase}/>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -120,18 +120,18 @@ export default function BookingDetailsDrawer(props: Props) {
         <section className={surface}>
           <h3 className="mb-4 font-display text-base font-semibold">Appointment schedule</h3>
           <div className="flex items-start gap-3">
-            <CalendarDays size={17} className="mt-1 shrink-0 text-brand"/>
+            <CalendarDays size={17} className="mt-1 shrink-0 text-brand-ink"/>
             <div className="min-w-0">
               <p className="text-base font-medium">{date || 'Date unavailable'}</p>
               <p className="mt-1 text-ink-soft">{b.time}{b.endTime && ' – '+b.endTime}{b.duration ? ' · '+b.duration+' min' : ''}</p>
               {b.timezone && <p className="mt-1 text-xs text-ink-soft">{b.timezone}</p>}
             </div>
           </div>
-          <p className="mt-4 flex items-center gap-3"><MapPin size={17} className="shrink-0 text-brand"/>{b.location?.name || 'Location not recorded'}</p>
+          <p className="mt-4 flex items-center gap-3"><MapPin size={17} className="shrink-0 text-brand-ink"/>{b.location?.name || 'Location not recorded'}</p>
         </section>
         <section aria-label="Service and pricing" className={surface}>
           <div className="flex items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand"><Scissors size={19}/></span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand-ink"><Scissors size={19}/></span>
             <div className="min-w-0">
               <h3 className="font-display text-base font-semibold">{multi ? 'Services' : b.service}</h3>
               {b.service_sessions?.map(line => <div key={line.id} className="mt-2 text-sm">
@@ -148,15 +148,15 @@ export default function BookingDetailsDrawer(props: Props) {
               <p>Paid {b.balance.currency} {b.balance.paid?.toLocaleString()} / Remaining {b.balance.currency} {b.balance.remaining.toLocaleString()}</p>
               <p className="text-ink-soft">{b.balance.status.replace('_',' ')} {!!b.balance.due && money(b.balance.due,b.balance.currency)}</p>
             </>}
-            {props.paymentsBase && b.id && <a className="inline-block py-2 text-brand" href={props.paymentsBase+'?collect='+encodeURIComponent(b.id)}>Review payments</a>}
+            {props.paymentsBase && b.id && <a className="inline-block py-2 text-brand-ink" href={props.paymentsBase+'?collect='+encodeURIComponent(b.id)}>Review payments</a>}
           </div>}
         </section>
         <section aria-label="Customer contact" className={surface}>
           {phone && /^\+?\d{7,15}$/.test(phone) && !/^0+$/.test(phone) ?
             <a className="flex min-h-11 items-center gap-3 font-medium" href={'tel:'+phone}>
-              <Phone size={17} className="shrink-0 text-brand"/>
+              <Phone size={17} className="shrink-0 text-brand-ink"/>
               <span>Call customer<span className="block text-xs font-normal text-ink-soft">{b.phone}</span></span>
-              <ChevronRight size={17} className="ml-auto text-brand"/>
+              <ChevronRight size={17} className="ml-auto text-brand-ink"/>
             </a> : <p className="flex items-center gap-3 text-ink-soft"><Phone size={17}/>Phone unavailable</p>}
           <p className="mt-3 flex flex-wrap justify-between gap-2 border-t border-edge-soft pt-4"><span className="text-ink-soft">Booking source</span>Not recorded</p>
         </section>

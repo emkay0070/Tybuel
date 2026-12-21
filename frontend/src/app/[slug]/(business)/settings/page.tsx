@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useRole } from '@/contexts/RoleContext';
 import { useCategory } from '@/contexts/CategoryContext';
 import { Avatar } from '@/components/ui/Avatar';
+import { GlassSwitch } from '@/components/ui/switch';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { providerRoutes } from '@/lib/routes';
 import { ORGANIZATION_CONSOLE_ROUTE } from '@/lib/organization';
@@ -42,7 +43,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
   const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
   const [activeTab, setActiveTab] = useState(initialTab);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [accentColor, setAccentColor] = useState('#FFD700');
+  const [accentColor, setAccentColor] = useState('var(--accent-gold)');
   const [notificationSettings, setNotificationSettings] = useState({
     emailBookings: true,
     smsReminders: true,
@@ -429,7 +430,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                     : 'bg-panel text-ink-soft border-edge-soft hover:text-ink'
                 }`}
               >
-                <item.icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-brand' : 'text-ink-mute'}`} />
+                <item.icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-brand-ink' : 'text-ink-mute'}`} />
                 <span>{item.label}</span>
               </button>
             );
@@ -456,7 +457,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                             : 'text-ink-soft border-transparent hover:bg-panel-2 hover:text-ink'
                         }`}
                       >
-                        <item.icon className={`w-4 h-4 shrink-0 ${activeTab === item.id ? 'text-brand' : 'text-ink-mute'}`} />
+                        <item.icon className={`w-4 h-4 shrink-0 ${activeTab === item.id ? 'text-brand-ink' : 'text-ink-mute'}`} />
                         <span className="truncate">{item.label}</span>
                       </button>
                     ))}
@@ -508,7 +509,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           onError={(e) => console.error('Profile photo failed to load:', user.profile_photo.url)}
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#FF622B] to-[#FF8C5A]">
+                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-warn to-[#FF8C5A]">
                           <span className="text-2xl font-semibold text-white">
                             {profileForm.name?.charAt(0) || 'U'}
                           </span>
@@ -541,7 +542,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         <>
                           <button
                             onClick={handleProfilePhotoUpload}
-                            className="px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                            className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                           >
                             Save Photo
                           </button>
@@ -573,7 +574,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           type="text"
                           value={profileForm.name}
                           onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
                         <p className="text-text-primary">{profileForm.name || 'Not provided'}</p>
@@ -586,7 +587,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           type="email"
                           value={profileForm.email}
                           onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
                         <p className="text-text-primary">{profileForm.email}</p>
@@ -596,7 +597,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       <div className="flex gap-3 mt-4">
                         <button
                           onClick={handleSaveProfile}
-                          className="px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
+                          className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
                         >
                           Save Changes
                         </button>
@@ -694,7 +695,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           <>
                             <button
                               onClick={handleSalonLogoUpload}
-                              className="px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                              className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                             >
                               Save Logo
                             </button>
@@ -772,7 +773,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         <>
                           <button
                             onClick={handleCoverImageUpload}
-                            className="px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                            className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                           >
                             Save Cover
                           </button>
@@ -813,7 +814,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           </button>
                         </div>
                       ))}
-                      <div className="aspect-square rounded-lg border-2 border-dashed border-white/20 flex items-center justify-center hover:border-[#FFD700]/50 transition-colors">
+                      <div className="aspect-square rounded-lg border-2 border-dashed border-white/20 flex items-center justify-center hover:border-accent-gold/50 transition-colors">
                         <input
                           type="file"
                           accept="image/*"
@@ -834,7 +835,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       <div className="flex gap-3">
                         <button
                           onClick={handleGalleryUpload}
-                          className="px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                          className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                         >
                           Upload Image
                         </button>
@@ -860,7 +861,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           type="text"
                           value={salonForm.name}
                           onChange={(e) => setSalonForm({ ...salonForm, name: e.target.value })}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
                         <p className="text-text-primary">{activeProvider?.name || 'Not set'}</p>
@@ -873,7 +874,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           value={salonForm.description}
                           onChange={(e) => setSalonForm({ ...salonForm, description: e.target.value })}
                           rows={3}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm resize-none"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm resize-none"
                         />
                       ) : (
                         <p className="text-text-primary">{activeProvider?.description || 'Add a description'}</p>
@@ -893,7 +894,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           type="tel"
                           value={salonForm.phone}
                           onChange={(e) => setSalonForm({ ...salonForm, phone: e.target.value })}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
                         <p className="text-text-primary">{activeProvider?.phone || 'Not set'}</p>
@@ -906,7 +907,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           type="email"
                           value={salonForm.email}
                           onChange={(e) => setSalonForm({ ...salonForm, email: e.target.value })}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
                         <p className="text-text-primary">{activeProvider?.email || 'Not set'}</p>
@@ -919,7 +920,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           type="url"
                           value={salonForm.website}
                           onChange={(e) => setSalonForm({ ...salonForm, website: e.target.value })}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
                         <p className="text-text-primary">{activeProvider?.website || 'Add website'}</p>
@@ -939,7 +940,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           type="text"
                           value={salonForm.address}
                           onChange={(e) => setSalonForm({ ...salonForm, address: e.target.value })}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
                         <p className="text-text-primary">{activeProvider?.address || 'Add address'}</p>
@@ -952,7 +953,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           type="text"
                           value={salonForm.city}
                           onChange={(e) => setSalonForm({ ...salonForm, city: e.target.value })}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
                         <p className="text-text-primary">{activeProvider?.city || 'Not set'}</p>
@@ -965,7 +966,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           type="text"
                           value={salonForm.country}
                           onChange={(e) => setSalonForm({ ...salonForm, country: e.target.value })}
-                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                          className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
                         <p className="text-text-primary">{activeProvider?.country || 'Not set'}</p>
@@ -1020,7 +1021,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                     <div className="flex gap-3 pt-4">
                       <button
                         onClick={handleSaveSalon}
-                        className="px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
+                        className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
                       >
                         Save Changes
                       </button>
@@ -1073,18 +1074,11 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                 ].map((item) => (
                   <div key={item.key} className="flex items-center justify-between py-3 border-b border-border-light">
                     <span className="text-text-primary">{item.label}</span>
-                    <button
-                      onClick={() => handlePrefChange(item.key, !notificationSettings[item.key as keyof typeof notificationSettings])}
-                      className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                        notificationSettings[item.key as keyof typeof notificationSettings] ? 'bg-[#FFD700]' : 'bg-[#1a1a1a] border border-white/10'
-                      }`}
-                    >
-                        <div
-                          className={`w-5 h-5 rounded-full bg-[#0A0A0A] transition-transform ${
-                            notificationSettings[item.key as keyof typeof notificationSettings] ? 'translate-x-6' : 'translate-x-0.5'
-                          }`}
-                        />
-                    </button>
+                    <GlassSwitch
+                      checked={!!notificationSettings[item.key as keyof typeof notificationSettings]}
+                      onCheckedChange={(v) => handlePrefChange(item.key, v)}
+                      aria-label={item.label}
+                    />
                   </div>
                 ))}
               </motion.div>
@@ -1160,7 +1154,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                 <div>
                   <label className="block text-text-primary/70 font-medium mb-3">Accent Color</label>
                   <div className="flex gap-4">
-                    {['#FFD700', '#FF622B', '#2F7A5C', '#6366F1'].map((color) => (
+                    {['var(--accent-gold)', 'var(--warn)', '#2F7A5C', '#6366F1'].map((color) => (
                       <button
                         key={color}
                         onClick={() => setAccentColor(color)}
@@ -1224,7 +1218,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       <>
                         <button
                           onClick={handleBackgroundImageUpload}
-                          className="px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                          className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                         >
                           Save Background
                         </button>
@@ -1252,9 +1246,9 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                   )}
                 </div>
 
-                <div className="bg-gradient-to-br from-[#FF622B]/10 via-[#FF622B]/5 to-transparent border border-[#FF622B]/25 rounded-xl p-6">
+                <div className="bg-gradient-to-br from-warn/10 via-warn/5 to-transparent border border-warn/25 rounded-xl p-6">
                   <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#FF622B] to-[#FF8C5A] flex items-center justify-center flex-shrink-0">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-warn to-[#FF8C5A] flex items-center justify-center flex-shrink-0">
                       <Globe className="w-6 h-6 text-white" />
                     </div>
                     <div className="flex-1">
@@ -1262,7 +1256,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       <p className="text-text-secondary text-sm mb-4">Customize experience family, colors, fonts, and more.</p>
                       <Link
                         href={routes.settings + '/branding'}
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FF622B] to-[#FF8C5A] text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-warn to-[#FF8C5A] text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                       >
                         Customize Branding
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1286,7 +1280,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                   {adaptiveWorkspace.canAccessGovernanceInSettings && (
                     <Link
                       href={`${ORGANIZATION_CONSOLE_ROUTE}/locations`}
-                      className="text-xs font-medium text-[#FFD700] hover:underline"
+                      className="text-xs font-medium text-accent-gold hover:underline"
                     >
                       Manage all in Console →
                     </Link>
@@ -1302,7 +1296,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-semibold text-text-primary truncate">{loc.name}</p>
                           {loc.is_primary && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#FFD700]/15 text-[#FFD700]">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-accent-gold/15 text-accent-gold">
                               Primary
                             </span>
                           )}
@@ -1347,9 +1341,9 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
               >
                 <h2 className="text-xl font-semibold text-text-primary mb-6">Membership & Billing</h2>
 
-                <div className="bg-gradient-to-br from-[#FFD700]/10 via-[#FFD700]/5 to-transparent border border-[#FFD700]/25 rounded-xl p-6">
+                <div className="bg-gradient-to-br from-accent-gold/10 via-accent-gold/5 to-transparent border border-accent-gold/25 rounded-xl p-6">
                   <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center flex-shrink-0">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent-gold to-accent-gold-2 flex items-center justify-center flex-shrink-0">
                       <Crown className="w-6 h-6 text-black" />
                     </div>
                     <div className="flex-1">
@@ -1357,7 +1351,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       <p className="text-text-secondary text-sm mb-4">Manage your subscription, view usage, and upgrade your plan.</p>
                       <Link
                         href={routes.settings + '/membership'}
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                       >
                         Manage Membership
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1374,7 +1368,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       <p className="text-text-primary font-medium">Current Plan</p>
                       <p className="text-text-secondary text-xs">View your current subscription details</p>
                     </div>
-                    <Link href={routes.settings + '/membership'} className="text-[#FFD700] text-sm font-medium hover:underline">
+                    <Link href={routes.settings + '/membership'} className="text-accent-gold text-sm font-medium hover:underline">
                       View Details →
                     </Link>
                   </div>
@@ -1384,7 +1378,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       <p className="text-text-primary font-medium">Usage & Limits</p>
                       <p className="text-text-secondary text-xs">Check your current usage against plan limits</p>
                     </div>
-                    <Link href={routes.settings + '/membership'} className="text-[#FFD700] text-sm font-medium hover:underline">
+                    <Link href={routes.settings + '/membership'} className="text-accent-gold text-sm font-medium hover:underline">
                       View Usage →
                     </Link>
                   </div>
@@ -1394,7 +1388,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       <p className="text-text-primary font-medium">Upgrade Plan</p>
                       <p className="text-text-secondary text-xs">Upgrade to access more features</p>
                     </div>
-                    <Link href={routes.settings + '/membership'} className="text-[#FFD700] text-sm font-medium hover:underline">
+                    <Link href={routes.settings + '/membership'} className="text-accent-gold text-sm font-medium hover:underline">
                       Upgrade →
                     </Link>
                   </div>
@@ -1406,7 +1400,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           <p className="text-text-primary font-medium">Organization Governance</p>
                           <p className="text-text-secondary text-xs">Manage organization ownership, people, and administration</p>
                         </div>
-                        <Link href={ORGANIZATION_CONSOLE_ROUTE} className="text-[#FFD700] text-sm font-medium hover:underline">
+                        <Link href={ORGANIZATION_CONSOLE_ROUTE} className="text-accent-gold text-sm font-medium hover:underline">
                           Open Governance →
                         </Link>
                       </div>
@@ -1418,7 +1412,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         <button
                           type="button"
                           onClick={() => setIsAddBusinessOpen(true)}
-                          className="text-[#FFD700] text-sm font-medium hover:underline cursor-pointer"
+                          className="text-accent-gold text-sm font-medium hover:underline cursor-pointer"
                         >
                           Add Business →
                         </button>

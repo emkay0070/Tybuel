@@ -4,7 +4,7 @@ type BadgeVariant = 'default' | 'brand' | 'success' | 'warning' | 'danger' | 'ou
 
 const VARIANTS: Record<BadgeVariant, string> = {
   default: 'bg-panel-2 text-ink-soft border border-edge-soft',
-  brand: 'bg-brand/15 text-brand border border-brand/30',
+  brand: 'bg-brand/15 text-brand-ink border border-brand/30',
   success: 'bg-ok/15 text-ok border border-ok/30',
   warning: 'bg-warn/15 text-warn border border-warn/30',
   danger: 'bg-bad/15 text-bad border border-bad/30',

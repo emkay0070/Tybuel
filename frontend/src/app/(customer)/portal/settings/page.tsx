@@ -76,8 +76,8 @@ function SettingsSection({ title, items }: { title: string, items: { icon: any, 
         {items.map((item, index) => (
           <div key={index} className="flex items-center justify-between p-4 bg-surface border border-border-light rounded-xl hover:border-gold/30 transition-colors cursor-pointer">
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}>
-                <item.icon className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}>
+                <item.icon className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
               </div>
               <div>
                 <p className="font-medium text-text-primary">{item.label}</p>

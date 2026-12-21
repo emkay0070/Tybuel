@@ -151,7 +151,7 @@ export default function PlatformAdministratorsWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand-ink text-xs font-semibold mb-2">
             <Shield className="w-3.5 h-3.5" />
             <span>TYBUEL Platform Governance</span>
           </div>
@@ -166,7 +166,7 @@ export default function PlatformAdministratorsWorkspace() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-panel border border-edge text-xs text-ink-soft">
-            <Shield className="w-4 h-4 text-brand" />
+            <Shield className="w-4 h-4 text-brand-ink" />
             <span>{meta ? `${meta.total} identities` : 'Loading…'}</span>
           </div>
           {canManage && (
@@ -185,7 +185,7 @@ export default function PlatformAdministratorsWorkspace() {
       {overview && (
         <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {[
-            { label: 'Protected owners', value: overview.protected_owners, tone: 'text-brand' },
+            { label: 'Protected owners', value: overview.protected_owners, tone: 'text-brand-ink' },
             { label: 'Active', value: overview.assignments.active, tone: 'text-ok' },
             { label: 'Invitations pending', value: overview.assignments.invited, tone: 'text-indigo-300' },
             { label: 'Awaiting verification', value: overview.assignments.awaiting_verification, tone: 'text-warn' },
@@ -280,7 +280,7 @@ export default function PlatformAdministratorsWorkspace() {
                       <> • business account: {row.account_status}</>
                     </p>
                     {row.is_protected_owner && (
-                      <p className="text-brand">
+                      <p className="text-brand-ink">
                         Founding Platform Owner — protected bootstrap identity, never delegable.
                       </p>
                     )}

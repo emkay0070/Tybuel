@@ -27,8 +27,8 @@ const sizeMap = {
 
 const toneMap: Record<TybuelLogoTone, { wordmark: string; tagline: string }> = {
   auto: { wordmark: 'text-ink', tagline: 'text-ink-soft' },
-  light: { wordmark: 'text-[#F9F6FF]', tagline: 'text-[#CDB7F6]' },
-  dark: { wordmark: 'text-[#12062B]', tagline: 'text-[#46336E]' },
+  light: { wordmark: 'text-ink', tagline: 'text-ink-soft' },
+  dark: { wordmark: 'text-ink', tagline: 'text-ink-soft' },
 };
 
 /**
@@ -90,7 +90,7 @@ export function TybuelMark({
       height={size}
       draggable={false}
       className={`shrink-0 select-none object-contain ${
-        variant === 'badge' ? 'rounded-[22%] shadow-lg shadow-[#3A0299]/25' : 'drop-shadow-[0_4px_12px_rgba(124,28,240,0.28)]'
+        variant === 'badge' ? 'rounded-[22%] shadow-lg shadow-black/25' : 'drop-shadow-[0_4px_12px_rgba(0,0,0,0.28)]'
       } ${animClass} ${className}`}
       style={{ width: size, height: size }}
     />

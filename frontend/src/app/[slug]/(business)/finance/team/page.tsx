@@ -109,7 +109,7 @@ export default function TeamPaymentsPage(props: PageProps) {
                             {member.role || 'team'}
                           </span>
                           {member.type === 'independent_specialist' && (
-                            <span className="inline-flex items-center rounded-md bg-brand/10 px-2 py-1 text-xs font-medium text-brand ring-1 ring-inset ring-brand/20">
+                            <span className="inline-flex items-center rounded-md bg-brand/10 px-2 py-1 text-xs font-medium text-brand-ink ring-1 ring-inset ring-brand/20">
                               Independent
                             </span>
                           )}

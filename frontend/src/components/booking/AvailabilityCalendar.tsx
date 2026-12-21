@@ -210,7 +210,7 @@ export default function AvailabilityCalendar({
       <div className="bg-panel border border-edge-soft rounded-xl p-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <CalendarIcon className="w-5 h-5 text-brand" />
+            <CalendarIcon className="w-5 h-5 text-brand-ink" />
             <h3 className="font-display font-semibold text-ink">Select Date</h3>
           </div>
           <button
@@ -257,7 +257,7 @@ export default function AvailabilityCalendar({
       <div className="bg-panel border border-edge-soft rounded-xl p-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Clock className="w-5 h-5 text-brand" />
+            <Clock className="w-5 h-5 text-brand-ink" />
             <h3 className="font-display font-semibold text-ink">
               {selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
             </h3>
@@ -280,7 +280,7 @@ export default function AvailabilityCalendar({
 
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-6 h-6 text-brand animate-spin" />
+            <Loader2 className="w-6 h-6 text-brand-ink animate-spin" />
           </div>
         ) : availability?.is_closed ? (
           <div className="text-center py-8">

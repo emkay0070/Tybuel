@@ -20,14 +20,14 @@ export function StaffPerformanceCard({ name, role, revenue, clients, rating, uti
       className="bg-card border border-border-light rounded-2xl p-5 hover:bg-white/[0.07] transition-all"
     >
       <div className="flex items-center gap-4 mb-5">
-        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center text-obsidian font-bold text-lg">
+        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-accent-gold to-accent-gold-2 flex items-center justify-center text-obsidian font-bold text-lg">
           {avatarText}
         </div>
         <div>
           <h3 className="font-semibold text-text-primary">{name}</h3>
           <p className="text-xs text-text-secondary">{role}</p>
         </div>
-        <div className="ml-auto flex items-center gap-1 bg-[#FFD700]/10 text-gold px-2 py-1 rounded-lg text-sm font-medium">
+        <div className="ml-auto flex items-center gap-1 bg-accent-gold/10 text-gold px-2 py-1 rounded-lg text-sm font-medium">
           <Star className="w-3.5 h-3.5 fill-current" />
           {rating.toFixed(1)}
         </div>
@@ -49,7 +49,7 @@ export function StaffPerformanceCard({ name, role, revenue, clients, rating, uti
           </div>
           <div className="h-1.5 w-full bg-border-medium rounded-full overflow-hidden">
             <div 
-              className={`h-full rounded-full ${utilization >= 80 ? 'bg-emerald-400' : utilization >= 60 ? 'bg-[#FFD700]' : 'bg-rose-400'}`}
+              className={`h-full rounded-full ${utilization >= 80 ? 'bg-emerald-400' : utilization >= 60 ? 'bg-accent-gold' : 'bg-rose-400'}`}
               style={{ width: `${utilization}%` }}
             />
           </div>

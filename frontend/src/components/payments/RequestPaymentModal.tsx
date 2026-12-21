@@ -38,8 +38,8 @@ const channelConfig: Record<string, {
     label: 'MTN Mobile Money',
     Icon: Smartphone,
     accentClass: 'text-gold',
-    gradientClass: 'from-[#C9A227]/20 to-[#FFD700]/5',
-    borderClass: 'border-[#FFD700]/20',
+    gradientClass: 'from-accent-gold-2/20 to-accent-gold/5',
+    borderClass: 'border-accent-gold/20',
   },
   airtel: {
     label: 'Airtel Money',

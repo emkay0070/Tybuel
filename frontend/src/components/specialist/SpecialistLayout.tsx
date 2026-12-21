@@ -167,12 +167,12 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
                   onClick={() => setSidebarOpen(false)}
                   title={sidebarCollapsed ? item.name : undefined}
                 >
-                  <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-brand' : ''}`} />
+                  <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-brand-ink' : ''}`} />
                   {!sidebarCollapsed && (
                     <div className="flex items-center gap-2 flex-1">
                       <span>{item.name}</span>
                       {isProFeature && !hasProAccess && (
-                        <span className="px-1.5 py-0.5 bg-brand/15 text-brand text-[10px] font-bold rounded-full uppercase tracking-wider">
+                        <span className="px-1.5 py-0.5 bg-brand/15 text-brand-ink text-[10px] font-bold rounded-full uppercase tracking-wider">
                           Pro
                         </span>
                       )}
@@ -200,7 +200,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
                       ? capabilities.plan?.name ?? 'Active Plan'
                       : 'Subscription Inactive'}
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-brand">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-brand-ink">
                     {capabilities.subscription?.is_trialing
                       ? `${capabilities.subscription.days_remaining ?? 0}d trial`
                       : capabilities.has_subscription
@@ -294,7 +294,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed z-40 fluid-dock fluid-frost border">
+      <nav className="lg:hidden fixed z-40 fluid-dock fluid-frost optical-refract border">
         <div className="flex items-center justify-between min-h-16">
           {mobileNavItems.map((item) => {
             const isActive = pathname === item.href || (item !== mobileNavItems[0] && pathname.startsWith(item.href + '/'));
@@ -360,12 +360,12 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
                       <motion.div 
                         whileTap={{ scale: 0.9 }}
                         className={`w-14 h-14 rounded-xl flex items-center justify-center transition-colors relative border ${
-                          isActive ? 'bg-brand/15 border-brand/30 text-brand' : 'bg-panel-2 border-edge-soft text-ink-mute'
+                          isActive ? 'bg-brand/15 border-brand/30 text-brand-ink' : 'bg-panel-2 border-edge-soft text-ink-mute'
                         }`}
                       >
                         <item.icon className="w-5 h-5" />
                         {isProFeature && !hasProAccess && (
-                          <span className="absolute -top-1 -right-1 px-1.5 py-0.5 bg-brand/20 text-brand text-[8px] font-bold rounded-full uppercase tracking-wider">
+                          <span className="absolute -top-1 -right-1 px-1.5 py-0.5 bg-brand/20 text-brand-ink text-[8px] font-bold rounded-full uppercase tracking-wider">
                             Pro
                           </span>
                         )}

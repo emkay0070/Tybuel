@@ -70,7 +70,7 @@ export function ServiceGrid({ services, onServiceClick, variant = 'full', column
                   <Clock className="w-4 h-4" />
                   <span className="text-sm">{service.duration} min</span>
                 </div>
-                <div className="flex items-center gap-1 font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+                <div className="flex items-center gap-1 font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
                   <DollarSign className="w-4 h-4" />
                   <span className="text-sm">{service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
                 </div>

@@ -195,7 +195,7 @@ function NewBookingPageInner() {
           <button
             onClick={() => router.push('/portal/discover')}
             className="px-6 py-3 text-white font-semibold rounded-full"
-            style={{ backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }}
+            style={{ backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }}
           >
             Back to Discover
           </button>
@@ -214,9 +214,9 @@ function NewBookingPageInner() {
           className="text-center py-12"
         >
           <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center"
-            style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}
+            style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}
           >
-            <CheckCircle className="w-10 h-10" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+            <CheckCircle className="w-10 h-10" style={{ color: 'var(--brand-primary, var(--brand))' }} />
           </div>
           <h1 className="text-3xl font-bold text-text-primary mb-2">Booking Confirmed!</h1>
           <p className="text-text-secondary mb-8">Your appointment has been successfully booked.</p>
@@ -226,15 +226,15 @@ function NewBookingPageInner() {
           >
             <div className="flex items-center gap-3 mb-4 pb-4 border-b border-border-light">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{ backgroundColor: 'var(--brand-primary, #FFD700)20', borderRadius: 'var(--brand-border-radius, 16px)' }}
+                style={{ backgroundColor: 'var(--brand-primary, var(--brand))20', borderRadius: 'var(--brand-border-radius, 16px)' }}
               >
-                <User className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <User className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
               </div>
               <div>
                 <p className="text-sm text-text-secondary">Service</p>
                 <p className="font-semibold text-text-primary">{selectedService?.name}</p>
               </div>
-              <span className="ml-auto font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>${selectedService?.price}</span>
+              <span className="ml-auto font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>${selectedService?.price}</span>
             </div>
 
             <div className="flex items-center gap-3 mb-4 pb-4 border-b border-border-light">
@@ -271,7 +271,7 @@ function NewBookingPageInner() {
             onClick={() => router.push('/portal/home')}
             className="mt-8 px-8 py-4 text-white font-semibold rounded-2xl flex items-center justify-center gap-3 group cursor-pointer transition-all mx-auto"
             style={{
-              background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+              background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
               borderRadius: 'var(--brand-border-radius, 16px)',
               boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)'
             }}
@@ -315,9 +315,9 @@ function NewBookingPageInner() {
           >
             <div className="flex items-start gap-4 mb-4">
               <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}
+                style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}
               >
-                <MessageCircle className="w-6 h-6" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <MessageCircle className="w-6 h-6" style={{ color: 'var(--brand-primary, var(--brand))' }} />
               </div>
               <div className="flex-1">
                 <p className="text-text-primary mb-2">
@@ -393,9 +393,9 @@ function NewBookingPageInner() {
           >
             <div className="flex items-start gap-4 mb-4">
               <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}
+                style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}
               >
-                <MessageCircle className="w-6 h-6" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <MessageCircle className="w-6 h-6" style={{ color: 'var(--brand-primary, var(--brand))' }} />
               </div>
               <div className="flex-1">
                 <p className="text-text-primary mb-2">
@@ -421,7 +421,7 @@ function NewBookingPageInner() {
               >
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="font-semibold text-text-primary">{service.name}</h3>
-                  <span className="font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>${service.price}</span>
+                  <span className="font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>${service.price}</span>
                 </div>
                 <p className="text-sm text-text-secondary mb-2">{service.description}</p>
                 <div className="flex items-center gap-2 text-sm text-text-secondary">
@@ -462,7 +462,7 @@ function NewBookingPageInner() {
       <div className="h-1 bg-surface rounded-full overflow-hidden">
         <motion.div
           className="h-full"
-          style={{ backgroundColor: 'var(--brand-primary, #FFD700)' }}
+          style={{ backgroundColor: 'var(--brand-primary, var(--brand))' }}
           initial={{ width: 0 }}
           animate={{ width: `${((currentStepIndex + 1) / steps.length) * 100}%` }}
           transition={{ duration: 0.3 }}
@@ -533,7 +533,7 @@ function NewBookingPageInner() {
                   onClick={handleNext}
                   className="flex-1 px-6 py-3 text-white rounded-full font-semibold transition-colors"
                   style={{
-                    backgroundColor: 'var(--brand-primary, #FFD700)',
+                    backgroundColor: 'var(--brand-primary, var(--brand))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                 >
@@ -574,9 +574,9 @@ function SpecialistStep({ availableSpecialists, specialistLoading, selectedSpeci
       >
         <div className="flex items-start gap-4">
           <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}
+            style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}
           >
-            <MessageCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+            <MessageCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
           </div>
           <div className="flex-1">
             <p className="text-text-primary">Who would you like to style your hair?</p>
@@ -597,13 +597,13 @@ function SpecialistStep({ availableSpecialists, specialistLoading, selectedSpeci
           }`}
           style={{
             borderRadius: 'var(--brand-border-radius, 16px)',
-            ...(selectedSpecialist === null ? { borderColor: 'var(--brand-primary, #FFD700)' } : {})
+            ...(selectedSpecialist === null ? { borderColor: 'var(--brand-primary, var(--brand))' } : {})
           }}
         >
           <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-surface border border-border-light flex-shrink-0"
             style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
           >
-            <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+            <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
           </div>
           <div className="flex-1">
             <h3 className="font-semibold text-text-primary">Any Available Specialist</h3>
@@ -632,12 +632,12 @@ function SpecialistStep({ availableSpecialists, specialistLoading, selectedSpeci
               }`}
               style={{
                 borderRadius: 'var(--brand-border-radius, 16px)',
-                ...(selectedSpecialist?.id === specialist.id ? { borderColor: 'var(--brand-primary, #FFD700)' } : {})
+                ...(selectedSpecialist?.id === specialist.id ? { borderColor: 'var(--brand-primary, var(--brand))' } : {})
               }}
             >
               <div className="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold flex-shrink-0"
                 style={{
-                  background: 'linear-gradient(135deg, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+                  background: 'linear-gradient(135deg, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                 }}
               >
                 {specialist.name?.charAt(0)}
@@ -692,9 +692,9 @@ function DateTimeStep({ selectedService, selectedDate, selectedTime, availabilit
       >
         <div className="flex items-start gap-4 mb-4">
           <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}
+            style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}
           >
-            <MessageCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+            <MessageCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
           </div>
           <div className="flex-1">
             <p className="text-text-primary">
@@ -722,7 +722,7 @@ function DateTimeStep({ selectedService, selectedDate, selectedTime, availabilit
               }`}
               style={{
                 ...(selectedDate === date
-                  ? { backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }
+                  ? { backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }
                   : { borderRadius: 'var(--brand-border-radius, 16px)' })
               }}
             >
@@ -762,7 +762,7 @@ function DateTimeStep({ selectedService, selectedDate, selectedTime, availabilit
                   }`}
                   style={{
                     ...(selectedTime === slot.time
-                      ? { backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }
+                      ? { backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }
                       : { borderRadius: 'var(--brand-border-radius, 16px)' })
                   }}
                 >
@@ -835,9 +835,9 @@ function ConfirmationStep({ selectedService, selectedProvider, selectedDate, sel
       >
         <div className="flex items-start gap-4 mb-4">
           <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}
+            style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}
           >
-            <MessageCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+            <MessageCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
           </div>
           <div className="flex-1">
             <p className="text-text-primary">
@@ -858,16 +858,16 @@ function ConfirmationStep({ selectedService, selectedProvider, selectedDate, sel
         <div className="flex items-center justify-between pb-4 border-b border-border-light">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{ backgroundColor: 'var(--brand-primary, #FFD700)20', borderRadius: 'var(--brand-border-radius, 16px)' }}
+              style={{ backgroundColor: 'var(--brand-primary, var(--brand))20', borderRadius: 'var(--brand-border-radius, 16px)' }}
             >
-              <User className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+              <User className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
             </div>
             <div>
               <p className="text-sm text-text-secondary">Service</p>
               <p className="font-semibold text-text-primary">{selectedService?.name}</p>
             </div>
           </div>
-          <span className="font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+          <span className="font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
             {paymentInstruction?.currency || 'UGX'} {selectedService?.price?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
           </span>
         </div>
@@ -918,7 +918,7 @@ function ConfirmationStep({ selectedService, selectedProvider, selectedDate, sel
           <span className="text-lg font-semibold text-text-primary">
             {isPaymentRequired ? 'Total to Pay Now' : 'Total (Pay in person)'}
           </span>
-          <span className="text-2xl font-bold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+          <span className="text-2xl font-bold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
             {paymentInstruction?.currency || 'UGX'} {isPaymentRequired ? paymentInstruction?.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : selectedService?.price?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
           </span>
         </div>
@@ -937,11 +937,11 @@ function ConfirmationStep({ selectedService, selectedProvider, selectedDate, sel
                       : 'border-border-light hover:border-gold/30'
                   }`}
                   style={{
-                    borderColor: selectedMethod === method.id.toString() ? 'var(--brand-primary, #FFD700)' : '',
+                    borderColor: selectedMethod === method.id.toString() ? 'var(--brand-primary, var(--brand))' : '',
                   }}
                 >
                   <span className="font-medium text-text-primary">{method.display_name || method.name || method.provider}</span>
-                  {selectedMethod === method.id.toString() && <CheckCircle className="w-5 h-5 text-gold" style={{ color: 'var(--brand-primary, #FFD700)' }} />}
+                  {selectedMethod === method.id.toString() && <CheckCircle className="w-5 h-5 text-gold" style={{ color: 'var(--brand-primary, var(--brand))' }} />}
                 </button>
               ))}
             </div>
@@ -968,7 +968,7 @@ function ConfirmationStep({ selectedService, selectedProvider, selectedDate, sel
           disabled={isPending || (isPaymentRequired && !selectedMethod)}
           className="flex-1 px-6 py-3 text-white rounded-full font-semibold transition-all disabled:opacity-50"
           style={{
-            backgroundColor: 'var(--brand-primary, #FFD700)',
+            backgroundColor: 'var(--brand-primary, var(--brand))',
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >

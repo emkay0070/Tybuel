@@ -40,7 +40,7 @@ export function RecommendationCard({ title, description, actionText, onAction, i
         {actionText && onAction && (
           <button 
             onClick={onAction}
-            className="px-4 py-2 bg-[#FFD700] text-obsidian rounded-xl text-sm font-semibold hover:bg-[#FFD700]/90 transition-colors"
+            className="px-4 py-2 bg-accent-gold text-obsidian rounded-xl text-sm font-semibold hover:bg-accent-gold/90 transition-colors"
           >
             {actionText}
           </button>

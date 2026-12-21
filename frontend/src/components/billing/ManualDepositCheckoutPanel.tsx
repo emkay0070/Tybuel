@@ -170,7 +170,7 @@ export function ManualDepositCheckoutPanel({
       <div className="px-6 py-4 border-b border-edge flex items-center justify-between gap-4 bg-panel-2/40">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold tracking-widest uppercase text-brand">TYBUEL</span>
+            <span className="text-xs font-bold tracking-widest uppercase text-brand-ink">TYBUEL</span>
             <span className="text-xs text-ink-mute">•</span>
             <span className="text-xs text-ink-soft">Subscription checkout</span>
           </div>
@@ -220,7 +220,7 @@ export function ManualDepositCheckoutPanel({
 
             <div className="text-left sm:text-right">
               <p className="text-xs text-ink-mute uppercase tracking-wide">Payable Amount</p>
-              <p className="text-2xl sm:text-3xl font-bold text-brand mt-0.5">
+              <p className="text-2xl sm:text-3xl font-bold text-brand-ink mt-0.5">
                 {formatCurrency(invoice.total, invoice.currency)}
               </p>
               {invoice.prorated && invoice.full_plan_price && invoice.full_plan_price > invoice.total && (
@@ -239,7 +239,7 @@ export function ManualDepositCheckoutPanel({
                 <button
                   type="button"
                   onClick={() => copyValue('invoice', invoice.invoice_number)}
-                  className="text-ink-soft hover:text-brand transition-colors cursor-pointer"
+                  className="text-ink-soft hover:text-brand-ink transition-colors cursor-pointer"
                   title="Copy invoice reference"
                 >
                   {copiedField === 'invoice' ? (
@@ -296,7 +296,7 @@ export function ManualDepositCheckoutPanel({
               <button
                 type="button"
                 onClick={() => onDownloadProof(pendingVerificationPayment.id)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-ink hover:underline cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" />
                 View uploaded payment proof
@@ -399,7 +399,7 @@ export function ManualDepositCheckoutPanel({
                             }`}
                           >
                             <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-lg bg-panel border border-edge flex items-center justify-center text-xs font-bold text-brand shrink-0">
+                              <div className="w-10 h-10 rounded-lg bg-panel border border-edge flex items-center justify-center text-xs font-bold text-brand-ink shrink-0">
                                 {isBank ? (
                                   <Building2 className="w-4 h-4" />
                                 ) : (
@@ -448,7 +448,7 @@ export function ManualDepositCheckoutPanel({
                               <button
                                 type="button"
                                 onClick={() => copyValue('dest', activeMethod.destination)}
-                                className="text-ink-soft hover:text-brand cursor-pointer"
+                                className="text-ink-soft hover:text-brand-ink cursor-pointer"
                                 title="Copy destination"
                               >
                                 {copiedField === 'dest' ? (
@@ -462,12 +462,12 @@ export function ManualDepositCheckoutPanel({
                         </div>
                         <div className="flex items-center justify-between gap-2">
                           <dt className="text-ink-mute">Amount</dt>
-                          <dd className="font-bold text-brand flex items-center gap-1.5">
+                          <dd className="font-bold text-brand-ink flex items-center gap-1.5">
                             <span>{formatCurrency(invoice.total, invoice.currency)}</span>
                             <button
                               type="button"
                               onClick={() => copyValue('amount', String(invoice.total))}
-                              className="text-ink-soft hover:text-brand cursor-pointer"
+                              className="text-ink-soft hover:text-brand-ink cursor-pointer"
                               title="Copy amount"
                             >
                               {copiedField === 'amount' ? (
@@ -553,7 +553,7 @@ export function ManualDepositCheckoutPanel({
                     </label>
                     <label className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-panel-2/40 border border-dashed border-edge text-xs text-ink-soft hover:border-brand/60 transition-colors cursor-pointer">
                       <span className="flex items-center gap-2 truncate">
-                        <Upload className="w-4 h-4 text-brand shrink-0" />
+                        <Upload className="w-4 h-4 text-brand-ink shrink-0" />
                         <span className="truncate">
                           {proofFile ? proofFile.name : 'Attach receipt screenshot or PDF'}
                         </span>

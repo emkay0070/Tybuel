@@ -37,7 +37,7 @@ export default function FloatingQuickActions({
     { 
       icon: Plus, 
       label: 'New Booking', 
-      color: 'from-[#FFD700] to-[#C9A227]',
+      color: 'from-accent-gold to-accent-gold-2',
       onClick: onNewBooking,
       visible: canCreateBooking
     },
@@ -51,7 +51,7 @@ export default function FloatingQuickActions({
     { 
       icon: RotateCcw, 
       label: 'Reschedule', 
-      color: 'from-[#FF622B] to-[#CC4E22]',
+      color: 'from-warn to-[#CC4E22]',
       onClick: onReschedule,
       visible: canReschedule
     },
@@ -131,7 +131,7 @@ export default function FloatingQuickActions({
             onClick={() => setIsOpen(!isOpen)}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
-            className={`w-14 h-14 rounded-full bg-gradient-to-r from-[#FFD700] to-[#C9A227] shadow-lg shadow-[rgba(255,215,0,0.3)] flex items-center justify-center transition-all ${isOpen ? 'rotate-45' : ''}`}
+            className={`w-14 h-14 rounded-full bg-gradient-to-r from-accent-gold to-accent-gold-2 shadow-lg shadow-[rgba(255,215,0,0.3)] flex items-center justify-center transition-all ${isOpen ? 'rotate-45' : ''}`}
           >
             <MoreVertical className="w-6 h-6 text-obsidian" />
           </motion.button>

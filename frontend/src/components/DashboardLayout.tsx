@@ -232,7 +232,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               >
                 <item.icon
                   className={`w-5 h-5 flex-shrink-0 transition-colors duration-200 ${
-                    isActive ? 'text-brand' : 'text-ink-mute group-hover:text-ink'
+                    isActive ? 'text-brand-ink' : 'text-ink-mute group-hover:text-ink'
                   }`}
                 />
                 {sidebarOpen && (
@@ -293,7 +293,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed z-40 business-dock fluid-dock fluid-frost border">
+      <nav className="lg:hidden fixed z-40 business-dock fluid-dock fluid-frost optical-refract border">
         <div className="flex items-center justify-between min-h-16">
           {currentMobileNavItems.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
@@ -360,7 +360,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                       <motion.div 
                         whileTap={{ scale: 0.9 }}
                         className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors border ${
-                          isActive ? 'bg-brand/15 border-brand/30 text-brand' : 'bg-panel-2 border-edge-soft text-ink-mute'
+                          isActive ? 'bg-brand/15 border-brand/30 text-brand-ink' : 'bg-panel-2 border-edge-soft text-ink-mute'
                         }`}
                       >
                         <item.icon className="w-5 h-5" />

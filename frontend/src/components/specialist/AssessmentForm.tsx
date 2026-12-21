@@ -86,7 +86,7 @@ export default function AssessmentForm({ customer, providerId, specialistId, boo
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-bold text-ink flex items-center gap-2">
-            <Scissors className="w-5 h-5 text-brand" />
+            <Scissors className="w-5 h-5 text-brand-ink" />
             Professional Assessment
           </h2>
           <p className="text-sm text-ink-soft mt-1">
@@ -341,7 +341,7 @@ export default function AssessmentForm({ customer, providerId, specialistId, boo
                   onClick={() => handleSkinConditionToggle(condition)}
                   className={`px-4 py-2 rounded-lg border transition-colors backdrop-blur-xl cursor-pointer ${
                     formData.skin_conditions.includes(condition)
-                      ? 'border-brand bg-brand/20 text-brand'
+                      ? 'border-brand bg-brand/20 text-brand-ink'
                       : 'border-edge bg-panel-2 text-ink-soft hover:border-brand/30'
                   }`}
                 >
@@ -390,7 +390,7 @@ export default function AssessmentForm({ customer, providerId, specialistId, boo
                 onClick={() => setFormData({ ...formData, confidence_level: level })}
                 className={`flex-1 px-4 py-3 rounded-lg border transition-colors backdrop-blur-xl cursor-pointer ${
                   formData.confidence_level === level
-                    ? 'border-brand bg-brand/20 text-brand'
+                    ? 'border-brand bg-brand/20 text-brand-ink'
                     : 'border-edge bg-panel-2 text-ink-soft hover:border-brand/30'
                 }`}
               >

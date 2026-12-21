@@ -1,6 +1,7 @@
 'use client';
 
 import { KpiWatermark } from '@/components/ui/KpiWatermark';
+import { GlassSwitch } from '@/components/ui/switch';
 import { Suspense, useState, useEffect, use } from 'react';
 import { DEFAULT_CURRENCY } from '@/lib/currency';
 import { useRouter } from 'next/navigation';
@@ -208,7 +209,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
           </dl>)}
           <div className="mt-5 flex gap-2 text-sm font-semibold md:hidden">
             {hasMethods && <button onClick={walkIn} className="min-h-12 flex-1 rounded-2xl border border-on-brand/40 bg-on-brand/10 text-on-brand">+ Walk-in sale</button>}
-            <button onClick={add} className="inline-flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-on-brand text-brand"><Plus size={18} aria-hidden="true"/>Add method</button>
+            <button onClick={add} className="inline-flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-on-brand text-brand-ink"><Plus size={18} aria-hidden="true"/>Add method</button>
           </div>
         </section>
         <section aria-label="Payment methods">
@@ -252,7 +253,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
           <Suspense><Collections key={[organizationId,providerId,locationId,user?.id].join(':')} scopeKey={[organizationId,user?.id].join(':')} provider={providerId!}
             location={locationId ?? null} slug={slug} methods={paymentMethods}/></Suspense>
         <button disabled={!policy} onClick={handleOpenDepositModal} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-panel px-4 text-left text-sm font-medium hover:bg-panel-2">
-          <ShieldCheck className="text-brand" size={18}/>Booking deposit policy
+          <ShieldCheck className="text-brand-ink" size={18}/>Booking deposit policy
           <span className="ml-auto text-xs text-ink-soft">{!policy?'Unavailable':policy.strategy==='deposit'?'Enabled':''}</span><ChevronRight size={17}/>
         </button>
         {!locationId && <details className="border-t border-edge-soft px-4 text-sm">
@@ -278,7 +279,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
           footer={<Button className="w-full" size="lg" form="deposit-policy" type="submit">Save changes</Button>}>
           <form id="deposit-policy" onSubmit={e=>{e.preventDefault();void handleSaveDepositSettings()}} className="space-y-5 rounded-3xl bg-panel p-4">
             <label className="flex items-center justify-between border-b border-edge-soft pb-4 font-semibold">Booking deposits
-              <input type="checkbox" role="switch" className="size-6 accent-brand" checked={depositFormData.booking_deposit_enabled} onChange={e=>setDepositFormData({...depositFormData,booking_deposit_enabled:e.target.checked})}/>
+              <GlassSwitch checked={depositFormData.booking_deposit_enabled} onCheckedChange={booking_deposit_enabled=>setDepositFormData({...depositFormData,booking_deposit_enabled})} aria-label="Booking deposits"/>
             </label>
             <p className="text-sm text-ink-soft">Deposit type</p>
             <ResponsiveChoice title="Deposit type" value={depositFormData.deposit_type} change={deposit_type=>setDepositFormData({...depositFormData,deposit_type})} options={[{value:'percentage',label:'Percentage'},{value:'fixed',label:'Fixed amount'}]}/>

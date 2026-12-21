@@ -84,7 +84,7 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
   const getAlertColor = (type: string) => {
     switch (type) {
       case 'warning': return 'text-warn bg-warn/20';
-      case 'info': return 'text-brand bg-brand/20';
+      case 'info': return 'text-brand-ink bg-brand/20';
       case 'success': return 'text-ok bg-ok/20';
       default: return 'text-ink-mute bg-panel-2';
     }
@@ -121,10 +121,10 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
       {/* Platform Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
-          { label: 'Total Providers', value: stats.totalSalons, icon: Building2, color: 'text-brand', bg: 'from-brand/20 to-brand/5' },
+          { label: 'Total Providers', value: stats.totalSalons, icon: Building2, color: 'text-brand-ink', bg: 'from-brand/20 to-brand/5' },
           { label: 'Active Providers', value: stats.activeSalons, icon: CheckCircle, color: 'text-ok', bg: 'from-ok/20 to-ok/5' },
           { label: 'Subscriptions', value: stats.activeSubscriptions, icon: CreditCard, color: 'text-brand-2', bg: 'from-brand-2/20 to-brand-2/5' },
-          { label: 'Total Users', value: stats.totalUsers, icon: Users, color: 'text-brand', bg: 'from-brand/20 to-brand/5' },
+          { label: 'Total Users', value: stats.totalUsers, icon: Users, color: 'text-brand-ink', bg: 'from-brand/20 to-brand/5' },
           { label: 'New Signups', value: `+${stats.newSignups}`, icon: TrendingUp, color: 'text-accent-gold', bg: 'from-accent-gold/20 to-accent-gold/5' },
         ].map((stat, index) => (
           <motion.div
@@ -155,14 +155,14 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
           className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
           <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
-            <Activity className="w-5 h-5 text-brand" />
+            <Activity className="w-5 h-5 text-brand-ink" />
             Platform Health
           </h2>
           
           <div className="space-y-4">
             {[
               { label: 'Uptime', value: health.uptime, color: 'text-ok' },
-              { label: 'Avg Response Time', value: health.avgResponseTime, color: 'text-brand' },
+              { label: 'Avg Response Time', value: health.avgResponseTime, color: 'text-brand-ink' },
               { label: 'Error Rate', value: health.errorRate, color: 'text-ok' },
               { label: 'Active Connections', value: health.activeConnections, color: 'text-brand-2' },
             ].map((metric) => (
@@ -212,7 +212,7 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
           className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
           <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-brand" />
+            <MessageSquare className="w-5 h-5 text-brand-ink" />
             Support Tickets
           </h2>
           
@@ -220,7 +220,7 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
             {[
               { label: 'Open Tickets', value: tickets.open, color: 'text-warn' },
               { label: 'High Priority', value: tickets.highPriority, color: 'text-bad' },
-              { label: 'Avg Response', value: tickets.avgResponseTime, color: 'text-brand' },
+              { label: 'Avg Response', value: tickets.avgResponseTime, color: 'text-brand-ink' },
               { label: 'Resolved Today', value: tickets.resolvedToday, color: 'text-ok' },
             ].map((ticket) => (
               <div key={ticket.label} className="flex items-center justify-between p-3 rounded-xl bg-panel-2 border border-edge">
@@ -247,7 +247,7 @@ export default function PlatformAdminDashboard({ userName }: PlatformAdminDashbo
               return (
                 <div key={index} className="flex items-center gap-4 p-3 rounded-xl bg-panel-2 border border-edge">
                   <div className="p-2 rounded-lg bg-brand/15">
-                    <Icon className="w-4 h-4 text-brand" />
+                    <Icon className="w-4 h-4 text-brand-ink" />
                   </div>
                   <div className="flex-1">
                     <p className="text-ink text-sm">{activity.action}</p>

@@ -145,7 +145,7 @@ export default function BusinessHealthWidget() {
         </p>
         <button
           onClick={() => refetch()}
-          className="text-[10px] font-semibold text-[#FFD700]/80 hover:text-[#FFD700] transition-colors"
+          className="text-[10px] font-semibold text-accent-gold/80 hover:text-accent-gold transition-colors"
         >
           Retry
         </button>
@@ -253,7 +253,7 @@ export default function BusinessHealthWidget() {
                   {check.settingsPath && (
                     <Link
                       href={check.settingsPath}
-                      className="text-[10px] text-[#FFD700]/80 hover:text-[#FFD700] flex items-center gap-0.5 transition-colors"
+                      className="text-[10px] text-accent-gold/80 hover:text-accent-gold flex items-center gap-0.5 transition-colors"
                     >
                       Fix <ChevronRight className="w-3 h-3" />
                     </Link>
@@ -289,7 +289,7 @@ export default function BusinessHealthWidget() {
               </span>
               <Link
                 href={routes.settings}
-                className="ml-auto text-[10px] text-[#FFD700]/80 hover:text-[#FFD700] flex items-center gap-0.5 transition-colors"
+                className="ml-auto text-[10px] text-accent-gold/80 hover:text-accent-gold flex items-center gap-0.5 transition-colors"
               >
                 Open Settings <ChevronRight className="w-3 h-3" />
               </Link>

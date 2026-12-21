@@ -297,7 +297,7 @@ export function PaymentMethodsManager({
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex items-start gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-brand/15 flex items-center justify-center text-brand shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-brand/15 flex items-center justify-center text-brand-ink shrink-0">
                       {isBank ? <Building2 className="w-5 h-5" /> : <Smartphone className="w-5 h-5" />}
                     </div>
                     <div>
@@ -361,7 +361,7 @@ export function PaymentMethodsManager({
                       <button
                         type="button"
                         onClick={() => startEdit(method)}
-                        className="p-2 rounded-lg bg-brand/15 text-brand hover:bg-brand/25 transition-colors cursor-pointer"
+                        className="p-2 rounded-lg bg-brand/15 text-brand-ink hover:bg-brand/25 transition-colors cursor-pointer"
                         title="Edit payment method"
                       >
                         <Edit2 className="w-4 h-4" />
@@ -503,7 +503,7 @@ export function PaymentMethodsManager({
       )}
 
       <div className="rounded-2xl border border-edge bg-panel-2/30 p-4 flex items-start gap-3 text-xs text-ink-soft">
-        <Shield className="w-4 h-4 text-brand shrink-0 mt-0.5" />
+        <Shield className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" />
         <span>
           Only authorized platform administrators with payment method permissions can configure TYBUEL collection accounts. Disabled methods cannot accept new deposits, while historical payment review remains intact.
         </span>

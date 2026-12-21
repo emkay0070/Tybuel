@@ -103,7 +103,7 @@ export default function PlatformReconciliationWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand-ink text-xs font-semibold mb-2">
             <Shield className="w-3.5 h-3.5" />
             <span>TYBUEL Platform Finance Governance</span>
           </div>
@@ -115,7 +115,7 @@ export default function PlatformReconciliationWorkspace() {
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-panel border border-edge text-xs text-ink-soft">
-          <GitCompareArrows className="w-4 h-4 text-brand" />
+          <GitCompareArrows className="w-4 h-4 text-brand-ink" />
           <span>{meta ? `${meta.total} entr(ies)` : 'Loading…'}</span>
         </div>
       </header>
@@ -202,7 +202,7 @@ export default function PlatformReconciliationWorkspace() {
             <div className="bg-panel border border-edge rounded-2xl overflow-hidden">
               {queueQuery.isLoading ? (
                 <div className="p-10 flex items-center justify-center gap-2 text-sm text-ink-soft">
-                  <Loader2 className="w-5 h-5 animate-spin text-brand" />
+                  <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
                   <span>Loading reconciliation queue…</span>
                 </div>
               ) : items.length === 0 ? (
@@ -228,7 +228,7 @@ export default function PlatformReconciliationWorkspace() {
                               className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
                                 item.billing_domain === 'organization'
                                   ? 'bg-indigo-500/15 text-indigo-300'
-                                  : 'bg-brand/15 text-brand'
+                                  : 'bg-brand/15 text-brand-ink'
                               }`}
                             >
                               {item.billing_domain}
@@ -295,7 +295,7 @@ export default function PlatformReconciliationWorkspace() {
                                 setActionError(null);
                                 setActionNotice(null);
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand-ink border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               <FileText className="w-3.5 h-3.5" />
                               <span>Record Resolution</span>

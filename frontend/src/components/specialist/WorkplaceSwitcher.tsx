@@ -36,7 +36,7 @@ export default function WorkplaceSwitcher() {
       case 'OWNER':
         return <Crown className="w-4 h-4 text-accent-gold" />;
       case 'MANAGER':
-        return <Building2 className="w-4 h-4 text-brand" />;
+        return <Building2 className="w-4 h-4 text-brand-ink" />;
       case 'EMPLOYEE':
         return <Briefcase className="w-4 h-4 text-ink-mute" />;
       case 'CONTRACTOR':
@@ -135,7 +135,7 @@ export default function WorkplaceSwitcher() {
                 onClick={() => handleSwitchWorkplace(workplace)}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors cursor-pointer ${
                   currentSlug === workplace.provider_slug
-                    ? 'bg-brand/15 text-brand'
+                    ? 'bg-brand/15 text-brand-ink'
                     : 'hover:bg-panel-2 text-ink-soft hover:text-ink'
                 }`}
               >
@@ -147,7 +147,7 @@ export default function WorkplaceSwitcher() {
                   </p>
                 </div>
                 {workplace.is_primary && (
-                  <span className="text-xs text-brand font-medium">Primary</span>
+                  <span className="text-xs text-brand-ink font-medium">Primary</span>
                 )}
               </button>
             ))}
@@ -158,7 +158,7 @@ export default function WorkplaceSwitcher() {
             <div className="border-t border-edge-soft p-3 bg-panel-2/50">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-full bg-brand/15 flex items-center justify-center">
-                  <span className="text-xs font-bold text-brand">
+                  <span className="text-xs font-bold text-brand-ink">
                     {specialist.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                   </span>
                 </div>

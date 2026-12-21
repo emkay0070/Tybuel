@@ -190,7 +190,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
                 <span className="font-display text-base font-bold tracking-tight text-ink">
                   TYBUEL
                 </span>
-                <span className="px-1.5 py-0.5 rounded-md bg-brand/15 border border-brand/25 text-[9px] font-mono uppercase tracking-wider text-brand font-semibold">
+                <span className="px-1.5 py-0.5 rounded-md bg-brand/15 border border-brand/25 text-[9px] font-mono uppercase tracking-wider text-brand-ink font-semibold">
                   Platform
                 </span>
               </div>
@@ -288,7 +288,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
                   >
                     <Icon
                       className={`w-4 h-4 shrink-0 ${
-                        active ? 'text-brand' : 'text-ink-mute'
+                        active ? 'text-brand-ink' : 'text-ink-mute'
                       }`}
                     />
                     {!collapsed && (
@@ -406,7 +406,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
 
           {/* Right Header: Role Indicator, Theme Toggle, Administrator Identity & Account Controls */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/15 border border-brand/25 text-brand text-xs font-semibold">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/15 border border-brand/25 text-brand-ink text-xs font-semibold">
               <Shield className="w-3.5 h-3.5" />
               <span>{roleLabel}</span>
             </span>
@@ -422,7 +422,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
               >
-                <div className="w-7 h-7 rounded-lg bg-brand/20 border border-brand/30 text-brand text-xs font-bold flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-brand/20 border border-brand/30 text-brand-ink text-xs font-bold flex items-center justify-center shrink-0">
                   {initials}
                 </div>
                 <div className="hidden md:block text-left max-w-[160px]">
@@ -460,7 +460,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
                       </div>
                       <p className="text-xs text-ink-soft truncate">{displayEmail}</p>
                       <div className="pt-1 flex flex-wrap gap-1.5">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand/15 text-brand text-[10px] font-mono uppercase font-semibold">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand/15 text-brand-ink text-[10px] font-mono uppercase font-semibold">
                           {caps.role}
                         </span>
                         {caps.can_verify_reject && (
@@ -486,7 +486,7 @@ export default function PlatformShell({ children }: PlatformShellProps) {
                             href={ORGANIZATION_CONSOLE_ROUTE}
                             className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-ink-soft hover:text-ink hover:bg-panel-2 transition-colors"
                           >
-                            <Building2 className="w-3.5 h-3.5 text-brand" />
+                            <Building2 className="w-3.5 h-3.5 text-brand-ink" />
                             <span className="truncate">
                               {organizationContext?.name || 'Organization Console'}
                             </span>

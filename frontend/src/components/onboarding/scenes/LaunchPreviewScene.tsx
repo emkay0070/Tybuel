@@ -38,8 +38,8 @@ export default function LaunchPreviewScene() {
           className="text-center mb-10"
         >
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand/12 border border-brand/30 mb-5">
-            <Sparkles className="w-4 h-4 text-brand" />
-            <span className="text-brand text-xs font-semibold tracking-wide">
+            <Sparkles className="w-4 h-4 text-brand-ink" />
+            <span className="text-brand-ink text-xs font-semibold tracking-wide">
               Your world is live
             </span>
           </div>
@@ -63,7 +63,7 @@ export default function LaunchPreviewScene() {
             {/* Business */}
             <section className="p-5 rounded-2xl bg-panel border border-edge shadow-sm">
               <h3 className="flex items-center gap-2 text-ink font-semibold mb-4">
-                <Store className="w-4 h-4 text-brand" />
+                <Store className="w-4 h-4 text-brand-ink" />
                 The business
               </h3>
               <div className="space-y-3 text-sm">
@@ -93,7 +93,7 @@ export default function LaunchPreviewScene() {
             {/* Contact */}
             <section className="p-5 rounded-2xl bg-panel border border-edge shadow-sm">
               <h3 className="flex items-center gap-2 text-ink font-semibold mb-4">
-                <Phone className="w-4 h-4 text-brand" />
+                <Phone className="w-4 h-4 text-brand-ink" />
                 How to reach you
               </h3>
               <div className="space-y-3 text-sm">
@@ -111,7 +111,7 @@ export default function LaunchPreviewScene() {
             {/* Services */}
             <section className="p-5 rounded-2xl bg-panel border border-edge shadow-sm">
               <h3 className="flex items-center gap-2 text-ink font-semibold mb-4">
-                <Sparkles className="w-4 h-4 text-brand" />
+                <Sparkles className="w-4 h-4 text-brand-ink" />
                 {activeServices.length} service{activeServices.length === 1 ? '' : 's'}
               </h3>
               {activeServices.length > 0 ? (
@@ -134,14 +134,14 @@ export default function LaunchPreviewScene() {
             {/* Team */}
             <section className="p-5 rounded-2xl bg-panel border border-edge shadow-sm">
               <h3 className="flex items-center gap-2 text-ink font-semibold mb-4">
-                <Users className="w-4 h-4 text-brand" />
+                <Users className="w-4 h-4 text-brand-ink" />
                 {staff.length} team member{staff.length === 1 ? '' : 's'}
               </h3>
               {staff.length > 0 ? (
                 <ul className="space-y-2">
                   {staff.map((m) => (
                     <li key={m.id} className="flex items-center gap-3 text-sm">
-                      <span className="w-7 h-7 rounded-lg bg-brand/15 border border-brand/25 flex items-center justify-center text-brand text-xs font-semibold shrink-0 overflow-hidden">
+                      <span className="w-7 h-7 rounded-lg bg-brand/15 border border-brand/25 flex items-center justify-center text-brand-ink text-xs font-semibold shrink-0 overflow-hidden">
                         {m.photo ? (
                           <img src={m.photo} alt={m.name} className="w-full h-full object-cover" />
                         ) : (
@@ -161,7 +161,7 @@ export default function LaunchPreviewScene() {
             {/* Hours */}
             <section className="p-5 rounded-2xl bg-panel border border-edge shadow-sm">
               <h3 className="flex items-center gap-2 text-ink font-semibold mb-4">
-                <Clock className="w-4 h-4 text-brand" />
+                <Clock className="w-4 h-4 text-brand-ink" />
                 Opening hours
               </h3>
               {hours.length > 0 ? (
@@ -187,11 +187,11 @@ export default function LaunchPreviewScene() {
             className="flex flex-col items-center gap-4"
           >
             <p className="text-ink-soft text-xs flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5 text-brand" />
+              <Check className="w-3.5 h-3.5 text-brand-ink" />
               Live preview of your public page
             </p>
             <div className="flex justify-center">
-              <div className="w-[375px] h-[812px] bg-[#050112] rounded-[3rem] border-[8px] border-[#1A073D] overflow-hidden shadow-2xl relative flex flex-col ring-1 ring-brand/25 shrink-0 transform scale-[0.85] sm:scale-95 lg:scale-90 origin-top">
+              <div className="w-[375px] h-[812px] bg-canvas rounded-[3rem] border-[8px] border-[#1A073D] overflow-hidden shadow-2xl relative flex flex-col ring-1 ring-brand/25 shrink-0 transform scale-[0.85] sm:scale-95 lg:scale-90 origin-top">
                 <div className="absolute top-0 inset-x-0 h-7 flex justify-center z-50">
                   <div className="w-32 h-6 bg-[#1A073D] rounded-b-3xl" />
                 </div>

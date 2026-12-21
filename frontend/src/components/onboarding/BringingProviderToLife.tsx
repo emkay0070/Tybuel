@@ -108,7 +108,7 @@ export default function BringingProviderToLife({ onComplete }: { onComplete: () 
                   ) : (
                     <Icon
                       className={`w-7 h-7 sm:w-8 sm:h-8 transition-colors ${
-                        isCurrent ? 'text-brand' : 'text-ink-mute'
+                        isCurrent ? 'text-brand-ink' : 'text-ink-mute'
                       }`}
                     />
                   )}

@@ -26,8 +26,8 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           onChange={(e) => onValueChange(e.target.value)}
           placeholder={placeholder}
           className={cn(
-            'h-11 w-full rounded-xl border border-field-border bg-field pl-9 pr-9 text-sm text-ink shadow-sm',
-            'placeholder:text-ink-mute transition-colors outline-none hover:border-field-border-hover',
+            'optical-clear h-11 w-full rounded-xl border border-field-border pl-9 pr-9 text-sm text-ink',
+            'placeholder:text-ink-mute transition-colors outline-none',
             'focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20',
             '[&::-webkit-search-cancel-button]:hidden',
           )}

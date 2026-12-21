@@ -332,7 +332,7 @@ export default function PlatformPaymentsWorkspace({
       {/* Header */}
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand-ink text-xs font-semibold mb-2">
             <Shield className="w-3.5 h-3.5" />
             <span>{headerMeta.badge}</span>
           </div>
@@ -381,7 +381,7 @@ export default function PlatformPaymentsWorkspace({
                 <div className="bg-panel border border-edge rounded-2xl p-4 space-y-2">
                   <div className="flex items-center justify-between text-xs text-ink-soft">
                     <span>Pending Expected (Not Revenue)</span>
-                    <Wallet className="w-4 h-4 text-brand" />
+                    <Wallet className="w-4 h-4 text-brand-ink" />
                   </div>
                   {overview.pending_expected_by_currency.length === 0 ? (
                     <p className="text-2xl font-bold text-ink">{formatCurrency(0, 'UGX')}</p>
@@ -648,7 +648,7 @@ export default function PlatformPaymentsWorkspace({
               <div className="bg-panel border border-edge rounded-2xl overflow-hidden">
                 {queueQuery.isLoading ? (
                   <div className="p-10 flex items-center justify-center gap-2 text-sm text-ink-soft">
-                    <Loader2 className="w-5 h-5 animate-spin text-brand" />
+                    <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
                     <span>Loading payment review queue…</span>
                   </div>
                 ) : queueQuery.isError ? (
@@ -693,7 +693,7 @@ export default function PlatformPaymentsWorkspace({
                                   className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase mb-1 ${
                                     item.billing_domain === 'organization'
                                       ? 'bg-indigo-500/15 text-indigo-300'
-                                      : 'bg-brand/15 text-brand'
+                                      : 'bg-brand/15 text-brand-ink'
                                   }`}
                                 >
                                   {item.billing_domain}
@@ -727,7 +727,7 @@ export default function PlatformPaymentsWorkspace({
                                     </span>
                                   )}
                                 </p>
-                                <p className="font-mono text-brand font-semibold">
+                                <p className="font-mono text-brand-ink font-semibold">
                                   {item.external_reference ?? '—'}
                                 </p>
                                 <p className="text-ink-mute">
@@ -768,7 +768,7 @@ export default function PlatformPaymentsWorkspace({
                                       id: item.id,
                                     });
                                   }}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand-ink border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>Inspect</span>
@@ -835,7 +835,7 @@ export default function PlatformPaymentsWorkspace({
               <div className="bg-panel border border-edge rounded-2xl overflow-hidden">
                 {auditQuery.isLoading ? (
                   <div className="p-8 text-center text-sm text-ink-soft flex items-center justify-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-brand" />
+                    <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
                     <span>Loading audit records…</span>
                   </div>
                 ) : (auditQuery.data?.items ?? []).length === 0 ? (
@@ -851,7 +851,7 @@ export default function PlatformPaymentsWorkspace({
                       >
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-brand">{log.action}</span>
+                            <span className="font-mono font-bold text-brand-ink">{log.action}</span>
                             {log.billing_domain && (
                               <span className="px-2 py-0.5 rounded-full bg-panel-2 border border-edge text-[10px] uppercase text-ink-soft">
                                 {log.billing_domain}

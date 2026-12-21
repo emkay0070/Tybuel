@@ -138,7 +138,7 @@ export default function ConsoleSettingsPage() {
   if (isLoading) {
     return (
       <div className="bg-panel border border-edge rounded-2xl p-8 flex items-center gap-3">
-        <Loader2 className="w-5 h-5 animate-spin text-brand" />
+        <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
         <p className="text-ink-soft text-sm">Loading organization settings…</p>
       </div>
     );
@@ -301,7 +301,7 @@ export default function ConsoleSettingsPage() {
       {/* Subscription & Billing link */}
       <section className="bg-panel border border-edge rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-brand/15 text-brand border border-brand/25 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-brand/15 text-brand-ink border border-brand/25 flex items-center justify-center shrink-0">
             <CreditCard className="w-5 h-5" />
           </div>
           <div>
@@ -313,7 +313,7 @@ export default function ConsoleSettingsPage() {
         </div>
         <Link
           href={ORGANIZATION_SUBSCRIPTION_ROUTE}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-ink hover:underline"
         >
           Manage subscription
           <ArrowRight className="w-4 h-4" />

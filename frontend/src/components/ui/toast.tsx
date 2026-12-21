@@ -37,7 +37,7 @@ const ACCENT: Record<ToastVariant, string> = {
   success: 'text-ok border-ok/30 bg-ok/10',
   error: 'text-bad border-bad/30 bg-bad/10',
   warning: 'text-warn border-warn/30 bg-warn/10',
-  info: 'text-brand border-brand/30 bg-brand/10',
+  info: 'text-brand-ink border-brand/30 bg-brand/10',
 };
 
 let counter = 0;

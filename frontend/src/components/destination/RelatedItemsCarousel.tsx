@@ -108,7 +108,7 @@ export function RelatedItemsCarousel({ title, items, variant = 'services' }: Rel
 
             {item.rating && (
               <div className="flex items-center gap-1">
-                <span className="text-sm font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+                <span className="text-sm font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
                   ⭐ {item.rating}
                 </span>
               </div>

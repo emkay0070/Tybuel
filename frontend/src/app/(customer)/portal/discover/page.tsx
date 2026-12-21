@@ -23,7 +23,7 @@ function SpecialistCard({ specialist, onOpen }: { specialist: any; onOpen: (spec
       <div className="flex items-center gap-4 mb-4">
         <div className="w-16 h-16 rounded-full flex items-center justify-center text-white text-xl font-bold flex-shrink-0"
           style={{
-            background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+            background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >
@@ -34,7 +34,7 @@ function SpecialistCard({ specialist, onOpen }: { specialist: any; onOpen: (spec
           <p className="text-xs text-text-secondary">{specialist.specialties?.[0] || 'Specialist'}</p>
           {specialist.rating && (
             <div className="flex items-center gap-1">
-              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
               <span className="text-sm text-text-secondary">{specialist.rating}</span>
               <span className="text-xs text-text-secondary">({specialist.review_count || 0})</span>
             </div>
@@ -55,7 +55,7 @@ function SalonCard({ salon, onOpen }: { salon: any; onOpen: (salon: any) => void
       <div className="flex items-center gap-4 mb-4">
         <div className="w-16 h-16 rounded-full flex items-center justify-center text-white text-xl font-bold flex-shrink-0"
           style={{
-            background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+            background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >
@@ -238,21 +238,21 @@ export default function DiscoverPage() {
           className="relative overflow-hidden rounded-2xl cursor-pointer group"
           style={{
             borderRadius: 'var(--brand-border-radius, 16px)',
-            background: `linear-gradient(135deg, var(--brand-primary, #FFD700)20, var(--brand-secondary, #FF8C5A)20)`,
+            background: `linear-gradient(135deg, var(--brand-primary, var(--brand))20, var(--brand-secondary, #FF8C5A)20)`,
             boxShadow: 'var(--brand-shadow-lg, 0 8px 24px rgba(0,0,0,0.10))'
           }}
           onClick={() => handleOpenProvider(featuredSalons[0])}
         >
           <div className="p-8 sm:p-12">
             <div className="flex items-center gap-2 mb-4">
-              <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
-              <span className="text-sm font-medium" style={{ color: 'var(--brand-primary, #FFD700)' }}>Featured business</span>
+              <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
+              <span className="text-sm font-medium" style={{ color: 'var(--brand-primary, var(--brand))' }}>Featured business</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold text-text-primary mb-3">{featuredSalons[0].name}</h2>
             <p className="text-text-secondary mb-6 max-w-2xl">{featuredSalons[0].address || 'View services and availability'}</p>
             <div className="flex items-center gap-6 mb-6">
               <div className="flex items-center gap-2">
-                <Star className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Star className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 <span className="text-text-secondary">{featuredSalons[0].rating || '4.8'}</span>
               </div>
               <div className="flex items-center gap-2">
@@ -263,7 +263,7 @@ export default function DiscoverPage() {
             <button
               className="flex items-center gap-2 px-6 py-3 text-white font-medium rounded-full transition-all group-hover:gap-4"
               style={{
-                backgroundColor: 'var(--brand-primary, #FFD700)',
+                backgroundColor: 'var(--brand-primary, var(--brand))',
                 borderRadius: 'var(--brand-border-radius, 16px)'
               }}
             >
@@ -314,7 +314,7 @@ export default function DiscoverPage() {
               {searchResults.providers && searchResults.providers.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-4">
-                    <User className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                    <User className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                     <h2 className="text-xl font-bold text-text-primary">Providers</h2>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -328,7 +328,7 @@ export default function DiscoverPage() {
                         <div className="flex items-center gap-4 mb-4">
                           <div className="w-16 h-16 rounded-full flex items-center justify-center text-white text-xl font-bold flex-shrink-0"
                             style={{
-                              background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+                              background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                               borderRadius: 'var(--brand-border-radius, 16px)'
                             }}
                           >
@@ -338,7 +338,7 @@ export default function DiscoverPage() {
                             <h3 className="font-semibold text-text-primary">{provider.display_name}</h3>
                             <p className="text-xs text-text-secondary capitalize">{provider.type_label}</p>
                             <div className="flex items-center gap-1">
-                              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+                              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
                               <span className="text-sm text-text-secondary">{provider.rating || '0.0'}</span>
                               <span className="text-xs text-text-secondary">({provider.review_count || 0})</span>
                             </div>
@@ -354,7 +354,7 @@ export default function DiscoverPage() {
               {searchResults.specialists && searchResults.specialists.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-4">
-                    <User className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                    <User className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                     <h2 className="text-xl font-bold text-text-primary">Specialists</h2>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -368,7 +368,7 @@ export default function DiscoverPage() {
                         <div className="flex items-center gap-4 mb-4">
                           <div className="w-16 h-16 rounded-full flex items-center justify-center text-white text-xl font-bold flex-shrink-0"
                             style={{
-                              background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+                              background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                               borderRadius: 'var(--brand-border-radius, 16px)'
                             }}
                           >
@@ -381,7 +381,7 @@ export default function DiscoverPage() {
                               <p className="text-xs text-text-secondary">{specialist.provider.display_name}</p>
                             )}
                             <div className="flex items-center gap-1">
-                              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+                              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
                               <span className="text-sm text-text-secondary">{specialist.rating || '0.0'}</span>
                               <span className="text-xs text-text-secondary">({specialist.review_count || 0})</span>
                             </div>
@@ -397,7 +397,7 @@ export default function DiscoverPage() {
               {searchResults.services && searchResults.services.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-4">
-                    <Scissors className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                    <Scissors className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                     <h2 className="text-xl font-bold text-text-primary">Services</h2>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -431,7 +431,7 @@ export default function DiscoverPage() {
               transition={{ delay: 0.3 }}
             >
               <div className="flex items-center gap-2 mb-4">
-                <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 <h2 className="text-xl font-bold text-text-primary">Featured businesses</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -450,7 +450,7 @@ export default function DiscoverPage() {
               transition={{ delay: 0.4 }}
             >
               <div className="flex items-center gap-2 mb-4">
-                <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 <h2 className="text-xl font-bold text-text-primary">Featured Specialists</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -469,7 +469,7 @@ export default function DiscoverPage() {
               transition={{ delay: 0.5 }}
             >
               <div className="flex items-center gap-2 mb-4">
-                <Flame className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Flame className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 <h2 className="text-xl font-bold text-text-primary">Trending businesses</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -488,7 +488,7 @@ export default function DiscoverPage() {
               transition={{ delay: 0.55 }}
             >
               <div className="flex items-center gap-2 mb-4">
-                <Flame className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Flame className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 <h2 className="text-xl font-bold text-text-primary">Trending Specialists</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -506,7 +506,7 @@ export default function DiscoverPage() {
             transition={{ delay: 0.6 }}
           >
             <div className="flex items-center gap-2 mb-4">
-              <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+              <Sparkles className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
               <h2 className="text-xl font-bold text-text-primary">Service Categories</h2>
             </div>
             <div className="flex gap-3 overflow-x-auto pb-2">
@@ -519,7 +519,7 @@ export default function DiscoverPage() {
                 }`}
                 style={{
                   borderRadius: 'var(--brand-border-radius, 16px)',
-                  backgroundColor: selectedCategory === null ? 'var(--brand-primary, #FFD700)' : undefined
+                  backgroundColor: selectedCategory === null ? 'var(--brand-primary, var(--brand))' : undefined
                 }}
               >
                 All
@@ -535,7 +535,7 @@ export default function DiscoverPage() {
                   }`}
                   style={{
                     borderRadius: 'var(--brand-border-radius, 16px)',
-                    backgroundColor: selectedCategory === category ? 'var(--brand-primary, #FFD700)' : undefined
+                    backgroundColor: selectedCategory === category ? 'var(--brand-primary, var(--brand))' : undefined
                   }}
                 >
                   {category}
@@ -552,7 +552,7 @@ export default function DiscoverPage() {
               transition={{ delay: 0.7 }}
             >
               <div className="flex items-center gap-2 mb-4">
-                <Flame className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Flame className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 <h2 className="text-xl font-bold text-text-primary">Trending Services</h2>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -621,15 +621,15 @@ function MagazineServiceCard({ service, featured, isFavorited, onFavorite, onOpe
         <div className="flex items-center gap-2 mb-2">
           <span className="text-xs font-medium px-2 py-0.5 rounded-full"
             style={{
-              backgroundColor: 'var(--brand-primary, #FFD700)20',
-              color: 'var(--brand-primary, #FFD700)'
+              backgroundColor: 'var(--brand-primary, var(--brand))20',
+              color: 'var(--brand-primary, var(--brand))'
             }}
           >
             {service.category || 'Service'}
           </span>
           {service.rating && (
             <div className="flex items-center gap-1">
-              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
               <span className="text-xs text-text-secondary">{service.rating}</span>
             </div>
           )}
@@ -641,7 +641,7 @@ function MagazineServiceCard({ service, featured, isFavorited, onFavorite, onOpe
             <Clock className="w-3 h-3" />
             <span>{service.duration} min</span>
           </div>
-          <div className="flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+          <div className="flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
             <DollarSign className="w-3 h-3" />
             <span>{service.price}</span>
           </div>

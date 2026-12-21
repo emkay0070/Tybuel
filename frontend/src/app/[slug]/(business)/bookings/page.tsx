@@ -23,8 +23,8 @@ function subscribe(fn: () => void) {
   media.addEventListener('change',fn);
   return () => media.removeEventListener('change',fn);
 }
-const control = 'min-h-11 min-w-0 rounded-xl border border-edge bg-panel px-3 text-sm text-ink focus-visible:outline-brand';
-const icon = 'grid size-11 shrink-0 place-items-center rounded-xl hover:bg-panel-2 focus-visible:outline-brand';
+const control = 'optical-clear min-h-11 min-w-0 rounded-xl border border-edge px-3 text-sm text-ink focus-visible:outline-brand';
+const icon = 'optical-clear grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-brand';
 
 export default function ProviderBookingsPage({params}: {params: Promise<{slug:string}>}) {
   const {slug} = use(params);
@@ -222,40 +222,41 @@ function Workspace({slug}: {slug:string}) {
     {mobile ? <>
       <header className="flex items-center gap-2">
         <h1 className="mr-auto font-display text-[clamp(1.375rem,6.9vw,1.875rem)] font-bold tracking-tight">Appointments</h1>
-        <label className={icon+' fluid-lens relative text-brand focus-within:ring-2'}>
+        <label className={icon+' fluid-lens relative text-brand-ink focus-within:ring-2'}>
           <CalendarDays size={19}/>
           <input aria-label="Go to date" type="date" value={day} className="absolute inset-0 size-full cursor-pointer opacity-0"
             onClick={e=>e.currentTarget.showPicker?.()} onChange={e=>e.target.value&&setChosen(e.target.value)}/>
         </label>
-        <button aria-label="Search and filters" aria-haspopup="dialog" className={icon+' fluid-lens text-brand '+(filtered?'bg-brand/10':'')} onClick={()=>setSheet('filters')}><SlidersHorizontal size={19}/></button>
+        <button aria-label="Search and filters" aria-haspopup="dialog" className={icon+' fluid-lens text-brand-ink '+(filtered?'bg-brand/10':'')} onClick={()=>setSheet('filters')}><SlidersHorizontal size={19}/></button>
       </header>
       <div className="sticky top-0 z-20 flex items-center gap-1 bg-canvas">
         <h2 className="mr-auto min-w-0 font-display text-base font-semibold">{month}</h2>
-        <button className="fluid-lens min-h-11 px-3 text-sm font-semibold text-brand" onClick={()=>setChosen(undefined)}>Today</button>
+        <button className="fluid-lens min-h-11 px-3 text-sm font-semibold text-brand-ink" onClick={()=>setChosen(undefined)}>Today</button>
         {([-1,1] as const).map(step=><button key={step} aria-label={step===1?'Next period':'Previous period'} className={icon+" fluid-lens"}
           onClick={()=>setChosen(advance(day,mode,step))}>{step===1?<ChevronRight size={18}/>:<ChevronLeft size={18}/>}</button>)}
       </div>
       {mode!=='month'&&<div className="!mt-1 grid grid-cols-7 gap-0.5">{dates(day,'week').map(key=>
         <button key={key} aria-pressed={day===key} aria-label={key} aria-current={key===business.date?'date':undefined} onClick={()=>setChosen(key)}
-          className={'fluid-press flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl font-semibold '+(day===key?'relative fluid-selection bg-brand text-on-brand':key===business.date?'text-brand':'text-ink')}>
+          className={'fluid-press flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl font-semibold '+(day===key?'relative fluid-selection bg-brand text-on-brand':key===business.date?'text-brand-ink':'text-ink')}>
           <span className="text-xs font-normal">{civil(key).toLocaleDateString('en-US',{weekday:'narrow'})}</span>{Number(key.slice(-2))}
           <span className={'size-1 rounded-full '+(rows.some(b=>b.originalDate===key)?'bg-current':'')}/>
         </button>)}</div>}
-      <div className="!mt-1 grid grid-cols-2 gap-3">
-        <label className="fluid-lens relative flex min-h-11 items-center justify-between px-4 text-sm font-semibold focus-within:ring-2">
-          {modes.find(([id])=>id===mode)?.[1]}<ChevronDown size={15}/>
-          <select aria-label="Calendar view" className="absolute inset-0 size-full bg-panel text-ink opacity-0" value={mode} onChange={e=>setView(e.target.value as Mode)}>
+      {/* Compact right-aligned control rail: view, staff, attention. */}
+      <div className="!mt-1 flex items-center justify-end gap-1.5">
+        <label className="fluid-lens relative flex min-h-10 min-w-0 flex-1 items-center justify-between px-3 text-xs font-semibold focus-within:ring-2 sm:max-w-[9rem]">
+          {modes.find(([id])=>id===mode)?.[1]}<ChevronDown size={14}/>
+          <select aria-label="Calendar view" className="absolute inset-0 size-full bg-transparent text-ink opacity-0" value={mode} onChange={e=>setView(e.target.value as Mode)}>
             {modes.map(([id,name])=><option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <label className="fluid-lens relative flex min-h-11 min-w-0 items-center gap-1.5 px-3 text-sm font-medium focus-within:ring-2">
-          <Users size={16} className="shrink-0 text-brand"/><span className="flex-1 truncate">{staff==='everyone'?'Everyone':people.get(staff)?.name||'Staff'}</span><ChevronDown size={15} className="shrink-0"/>
+        <label className="fluid-lens relative flex min-h-10 min-w-0 max-w-[9.5rem] items-center gap-1.5 px-3 text-xs font-medium focus-within:ring-2">
+          <Users size={14} className="shrink-0 text-brand-ink"/><span className="flex-1 truncate">{staff==='everyone'?'Everyone':people.get(staff)?.name||'Staff'}</span><ChevronDown size={14} className="shrink-0"/>
           {staffSelect}
         </label>
+        {overdue.length>0&&<button className="fluid-lens flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-brand-ink" aria-label={`${overdue.length} ${overdue.length===1?'appointment needs':'appointments need'} attention`} onClick={()=>setSheet('attention')}>
+          <Clock size={14}/>{overdue.length}
+        </button>}
       </div>
-      {overdue.length>0&&<button className="rounded-2xl bg-brand/10 flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm font-medium" onClick={()=>setSheet('attention')}>
-        <Clock size={16} className="text-brand"/>{overdue.length} {overdue.length===1?'appointment needs':'appointments need'} attention<ChevronRight size={16} className="ml-auto text-brand"/>
-      </button>}
       <button aria-haspopup="dialog" onClick={()=>setSheet('create')} className="fluid-polished fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex min-h-12 items-center gap-2 rounded-[18px] bg-brand px-4 font-semibold text-on-brand"><Plus size={18}/>New</button>
       {sheet&&<dialog ref={panel} aria-labelledby="sheet-title" onCancel={()=>setSheet(null)} onClick={e=>{if(e.target===e.currentTarget)setSheet(null)}}
         className="fluid-foreground fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[28px] bg-panel p-0 text-ink backdrop:bg-black/30">
@@ -265,11 +266,11 @@ function Workspace({slug}: {slug:string}) {
             <button aria-label="Close" className={icon} onClick={()=>setSheet(null)}><X size={18}/></button></header>
           {sheet==='create'?<div className="divide-y divide-edge-soft">
             <button className="flex w-full items-center gap-3 py-5 text-left" onClick={()=>{setSheet(null);create(day)}}>
-              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand"><CalendarPlus size={21}/></span>
+              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand-ink"><CalendarPlus size={21}/></span>
               <span><strong className="font-semibold">New booking</strong><span className="block text-sm text-ink-soft">Schedule an appointment</span></span><ChevronRight size={18} className="ml-auto"/>
             </button>
             <button disabled={!locationId} className="flex w-full items-center gap-3 py-5 text-left disabled:opacity-60" onClick={()=>{setSheet(null);setIsWalkInModalOpen(true)}}>
-              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand"><UserPlus size={21}/></span>
+              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand-ink"><UserPlus size={21}/></span>
               <span><strong className="font-semibold">Walk-in</strong><span className="block text-sm text-ink-soft">{locationId?'Serve a customer now':'Choose a location first'}</span></span><ChevronRight size={18} className="ml-auto"/>
             </button>
           </div>:sheet==='filters'?<div className="mt-3 grid gap-3">
@@ -297,12 +298,18 @@ function Workspace({slug}: {slug:string}) {
           <input aria-label="Go to date" type="date" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" value={day} onClick={e=>e.currentTarget.showPicker?.()} onChange={e=>e.target.value && setChosen(e.target.value)}/>
         </label>
         <button aria-label="Next period" className={icon} onClick={()=>setChosen(advance(day,mode,1))}><ChevronRight size={18}/></button>
-        <button className="min-h-11 rounded-lg px-2 text-xs font-semibold hover:bg-panel-2" onClick={()=>setChosen(undefined)}>Today</button>
+        <button className="optical-clear min-h-11 rounded-lg px-2 text-xs font-semibold" onClick={()=>setChosen(undefined)}>Today</button>
       </div>
-      <div className="hidden rounded-xl bg-panel-2 p-1 md:flex">{modes.map(([id,name])=><button key={id} aria-pressed={mode===id} onClick={()=>setView(id)} className={'min-h-9 rounded-lg px-3 text-xs font-semibold '+(mode===id?'bg-brand text-on-brand shadow-sm':'text-ink-soft hover:bg-panel')}>{name}</button>)}</div>
+      <div className="ml-auto flex min-w-0 items-center gap-1.5">
+        {staffSelect}
+        {overdue.length>0&&<button className="optical-clear flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-brand-ink" aria-label={`${overdue.length} ${overdue.length===1?'appointment needs':'appointments need'} attention`} onClick={()=>setSheet('attention')}>
+          <Clock size={14}/>{overdue.length}
+        </button>}
+        <div className="optical-segment hidden rounded-xl p-1 md:flex">{modes.map(([id,name])=><button key={id} aria-pressed={mode===id} onClick={()=>setView(id)} className={'min-h-9 rounded-lg px-3 text-xs font-semibold '+(mode===id?'':'text-ink-soft hover:text-ink')}>{name}</button>)}</div>
+      </div>
     </div>
     {!locationId && <p className="text-xs text-ink-soft">Choose a location to start a walk-in.</p>}
-    <div className="flex flex-wrap items-center gap-2">{staffSelect}{filterFields}</div>
+    <div className="flex flex-wrap items-center gap-2">{filterFields}</div>
     </>}
     {bookings.isError ? <p role="alert">Appointments unavailable. <button className="underline" onClick={()=>bookings.refetch()}>Retry</button></p> : bookings.isLoading ? <p role="status">Loading appointments…</p> :
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_15rem]">
@@ -310,7 +317,7 @@ function Workspace({slug}: {slug:string}) {
         {mode==='agenda' && <h2 className="mb-3 font-display text-lg font-semibold md:mb-1 md:text-sm">{mobile?civil(day).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):((day===business.date?'Today’s schedule':heading)+' · '+selected.length)}</h2>}
         {specialists.isError && <p role="alert" className="mb-2 text-xs">Staff directory unavailable. Showing staff from appointments.</p>}
         {mobile&&mode==='agenda'&&!selected.length?<div className="rounded-[22px] fluid-solid px-4 py-5 text-center">
-          <CalendarCheck className="mx-auto mb-2 text-brand" size={30}/>
+          <CalendarCheck className="mx-auto mb-2 text-brand-ink" size={30}/>
           <strong className="font-semibold">{filtered?'No matching appointments':'No appointments'}</strong>
           <p className="mt-2 text-sm text-ink-soft">{filtered?'Try changing your filters.':'You’re all caught up for this day.'}</p>
         </div>:<ScheduleGrid mode={mode} day={day} today={business.date} now={business.minute} rows={rows} provider={providerId} location={locationId} staff={staff}

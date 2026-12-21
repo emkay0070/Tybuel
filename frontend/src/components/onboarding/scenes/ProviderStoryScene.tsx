@@ -13,7 +13,7 @@ export default function ProviderStoryScene() {
   return (
     <SceneLayout nextDisabled={false} hint="This field is optional. You can skip for now.">
       <div className="text-center mb-10">
-        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3 font-mono">Your Story</p>
+        <p className="text-brand-ink text-xs font-semibold tracking-widest uppercase mb-3 font-mono">Your Story</p>
         <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
           Tell us about your business
         </h2>

@@ -66,7 +66,7 @@ export default function ProviderContactScene() {
   return (
     <SceneLayout nextDisabled={!isValid}>
       <div className="text-center mb-10">
-        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3 font-mono">
+        <p className="text-brand-ink text-xs font-semibold tracking-widest uppercase mb-3 font-mono">
           Your {terminology.business}
         </p>
         <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
@@ -81,7 +81,7 @@ export default function ProviderContactScene() {
         {/* Address — required so every onboarded business has a valid primary Location */}
         <div>
           <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-2 font-mono">
-            Address <span className="text-brand">*</span>
+            Address <span className="text-brand-ink">*</span>
           </label>
           <div className="relative">
             <MapPin className={iconClass} />

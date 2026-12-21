@@ -28,11 +28,11 @@ export default function PaymentProfileCard({ profile, onEdit, onRemove, onMakeDe
     switch (profile.method) {
       case 'mtn':
       case 'airtel':
-        return <Smartphone className="h-6 w-6 text-brand" />;
+        return <Smartphone className="h-6 w-6 text-brand-ink" />;
       case 'bank':
-        return <Landmark className="h-6 w-6 text-brand" />;
+        return <Landmark className="h-6 w-6 text-brand-ink" />;
       default:
-        return <CreditCard className="h-6 w-6 text-brand" />;
+        return <CreditCard className="h-6 w-6 text-brand-ink" />;
     }
   };
 
@@ -68,7 +68,7 @@ export default function PaymentProfileCard({ profile, onEdit, onRemove, onMakeDe
               {profile.label || getTitle()}
             </h3>
             {profile.is_default && (
-              <span className="inline-flex items-center rounded-full bg-brand/15 px-2 py-0.5 text-xs font-medium text-brand">
+              <span className="inline-flex items-center rounded-full bg-brand/15 px-2 py-0.5 text-xs font-medium text-brand-ink">
                 Default
               </span>
             )}
@@ -111,7 +111,7 @@ export default function PaymentProfileCard({ profile, onEdit, onRemove, onMakeDe
         {!profile.is_default && (
           <button
             onClick={() => onMakeDefault(profile)}
-            className="text-xs font-medium text-brand hover:opacity-80 cursor-pointer"
+            className="text-xs font-medium text-brand-ink hover:opacity-80 cursor-pointer"
           >
             Set as default
           </button>

@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { Loader2, Save, ShieldAlert, Plus, Trash2, Clock, UserCheck, CheckCircle } from 'lucide-react';
 import { useRole } from '@/contexts/RoleContext';
+import { GlassSwitch } from '@/components/ui/switch';
 
 const generateUUID = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -177,7 +178,7 @@ export default function BookingRulesTab() {
   if (roleLoading || isLoading) {
     return (
       <div className="flex justify-center items-center py-20">
-        <Loader2 className="w-8 h-8 text-[#FFD700] animate-spin" />
+        <Loader2 className="w-8 h-8 text-accent-gold animate-spin" />
       </div>
     );
   }
@@ -199,7 +200,7 @@ export default function BookingRulesTab() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-semibold text-text-primary mb-1 flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-[#FFD700]" />
+            <ShieldAlert className="w-5 h-5 text-accent-gold" />
             Booking Rules & Policies
           </h2>
           <p className="text-sm text-text-secondary">Configure how clients book appointments with your business.</p>
@@ -207,7 +208,7 @@ export default function BookingRulesTab() {
         <button
           onClick={handleSave}
           disabled={!canSave || updateMutation.isPending}
-          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity"
+          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity"
         >
           {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Save Changes
@@ -230,7 +231,7 @@ export default function BookingRulesTab() {
                 max="365"
                 value={config.availability_policy?.max_advance_booking_days || 30}
                 onChange={(e) => handleChange('availability_policy', 'max_advance_booking_days', parseInt(e.target.value))}
-                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-accent-gold"
               />
               <span className="text-sm text-text-secondary">days</span>
             </div>
@@ -248,7 +249,7 @@ export default function BookingRulesTab() {
                 max="168"
                 value={config.availability_policy?.min_notice_hours || 2}
                 onChange={(e) => handleChange('availability_policy', 'min_notice_hours', parseInt(e.target.value))}
-                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-accent-gold"
               />
               <span className="text-sm text-text-secondary">hours</span>
             </div>
@@ -259,18 +260,11 @@ export default function BookingRulesTab() {
               <label className="block text-sm font-medium text-text-primary mb-1">Allow same-day bookings</label>
               <p className="text-xs text-text-secondary">Whether clients can book appointments for today.</p>
             </div>
-            <button
-              onClick={() => handleChange('availability_policy', 'allow_same_day', !config.availability_policy?.allow_same_day)}
-              className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.availability_policy?.allow_same_day ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
-                  config.availability_policy?.allow_same_day ? 'translate-x-6' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
+            <GlassSwitch
+              checked={!!config.availability_policy?.allow_same_day}
+              onCheckedChange={(v) => handleChange('availability_policy', 'allow_same_day', v)}
+              aria-label="Allow same-day bookings"
+            />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -285,7 +279,7 @@ export default function BookingRulesTab() {
                 max="120"
                 value={config.availability_policy?.buffer_minutes || 15}
                 onChange={(e) => handleChange('availability_policy', 'buffer_minutes', parseInt(e.target.value))}
-                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-accent-gold"
               />
               <span className="text-sm text-text-secondary">minutes</span>
             </div>
@@ -296,18 +290,11 @@ export default function BookingRulesTab() {
               <label className="block text-sm font-medium text-text-primary mb-1">Allow walk-ins</label>
               <p className="text-xs text-text-secondary">Whether clients can book without advance notice.</p>
             </div>
-            <button
-              onClick={() => handleChange('availability_policy', 'allow_walk_ins', !config.availability_policy?.allow_walk_ins)}
-              className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.availability_policy?.allow_walk_ins ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
-                  config.availability_policy?.allow_walk_ins ? 'translate-x-6' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
+            <GlassSwitch
+              checked={!!config.availability_policy?.allow_walk_ins}
+              onCheckedChange={(v) => handleChange('availability_policy', 'allow_walk_ins', v)}
+              aria-label="Allow walk-ins"
+            />
           </div>
         </div>
       </div>
@@ -315,7 +302,7 @@ export default function BookingRulesTab() {
       {/* Specialist Selection */}
       <div className="bg-card border border-border-light rounded-xl p-6">
         <h3 className="text-lg font-medium text-text-primary mb-4 flex items-center gap-2">
-          <UserCheck className="w-5 h-5 text-[#FFD700]" />
+          <UserCheck className="w-5 h-5 text-accent-gold" />
           Specialist Selection
         </h3>
         <div className="space-y-5">
@@ -327,7 +314,7 @@ export default function BookingRulesTab() {
             <select
               value={config.assignment_policy?.strategy || 'customer_choice'}
               onChange={(e) => handleChange('assignment_policy', 'strategy', e.target.value)}
-              className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-[#FFD700]"
+              className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-accent-gold"
             >
               <option value="customer_choice">Customer chooses</option>
               <option value="auto_assign">Automatically assign</option>
@@ -345,7 +332,7 @@ export default function BookingRulesTab() {
               <select
                 value={config.assignment_policy?.auto_assign_criteria || 'availability'}
                 onChange={(e) => handleChange('assignment_policy', 'auto_assign_criteria', e.target.value)}
-                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-accent-gold"
               >
                 <option value="availability">Availability</option>
                 <option value="rating">Rating</option>
@@ -359,18 +346,11 @@ export default function BookingRulesTab() {
               <label className="block text-sm font-medium text-text-primary mb-1">Show specialist photos</label>
               <p className="text-xs text-text-secondary">Display specialist photos to clients.</p>
             </div>
-            <button
-              onClick={() => handleChange('assignment_policy', 'show_specialist_photos', !config.assignment_policy?.show_specialist_photos)}
-              className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.assignment_policy?.show_specialist_photos ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
-                  config.assignment_policy?.show_specialist_photos ? 'translate-x-6' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
+            <GlassSwitch
+              checked={!!config.assignment_policy?.show_specialist_photos}
+              onCheckedChange={(v) => handleChange('assignment_policy', 'show_specialist_photos', v)}
+              aria-label="Show specialist photos"
+            />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -378,18 +358,11 @@ export default function BookingRulesTab() {
               <label className="block text-sm font-medium text-text-primary mb-1">Show specialist ratings</label>
               <p className="text-xs text-text-secondary">Display specialist ratings to clients.</p>
             </div>
-            <button
-              onClick={() => handleChange('assignment_policy', 'show_specialist_ratings', !config.assignment_policy?.show_specialist_ratings)}
-              className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.assignment_policy?.show_specialist_ratings ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
-                  config.assignment_policy?.show_specialist_ratings ? 'translate-x-6' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
+            <GlassSwitch
+              checked={!!config.assignment_policy?.show_specialist_ratings}
+              onCheckedChange={(v) => handleChange('assignment_policy', 'show_specialist_ratings', v)}
+              aria-label="Show specialist ratings"
+            />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -397,18 +370,11 @@ export default function BookingRulesTab() {
               <label className="block text-sm font-medium text-text-primary mb-1">Allow customer to change specialist</label>
               <p className="text-xs text-text-secondary">Whether clients can modify their specialist choice.</p>
             </div>
-            <button
-              onClick={() => handleChange('assignment_policy', 'allow_specialist_change', !config.assignment_policy?.allow_specialist_change)}
-              className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                config.assignment_policy?.allow_specialist_change ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
-                  config.assignment_policy?.allow_specialist_change ? 'translate-x-6' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
+            <GlassSwitch
+              checked={!!config.assignment_policy?.allow_specialist_change}
+              onCheckedChange={(v) => handleChange('assignment_policy', 'allow_specialist_change', v)}
+              aria-label="Allow customer to change specialist"
+            />
           </div>
         </div>
       </div>
@@ -416,7 +382,7 @@ export default function BookingRulesTab() {
       {/* Booking Approval */}
       <div className="bg-card border border-border-light rounded-xl p-6">
         <h3 className="text-lg font-medium text-text-primary mb-4 flex items-center gap-2">
-          <CheckCircle className="w-5 h-5 text-[#FFD700]" />
+          <CheckCircle className="w-5 h-5 text-accent-gold" />
           Booking Confirmation
         </h3>
         <div className="space-y-5">
@@ -433,7 +399,7 @@ export default function BookingRulesTab() {
                 handleChange('approval_policy', 'require_approval', value !== 'instant');
                 handleChange('approval_policy', 'consultation_required', value === 'consultation');
               }}
-              className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-[#FFD700]"
+              className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-48 focus:outline-none focus:border-accent-gold"
             >
               <option value="instant">Confirm immediately</option>
               <option value="manual">Require approval</option>
@@ -454,7 +420,7 @@ export default function BookingRulesTab() {
                 max="120"
                 value={config.approval_policy?.consultation_duration_minutes || 15}
                 onChange={(e) => handleChange('approval_policy', 'consultation_duration_minutes', parseInt(e.target.value))}
-                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-accent-gold"
               />
               <span className="text-sm text-text-secondary">minutes</span>
             </div>
@@ -466,7 +432,7 @@ export default function BookingRulesTab() {
       {/* Booking Reminders */}
       <div className="bg-card border border-border-light rounded-xl p-6">
         <h3 className="text-lg font-medium text-text-primary mb-4 flex items-center gap-2">
-          <Clock className="w-5 h-5 text-[#FFD700]" />
+          <Clock className="w-5 h-5 text-accent-gold" />
           Booking Reminders
         </h3>
         <p className="text-sm text-text-secondary mb-4">Choose when customers should be reminded about their upcoming appointments.</p>
@@ -479,7 +445,7 @@ export default function BookingRulesTab() {
                   <button
                     onClick={() => toggleReminder(reminder.id)}
                     className={`w-10 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                      reminder.enabled ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
+                      reminder.enabled ? 'bg-accent-gold' : 'bg-panel-2 border border-border-light'
                     }`}
                   >
                     <div
@@ -509,7 +475,7 @@ export default function BookingRulesTab() {
                         max="10080"
                         value={reminder.lead_minutes}
                         onChange={(e) => updateReminder(reminder.id, 'lead_minutes', parseInt(e.target.value))}
-                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-20 text-center focus:outline-none focus:border-[#FFD700]"
+                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-20 text-center focus:outline-none focus:border-accent-gold"
                       />
                       <select
                         value={reminder.lead_minutes >= 60 ? (reminder.lead_minutes >= 1440 ? 'days' : 'hours') : 'minutes'}
@@ -522,7 +488,7 @@ export default function BookingRulesTab() {
                           else if (unit === 'days') newMinutes = current >= 1440 ? current : 1440;
                           updateReminder(reminder.id, 'lead_minutes', newMinutes);
                         }}
-                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-28 focus:outline-none focus:border-[#FFD700]"
+                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-28 focus:outline-none focus:border-accent-gold"
                       >
                         <option value="minutes">minutes</option>
                         <option value="hours">hours</option>
@@ -536,7 +502,7 @@ export default function BookingRulesTab() {
                     <select
                       value={reminder.channel}
                       onChange={(e) => updateReminder(reminder.id, 'channel', e.target.value)}
-                      className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-full focus:outline-none focus:border-[#FFD700]"
+                      className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-full focus:outline-none focus:border-accent-gold"
                     >
                       <option value="sms">SMS</option>
                       <option value="email">Email</option>
@@ -574,7 +540,7 @@ export default function BookingRulesTab() {
                 max="168"
                 value={config.cancellation_policy?.free_cancellation_hours || 24}
                 onChange={(e) => handleChange('cancellation_policy', 'free_cancellation_hours', parseInt(e.target.value))}
-                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-[#FFD700]"
+                className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary w-24 text-center focus:outline-none focus:border-accent-gold"
               />
               <span className="text-sm text-text-secondary">hours</span>
             </div>

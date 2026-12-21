@@ -111,7 +111,7 @@ export default function FavoritesPage() {
             }`}
             style={{
               ...(activeTab === tab.id
-                ? { backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }
+                ? { backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }
                 : { borderRadius: 'var(--brand-border-radius, 16px)' })
             }}
           >
@@ -198,7 +198,7 @@ function FavoriteItem({ item, type, onClick, onRemove }: { item: any, type: 'pro
         <>
           <p className="text-sm text-text-secondary mb-2">{item.type || 'Provider'}</p>
           <div className="flex items-center gap-1">
-            <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+            <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
             <span className="text-sm text-text-secondary">{item.rating || 0} ({item.reviews_count || 0})</span>
           </div>
         </>
@@ -208,7 +208,7 @@ function FavoriteItem({ item, type, onClick, onRemove }: { item: any, type: 'pro
           <p className="text-sm text-text-secondary mb-1">{item.role || 'Specialist'}</p>
           <p className="text-xs text-text-secondary mb-2">{item.provider_name || 'Provider'}</p>
           <div className="flex items-center gap-1">
-            <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+            <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
             <span className="text-sm text-text-secondary">{item.rating || 0} ({item.reviews_count || 0})</span>
           </div>
         </>
@@ -217,9 +217,9 @@ function FavoriteItem({ item, type, onClick, onRemove }: { item: any, type: 'pro
         <>
           <p className="text-sm text-text-secondary mb-2">{item.category} • {item.duration} min</p>
           <div className="flex items-center justify-between">
-            <span className="font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>UGX {(item.price || 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+            <span className="font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>UGX {(item.price || 0).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
             <div className="flex items-center gap-1">
-              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+              <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
               <span className="text-sm text-text-secondary">{item.rating || 0}</span>
             </div>
           </div>
@@ -244,10 +244,10 @@ function CollectionsContent({ collections, onCreate, showNewCollection, setShowN
         <button
           onClick={() => setShowNewCollection(!showNewCollection)}
           className="w-full flex items-center justify-center gap-2 p-4 border-2 border-dashed rounded-xl hover:border-gold/30 transition-colors"
-          style={{ borderColor: 'var(--brand-primary, #FFD700)30', borderRadius: 'var(--brand-border-radius, 16px)' }}
+          style={{ borderColor: 'var(--brand-primary, var(--brand))30', borderRadius: 'var(--brand-border-radius, 16px)' }}
         >
-          <Plus className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
-          <span className="font-medium" style={{ color: 'var(--brand-primary, #FFD700)' }}>Create New Collection</span>
+          <Plus className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
+          <span className="font-medium" style={{ color: 'var(--brand-primary, var(--brand))' }}>Create New Collection</span>
         </button>
         {showNewCollection && (
           <div className="mt-4 flex gap-2">
@@ -266,7 +266,7 @@ function CollectionsContent({ collections, onCreate, showNewCollection, setShowN
                 }
               }}
               className="px-6 py-3 text-white font-medium rounded-xl"
-              style={{ backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }}
+              style={{ backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }}
             >
               Create
             </button>
@@ -288,15 +288,15 @@ function CollectionCard({ collection }: { collection: any }) {
   return (
     <div className="bg-surface border border-border-light rounded-2xl p-6 hover:border-gold/30 transition-all cursor-pointer" style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}>
       <div className="flex items-center gap-4 mb-4">
-        <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}>
-          <Folder className="w-6 h-6" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+        <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}>
+          <Folder className="w-6 h-6" style={{ color: 'var(--brand-primary, var(--brand))' }} />
         </div>
         <div>
           <h3 className="font-semibold text-text-primary">{collection.name}</h3>
           <p className="text-sm text-text-secondary">{collection.favorites_count || 0} items</p>
         </div>
       </div>
-      <button className="w-full px-4 py-2 text-sm font-medium rounded-lg" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20', color: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }}>
+      <button className="w-full px-4 py-2 text-sm font-medium rounded-lg" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20', color: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }}>
         View Collection
       </button>
     </div>

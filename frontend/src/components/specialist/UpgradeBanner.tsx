@@ -25,7 +25,7 @@ export default function UpgradeBanner({
         className="bg-gradient-to-r from-brand/20 to-brand-2/10 border border-brand/30 rounded-xl p-4 flex items-center gap-4"
       >
         <div className="w-10 h-10 rounded-full bg-brand/25 flex items-center justify-center shrink-0">
-          <Crown className="w-5 h-5 text-brand" />
+          <Crown className="w-5 h-5 text-brand-ink" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-ink text-sm">
@@ -63,7 +63,7 @@ export default function UpgradeBanner({
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-full bg-brand/25 flex items-center justify-center shrink-0">
-            <Sparkles className="w-7 h-7 text-brand" />
+            <Sparkles className="w-7 h-7 text-brand-ink" />
           </div>
           <div>
             <h3 className="text-xl font-bold text-ink">

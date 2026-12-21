@@ -83,7 +83,7 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
           ) : (
             <div className="w-full h-full flex items-center justify-center text-white text-4xl font-bold"
               style={{
-                background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))'
+                background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))'
               }}
             >
               {specialist.name.charAt(0)}
@@ -101,8 +101,8 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
             {specialist.role && (
               <span className="text-xs font-medium px-2 py-0.5 rounded-full"
                 style={{
-                  backgroundColor: 'var(--brand-primary, #FFD700)20',
-                  color: 'var(--brand-primary, #FFD700)'
+                  backgroundColor: 'var(--brand-primary, var(--brand))20',
+                  color: 'var(--brand-primary, var(--brand))'
                 }}
               >
                 {specialist.role}
@@ -110,7 +110,7 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
             )}
             {specialist.rating && (
               <div className="flex items-center gap-1">
-                <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+                <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
                 <span className="text-xs text-text-secondary">{specialist.rating}</span>
                 <span className="text-xs text-text-secondary">({specialist.review_count || 0})</span>
               </div>
@@ -130,7 +130,7 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
             transition={{ delay: 0.2 }}
           >
             <h4 className="text-sm font-semibold text-text-primary mb-3 flex items-center gap-2">
-              <Award className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+              <Award className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
               Expertise
             </h4>
             <div className="flex flex-wrap gap-2">
@@ -139,9 +139,9 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
                   key={index}
                   className="text-xs px-3 py-1 rounded-full"
                   style={{
-                    backgroundColor: 'var(--brand-primary, #FFD700)10',
-                    color: 'var(--brand-primary, #FFD700)',
-                    border: '1px solid var(--brand-primary, #FFD700)20'
+                    backgroundColor: 'var(--brand-primary, var(--brand))10',
+                    color: 'var(--brand-primary, var(--brand))',
+                    border: '1px solid var(--brand-primary, var(--brand))20'
                   }}
                 >
                   {specialty}
@@ -173,7 +173,7 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold"
                   style={{
-                    background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+                    background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                 >
@@ -221,7 +221,7 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
                         <span>{service.duration} min</span>
                       </div>
                     </div>
-                    <span className="text-sm font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+                    <span className="text-sm font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
                       {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                     </span>
                   </div>
@@ -241,7 +241,7 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
           onClick={handleBook}
           className="w-full py-3 text-white font-semibold rounded-xl transition-all flex items-center justify-center gap-2"
           style={{
-            backgroundColor: 'var(--brand-primary, #FFD700)',
+            backgroundColor: 'var(--brand-primary, var(--brand))',
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >

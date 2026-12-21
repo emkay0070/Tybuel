@@ -48,10 +48,9 @@ export function GlassCard({
       }
       onClick={onClick}
       className={`
-        bg-panel/80 backdrop-blur-[32px] border border-edge-soft
-        rounded-2xl transition-colors duration-300
+        fluid-frost border rounded-2xl transition-colors duration-300
         ${elevationStyles[elevation]}
-        ${hoverable ? 'cursor-pointer hover:border-brand/40 hover:bg-panel-2/70' : ''}
+        ${hoverable ? 'cursor-pointer hover:border-brand/40 hover:bg-panel-2/70 hover:shadow-[var(--optical-edge),var(--optical-lift-2)]' : ''}
         ${className}
       `}
     >

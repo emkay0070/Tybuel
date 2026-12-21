@@ -46,7 +46,7 @@ export default function PortalLoginPage() {
         <div className="flex items-center justify-between">
           <button
             onClick={() => router.push('/')}
-            className="flex items-center gap-2 text-xs text-ink-soft hover:text-brand transition-colors duration-200 group cursor-pointer"
+            className="flex items-center gap-2 text-xs text-ink-soft hover:text-brand-ink transition-colors duration-200 group cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
             <span>Back to home</span>
@@ -58,7 +58,7 @@ export default function PortalLoginPage() {
           {/* Logo */}
           <div className="flex flex-col gap-1.5 mb-8">
             <TybuelLogo size="md" animated />
-            <span className="text-[10px] text-brand uppercase tracking-[0.24em] font-mono font-semibold pl-11">
+            <span className="text-[10px] text-brand-ink uppercase tracking-[0.24em] font-mono font-semibold pl-11">
               Client Portal
             </span>
           </div>
@@ -113,7 +113,7 @@ export default function PortalLoginPage() {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand transition-colors cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand-ink transition-colors cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -157,7 +157,7 @@ export default function PortalLoginPage() {
                 <button
                   type="button"
                   onClick={() => router.push('/portal/create-account')}
-                  className="text-brand font-semibold hover:underline bg-transparent border-none cursor-pointer"
+                  className="text-brand-ink font-semibold hover:underline bg-transparent border-none cursor-pointer"
                 >
                   Create one
                 </button>
@@ -173,7 +173,7 @@ export default function PortalLoginPage() {
                   onClick={() => router.push('/specialist-portal/login')}
                   className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-panel border border-edge hover:bg-panel-2 hover:border-brand/40 transition-all text-ink-soft hover:text-ink text-xs font-medium cursor-pointer"
                 >
-                  <Scissors className="w-4 h-4 text-brand" />
+                  <Scissors className="w-4 h-4 text-brand-ink" />
                   <span>Specialist Portal</span>
                 </button>
                 <button
@@ -181,7 +181,7 @@ export default function PortalLoginPage() {
                   onClick={() => router.push('/login')}
                   className="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-panel border border-edge hover:bg-panel-2 hover:border-brand/40 transition-all text-ink-soft hover:text-ink text-xs font-medium cursor-pointer"
                 >
-                  <Building2 className="w-4 h-4 text-brand" />
+                  <Building2 className="w-4 h-4 text-brand-ink" />
                   <span>Salon / Staff Portal</span>
                 </button>
               </div>
@@ -196,14 +196,14 @@ export default function PortalLoginPage() {
       </div>
 
       {/* ── RIGHT PANEL (dark cinematic showcase) ── */}
-      <div className="hidden md:block md:col-span-7 lg:col-span-8 relative h-screen overflow-hidden bg-[#050112]">
+      <div className="hidden md:block md:col-span-7 lg:col-span-8 relative h-screen overflow-hidden bg-canvas">
         <img
           src="/images/salon-auth.jpg"
           alt="Premium Salon Interior"
           className="absolute inset-0 w-full h-full object-cover opacity-55 mix-blend-luminosity hover:mix-blend-normal transition-all duration-1000"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050112] via-[#0F0224]/45 to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#050112]/80 via-transparent to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas via-[#0F0224]/45 to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-canvas/80 via-transparent to-transparent z-10 pointer-events-none" />
 
         <div className="absolute bottom-12 left-12 right-12 z-20 max-w-lg">
           <div className="p-8 rounded-2xl border border-white/15 backdrop-blur-xl bg-[#0F0224]/75 shadow-2xl">
@@ -212,17 +212,17 @@ export default function PortalLoginPage() {
                 <Star key={i} className="w-4 h-4 text-[#F59E0B] fill-[#F59E0B]" />
               ))}
             </div>
-            <p className="text-[#F9F6FF]/90 text-sm leading-relaxed mb-6 font-medium font-sans italic">
+            <p className="text-ink/90 text-sm leading-relaxed mb-6 font-medium font-sans italic">
               &ldquo;TYBUEL transformed how we interact with our customers. The connected booking
               interface alone increased our client retention and reservations by 34% in less than three weeks.&rdquo;
             </p>
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#7C1CF0] to-[#3A0299] flex items-center justify-center text-xs font-bold text-white font-display">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-brand-vivid to-brand-deep flex items-center justify-center text-xs font-bold text-white font-display">
                 JN
               </div>
               <div className="flex flex-col">
-                <span className="text-xs font-bold text-[#F9F6FF]">Julian Noir</span>
-                <span className="text-[10px] text-[#CDB7F6]">Master Stylist, The Atelier Noir</span>
+                <span className="text-xs font-bold text-ink">Julian Noir</span>
+                <span className="text-[10px] text-ink-soft">Master Stylist, The Atelier Noir</span>
               </div>
             </div>
           </div>

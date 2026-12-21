@@ -199,7 +199,7 @@ export default function ReceptionistDashboard({ userName }: ReceptionistDashboar
           className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
         >
           <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
-            <UserCheck className="w-5 h-5 text-brand" />
+            <UserCheck className="w-5 h-5 text-brand-ink" />
             Recent Check-ins
           </h2>
           

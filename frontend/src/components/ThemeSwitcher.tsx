@@ -73,7 +73,7 @@ export default function ThemeSwitcher() {
                         <p className="text-xs text-ink-soft">{config.description}</p>
                       </div>
                       {isSelected && (
-                        <Check className="w-4 h-4 text-brand flex-shrink-0" />
+                        <Check className="w-4 h-4 text-brand-ink flex-shrink-0" />
                       )}
                     </motion.button>
                   );

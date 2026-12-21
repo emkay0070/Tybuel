@@ -279,7 +279,7 @@ export default function CancelSubscriptionModal({
 
               {step === 'processing' && (
                 <div className="p-12 text-center space-y-4">
-                  <Loader2 className="w-12 h-12 text-brand animate-spin mx-auto" />
+                  <Loader2 className="w-12 h-12 text-brand-ink animate-spin mx-auto" />
                   <h2 className="text-xl font-bold text-ink">Processing cancellation...</h2>
                   <p className="text-ink-soft">Please wait while we update your subscription</p>
                 </div>

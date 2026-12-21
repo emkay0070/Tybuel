@@ -238,7 +238,7 @@ function ExpertiseModal({
                                   value={searchQuery}
                                   onChange={(e) => setSearchQuery(e.target.value)}
                                   placeholder="Search expertise..."
-                                  className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all"
+                                  className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none focus:border-accent-gold/50 transition-all"
                                 />
                               </motion.div>
 
@@ -263,8 +263,8 @@ function ExpertiseModal({
                                     style={{ minWidth: '120px', maxWidth: '180px' }}
                                     className={`text-left px-3 py-2 rounded-lg border transition-all text-sm backdrop-blur-xl flex-grow ${
                                       selectedTaxonomyId === item.id
-                                        ? 'bg-[#FFD700]/20 border border-[#FFD700]/40 text-white shadow-lg shadow-[#FFD700]/10'
-                                        : 'bg-white/5 border border-white/10 hover:border-[#FFD700]/30 text-white/60'
+                                        ? 'bg-accent-gold/20 border border-accent-gold/40 text-white shadow-lg shadow-accent-gold/10'
+                                        : 'bg-white/5 border border-white/10 hover:border-accent-gold/30 text-white/60'
                                     }`}
                                   >
                                     <p className="font-medium text-sm truncate">{item.name}</p>
@@ -298,8 +298,8 @@ function ExpertiseModal({
                                     style={{ minWidth: '120px', maxWidth: '180px' }}
                                     className={`text-left px-3 py-2 rounded-lg border transition-all text-sm backdrop-blur-xl flex-grow ${
                                       selectedTaxonomyId === item.id
-                                        ? 'bg-[#FFD700]/20 border border-[#FFD700]/40 text-white shadow-lg shadow-[#FFD700]/10'
-                                        : 'bg-white/5 border border-white/10 hover:border-[#FFD700]/30 text-white/60'
+                                        ? 'bg-accent-gold/20 border border-accent-gold/40 text-white shadow-lg shadow-accent-gold/10'
+                                        : 'bg-white/5 border border-white/10 hover:border-accent-gold/30 text-white/60'
                                     }`}
                                   >
                                     <p className="font-medium text-sm truncate">{item.name}</p>
@@ -320,7 +320,7 @@ function ExpertiseModal({
                             <motion.button
                               whileHover={{ scale: 1.05 }}
                               onClick={() => setIsCustom(true)}
-                              className="px-6 py-2 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-[#FFD700] hover:bg-[#FFD700]/10 hover:border-[#FFD700]/30 font-medium transition-all"
+                              className="px-6 py-2 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-accent-gold hover:bg-accent-gold/10 hover:border-accent-gold/30 font-medium transition-all"
                             >
                               + Custom expertise
                             </motion.button>
@@ -335,7 +335,7 @@ function ExpertiseModal({
                                 exit={{ opacity: 0, y: -20 }}
                                 transition={{ duration: 0.3 }}
                                 onClick={() => setStep(1)}
-                                className="mt-6 w-full py-3 px-10 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl font-medium bg-gradient-to-r from-[#FFD700]/30 to-[#C9A227]/30 text-white hover:from-[#FFD700]/50 hover:to-[#C9A227]/50 transition-all shadow-2xl shadow-[#FFD700]/30 hover:shadow-[#FFD700]/50 flex items-center justify-center gap-3 text-base"
+                                className="mt-6 w-full py-3 px-10 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl font-medium bg-gradient-to-r from-accent-gold/30 to-accent-gold-2/30 text-white hover:from-accent-gold/50 hover:to-accent-gold-2/50 transition-all shadow-2xl shadow-accent-gold/30 hover:shadow-accent-gold/50 flex items-center justify-center gap-3 text-base"
                               >
                                 <span>Next: Set Skill Level</span>
                                 <ChevronRight className="w-5 h-5" />
@@ -366,7 +366,7 @@ function ExpertiseModal({
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="e.g. Bohemian Knotless Braiding"
-                            className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all"
+                            className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none focus:border-accent-gold/50 transition-all"
                           />
                           <motion.button
                             whileHover={{ scale: 1.05 }}
@@ -429,7 +429,7 @@ function ExpertiseModal({
                             }}
                             className={`relative p-6 md:p-8 rounded-2xl md:rounded-3xl border-2 transition-all text-center ${
                               skillLevel === level.value
-                                ? 'border-[#FFD700] bg-[#FFD700]/20 shadow-2xl shadow-[#FFD700]/30'
+                                ? 'border-accent-gold bg-accent-gold/20 shadow-2xl shadow-accent-gold/30'
                                 : 'border-white/20 bg-white/10 hover:bg-white/20 hover:border-white/30 shadow-lg'
                             }`}
                           >
@@ -446,7 +446,7 @@ function ExpertiseModal({
                                   repeatDelay: 2
                                 }}
                               >
-                                <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center text-black font-bold text-xl md:text-2xl shadow-xl">
+                                <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-gradient-to-br from-accent-gold to-accent-gold-2 flex items-center justify-center text-black font-bold text-xl md:text-2xl shadow-xl">
                                   {level.label.charAt(0)}
                                 </div>
                               </motion.div>
@@ -464,7 +464,7 @@ function ExpertiseModal({
                         whileTap={{ scale: 0.98 }}
                         onClick={handleSubmit}
                         disabled={isSubmitting}
-                        className="mt-8 px-12 py-3 rounded-xl bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold text-base hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-[#FFD700]/20"
+                        className="mt-8 px-12 py-3 rounded-xl bg-gradient-to-r from-brand to-brand-2 text-on-brand font-semibold text-base hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-accent-gold/20"
                       >
                         {isSubmitting ? 'Saving...' : expertise ? 'Update' : 'Add Expertise'}
                       </motion.button>
@@ -671,7 +671,7 @@ function AddServiceModal({
 
                       <div className="bg-white/5 border border-white/10 rounded-2xl p-4 mb-6">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FFD700] to-[#C9A227] flex items-center justify-center">
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-accent-gold to-accent-gold-2 flex items-center justify-center">
                             <Scissors className="w-5 h-5 text-black" />
                           </div>
                           <div>
@@ -713,7 +713,7 @@ function AddServiceModal({
                             whileTap={{ scale: 0.98 }}
                             transition={{ duration: 0.3, delay: index * 0.05 }}
                             onClick={() => handleSelectWorkplace(wp)}
-                            className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl p-6 text-left hover:border-[#FFD700]/50 hover:bg-[#FFD700]/10 transition-all"
+                            className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl p-6 text-left hover:border-accent-gold/50 hover:bg-accent-gold/10 transition-all"
                           >
                             <p className="text-white font-semibold text-lg mb-2">{wp.provider_name}</p>
                             <RoleBadge role={wp.role} type={wp.employment_type} providerType={wp.provider_type} />
@@ -754,7 +754,7 @@ function AddServiceModal({
                                 whileTap={{ scale: 0.98 }}
                                 transition={{ duration: 0.3, delay: index * 0.05 }}
                                 onClick={() => handleAttachService(svc.id)}
-                                className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl p-6 text-left hover:border-[#FFD700]/50 hover:bg-[#FFD700]/10 transition-all"
+                                className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl p-6 text-left hover:border-accent-gold/50 hover:bg-accent-gold/10 transition-all"
                               >
                                 <p className="text-white font-semibold text-lg mb-2">{svc.name}</p>
                                 <p className="text-white/60 text-sm">{svc.duration} min · UGX {svc.price?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
@@ -788,7 +788,7 @@ function AddServiceModal({
                           value={newService.name}
                           onChange={(e) => setNewService({ ...newService, name: e.target.value })}
                           placeholder="e.g. Signature Balayage"
-                          className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-6 py-4 text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all text-lg"
+                          className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-6 py-4 text-white placeholder-white/30 focus:outline-none focus:border-accent-gold/50 transition-all text-lg"
                         />
                         <p className="text-white/50 text-sm text-center">The name customers will see</p>
                         <motion.button
@@ -796,7 +796,7 @@ function AddServiceModal({
                           whileTap={{ scale: 0.98 }}
                           onClick={handleNext}
                           disabled={!newService.name}
-                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#FFD700]/30 to-[#C9A227]/30 text-white hover:from-[#FFD700]/50 hover:to-[#C9A227]/50 transition-all shadow-2xl shadow-[#FFD700]/30 border border-white/20 disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-accent-gold/30 to-accent-gold-2/30 text-white hover:from-accent-gold/50 hover:to-accent-gold-2/50 transition-all shadow-2xl shadow-accent-gold/30 border border-white/20 disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           Continue
                         </motion.button>
@@ -826,7 +826,7 @@ function AddServiceModal({
                           placeholder="Search categories..."
                           value={taxonomySearch}
                           onChange={(e) => setTaxonomySearch(e.target.value)}
-                          className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-6 py-4 text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all"
+                          className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-6 py-4 text-white placeholder-white/30 focus:outline-none focus:border-accent-gold/50 transition-all"
                         />
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-h-80 overflow-y-auto">
                           {filteredTaxonomy.slice(0, 12).map((item: any, index: number) => (
@@ -843,8 +843,8 @@ function AddServiceModal({
                               }}
                               className={`text-left px-4 py-3 rounded-xl border transition-all backdrop-blur-xl ${
                                 newService.craft_taxonomy_id === item.id
-                                  ? 'bg-[#FFD700]/20 border border-[#FFD700]/40 text-white shadow-lg shadow-[#FFD700]/10'
-                                  : 'bg-white/5 border border-white/10 hover:border-[#FFD700]/30 text-white/60'
+                                  ? 'bg-accent-gold/20 border border-accent-gold/40 text-white shadow-lg shadow-accent-gold/10'
+                                  : 'bg-white/5 border border-white/10 hover:border-accent-gold/30 text-white/60'
                               }`}
                             >
                               <p className="font-medium text-sm truncate">{item.name}</p>
@@ -856,7 +856,7 @@ function AddServiceModal({
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={handleNext}
-                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#FFD700]/30 to-[#C9A227]/30 text-white hover:from-[#FFD700]/50 hover:to-[#C9A227]/50 transition-all shadow-2xl shadow-[#FFD700]/30 border border-white/20"
+                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-accent-gold/30 to-accent-gold-2/30 text-white hover:from-accent-gold/50 hover:to-accent-gold-2/50 transition-all shadow-2xl shadow-accent-gold/30 border border-white/20"
                         >
                           Skip for now
                         </motion.button>
@@ -889,7 +889,7 @@ function AddServiceModal({
                               value={newService.price}
                               onChange={(e) => setNewService({ ...newService, price: e.target.value })}
                               placeholder="150000"
-                              className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all"
+                              className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-accent-gold/50 transition-all"
                             />
                           </div>
                           <div>
@@ -900,7 +900,7 @@ function AddServiceModal({
                               value={newService.duration}
                               onChange={(e) => setNewService({ ...newService, duration: e.target.value })}
                               placeholder="120"
-                              className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all"
+                              className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-accent-gold/50 transition-all"
                             />
                           </div>
                         </div>
@@ -912,14 +912,14 @@ function AddServiceModal({
                             onChange={(e) => setNewService({ ...newService, description: e.target.value })}
                             placeholder="Describe this service..."
                             rows={3}
-                            className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-[#FFD700]/50 transition-all resize-none"
+                            className="w-full bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-accent-gold/50 transition-all resize-none"
                           />
                         </div>
                         <motion.button
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={handleNext}
-                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#FFD700]/30 to-[#C9A227]/30 text-white hover:from-[#FFD700]/50 hover:to-[#C9A227]/50 transition-all shadow-2xl shadow-[#FFD700]/30 border border-white/20"
+                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-accent-gold/30 to-accent-gold-2/30 text-white hover:from-accent-gold/50 hover:to-accent-gold-2/50 transition-all shadow-2xl shadow-accent-gold/30 border border-white/20"
                         >
                           Continue
                         </motion.button>
@@ -957,7 +957,7 @@ function AddServiceModal({
                             </button>
                           </div>
                         ) : (
-                          <label className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed border-white/20 rounded-3xl cursor-pointer hover:border-[#FFD700]/50 hover:bg-[#FFD700]/5 transition-all">
+                          <label className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed border-white/20 rounded-3xl cursor-pointer hover:border-accent-gold/50 hover:bg-accent-gold/5 transition-all">
                             <Upload className="w-12 h-12 text-white/40 mb-4" />
                             <p className="text-white/60 text-lg mb-2">Upload Image</p>
                             <p className="text-white/40 text-sm">PNG, JPG, WEBP up to 10MB</p>
@@ -973,7 +973,7 @@ function AddServiceModal({
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={handleNext}
-                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#FFD700]/30 to-[#C9A227]/30 text-white hover:from-[#FFD700]/50 hover:to-[#C9A227]/50 transition-all shadow-2xl shadow-[#FFD700]/30 border border-white/20"
+                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-accent-gold/30 to-accent-gold-2/30 text-white hover:from-accent-gold/50 hover:to-accent-gold-2/50 transition-all shadow-2xl shadow-accent-gold/30 border border-white/20"
                         >
                           {imagePreview ? 'Continue' : 'Skip for now'}
                         </motion.button>
@@ -1024,7 +1024,7 @@ function AddServiceModal({
                           whileTap={{ scale: 0.98 }}
                           onClick={handleCreateService}
                           disabled={!newService.name || !newService.price || !newService.duration || uploadingImage}
-                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold hover:opacity-90 transition-all shadow-2xl shadow-[#FFD700]/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-brand to-brand-2 text-on-brand font-semibold hover:opacity-90 transition-all shadow-2xl shadow-accent-gold/30 disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           {uploadingImage ? 'Creating...' : 'Create Service'}
                         </motion.button>

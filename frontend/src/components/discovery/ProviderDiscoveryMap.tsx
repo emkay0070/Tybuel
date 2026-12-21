@@ -92,7 +92,7 @@ export function ProviderDiscoveryMap({ onProviderSelect }: ProviderDiscoveryMapP
         <p className="text-white/70 mb-4">Map unavailable due to connection error</p>
         <button
           onClick={() => setMapError(false)}
-          className="px-4 py-2 bg-gold text-black rounded-lg font-semibold hover:bg-[#C9A227] transition-colors"
+          className="px-4 py-2 bg-gold text-black rounded-lg font-semibold hover:bg-accent-gold-2 transition-colors"
         >
           Retry
         </button>
@@ -163,7 +163,7 @@ export function ProviderDiscoveryMap({ onProviderSelect }: ProviderDiscoveryMapP
                           router.push(`/book?provider_slug=${provider.slug}`);
                         }
                       }}
-                      className="flex items-center gap-1.5 text-black bg-gradient-to-r from-gold to-[#C9A227] px-3 py-1.5 rounded-lg text-xs font-semibold hover:brightness-110 active:scale-95 transition-all shadow-md shadow-gold/20"
+                      className="flex items-center gap-1.5 text-black bg-gradient-to-r from-gold to-accent-gold-2 px-3 py-1.5 rounded-lg text-xs font-semibold hover:brightness-110 active:scale-95 transition-all shadow-md shadow-gold/20"
                     >
                       Book Now <ArrowRight className="w-3 h-3" />
                     </div>

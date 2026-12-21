@@ -108,7 +108,7 @@ export default function CareerPage() {
         className="bg-panel border border-edge-soft rounded-2xl p-6"
       >
         <div className="flex items-center gap-2 mb-4">
-          <Briefcase className="w-5 h-5 text-brand" />
+          <Briefcase className="w-5 h-5 text-brand-ink" />
           <h3 className="font-semibold text-ink">Experience</h3>
         </div>
         <p className="text-3xl font-bold text-ink">{careerStats?.yearsExperience} Years</p>
@@ -123,7 +123,7 @@ export default function CareerPage() {
         className="bg-panel border border-edge-soft rounded-2xl p-6"
       >
         <div className="flex items-center gap-2 mb-4">
-          <Award className="w-5 h-5 text-brand" />
+          <Award className="w-5 h-5 text-brand-ink" />
           <h3 className="font-semibold text-ink">Certifications</h3>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -146,7 +146,7 @@ export default function CareerPage() {
         className="bg-panel border border-edge-soft rounded-2xl p-6"
       >
         <div className="flex items-center gap-2 mb-4">
-          <Zap className="w-5 h-5 text-brand" />
+          <Zap className="w-5 h-5 text-brand-ink" />
           <h3 className="font-semibold text-ink">Achievements</h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -161,7 +161,7 @@ export default function CareerPage() {
               <div className="text-4xl mb-3">{achievement.icon}</div>
               <p className="font-medium text-ink mb-2">{achievement.title}</p>
               <p className="text-xs text-ink-soft">{new Date(achievement.date).toLocaleDateString()}</p>
-              <span className="inline-block mt-3 px-2 py-1 rounded-full text-xs font-medium bg-brand/15 text-brand capitalize">
+              <span className="inline-block mt-3 px-2 py-1 rounded-full text-xs font-medium bg-brand/15 text-brand-ink capitalize">
                 {achievement.type}
               </span>
             </motion.div>
@@ -177,7 +177,7 @@ export default function CareerPage() {
         className="bg-panel border border-edge-soft rounded-2xl p-6"
       >
         <div className="flex items-center gap-2 mb-4">
-          <Briefcase className="w-5 h-5 text-brand" />
+          <Briefcase className="w-5 h-5 text-brand-ink" />
           <h3 className="font-semibold text-ink">Employment History</h3>
         </div>
         <div className="space-y-4">

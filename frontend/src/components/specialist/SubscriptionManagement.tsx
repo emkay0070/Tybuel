@@ -38,7 +38,7 @@ export default function SubscriptionManagement({
       <div className="bg-gradient-to-br from-brand/20 to-brand-2/10 border border-brand/30 rounded-2xl p-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-12 h-12 rounded-full bg-brand/25 flex items-center justify-center">
-            <Sparkles className="w-6 h-6 text-brand" />
+            <Sparkles className="w-6 h-6 text-brand-ink" />
           </div>
           <div>
             <h3 className="text-lg font-bold text-ink">Pro Plan</h3>

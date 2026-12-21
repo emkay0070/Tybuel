@@ -28,7 +28,7 @@ export function FAQAccordion({ faqs, variant = 'default' }: FAQAccordionProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 mb-4">
-        <HelpCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+        <HelpCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
         <h3 className="text-xl font-semibold text-text-primary">Frequently Asked Questions</h3>
       </div>
 

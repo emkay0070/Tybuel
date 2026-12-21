@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { Loader2, Save, Clock, Rocket, ShieldAlert } from 'lucide-react';
 import { useRole } from '@/contexts/RoleContext';
+import { GlassSwitch } from '@/components/ui/switch';
 import ScheduleMigrationBanner from './ScheduleMigrationBanner';
 
 const DAYS_OF_WEEK = [
@@ -136,7 +137,7 @@ export default function OperatingHoursTab() {
   if (roleLoading || isLoading) {
     return (
       <div className="flex justify-center items-center py-20">
-        <Loader2 className="w-8 h-8 text-[#FFD700] animate-spin" />
+        <Loader2 className="w-8 h-8 text-accent-gold animate-spin" />
       </div>
     );
   }
@@ -159,7 +160,7 @@ export default function OperatingHoursTab() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h2 className="text-xl font-semibold text-text-primary mb-1 flex items-center gap-2">
-            <Clock className="w-5 h-5 text-[#FFD700]" />
+            <Clock className="w-5 h-5 text-accent-gold" />
             Operating Hours
             <span className={`ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider ${
               publishStatus === 'ACTIVE'
@@ -190,7 +191,7 @@ export default function OperatingHoursTab() {
           <button
             onClick={() => updateMutation.mutate()}
             disabled={!canSave || updateMutation.isPending}
-            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity"
+            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity"
           >
             {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {willSaveAsDraft ? 'Save Draft' : 'Save Changes'}
@@ -215,19 +216,11 @@ export default function OperatingHoursTab() {
                 <div className="flex items-center justify-between w-full sm:w-1/3 mb-4 sm:mb-0">
                   <span className="text-text-primary font-medium w-28">{schedule.day_of_week}</span>
 
-                  {/* Toggle switch */}
-                  <button
-                    onClick={() => handleToggleClosed(schedule.day_of_week)}
-                    className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 ${
-                      !schedule.is_closed ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
-                    }`}
-                  >
-                    <div
-                      className={`w-5 h-5 rounded-full bg-foreground transition-transform ${
-                        !schedule.is_closed ? 'translate-x-6' : 'translate-x-0.5'
-                      }`}
-                    />
-                  </button>
+                  <GlassSwitch
+                    checked={!schedule.is_closed}
+                    onCheckedChange={() => handleToggleClosed(schedule.day_of_week)}
+                    aria-label={`Open on ${schedule.day_of_week}`}
+                  />
                 </div>
 
                 <div className="flex items-center gap-4 w-full sm:w-auto">
@@ -241,14 +234,14 @@ export default function OperatingHoursTab() {
                         type="time"
                         value={schedule.open_time || ''}
                         onChange={(e) => handleTimeChange(schedule.day_of_week, 'open_time', e.target.value)}
-                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700] w-[110px]"
+                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold w-[110px]"
                       />
                       <span className="text-text-secondary text-sm">to</span>
                       <input
                         type="time"
                         value={schedule.close_time || ''}
                         onChange={(e) => handleTimeChange(schedule.day_of_week, 'close_time', e.target.value)}
-                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700] w-[110px]"
+                        className="bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold w-[110px]"
                       />
                     </div>
                   )}

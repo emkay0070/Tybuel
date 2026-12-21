@@ -109,7 +109,7 @@ export default function SpecialistLoginPage() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand transition-colors cursor-pointer"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand-ink transition-colors cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -128,7 +128,7 @@ export default function SpecialistLoginPage() {
           {/* Footer */}
           <div className="mt-6 pt-5 border-t border-edge-soft text-center text-xs text-ink-soft space-y-2">
             <p>Need an account? Contact your salon administrator or register as a professional.</p>
-            <Link href="/login" className="inline-block text-brand hover:underline font-medium">
+            <Link href="/login" className="inline-block text-brand-ink hover:underline font-medium">
               Go to unified sign in →
             </Link>
           </div>

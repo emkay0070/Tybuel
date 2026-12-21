@@ -195,7 +195,7 @@ export default function BookingContent() {
                       <p className="text-ink font-semibold text-left text-sm lg:text-base truncate">{service.name}</p>
                       <p className="text-ink-soft text-xs lg:text-sm mt-1 text-left">{service.duration} minutes</p>
                     </div>
-                    <span className="text-brand font-bold text-sm lg:text-lg ml-2 flex-shrink-0">UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                    <span className="text-brand-ink font-bold text-sm lg:text-lg ml-2 flex-shrink-0">UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
                   </div>
                 </button>
               ))
@@ -208,7 +208,7 @@ export default function BookingContent() {
           <div className="space-y-3">
             <h3 className="text-base lg:text-lg font-display font-semibold text-ink">Select a {terminology.specialist}</h3>
             <div className="bg-brand/10 border border-brand/25 rounded-lg p-2 lg:p-3">
-              <p className="text-brand text-[10px] lg:text-xs">
+              <p className="text-brand-ink text-[10px] lg:text-xs">
                 Only {terminology.specialistPlural.toLowerCase()} with active beauty practice assignments are bookable
               </p>
             </div>
@@ -376,7 +376,7 @@ export default function BookingContent() {
         {!providerId && (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <div className="w-16 h-16 rounded-full bg-brand/15 flex items-center justify-center mb-4">
-              <Calendar className="w-8 h-8 text-brand" />
+              <Calendar className="w-8 h-8 text-brand-ink" />
             </div>
             <h2 className="font-display text-xl font-semibold text-ink mb-2">No Provider Selected</h2>
             <p className="text-ink-soft mb-6 max-w-md">

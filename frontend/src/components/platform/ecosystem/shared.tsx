@@ -9,7 +9,7 @@ const TONE_CLASSES: Record<Tone, string> = {
   ok: 'bg-ok/10 text-ok border-ok/30',
   warn: 'bg-warn/10 text-warn border-warn/30',
   bad: 'bg-bad/10 text-bad border-bad/30',
-  brand: 'bg-brand/15 text-brand border-brand/25',
+  brand: 'bg-brand/15 text-brand-ink border-brand/25',
   mute: 'bg-panel-2 text-ink-soft border-edge',
 };
 
@@ -155,7 +155,7 @@ export function EcosystemForbidden({ module }: { module: string }) {
 export function LoadingRow({ label }: { label: string }) {
   return (
     <div className="p-10 flex items-center justify-center gap-2 text-sm text-ink-soft">
-      <Loader2 className="w-5 h-5 animate-spin text-brand" />
+      <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
       <span>{label}</span>
     </div>
   );

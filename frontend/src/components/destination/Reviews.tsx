@@ -57,7 +57,7 @@ export function Reviews({ reviews, averageRating, totalReviews, showReply = true
         <h3 className="text-xl font-semibold text-text-primary">Reviews</h3>
         {averageRating && (
           <div className="flex items-center gap-2">
-            <Star className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+            <Star className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
             <span className="font-semibold text-text-primary">{averageRating}</span>
             <span className="text-sm text-text-secondary">({totalReviews || reviews.length} reviews)</span>
           </div>
@@ -91,7 +91,7 @@ export function Reviews({ reviews, averageRating, totalReviews, showReply = true
                   <div
                     className="w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold"
                     style={{
-                      background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+                      background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                       borderRadius: 'var(--brand-border-radius, 16px)'
                     }}
                   >
@@ -109,7 +109,7 @@ export function Reviews({ reviews, averageRating, totalReviews, showReply = true
                     key={i}
                     className={`w-4 h-4 ${i < review.rating ? 'fill-current' : ''}`}
                     style={{
-                      color: i < review.rating ? 'var(--brand-primary, #FFD700)' : 'var(--color-border-light, rgba(255,255,255,0.1))'
+                      color: i < review.rating ? 'var(--brand-primary, var(--brand))' : 'var(--color-border-light, rgba(255,255,255,0.1))'
                     }}
                   />
                 ))}
@@ -127,7 +127,7 @@ export function Reviews({ reviews, averageRating, totalReviews, showReply = true
               <button
                 onClick={() => toggleExpand(review.id)}
                 className="text-sm font-medium flex items-center gap-1 mb-4"
-                style={{ color: 'var(--brand-primary, #FFD700)' }}
+                style={{ color: 'var(--brand-primary, var(--brand))' }}
               >
                 {expandedReviews.has(review.id) ? (
                   <>

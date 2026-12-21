@@ -20,10 +20,10 @@ const planIcons: Record<string, LucideIcon> = {
 
 const planColors: Record<string, string> = {
   'free-trial': 'from-emerald-500 to-teal-600',
-  starter:      'from-[#8D74BD] to-[#46336E]',
-  professional: 'from-[#AD61F9] to-[#7C1CF0]',
-  premium:      'from-[#7C1CF0] to-[#3A0299]',
-  enterprise:   'from-[#3A0299] to-[#7C1CF0]',
+  starter:      'from-ink-mute to-ink-soft',
+  professional: 'from-brand-orchid to-brand-vivid',
+  premium:      'from-brand-vivid to-brand-deep',
+  enterprise:   'from-brand-deep to-brand-vivid',
 };
 
 interface MembershipPlan {
@@ -114,7 +114,7 @@ export default function MembershipScene() {
       hint="No credit card required. Cancel anytime."
     >
       <div className="text-center mb-8">
-        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3 font-mono">
+        <p className="text-brand-ink text-xs font-semibold tracking-widest uppercase mb-3 font-mono">
           Your {terminology.business.toLowerCase()} is ready
         </p>
         <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
@@ -127,7 +127,7 @@ export default function MembershipScene() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="w-8 h-8 text-brand animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
         </div>
       ) : error ? (
         <div className="text-center py-8 text-bad">Failed to load plans</div>
@@ -137,7 +137,7 @@ export default function MembershipScene() {
         <>
           {recommendedPlan && (
             <div className="flex items-start gap-2.5 mb-4 rounded-2xl border border-brand/30 bg-brand/[0.07] px-4 py-3">
-              <Sparkles className="w-4 h-4 text-brand flex-shrink-0 mt-0.5" />
+              <Sparkles className="w-4 h-4 text-brand-ink flex-shrink-0 mt-0.5" />
               <p className="text-xs text-ink-soft leading-relaxed">
                 <span className="font-semibold text-ink">Suggested for you: </span>
                 {recommendedPlan.name} — fits {intendedBranches}{' '}
@@ -153,7 +153,7 @@ export default function MembershipScene() {
           {plans.map((plan: MembershipPlan, i: number) => {
             const key = plan.slug || plan.name.toLowerCase();
             const Icon = planIcons[key] || Star;
-            const gradient = planColors[key] || 'from-[#7C1CF0] to-[#3A0299]';
+            const gradient = planColors[key] || 'from-brand-vivid to-brand-deep';
             const isSelected = selectedPlanId === plan.id;
             const isPopular = key === 'professional' || key === 'premium';
             const isRecommended = recommendedPlan?.id === plan.id;
@@ -234,7 +234,7 @@ export default function MembershipScene() {
                   {Array.isArray(plan.features) &&
                     plan.features.map((f: string, fi: number) => (
                       <div key={fi} className="flex items-center gap-1.5 text-xs text-ink-soft">
-                        <Check className="w-3 h-3 text-brand flex-shrink-0" />
+                        <Check className="w-3 h-3 text-brand-ink flex-shrink-0" />
                         {f}
                       </div>
                     ))}

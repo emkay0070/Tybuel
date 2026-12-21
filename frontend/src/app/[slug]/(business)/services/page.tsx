@@ -305,7 +305,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                     }`}
                   >
                     <span>{category.name}</span>
-                    <span className={`hidden lg:inline text-xs ${activeCategory === category.name ? 'text-brand' : 'text-ink-soft'}`}>
+                    <span className={`hidden lg:inline text-xs ${activeCategory === category.name ? 'text-brand-ink' : 'text-ink-soft'}`}>
                       {category.count}
                     </span>
                   </button>
@@ -360,14 +360,14 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                 <p role="alert" className="p-6">Services unavailable. <button className="underline" onClick={()=>refetch()}>Retry</button></p>
                 : !paginatedServices.length ? (
                   <div className="p-8 text-center text-ink-soft">
-                    {services.length ? <><p>No matching services</p><button className="mt-3 text-brand underline" onClick={()=>{setCurrentPage(1);setSearchTerm('');setActiveCategory('All Services');setStatus('all')}}>Clear filters</button></> : 'Add your first service to get started.'}
+                    {services.length ? <><p>No matching services</p><button className="mt-3 text-brand-ink underline" onClick={()=>{setCurrentPage(1);setSearchTerm('');setActiveCategory('All Services');setStatus('all')}}>Clear filters</button></> : 'Add your first service to get started.'}
                   </div>
                 ) : (
                   <div className={viewMode==='grid'?'grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-4 p-4':'divide-y divide-edge'}>
                     {paginatedServices.map(service=>(
                       <article key={service.id} className={'relative min-w-0 hover:bg-brand/5 '+(viewMode==='grid'?'rounded-2xl border border-edge bg-panel shadow-sm':'')}>
                         <button onClick={()=>openDetails(service)} className={'flex w-full gap-3 p-4 text-left '+(viewMode==='grid'?'flex-col':'items-center pr-14')}>
-                          <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand/10 text-brand">
+                          <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand/10 text-brand-ink">
                             {serviceImage(service)?<img alt="" src={serviceImage(service)} className="size-full object-cover"/>:<Scissors size={20}/>}
                           </span>
                           <span className="min-w-0 flex-1 break-words">
@@ -409,7 +409,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                       onClick={() => setCurrentPage(i + 1)}
                       className={`w-7 h-7 flex items-center justify-center rounded text-xs font-medium transition-colors ${
                         currentPage === i + 1
-                          ? 'bg-brand/20 text-brand border border-brand/30'
+                          ? 'bg-brand/20 text-brand-ink border border-brand/30'
                           : 'text-ink-soft hover:bg-brand/10 border border-transparent hover:border-edge'
                       }`}
                     >
@@ -457,7 +457,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
               <div className="mb-4 flex rounded-xl bg-panel-2 p-1">
                 {['Step by step','Sections'].map((label,index)=>(
                   <button type="button" key={label} aria-pressed={sections===(index===1)} onClick={()=>changeLayout(index===1)}
-                    className={'min-h-10 flex-1 rounded-lg text-sm '+(sections===(index===1)?'bg-panel font-semibold text-brand shadow-sm':'text-ink-soft')}>{label}</button>
+                    className={'min-h-10 flex-1 rounded-lg text-sm '+(sections===(index===1)?'bg-panel font-semibold text-brand-ink shadow-sm':'text-ink-soft')}>{label}</button>
                 ))}
               </div>
               {!sections&&<div className="mb-5 flex items-center gap-2 text-xs text-ink-soft">
@@ -767,7 +767,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                               <polyline points="20 6 9 17 4 12"></polyline>
                             </svg>
                           </div>
-                          <span className="text-ink text-sm font-medium group-hover:text-brand transition-colors">Active Service</span>
+                          <span className="text-ink text-sm font-medium group-hover:text-brand-ink transition-colors">Active Service</span>
                         </label>
                       </motion.div>
 
@@ -837,7 +837,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                     <div>
                       <h3 className="text-2xl font-bold text-ink mb-2">{selectedService.name}</h3>
                       <div className="flex items-center gap-3">
-                        <span className="bg-brand/10 text-brand text-xs px-2.5 py-1 rounded-md font-medium border border-brand/20">
+                        <span className="bg-brand/10 text-brand-ink text-xs px-2.5 py-1 rounded-md font-medium border border-brand/20">
                           {selectedService.category}
                         </span>
                         <div className="flex items-center gap-1.5 text-ink-soft text-sm">

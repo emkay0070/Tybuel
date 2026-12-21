@@ -47,7 +47,7 @@ const pair='grid gap-4 lg:grid-cols-2';
 function Section({title,href,children}:{title:string;href?:string;children:ReactNode}) {
   return <section className={panel}>
     <h2 className="mb-5 font-semibold md:text-lg">{href ?
-      <Link className="flex items-center justify-between gap-2 hover:text-brand" href={href}>{title}<ArrowUpRight size={18} className="text-brand"/></Link> : title}</h2>
+      <Link className="flex items-center justify-between gap-2 hover:text-brand-ink" href={href}>{title}<ArrowUpRight size={18} className="text-brand-ink"/></Link> : title}</h2>
     {children}
   </section>
 }
@@ -107,7 +107,7 @@ export default function Report({kind}:{kind:Kind}) {
   });
   if (isLoading || pending) return <Loading/>;
   if (!ready || !data) return <div className={panel}><Empty>Report unavailable</Empty>
-    {ready && <button className="min-h-11 text-brand" onClick={()=>refetch()}>Retry</button>}</div>;
+    {ready && <button className="min-h-11 text-brand-ink" onClick={()=>refetch()}>Retry</button>}</div>;
 
   const groups=data.finance.by_currency;
   const codes=Object.keys(groups);

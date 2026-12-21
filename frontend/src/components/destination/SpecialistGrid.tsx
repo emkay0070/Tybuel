@@ -64,7 +64,7 @@ export function SpecialistGrid({ specialists, onSpecialistClick, variant = 'full
                 <div
                   className="w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold"
                   style={{
-                    background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+                    background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                 >
@@ -82,7 +82,7 @@ export function SpecialistGrid({ specialists, onSpecialistClick, variant = 'full
             {/* Rating */}
             {specialist.rating && (
               <div className="flex items-center gap-1 mb-3">
-                <Star className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Star className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 <span className="font-semibold text-text-primary">{specialist.rating}</span>
                 {specialist.reviewCount && (
                   <span className="text-sm text-text-secondary">({specialist.reviewCount})</span>
@@ -129,7 +129,7 @@ export function SpecialistGrid({ specialists, onSpecialistClick, variant = 'full
                 <button
                   className="text-sm font-medium px-3 py-1.5 rounded-lg bg-gold/10 border border-gold/20 hover:bg-gold/20 transition-colors"
                   style={{
-                    color: 'var(--brand-primary, #FFD700)',
+                    color: 'var(--brand-primary, var(--brand))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                 >

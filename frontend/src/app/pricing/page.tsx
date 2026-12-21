@@ -98,12 +98,12 @@ export default function PricingPage() {
           <div className="hidden md:flex items-center gap-8 text-sm text-ink-soft">
             <button
               onClick={() => router.push('/')}
-              className="hover:text-brand transition-colors duration-300 cursor-pointer font-medium flex items-center gap-1.5"
+              className="hover:text-brand-ink transition-colors duration-300 cursor-pointer font-medium flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Home
             </button>
-            <span className="text-brand font-medium">Pricing</span>
+            <span className="text-brand-ink font-medium">Pricing</span>
           </div>
 
           <div className="hidden md:flex items-center gap-3">
@@ -133,7 +133,7 @@ export default function PricingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand/[0.07] px-4 py-1.5 text-xs font-medium text-brand">
+            <span className="inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand/[0.07] px-4 py-1.5 text-xs font-medium text-brand-ink">
               <Sparkles className="w-3.5 h-3.5" />
               Packages &amp; Pricing
             </span>
@@ -151,7 +151,7 @@ export default function PricingPage() {
         {/* Catalogue */}
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <Loader2 className="w-8 h-8 text-brand animate-spin" />
+            <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
             <p className="text-sm text-ink-soft">Loading packages…</p>
           </div>
         ) : error ? (
@@ -213,11 +213,11 @@ export default function PricingPage() {
 
                     <div className="mt-4 flex flex-wrap gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-lg border border-edge-soft bg-panel-2/50 px-2.5 py-1 text-[11px] text-ink-soft">
-                        <Users className="w-3 h-3 text-brand" />
+                        <Users className="w-3 h-3 text-brand-ink" />
                         {capacityLabel(plan.staff_limit, 'staff member', 'staff members')}
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-lg border border-edge-soft bg-panel-2/50 px-2.5 py-1 text-[11px] text-ink-soft">
-                        <MapPin className="w-3 h-3 text-brand" />
+                        <MapPin className="w-3 h-3 text-brand-ink" />
                         {capacityLabel(plan.branches_limit, 'location', 'locations')}
                       </span>
                     </div>
@@ -233,7 +233,7 @@ export default function PricingPage() {
 
                     {support && (
                       <p className="mt-4 flex items-center gap-1.5 text-xs text-ink-mute">
-                        <Mail className="w-3.5 h-3.5 text-brand" />
+                        <Mail className="w-3.5 h-3.5 text-brand-ink" />
                         {support}
                       </p>
                     )}
@@ -269,13 +269,13 @@ export default function PricingPage() {
             &copy; {new Date().getFullYear()} TYBUEL by EOXY STUDIO — Yo.Experience. All rights reserved.
           </span>
           <div className="flex items-center gap-4 text-[11px] text-ink-soft">
-            <button onClick={() => router.push('/')} className="hover:text-brand transition-colors cursor-pointer">
+            <button onClick={() => router.push('/')} className="hover:text-brand-ink transition-colors cursor-pointer">
               Home
             </button>
-            <button onClick={() => router.push('/login')} className="hover:text-brand transition-colors cursor-pointer">
+            <button onClick={() => router.push('/login')} className="hover:text-brand-ink transition-colors cursor-pointer">
               Sign In
             </button>
-            <button onClick={() => router.push('/register')} className="hover:text-brand transition-colors cursor-pointer">
+            <button onClick={() => router.push('/register')} className="hover:text-brand-ink transition-colors cursor-pointer">
               Launch Your Business
             </button>
           </div>

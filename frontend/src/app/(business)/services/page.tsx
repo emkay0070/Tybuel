@@ -209,7 +209,7 @@ export default function ServicesPage() {
               setShowTaxonomySelector(false);
               setTaxonomySearch('');
               setIsModalOpen(true);
-            }} className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-medium hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10 text-sm">
+            }} className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-medium hover:opacity-90 transition-opacity shadow-lg shadow-accent-gold/10 text-sm">
               <Plus className="w-4 sm:w-5 h-4 sm:h-5" />
               <span className="hidden sm:inline">Add New Service</span>
               <span className="sm:hidden">Add</span>
@@ -225,7 +225,7 @@ export default function ServicesPage() {
             <div className="bg-card border border-border-light rounded-2xl p-4 backdrop-blur-md">
               <div className="flex items-center justify-between mb-3 lg:mb-4 px-2">
                 <h3 className="text-text-primary font-medium text-sm">Categories</h3>
-                <button className="hidden lg:flex w-6 h-6 rounded bg-[#FFD700]/10 text-gold items-center justify-center hover:bg-[#FFD700]/20 transition-colors">
+                <button className="hidden lg:flex w-6 h-6 rounded bg-accent-gold/10 text-gold items-center justify-center hover:bg-accent-gold/20 transition-colors">
                   <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -237,7 +237,7 @@ export default function ServicesPage() {
                     onClick={() => setActiveCategory(category.name)}
                     className={`shrink-0 lg:w-full flex items-center justify-between px-4 lg:px-3 py-2 lg:py-2.5 rounded-full lg:rounded-xl text-sm transition-colors ${
                       activeCategory === category.name 
-                        ? 'bg-[#FFD700] text-black lg:bg-[#FFD700]/10 lg:border-l-2 lg:border-[#FFD700] lg:text-text-primary font-medium' 
+                        ? 'bg-brand text-on-brand lg:bg-accent-gold/10 lg:border-l-2 lg:border-accent-gold lg:text-text-primary font-medium' 
                         : 'bg-card lg:bg-transparent text-text-secondary hover:bg-white/10 lg:hover:bg-card hover:text-text-primary lg:border-l-2 lg:border-transparent'
                     }`}
                   >
@@ -251,15 +251,15 @@ export default function ServicesPage() {
             </div>
 
             {/* Promo Card (Hidden on Mobile) */}
-            <div className="hidden lg:block bg-gradient-to-b from-[#FFD700]/5 to-transparent border border-[#FFD700]/10 rounded-2xl p-6 text-center">
-              <div className="w-12 h-12 mx-auto bg-[#FFD700]/10 rounded-xl flex items-center justify-center mb-4">
+            <div className="hidden lg:block bg-gradient-to-b from-accent-gold/5 to-transparent border border-accent-gold/10 rounded-2xl p-6 text-center">
+              <div className="w-12 h-12 mx-auto bg-accent-gold/10 rounded-xl flex items-center justify-center mb-4">
                 <Sparkles className="w-6 h-6 text-gold" />
               </div>
               <h4 className="text-text-primary font-medium mb-2">Organize your services</h4>
               <p className="text-text-secondary text-xs leading-relaxed mb-6">
                 Create categories to keep your services organized and make booking easier for your clients.
               </p>
-              <button className="w-full py-2.5 bg-[#FFD700]/10 text-gold hover:bg-[#FFD700]/20 transition-colors rounded-xl text-sm font-medium border border-[#FFD700]/20 flex items-center justify-center gap-2">
+              <button className="w-full py-2.5 bg-accent-gold/10 text-gold hover:bg-accent-gold/20 transition-colors rounded-xl text-sm font-medium border border-accent-gold/20 flex items-center justify-center gap-2">
                 <Plus className="w-4 h-4" /> Add Category
               </button>
             </div>
@@ -277,15 +277,15 @@ export default function ServicesPage() {
                   placeholder="Search services..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 bg-black/20 border border-border-light rounded-lg text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                  className="w-full pl-9 pr-4 py-2 bg-black/20 border border-border-light rounded-lg text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-accent-gold/50 transition-colors text-sm"
                 />
               </div>
               <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto flex-wrap">
-                <select className="bg-black/20 border border-border-light rounded-lg text-text-primary text-sm px-3 py-2 outline-none focus:border-[#FFD700]/50">
+                <select className="bg-black/20 border border-border-light rounded-lg text-text-primary text-sm px-3 py-2 outline-none focus:border-accent-gold/50">
                   <option value="all">All Categories</option>
                   {Object.keys(categoriesMap).map(cat => <option key={cat} value={cat}>{cat}</option>)}
                 </select>
-                <select className="bg-black/20 border border-border-light rounded-lg text-text-primary text-sm px-3 py-2 outline-none focus:border-[#FFD700]/50">
+                <select className="bg-black/20 border border-border-light rounded-lg text-text-primary text-sm px-3 py-2 outline-none focus:border-accent-gold/50">
                   <option value="all">All Status</option>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
@@ -293,13 +293,13 @@ export default function ServicesPage() {
                 <div className="flex items-center bg-black/20 border border-border-light rounded-lg p-1">
                   <button 
                     onClick={() => setViewMode('list')}
-                    className={`p-1.5 rounded ${viewMode === 'list' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'}`}
+                    className={`p-1.5 rounded ${viewMode === 'list' ? 'bg-brand text-on-brand' : 'text-text-secondary hover:text-text-primary'}`}
                   >
                     <List className="w-4 h-4" />
                   </button>
                   <button 
                     onClick={() => setViewMode('grid')}
-                    className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-[#FFD700] text-black' : 'text-text-secondary hover:text-text-primary'}`}
+                    className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-brand text-on-brand' : 'text-text-secondary hover:text-text-primary'}`}
                   >
                     <LayoutGrid className="w-4 h-4" />
                   </button>
@@ -327,7 +327,7 @@ export default function ServicesPage() {
                       setShowTaxonomySelector(false);
                       setTaxonomySearch('');
                       setIsModalOpen(true);
-                    }} className="px-6 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-medium rounded-xl hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10 text-sm">
+                    }} className="px-6 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand font-medium rounded-xl hover:opacity-90 transition-opacity shadow-lg shadow-accent-gold/10 text-sm">
                       Add First Service
                     </button>
                   </div>
@@ -354,7 +354,7 @@ export default function ServicesPage() {
                               {service.image_path ? (
                                 <img src={`/backend/storage/${service.image_path}`} alt={service.name} className="w-full h-full object-cover" />
                               ) : (
-                                <div className="w-full h-full bg-gradient-to-br from-[#FFD700]/20 to-[#FFD700]/5 flex items-center justify-center">
+                                <div className="w-full h-full bg-gradient-to-br from-accent-gold/20 to-accent-gold/5 flex items-center justify-center">
                                   <Scissors className="w-5 h-5 text-gold" />
                                 </div>
                               )}
@@ -366,7 +366,7 @@ export default function ServicesPage() {
                           </div>
                         </td>
                         <td className="p-4">
-                          <span className="bg-[#FFD700]/10 text-gold text-[10px] px-2 py-1 rounded font-medium border border-[#FFD700]/20 whitespace-nowrap">
+                          <span className="bg-accent-gold/10 text-gold text-[10px] px-2 py-1 rounded font-medium border border-accent-gold/20 whitespace-nowrap">
                             {service.category}
                           </span>
                         </td>
@@ -381,7 +381,7 @@ export default function ServicesPage() {
                         <td className="p-4 w-40">
                           <div className="w-full bg-white/10 rounded-full h-1.5 mb-1.5 overflow-hidden">
                             <div 
-                              className="bg-[#FFD700] h-1.5 rounded-full" 
+                              className="bg-accent-gold h-1.5 rounded-full" 
                               style={{ width: `${Math.min(100, (service.bookings_count || 0) / 4)}%` }}
                             ></div>
                           </div>
@@ -423,7 +423,7 @@ export default function ServicesPage() {
                       Massage:  'from-teal-500/60 to-teal-700/40',
                       Waxing:   'from-orange-500/60 to-orange-700/40',
                     };
-                    const stripeGradient = categoryColors[service.category] ?? 'from-[#FFD700]/50 to-[#C9A227]/30';
+                    const stripeGradient = categoryColors[service.category] ?? 'from-accent-gold/50 to-accent-gold-2/30';
 
                     return (
                       <motion.div
@@ -476,7 +476,7 @@ export default function ServicesPage() {
 
                           {/* Bottom: price + bookings */}
                           <div className="flex items-center justify-between mt-auto pt-3 border-t border-white/[0.04]">
-                            <span className="text-[#FFD700] font-semibold text-sm">
+                            <span className="text-accent-gold font-semibold text-sm">
                               UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                             </span>
                             <span className="text-white/30 text-[10px]">
@@ -495,7 +495,7 @@ export default function ServicesPage() {
                           </button>
                           <button
                             onClick={() => openDetails(service)}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-black bg-[#FFD700] hover:bg-[#FFD700]/90 rounded-lg transition"
+                            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-black bg-accent-gold hover:bg-accent-gold/90 rounded-lg transition"
                           >
                             Details
                           </button>
@@ -527,7 +527,7 @@ export default function ServicesPage() {
                       onClick={() => setCurrentPage(i + 1)}
                       className={`w-7 h-7 flex items-center justify-center rounded text-xs font-medium transition-colors ${
                         currentPage === i + 1 
-                          ? 'bg-[#FFD700]/20 text-gold border border-[#FFD700]/30' 
+                          ? 'bg-accent-gold/20 text-gold border border-accent-gold/30' 
                           : 'text-text-secondary hover:bg-white/10 border border-transparent hover:border-border-light'
                       }`}
                     >
@@ -615,7 +615,7 @@ export default function ServicesPage() {
                     required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                    className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-colors text-sm"
                   />
                 </div>
 
@@ -625,7 +625,7 @@ export default function ServicesPage() {
                     <button
                       type="button"
                       onClick={() => setShowTaxonomySelector(true)}
-                      className="w-full p-3 bg-black/20 border border-border-light rounded-xl text-left text-text-secondary hover:border-[#FFD700]/50 hover:text-text-primary transition-colors text-sm"
+                      className="w-full p-3 bg-black/20 border border-border-light rounded-xl text-left text-text-secondary hover:border-accent-gold/50 hover:text-text-primary transition-colors text-sm"
                     >
                       {formData.craft_taxonomy_id 
                         ? (() => {
@@ -642,7 +642,7 @@ export default function ServicesPage() {
                         value={taxonomySearch}
                         onChange={(e) => setTaxonomySearch(e.target.value)}
                         placeholder="Search craft type..."
-                        className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                        className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-colors text-sm"
                       />
                       <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                         {filteredTaxonomy.slice(0, 10).map((item: any, index: any) => (
@@ -656,8 +656,8 @@ export default function ServicesPage() {
                             }}
                             className={`w-full text-left p-3 rounded-xl text-sm transition-colors ${
                               formData.craft_taxonomy_id === item.id
-                                ? 'bg-[#FFD700]/20 border border-[#FFD700]/40 text-text-primary shadow-lg shadow-[#FFD700]/10'
-                                : 'bg-black/20 border border-border-light hover:border-[#FFD700]/30 text-text-secondary'
+                                ? 'bg-accent-gold/20 border border-accent-gold/40 text-text-primary shadow-lg shadow-accent-gold/10'
+                                : 'bg-black/20 border border-border-light hover:border-accent-gold/30 text-text-secondary'
                             }`}
                           >
                             <p className="font-medium">{item.name}</p>
@@ -688,7 +688,7 @@ export default function ServicesPage() {
                       min="0"
                       value={formData.price}
                       onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                      className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                      className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-colors text-sm"
                     />
                   </div>
 
@@ -700,7 +700,7 @@ export default function ServicesPage() {
                       min="1"
                       value={formData.duration}
                       onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
-                      className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                      className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-colors text-sm"
                     />
                   </div>
                 </div>
@@ -712,7 +712,7 @@ export default function ServicesPage() {
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     rows={2}
-                    className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors resize-none text-sm"
+                    className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-colors resize-none text-sm"
                   />
                 </div>
 
@@ -722,7 +722,7 @@ export default function ServicesPage() {
                     type="text"
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-colors text-sm"
+                    className="w-full px-3 py-2 bg-black/20 border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-colors text-sm"
                   />
                 </div>
 
@@ -733,7 +733,7 @@ export default function ServicesPage() {
                         type="checkbox"
                         checked={formData.active}
                         onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
-                        className="peer appearance-none w-5 h-5 border border-border-medium rounded bg-black/20 checked:bg-[#FFD700] checked:border-[#FFD700] transition-colors cursor-pointer"
+                        className="peer appearance-none w-5 h-5 border border-border-medium rounded bg-black/20 checked:bg-accent-gold checked:border-accent-gold transition-colors cursor-pointer"
                       />
                       <svg className="absolute w-3.5 h-3.5 pointer-events-none hidden peer-checked:block text-black left-[3px] top-[3px]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="20 6 9 17 4 12"></polyline>
@@ -753,7 +753,7 @@ export default function ServicesPage() {
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-bold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/20 text-sm"
+                    className="flex-1 px-4 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-bold hover:opacity-90 transition-opacity shadow-lg shadow-accent-gold/20 text-sm"
                   >
                     {editingServiceId ? 'Save Changes' : 'Save Service'}
                   </button>
@@ -795,7 +795,7 @@ export default function ServicesPage() {
                    {selectedService.image_path ? (
                       <img src={`/backend/storage/${selectedService.image_path}`} alt={selectedService.name} className="w-full h-full object-cover" />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-[#FFD700]/20 to-[#FFD700]/5 flex items-center justify-center">
+                      <div className="w-full h-full bg-gradient-to-br from-accent-gold/20 to-accent-gold/5 flex items-center justify-center">
                         <Scissors className="w-12 h-12 text-gold" />
                       </div>
                     )}
@@ -806,7 +806,7 @@ export default function ServicesPage() {
                     <div>
                       <h3 className="text-2xl font-bold text-text-primary mb-2">{selectedService.name}</h3>
                       <div className="flex items-center gap-3">
-                        <span className="bg-[#FFD700]/10 text-gold text-xs px-2.5 py-1 rounded-md font-medium border border-[#FFD700]/20">
+                        <span className="bg-accent-gold/10 text-gold text-xs px-2.5 py-1 rounded-md font-medium border border-accent-gold/20">
                           {selectedService.category}
                         </span>
                         <div className="flex items-center gap-1.5 text-text-secondary text-sm">
@@ -857,7 +857,7 @@ export default function ServicesPage() {
                          return (
                          <div key={i} className="w-full bg-card rounded-t-sm relative group hover:bg-white/10 transition-colors h-full flex items-end">
                            <div 
-                             className="w-full bg-[#FFD700] rounded-t-sm transition-all duration-500"
+                             className="w-full bg-accent-gold rounded-t-sm transition-all duration-500"
                              style={{ height: `${activeHeight}%` }}
                            ></div>
                          </div>

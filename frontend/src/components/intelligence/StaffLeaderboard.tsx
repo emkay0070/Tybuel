@@ -33,7 +33,7 @@ export default function StaffLeaderboard({ staff, currency }: StaffLeaderboardPr
       className="bg-panel min-w-0 rounded-3xl p-4 md:p-6 h-full "
     >
       <div className="flex items-center gap-2 mb-6">
-        <Award className="w-5 h-5 text-brand" />
+        <Award className="w-5 h-5 text-brand-ink" />
         <h2 className="text-lg font-semibold text-text-primary">Staff Intelligence</h2>
       </div>
 
@@ -49,14 +49,14 @@ export default function StaffLeaderboard({ staff, currency }: StaffLeaderboardPr
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-text-primary">{member.name}</h3>
-                  <span className="text-brand font-medium">{currency && member.revenue_generated != null ? currency+' '+member.revenue_generated.toLocaleString(undefined,{ maximumFractionDigits: 2 }) : '--'}</span>
+                  <span className="text-brand-ink font-medium">{currency && member.revenue_generated != null ? currency+' '+member.revenue_generated.toLocaleString(undefined,{ maximumFractionDigits: 2 }) : '--'}</span>
                 </div>
               </div>
 
               <div className="text-right">
                 {member.intelligence_score !== null ? (
                   <>
-                    <div className="text-sm font-bold text-brand">{member.intelligence_score}</div>
+                    <div className="text-sm font-bold text-brand-ink">{member.intelligence_score}</div>
                     <div className="text-[10px] text-text-muted uppercase">Int. Score</div>
                   </>
                 ) : (

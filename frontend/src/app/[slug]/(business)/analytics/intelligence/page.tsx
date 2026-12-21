@@ -115,7 +115,7 @@ function SalonIntelligenceCenterContent() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-text-primary">Deep Intelligence</h2>
-          <button className="text-sm text-brand hover:underline" onClick={()=>router.push(slug ? routes.analytics : '/analytics')} aria-label="Analytics overview">Explore full analytics →</button>
+          <button className="text-sm text-brand-ink hover:underline" onClick={()=>router.push(slug ? routes.analytics : '/analytics')} aria-label="Analytics overview">Explore full analytics →</button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

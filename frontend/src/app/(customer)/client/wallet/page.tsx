@@ -33,8 +33,8 @@ const personalMethods = [
     number: '077 *** **89',
     type: 'Mobile',
     icon: Smartphone,
-    gradient: 'from-[#C9A227]/20 to-[#FFD700]/5',
-    border: 'border-[#FFD700]/20'
+    gradient: 'from-accent-gold-2/20 to-accent-gold/5',
+    border: 'border-accent-gold/20'
   }
 ];
 
@@ -117,7 +117,7 @@ export default function ClientWalletPage() {
                   <Download className="w-4 h-4" />
                   Download receipt
                 </button>
-                <button className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-obsidian font-medium hover:opacity-90 rounded-full transition-opacity">
+                <button className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-accent-gold to-accent-gold-2 text-obsidian font-medium hover:opacity-90 rounded-full transition-opacity">
                   <CalendarPlus className="w-4 h-4" />
                   Book again
                 </button>

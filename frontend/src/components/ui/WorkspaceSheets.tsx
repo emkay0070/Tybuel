@@ -88,7 +88,7 @@ function Choices({title,value,options,change}:ChoiceProps){
     {options.map(o=><label key={o.value} className={'flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 text-sm focus-within:ring-2 focus-within:ring-brand '+(value===o.value?'bg-brand/10 font-semibold':'hover:bg-panel-2')}>
       <input className="sr-only" type="radio" name={group} checked={value===o.value} onChange={()=>change(o.value)}/>
       <span className="min-w-0 flex-1 break-words">{o.label}</span>{o.count}
-      {value===o.value?<CheckCircle2 size={17} className="text-brand"/>:<Circle size={17} className="text-ink-soft/40"/>}
+      {value===o.value?<CheckCircle2 size={17} className="text-brand-ink"/>:<Circle size={17} className="text-ink-soft/40"/>}
     </label>)}
   </fieldset>;
 }
@@ -99,10 +99,10 @@ export function ResponsiveChoice({title,value,options,change,filterTitle,childre
   const selected=options.find(o=>o.value===value)?.label;
   return <>
     <button ref={anchor} type="button" aria-haspopup="dialog" aria-expanded={draft!==null} aria-label={(filterTitle||title)+', '+selected}
-      className={children?'grid size-11 shrink-0 place-items-center rounded-2xl text-brand':field+' flex items-center justify-between gap-2 text-left'}
+      className={children?'grid size-11 shrink-0 place-items-center rounded-2xl text-brand-ink':field+' flex items-center justify-between gap-2 text-left'}
       onClick={()=>setDraft(value)}>{children||<><span className="truncate">{selected}</span><ChevronDown size={16}/></>}</button>
     {draft!==null&&<WorkspaceSheet title={filterTitle||title} anchor={anchor} close={()=>setDraft(null)}
-      extra={filterTitle&&<button type="button" className="min-h-11 text-sm text-brand" onClick={()=>setDraft(options[0].value)}>Reset</button>}
+      extra={filterTitle&&<button type="button" className="min-h-11 text-sm text-brand-ink" onClick={()=>setDraft(options[0].value)}>Reset</button>}
       footer={<Button size="lg" type="button" className="w-full" onClick={()=>{change(draft);setDraft(null)}}>{filterTitle?'Show results':'Done'}</Button>}>
       <Choices title={filterTitle?title:'Choose one'} options={options} value={draft} change={setDraft}/>
     </WorkspaceSheet>}
@@ -123,11 +123,11 @@ export function ShareSheet({title,url,close}:{title:string;url:string;close:()=>
   }
   return <WorkspaceSheet title={title} close={close}>
     <div className="grid gap-3 text-center">
-      <span className="mx-auto grid size-14 place-items-center rounded-full bg-brand/10 text-brand"><Link2/></span>
+      <span className="mx-auto grid size-14 place-items-center rounded-full bg-brand/10 text-brand-ink"><Link2/></span>
       <p className="text-sm text-ink-soft">Share only with the intended recipient.</p>
       <div className="flex items-center rounded-2xl bg-canvas pl-3">
         <input ref={link} readOnly aria-label="Invitation link" value={url} onFocus={e=>e.target.select()} className="min-w-0 flex-1 truncate bg-transparent text-sm"/>
-        <button type="button" className="grid size-12 place-items-center text-brand" aria-label="Copy link" onClick={copy}><Copy size={17}/></button>
+        <button type="button" className="grid size-12 place-items-center text-brand-ink" aria-label="Copy link" onClick={copy}><Copy size={17}/></button>
       </div>
       {message&&<p role="status" className="text-sm">{message}</p>}
       <Button size="lg" onClick={share}><Share2 size={17}/>{typeof navigator.share==='function'?'Share invitation':'Copy invitation link'}</Button>

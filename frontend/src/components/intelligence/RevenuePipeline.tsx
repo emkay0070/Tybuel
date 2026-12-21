@@ -34,7 +34,7 @@ export default function RevenuePipeline({ currency, revenue, fees }: RevenuePipe
     { label: 'Gateway Fees', amount: revenue.gateway_fees, pct: fees.gateway_pct, color: 'text-bad', isDeduction: true },
     { label: 'Platform Fees', amount: revenue.platform_fees, pct: fees.platform_pct, color: 'text-warn', isDeduction: true },
     { label: 'Refunds', amount: revenue.refunds, pct: fees.refunds_pct, color: 'text-warn', isDeduction: true },
-    { label: 'Net Revenue', amount: revenue.net, pct: fees.net_pct, color: 'text-brand', isImportant: true },
+    { label: 'Net Revenue', amount: revenue.net, pct: fees.net_pct, color: 'text-brand-ink', isImportant: true },
     { label: 'Pending Settlement', amount: revenue.settlement_pending, pct: null, color: 'text-text-secondary', isDeduction: true },
     { label: 'Cash in Hand', amount: revenue.cash_in_hand, pct: null, color: 'text-ok', isImportant: true },
   ];
@@ -46,7 +46,7 @@ export default function RevenuePipeline({ currency, revenue, fees }: RevenuePipe
       className="bg-panel min-w-0 rounded-3xl p-4 md:p-6  h-full flex flex-col"
     >
       <div className="flex items-center gap-2 mb-8">
-        <DollarSign className="w-5 h-5 text-brand" />
+        <DollarSign className="w-5 h-5 text-brand-ink" />
         <h2 className="text-lg font-semibold text-text-primary">Revenue Pipeline</h2>
       </div>
 
@@ -58,7 +58,7 @@ export default function RevenuePipeline({ currency, revenue, fees }: RevenuePipe
           <div key={node.label} className={`relative z-10 flex flex-wrap items-center justify-between py-3 ${node.isImportant ? 'my-2 bg-surface/50 p-3 rounded-xl border border-border-medium' : ''}`}>
             
             {/* The flow indicator icon */}
-            <div className={`w-12 flex justify-center ${node.isDeduction ? 'text-text-muted' : 'text-brand'}`}>
+            <div className={`w-12 flex justify-center ${node.isDeduction ? 'text-text-muted' : 'text-brand-ink'}`}>
               {i === 0 ? (
                 <div className="w-3 h-3 rounded-full bg-brand"></div>
               ) : i === nodes.length - 1 ? (

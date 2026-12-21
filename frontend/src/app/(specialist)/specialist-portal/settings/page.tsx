@@ -21,6 +21,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { specialistSettingsApi } from '@/services/specialist/api';
 import { apiClient } from '@/lib/api-client';
+import { GlassSwitch } from '@/components/ui/switch';
 
 type AvailabilityDay = {
   day: string;
@@ -434,18 +435,11 @@ export default function SettingsPage() {
                           Manage →
                         </button>
                       ) : 'onChange' in item && item.onChange ? (
-                        <button
-                          onClick={() => item.onChange(!item.value)}
-                          className={`w-12 h-6 rounded-full transition-colors ${
-                            item.value ? 'bg-gold' : 'bg-border-light'
-                          }`}
-                        >
-                          <div
-                            className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                              item.value ? 'translate-x-6' : 'translate-x-0.5'
-                            }`}
-                          />
-                        </button>
+                        <GlassSwitch
+                          checked={!!item.value}
+                          onCheckedChange={(v) => item.onChange(v)}
+                          aria-label={item.label}
+                        />
                       ) : null}
                     </div>
                   ))}

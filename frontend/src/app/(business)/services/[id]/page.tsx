@@ -82,7 +82,7 @@ function ServiceDetailPageContent({ serviceId }: { serviceId: string }) {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 animate-spin" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+        <Loader2 className="w-10 h-10 animate-spin" style={{ color: 'var(--brand-primary, var(--brand))' }} />
       </div>
     );
   }
@@ -96,7 +96,7 @@ function ServiceDetailPageContent({ serviceId }: { serviceId: string }) {
           onClick={() => router.back()}
           className="px-6 py-2 text-white font-medium rounded-xl transition-colors"
           style={{
-            background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+            background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >
@@ -188,7 +188,7 @@ function ServiceDetailPageContent({ serviceId }: { serviceId: string }) {
             <div className="grid md:grid-cols-2 gap-4">
               {service.what_included.map((item, index) => (
                 <div key={index} className="flex items-center gap-3 text-text-secondary">
-                  <CheckCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                  <CheckCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                   <span>{item}</span>
                 </div>
               ))}
@@ -211,9 +211,9 @@ function ServiceDetailPageContent({ serviceId }: { serviceId: string }) {
                   key={index}
                   className="px-4 py-2 rounded-full border text-sm"
                   style={{
-                    backgroundColor: 'var(--brand-primary, #FFD700)10',
-                    borderColor: 'var(--brand-primary, #FFD700)20',
-                    color: 'var(--brand-primary, #FFD700)',
+                    backgroundColor: 'var(--brand-primary, var(--brand))10',
+                    borderColor: 'var(--brand-primary, var(--brand))20',
+                    color: 'var(--brand-primary, var(--brand))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                 >

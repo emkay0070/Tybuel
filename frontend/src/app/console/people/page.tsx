@@ -2066,7 +2066,7 @@ function WorkforceRow({
                 <button
                   type="button"
                   onClick={() => onGrantProviderAccess(person)}
-                  className="text-xs font-medium text-brand hover:underline"
+                  className="text-xs font-medium text-brand-ink hover:underline"
                 >
                   + Grant provider access
                 </button>
@@ -2101,7 +2101,7 @@ function WorkforceRow({
                           <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-panel border border-edge text-ink">
                             {providerRoleLabel(item.role)}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-brand/10 border border-brand/25 text-brand">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-brand/10 border border-brand/25 text-brand-ink">
                             {authorityScopeLabel(item.authority_scope)}
                           </span>
                         </div>
@@ -2319,7 +2319,7 @@ function RoleBadge({
 
   if (role === 'org_admin') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand/15 text-brand border border-brand/25">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand/15 text-brand-ink border border-brand/25">
         <Shield className="w-3.5 h-3.5" />
         {label}
       </span>

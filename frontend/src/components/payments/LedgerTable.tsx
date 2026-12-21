@@ -48,7 +48,7 @@ export default function LedgerTable({transactions,method,loading,error,zone,sele
       <div className="flex flex-wrap items-center gap-3">
         <ResponsiveChoice title="Payment method" value={selection} change={v=>{select(v);setPage(0)}} options={[{value:'',label:'All methods'},...Array.from(methods,([value,label])=>({value,label}))]}/>
         <details className="min-w-0">
-          <summary className="cursor-pointer py-3 font-medium text-brand">{period || 'Date range'}</summary>
+          <summary className="cursor-pointer py-3 font-medium text-brand-ink">{period || 'Date range'}</summary>
           <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{
             e.preventDefault();
             const data=new FormData(e.currentTarget);
@@ -67,9 +67,9 @@ export default function LedgerTable({transactions,method,loading,error,zone,sele
     </div>}
     {status && <button onClick={()=>setStatus('')} className="mb-2 rounded-full bg-brand/10 px-4 py-2 text-sm text-ink">{status} ×</button>}
     {loading || error || !visible.length ? <div role="status" className="grid justify-items-center gap-2 rounded-3xl bg-panel px-4 py-10 text-center">
-      <ReceiptText className="text-brand" size={24}/>
+      <ReceiptText className="text-brand-ink" size={24}/>
       <strong>{loading?'Loading transactions…':error?'Transactions unavailable':filtered?'No matching transactions':'No transactions yet'}</strong>
-      {!loading && !error && (filtered?<button className="min-h-11 text-brand" onClick={()=>{setSearch('');setStatus('');select?.('');setPage(0)}}>Clear filters</button>:<p className="text-sm text-ink-soft">Recorded payments will appear here.</p>)}
+      {!loading && !error && (filtered?<button className="min-h-11 text-brand-ink" onClick={()=>{setSearch('');setStatus('');select?.('');setPage(0)}}>Clear filters</button>:<p className="text-sm text-ink-soft">Recorded payments will appear here.</p>)}
     </div> : <>
       <div className="divide-y divide-edge-soft rounded-3xl bg-panel px-4 md:hidden">
         {visible.map(tx=>{

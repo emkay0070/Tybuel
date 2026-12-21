@@ -67,8 +67,8 @@ export default function NotificationsPage() {
       reminder: '#8B5CF6',
       payment: '#3B82F6',
       payment_received: '#3B82F6',
-      review: 'var(--brand-primary, #FFD700)',
-      review_reminder: 'var(--brand-primary, #FFD700)',
+      review: 'var(--brand-primary, var(--brand))',
+      review_reminder: 'var(--brand-primary, var(--brand))',
       promotion: '#EF4444',
       message: '#F59E0B',
       system: '#6B7280',
@@ -99,7 +99,7 @@ export default function NotificationsPage() {
               onClick={() => markAllAsReadMutation.mutate()}
               disabled={markAllAsReadMutation.isPending}
               className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl"
-              style={{ backgroundColor: 'var(--brand-primary, #FFD700)20', color: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }}
+              style={{ backgroundColor: 'var(--brand-primary, var(--brand))20', color: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }}
             >
               <Check className="w-4 h-4" />
               Mark All Read
@@ -134,7 +134,7 @@ export default function NotificationsPage() {
             }`}
             style={{
               ...(filter === f.id
-                ? { backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }
+                ? { backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }
                 : { borderRadius: 'var(--brand-border-radius, 16px)' })
             }}
           >

@@ -67,22 +67,22 @@ export default function WalletPage() {
         transition={{ delay: 0.1 }}
         className="relative overflow-hidden rounded-2xl p-8"
         style={{
-          background: `linear-gradient(135deg, var(--brand-primary, #FFD700)20, var(--brand-secondary, #C9A227)20)`,
-          border: `1px solid var(--brand-primary, #FFD700)30`,
+          background: `linear-gradient(135deg, var(--brand-primary, var(--brand))20, var(--brand-secondary, var(--brand-2))20)`,
+          border: `1px solid var(--brand-primary, var(--brand))30`,
           borderRadius: 'var(--brand-border-radius, 16px)',
           boxShadow: 'var(--brand-shadow-lg, 0 8px 24px rgba(0,0,0,0.10))'
         }}
       >
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-4">
-            <Star className="w-6 h-6" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+            <Star className="w-6 h-6" style={{ color: 'var(--brand-primary, var(--brand))' }} />
             <span className="text-text-secondary">Loyalty Points</span>
           </div>
-          <div className="text-4xl font-bold mb-2" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+          <div className="text-4xl font-bold mb-2" style={{ color: 'var(--brand-primary, var(--brand))' }}>
             {loyaltyPoints.toLocaleString()} pts
           </div>
           <div className="flex items-center gap-2">
-            <Award className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+            <Award className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
             <span className="text-text-secondary text-sm font-medium">{tier} Member</span>
           </div>
         </div>
@@ -138,7 +138,7 @@ export default function WalletPage() {
             }`}
             style={{
               ...(activeTab === tab.id
-                ? { backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }
+                ? { backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }
                 : { borderRadius: 'var(--brand-border-radius, 16px)' })
             }}
           >
@@ -172,9 +172,9 @@ function WalletAction({ icon: Icon, label, onClick }: { icon: any, label: string
       <div className="flex flex-col items-center gap-2">
         <div
           className="w-10 h-10 rounded-xl flex items-center justify-center group-hover:opacity-80 transition-colors"
-          style={{ backgroundColor: 'var(--brand-primary, #FFD700)20' }}
+          style={{ backgroundColor: 'var(--brand-primary, var(--brand))20' }}
         >
-          <Icon className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+          <Icon className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
         </div>
         <span className="text-sm font-medium text-text-primary">{label}</span>
       </div>
@@ -220,7 +220,7 @@ function LoyaltyContent({ loyaltyPoints, tier }: { loyaltyPoints: number, tier: 
                 className="h-2 rounded-full transition-all"
                 style={{
                   width: `${Math.min((loyaltyPoints / pointsNeeded) * 100, 100)}%`,
-                  backgroundColor: 'var(--brand-primary, #FFD700)',
+                  backgroundColor: 'var(--brand-primary, var(--brand))',
                 }}
               />
             </div>
@@ -265,8 +265,8 @@ function LoyaltyHistoryItem({ description, points, date, type }: { description: 
   return (
     <div className="flex items-center justify-between p-4 bg-surface border border-border-light rounded-xl">
       <div className="flex items-center gap-4">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: isPositive ? 'var(--brand-primary, #FFD700)20' : 'rgba(239, 68, 68, 0.1)' }}>
-          <Star className={`w-5 h-5 ${isPositive ? '' : 'text-red-500'}`} style={{ color: isPositive ? 'var(--brand-primary, #FFD700)' : undefined }} />
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: isPositive ? 'var(--brand-primary, var(--brand))20' : 'rgba(239, 68, 68, 0.1)' }}>
+          <Star className={`w-5 h-5 ${isPositive ? '' : 'text-red-500'}`} style={{ color: isPositive ? 'var(--brand-primary, var(--brand))' : undefined }} />
         </div>
         <div>
           <p className="font-medium text-text-primary">{description}</p>
@@ -309,7 +309,7 @@ function PromoCodesContent({ applyPromoMutation }: { applyPromoMutation: any }) 
             onClick={handleApply}
             disabled={applyPromoMutation.isPending}
             className="px-6 py-3 text-white font-medium rounded-xl"
-            style={{ backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }}
+            style={{ backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }}
           >
             {applyPromoMutation.isPending ? 'Applying...' : 'Apply'}
           </button>
@@ -336,7 +336,7 @@ function PromoCard({ code, description, expiry }: { code: string, description: s
         <p className="text-sm text-text-secondary">{description}</p>
         <p className="text-xs text-text-secondary">{expiry}</p>
       </div>
-      <button className="px-4 py-2 text-sm font-medium rounded-lg" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20', color: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }}>
+      <button className="px-4 py-2 text-sm font-medium rounded-lg" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20', color: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }}>
         Apply
       </button>
     </div>
@@ -349,7 +349,7 @@ function GiftCardsContent() {
       <div className="bg-surface border border-border-light rounded-2xl p-6" style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-text-primary">Your Gift Cards</h2>
-          <button className="flex items-center gap-2 text-sm" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+          <button className="flex items-center gap-2 text-sm" style={{ color: 'var(--brand-primary, var(--brand))' }}>
             <Plus className="w-4 h-4" />
             Redeem
           </button>
@@ -364,7 +364,7 @@ function GiftCardsContent() {
       <div className="bg-surface border border-border-light rounded-2xl p-6" style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}>
         <h2 className="text-lg font-semibold text-text-primary mb-4">Send a Gift Card</h2>
         <p className="text-text-secondary mb-4">Share the gift of grooming with friends and family</p>
-        <button className="w-full px-6 py-3 text-white font-medium rounded-xl" style={{ backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }}>
+        <button className="w-full px-6 py-3 text-white font-medium rounded-xl" style={{ backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }}>
           Send Gift Card
         </button>
       </div>

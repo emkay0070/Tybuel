@@ -397,7 +397,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
   if (!mounted) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-brand animate-spin" />
+        <Loader2 className="w-10 h-10 text-brand-ink animate-spin" />
       </div>
     );
   }
@@ -417,7 +417,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
             <ThemeToggleButton size="sm" />
             <button
               onClick={() => router.push('/portal/login')}
-              className="text-ink-soft hover:text-brand text-xs transition-colors duration-300 font-medium font-mono cursor-pointer"
+              className="text-ink-soft hover:text-brand-ink text-xs transition-colors duration-300 font-medium font-mono cursor-pointer"
             >
               Portal Sign In
             </button>
@@ -469,7 +469,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                       isActive
                         ? 'bg-gradient-to-br from-brand to-brand-2 text-on-brand border-brand shadow-md shadow-brand/15'
                         : isCompleted
-                        ? 'bg-brand/15 text-brand border-brand/30'
+                        ? 'bg-brand/15 text-brand-ink border-brand/30'
                         : 'bg-panel-2 text-ink-mute border-edge-soft'
                     }`}
                   >
@@ -480,7 +480,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                     )}
                   </div>
                   <div className="hidden sm:flex flex-col text-left">
-                    <span className={`text-[10px] font-semibold tracking-wider font-mono uppercase ${isActive ? 'text-brand' : 'text-ink-mute'}`}>
+                    <span className={`text-[10px] font-semibold tracking-wider font-mono uppercase ${isActive ? 'text-brand-ink' : 'text-ink-mute'}`}>
                       {stepNames[s as keyof typeof stepNames]}
                     </span>
                     <span className="text-[11px] text-ink-soft max-w-[120px] truncate font-medium">
@@ -587,7 +587,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                             <div className="flex-1 min-w-0">
                               <h3 className="text-ink font-display font-semibold text-lg mb-1 truncate">{provider.display_name}</h3>
                               <div className="flex items-center gap-2 text-xs text-ink-soft mb-2">
-                                <MapPin className="w-3 h-3 text-brand" />
+                                <MapPin className="w-3 h-3 text-brand-ink" />
                                 <span className="truncate">{provider.city || 'Kampala'}</span>
                               </div>
                               <div className="flex items-center gap-3">
@@ -598,7 +598,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                                   </div>
                                 )}
                                 <span className="text-xs text-ink-mute">•</span>
-                                <span className={`text-xs ${closed ? 'text-bad/80' : 'text-brand font-medium'}`}>
+                                <span className={`text-xs ${closed ? 'text-bad/80' : 'text-brand-ink font-medium'}`}>
                                   {closed ? 'Not accepting bookings' : 'Reserve visit'}
                                 </span>
                               </div>
@@ -662,7 +662,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               ) : services.length === 0 ? (
                 <div className="text-center py-16 px-8 rounded-2xl bg-panel/60 border border-edge-soft">
                   <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-panel-2 border border-edge flex items-center justify-center">
-                    <Info className="w-10 h-10 text-brand" />
+                    <Info className="w-10 h-10 text-brand-ink" />
                   </div>
                   <h3 className="text-ink font-display font-semibold text-xl mb-3">No Services Available</h3>
                   <p className="text-ink-soft text-sm max-w-md mx-auto mb-6">
@@ -694,12 +694,12 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                         >
                           <div className="flex justify-between items-start gap-4 mb-2">
                             <h3 className="text-ink font-display font-semibold text-base">{service.name}</h3>
-                            <span className="text-brand font-display font-bold text-sm whitespace-nowrap">
+                            <span className="text-brand-ink font-display font-bold text-sm whitespace-nowrap">
                               {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} UGX
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5 text-ink-soft text-xs mt-2">
-                            <Clock className="w-3.5 h-3.5 text-brand" />
+                            <Clock className="w-3.5 h-3.5 text-brand-ink" />
                             <span>{service.duration || 0} min</span>
                           </div>
                         </motion.button>
@@ -770,7 +770,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                             : 'border-edge-soft bg-panel/80 hover:bg-panel-2 hover:border-edge'
                         }`}
                       >
-                        <div className="w-14 h-14 mx-auto rounded-full bg-gradient-to-tr from-brand/25 to-brand-2/15 border border-brand/30 text-brand flex items-center justify-center text-sm font-display font-bold mb-3">
+                        <div className="w-14 h-14 mx-auto rounded-full bg-gradient-to-tr from-brand/25 to-brand-2/15 border border-brand/30 text-brand-ink flex items-center justify-center text-sm font-display font-bold mb-3">
                           {specialist.name.split(' ').map(n => n[0]).join('')}
                         </div>
                         <h3 className="text-ink font-display font-semibold text-base mb-1">{specialist.name}</h3>
@@ -828,7 +828,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                     <span className="text-[9px] font-bold tracking-wider font-mono text-ink-mute uppercase">AVAILABLE TIMESLOTS</span>
                     <button
                       onClick={() => setShowInfoPopover(!showInfoPopover)}
-                      className="text-ink-mute hover:text-brand transition-colors cursor-pointer"
+                      className="text-ink-mute hover:text-brand-ink transition-colors cursor-pointer"
                     >
                       <Info className="w-3.5 h-3.5" />
                     </button>
@@ -855,18 +855,18 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                         <ul className="space-y-2 text-xs text-ink-soft">
                           {selectedServices.length > 0 && selectedServices[0].duration && (
                             <li className="flex items-start gap-2">
-                              <span className="text-brand">•</span>
+                              <span className="text-brand-ink">•</span>
                               <span>This service takes <strong>{selectedServices[0].duration} minutes</strong>.</span>
                             </li>
                           )}
                           {selectedServices.length > 0 && (selectedServices[0].min_booking_notice || 0) > 0 && (
                             <li className="flex items-start gap-2">
-                              <span className="text-brand">•</span>
+                              <span className="text-brand-ink">•</span>
                               <span>Appointments require <strong>{selectedServices[0].min_booking_notice} hours&apos; notice</strong>.</span>
                             </li>
                           )}
                           <li className="flex items-start gap-2">
-                            <span className="text-brand">•</span>
+                            <span className="text-brand-ink">•</span>
                             <span>Available times depend on the specialist&apos;s working hours and existing appointments.</span>
                           </li>
                         </ul>
@@ -877,7 +877,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                   <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
                     {isLoading ? (
                       <div className="col-span-full py-8 flex justify-center">
-                        <Loader2 className="w-6 h-6 text-brand animate-spin" />
+                        <Loader2 className="w-6 h-6 text-brand-ink animate-spin" />
                       </div>
                     ) : timeSlots.length > 0 ? (
                       timeSlots.map((slot) => (
@@ -889,7 +889,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                           disabled={!slot.available}
                           className={`p-3.5 rounded-xl border font-mono text-xs transition-all flex flex-col items-center justify-center gap-1 ${
                             selectedTime === slot.time
-                              ? 'border-brand bg-brand/15 text-brand shadow-md shadow-brand/10 cursor-pointer'
+                              ? 'border-brand bg-brand/15 text-brand-ink shadow-md shadow-brand/10 cursor-pointer'
                               : slot.available
                               ? 'border-edge-soft bg-panel-2 hover:border-brand/40 text-ink cursor-pointer'
                               : 'border-edge-soft bg-panel-2/40 text-ink-mute cursor-not-allowed opacity-50'
@@ -987,7 +987,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                   <div className="flex gap-3">
                     <button
                       onClick={() => setShowFindDetails(true)}
-                      className="flex-1 py-2.5 rounded-lg bg-brand/15 text-brand font-medium hover:bg-brand/25 transition-colors text-sm cursor-pointer"
+                      className="flex-1 py-2.5 rounded-lg bg-brand/15 text-brand-ink font-medium hover:bg-brand/25 transition-colors text-sm cursor-pointer"
                     >
                       Find my details
                     </button>
@@ -1137,7 +1137,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                 <div className="bg-panel/80 border border-edge-soft rounded-2xl p-6 mb-8">
                   <div className="flex justify-between items-center mb-4">
                     <span className="text-ink-soft font-medium">Amount Due Now</span>
-                    <span className="text-brand font-display font-bold text-xl">{paymentInstruction.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>
+                    <span className="text-brand-ink font-display font-bold text-xl">{paymentInstruction.amountDueNow?.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} {paymentInstruction.currency || 'UGX'}</span>
                   </div>
                   <p className="text-ink-soft text-sm mb-6">{paymentInstruction.message}</p>
                   
@@ -1154,7 +1154,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                         }`}
                       >
                         <span className="font-medium">{method.display_name || method.name || method.provider}</span>
-                        {selectedPaymentMethod?.id === method.id.toString() && <CheckCircle2 className="w-5 h-5 text-brand" />}
+                        {selectedPaymentMethod?.id === method.id.toString() && <CheckCircle2 className="w-5 h-5 text-brand-ink" />}
                       </button>
                     ))}
                   </div>
@@ -1348,7 +1348,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
 
 export default function BookingPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-canvas flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-brand" /></div>}>
+    <Suspense fallback={<div className="min-h-screen bg-canvas flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-brand-ink" /></div>}>
       <BookingPageContent />
     </Suspense>
   );

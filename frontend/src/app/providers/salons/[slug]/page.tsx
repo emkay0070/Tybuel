@@ -75,7 +75,7 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
   if (isLoading) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-brand animate-spin" />
+        <Loader2 className="w-10 h-10 text-brand-ink animate-spin" />
       </div>
     );
   }

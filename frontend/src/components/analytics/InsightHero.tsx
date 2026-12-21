@@ -33,7 +33,7 @@ export function InsightHero({ title, narrative, metric, trend, imagePath }: Insi
       )}
 
       <div className="relative z-10">
-        <h2 className={`${imagePath ? 'text-brand' : 'text-ink-soft'} text-xs font-semibold mb-2 tracking-[0.18em] uppercase`}>{title}</h2>
+        <h2 className={`${imagePath ? 'text-brand-ink' : 'text-ink-soft'} text-xs font-semibold mb-2 tracking-[0.18em] uppercase`}>{title}</h2>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6">
           <p className="text-base sm:text-xl md:text-2xl font-semibold text-ink leading-snug max-w-2xl tracking-tight">
             {narrative}

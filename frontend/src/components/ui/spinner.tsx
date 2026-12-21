@@ -24,7 +24,7 @@ export function Spinner({ size = 'md', className, label = 'Loading' }: SpinnerPr
       aria-label={label}
       className={cn(
         'inline-block animate-spin rounded-full border-current border-t-transparent',
-        'text-brand',
+        'text-brand-ink',
         SIZE[size],
         className,
       )}

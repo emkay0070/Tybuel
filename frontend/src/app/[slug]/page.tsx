@@ -71,7 +71,7 @@ export default function PublicSalonPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas">
-        <Loader2 className="w-10 h-10 text-brand animate-spin" />
+        <Loader2 className="w-10 h-10 text-brand-ink animate-spin" />
       </div>
     );
   }

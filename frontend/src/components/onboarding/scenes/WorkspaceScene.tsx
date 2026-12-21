@@ -62,7 +62,7 @@ export default function WorkspaceScene() {
   return (
     <SceneLayout nextDisabled={workspaceData.workingDays.length === 0 || workspaceData.paymentMethods.length === 0}>
       <div className="text-center mb-8">
-        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3 font-mono">Workspace</p>
+        <p className="text-brand-ink text-xs font-semibold tracking-widest uppercase mb-3 font-mono">Workspace</p>
         <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
           Set your schedule
         </h2>

@@ -265,7 +265,7 @@ export default function PlatformPlansWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand-ink text-xs font-semibold mb-2">
             <Layers className="w-3.5 h-3.5" />
             <span>TYBUEL Commercial Catalogue</span>
           </div>
@@ -278,7 +278,7 @@ export default function PlatformPlansWorkspace() {
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-panel border border-edge text-xs text-ink-soft">
-            <Shield className="w-4 h-4 text-brand" />
+            <Shield className="w-4 h-4 text-brand-ink" />
             <span>{meta ? `${meta.total} package(s)` : 'Loading…'}</span>
           </div>
           <button
@@ -388,7 +388,7 @@ export default function PlatformPlansWorkspace() {
                       disabled={!canManage}
                       title={canManage ? 'Edit package' : 'Requires the plans_manage capability'}
                       onClick={() => openEdit(row)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand-ink border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit</span>

@@ -102,7 +102,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
   const firstName=(user?.name || userName || '').trim().split(/\s+/)[0];
   const card='min-w-0 rounded-3xl bg-panel p-4 sm:p-5';
   const heading='flex items-center justify-between gap-3 font-semibold';
-  const icon='grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand';
+  const icon='grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand-ink';
   const action='flex min-w-0 flex-col items-center gap-2 rounded-2xl py-3 text-center text-xs font-semibold hover:bg-panel-2 disabled:opacity-50 lg:bg-panel lg:text-sm';
   const tools=[
     ...(admin?[{title:'People & access',desc:'Roles, permissions and invitations',Icon:Users,href:ORGANIZATION_PEOPLE_ROUTE}]:[]),
@@ -162,12 +162,12 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
             <div data-kpi="primary" className="relative isolate rounded-2xl p-3"><KpiWatermark icon={CalendarDays}/>Booking value today<strong className="mt-2 block break-words text-lg text-ink">{value(financials?.booking_value_today)}</strong></div>
             <Link className="relative isolate" href={routes.customers}><KpiWatermark icon={Users}/>{terminology.customerPlural}<strong className="mt-2 block text-lg text-ink">{customers}</strong></Link>
           </div>
-          <Link className="mt-auto py-3 text-sm text-brand" href={routes.bookings}>View appointments →</Link>
+          <Link className="mt-auto py-3 text-sm text-brand-ink" href={routes.bookings}>View appointments →</Link>
         </section>
       </div>
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
         <section className={card}>
-          <div className={heading}><h2>Today’s schedule</h2><Link href={routes.bookings} className="text-sm font-normal text-brand">Calendar →</Link></div>
+          <div className={heading}><h2>Today’s schedule</h2><Link href={routes.bookings} className="text-sm font-normal text-brand-ink">Calendar →</Link></div>
           {!todayBookings.length && <p className="py-6 text-sm text-ink-soft">No {terminology.appointmentPlural.toLowerCase()} scheduled today.</p>}
           <div className="mt-2 max-h-96 divide-y divide-edge-soft overflow-y-auto">
             {[...todayBookings].sort((a,b)=>a.time.localeCompare(b.time)).map(b=>
@@ -177,7 +177,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
                 <div className="min-w-0 flex-1 break-words"><strong>{b.customer?.name || 'Guest'}</strong>
                   <p className="text-ink-soft">{b.service?.name} · {b.specialist?.name || b.staff?.name || 'Unassigned'}</p>
                   {!locationId && <p>{b.location?.name}</p>}
-                  <p className="text-xs capitalize text-brand">{b.status.replace(/[_-]/g,' ')}</p>
+                  <p className="text-xs capitalize text-brand-ink">{b.status.replace(/[_-]/g,' ')}</p>
                 </div><ChevronRight size={16} className="shrink-0 text-ink-mute"/>
               </Link>)}
           </div>
@@ -189,7 +189,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
           {(Object.keys(data?.outstanding_by_currency ?? {}).length>0 || !!data?.needs_review) && <div className="border-t border-edge-soft pt-4">
             {Object.entries(data?.outstanding_by_currency ?? {}).map(([code,due])=><p key={code}>Outstanding now <strong>{money(due,code)}</strong></p>)}
             {!!data?.needs_review && <p>{data.needs_review} needing review</p>}
-            <Link className="mt-2 inline-block py-2 text-brand" href={routes.payments+'?collect=1'}>Review outstanding payments →</Link>
+            <Link className="mt-2 inline-block py-2 text-brand-ink" href={routes.payments+'?collect=1'}>Review outstanding payments →</Link>
           </div>}
         </section>
       </div>
@@ -198,10 +198,10 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {tools.map(({title,desc,Icon,href})=><Link key={title} href={href} className="flex flex-col items-start gap-2 rounded-2xl bg-panel p-4 text-sm hover:bg-panel-2">
             <span className={icon}><Icon size={19}/></span><strong>{title}</strong><span className="text-ink-soft">{desc}</span>
-            <ArrowRight className="mt-auto text-brand" size={16}/>
+            <ArrowRight className="mt-auto text-brand-ink" size={16}/>
           </Link>)}
         </div>
-        {admin && <div className="mt-2 flex flex-wrap gap-x-5 text-sm text-brand">
+        {admin && <div className="mt-2 flex flex-wrap gap-x-5 text-sm text-brand-ink">
           <Link className="py-3" href={ORGANIZATION_LOCATIONS_ROUTE}>Manage locations →</Link>
           <Link className="py-3" href={ORGANIZATION_CONSOLE_ROUTE}>Organization & capacity →</Link>
         </div>}
@@ -209,7 +209,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className={card}>
           <div className={heading}><h2>Online booking</h2><span className="rounded-full bg-panel-2 px-3 py-1 text-xs">{online===true?'Enabled':online===false?'Paused':'Unavailable'}</span></div>
-          <Link href={routes.settings+'?tab=operating-hours'} className="my-4 flex items-center gap-3 text-sm"><Clock className="text-brand" size={19}/>
+          <Link href={routes.settings+'?tab=operating-hours'} className="my-4 flex items-center gap-3 text-sm"><Clock className="text-brand-ink" size={19}/>
             <div><strong>{data?.status.open_time && data.status.close_time ? data.status.open_time+' – '+data.status.close_time : hours==='closed'?'Closed':'Hours unavailable'}</strong>
               <p className="text-ink-soft">{!locationId?'Select a location to check availability':hours==='open'?'Within scheduled hours':hours==='closed'?'Currently closed':'Today’s opening hours'}</p></div>
           </Link>
@@ -219,10 +219,10 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
             <button aria-label="Share booking page" className={icon} onClick={share}><Share2 size={17}/></button>
           </div>}
           {copyError && <p role="alert" className="text-sm text-bad">Open the booking page to copy its address.</p>}
-          <Link className="mt-3 inline-block py-2 text-sm text-brand" href={routes.settings+'?tab=booking-rules'}>Manage booking availability →</Link>
+          <Link className="mt-3 inline-block py-2 text-sm text-brand-ink" href={routes.settings+'?tab=booking-rules'}>Manage booking availability →</Link>
         </section>
         <section className={card}>
-          <div className={heading}><h2>Assigned team</h2><Link className="text-sm font-normal text-brand" href={routes.staff}>View team →</Link></div>
+          <div className={heading}><h2>Assigned team</h2><Link className="text-sm font-normal text-brand-ink" href={routes.staff}>View team →</Link></div>
           {!staff.length && <p className="mt-4 text-sm text-ink-soft">No assigned specialists in this scope.</p>}
           {staff.slice(0,4).map(person=><Link key={person.id} href={routes.staff} className="mt-4 flex items-center gap-3 text-sm">
             <span className={icon+' rounded-full'}>{person.name?.slice(0,1).toUpperCase()}</span>
@@ -240,7 +240,7 @@ export default function OwnerDashboard({ userName, bookings = [], staff = [] }: 
         <p className="mt-4 text-xs text-ink-soft">{data?.financial_notice}</p>
       </WorkspaceSheet>}
       <WalkInModal key={locationId} isOpen={!!locationId && isWalkInModalOpen} onClose={()=>setIsWalkInModalOpen(false)} onSuccess={()=>void summary.refetch()}/>
-      {hasCapability('INTELLIGENCE_AI') && <section className="bg-panel border border-brand/25 rounded-2xl p-4 sm:p-5"><h2 className="flex items-center gap-2 font-semibold text-brand mb-2"><Brain className="w-4 h-4" />Intelligence</h2><p className="text-sm text-ink-soft">{intelligence?.briefing?.narrative || 'Insights will appear as operational data builds up.'}</p><Link href={routes.analytics} className="text-xs text-brand inline-block mt-3">Explore Intelligence</Link></section>}
+      {hasCapability('INTELLIGENCE_AI') && <section className="bg-panel border border-brand/25 rounded-2xl p-4 sm:p-5"><h2 className="flex items-center gap-2 font-semibold text-brand-ink mb-2"><Brain className="w-4 h-4" />Intelligence</h2><p className="text-sm text-ink-soft">{intelligence?.briefing?.narrative || 'Insights will appear as operational data builds up.'}</p><Link href={routes.analytics} className="text-xs text-brand-ink inline-block mt-3">Explore Intelligence</Link></section>}
     </div>
   );
 }

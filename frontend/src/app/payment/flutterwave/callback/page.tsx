@@ -110,7 +110,7 @@ function FlutterwaveCallbackContent() {
           <TybuelLogo size="sm" animated />
         </div>
         <div className="w-16 h-16 bg-brand/15 border border-brand/25 rounded-full flex items-center justify-center mx-auto mb-6">
-          <Loader2 className="w-8 h-8 text-brand animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
         </div>
         <h2 className="font-display text-2xl font-bold text-ink mb-4">Verifying Payment...</h2>
         <p className="text-ink-soft text-sm mb-8">
@@ -119,7 +119,7 @@ function FlutterwaveCallbackContent() {
         <div className="bg-panel border border-edge-soft rounded-2xl p-6 text-left">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-8 h-8 rounded-xl bg-brand/15 flex items-center justify-center shrink-0">
-              <Clock className="w-4 h-4 text-brand" />
+              <Clock className="w-4 h-4 text-brand-ink" />
             </div>
             <div>
               <p className="text-ink text-sm font-medium">Server-side verification</p>
@@ -129,7 +129,7 @@ function FlutterwaveCallbackContent() {
           {flwStatus && (
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-xl bg-brand/15 flex items-center justify-center shrink-0">
-                <MessageCircle className="w-4 h-4 text-brand" />
+                <MessageCircle className="w-4 h-4 text-brand-ink" />
               </div>
               <div>
                 <p className="text-ink text-sm font-medium">Provider response</p>

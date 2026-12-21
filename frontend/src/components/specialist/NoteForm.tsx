@@ -74,7 +74,7 @@ export default function NoteForm({ customer, providerId, specialistId, bookingId
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-bold text-ink flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-brand" />
+            <MessageSquare className="w-5 h-5 text-brand-ink" />
             Specialist Note
           </h2>
           <p className="text-sm text-ink-soft mt-1">
@@ -135,7 +135,7 @@ export default function NoteForm({ customer, providerId, specialistId, bookingId
                 onClick={() => handleTagToggle(tag)}
                 className={`px-4 py-2 rounded-lg border transition-colors cursor-pointer ${
                   formData.tags.includes(tag)
-                    ? 'border-brand bg-brand/20 text-brand'
+                    ? 'border-brand bg-brand/20 text-brand-ink'
                     : 'border-edge-soft bg-panel-2 text-ink-soft hover:border-brand/50'
                 }`}
               >
@@ -156,7 +156,7 @@ export default function NoteForm({ customer, providerId, specialistId, bookingId
                 type="checkbox"
                 checked={formData.is_private}
                 onChange={(e) => setFormData({ ...formData, is_private: e.target.checked })}
-                className="w-5 h-5 rounded border-edge text-brand focus:ring-brand accent-brand"
+                className="w-5 h-5 rounded border-edge text-brand-ink focus:ring-brand accent-brand"
               />
               <div className="flex-1">
                 <div className="flex items-center gap-2">
@@ -172,11 +172,11 @@ export default function NoteForm({ customer, providerId, specialistId, bookingId
                 type="checkbox"
                 checked={formData.is_important}
                 onChange={(e) => setFormData({ ...formData, is_important: e.target.checked })}
-                className="w-5 h-5 rounded border-edge text-brand focus:ring-brand accent-brand"
+                className="w-5 h-5 rounded border-edge text-brand-ink focus:ring-brand accent-brand"
               />
               <div className="flex-1">
                 <div className="flex items-center gap-2">
-                  <Star className="w-4 h-4 text-brand" />
+                  <Star className="w-4 h-4 text-brand-ink" />
                   <span className="text-ink font-medium">Important</span>
                 </div>
                 <p className="text-xs text-ink-soft mt-1">Highlight this note</p>
@@ -188,7 +188,7 @@ export default function NoteForm({ customer, providerId, specialistId, bookingId
                 type="checkbox"
                 checked={formData.customer_visible}
                 onChange={(e) => setFormData({ ...formData, customer_visible: e.target.checked })}
-                className="w-5 h-5 rounded border-edge text-brand focus:ring-brand accent-brand"
+                className="w-5 h-5 rounded border-edge text-brand-ink focus:ring-brand accent-brand"
               />
               <div className="flex-1">
                 <div className="flex items-center gap-2">

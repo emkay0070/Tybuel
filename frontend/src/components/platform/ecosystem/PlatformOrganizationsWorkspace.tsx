@@ -114,7 +114,7 @@ export default function PlatformOrganizationsWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand-ink text-xs font-semibold mb-2">
             <Building2 className="w-3.5 h-3.5" />
             <span>TYBUEL Ecosystem Directory</span>
           </div>
@@ -126,7 +126,7 @@ export default function PlatformOrganizationsWorkspace() {
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-panel border border-edge text-xs text-ink-soft">
-          <Shield className="w-4 h-4 text-brand" />
+          <Shield className="w-4 h-4 text-brand-ink" />
           <span>{meta ? `${meta.total} organization(s)` : 'Loading…'}</span>
         </div>
       </header>
@@ -250,7 +250,7 @@ export default function PlatformOrganizationsWorkspace() {
                         setError(null);
                         setNotice(null);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand-ink border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
                       <span>Status</span>
@@ -338,7 +338,7 @@ export default function PlatformOrganizationsWorkspace() {
                       <div key={l.id} className="flex items-center justify-between gap-2">
                         <span className="text-ink">
                           {l.name}
-                          {l.is_primary && <span className="text-brand"> • primary</span>}
+                          {l.is_primary && <span className="text-brand-ink"> • primary</span>}
                         </span>
                         <span className="text-ink-mute">
                           {[l.city, l.country].filter(Boolean).join(', ') || '—'}
@@ -398,7 +398,7 @@ export default function PlatformOrganizationsWorkspace() {
                     {detail.administrative_activity.map((a) => (
                       <div key={a.id} className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="font-mono text-brand">{a.action}</p>
+                          <p className="font-mono text-brand-ink">{a.action}</p>
                           <p className="text-ink-mute">
                             {a.actor_name ?? 'System'} • {a.reason ?? 'No reason recorded'}
                           </p>

@@ -65,6 +65,64 @@ export default function RootLayout({
       className={`h-full antialiased ${fontSpaceGrotesk.variable} ${fontJakarta.variable} ${fontOutfit.variable} ${fontPlayfair.variable}`}
     >
       <body className="min-h-full flex flex-col font-sans" suppressHydrationWarning>
+        {/*
+          Selective optical refraction source. Referenced only by
+          .optical-refract::after { backdrop-filter: url(#tybuel-refract) } in
+          globals.css, which browsers apply to a masked perimeter band only.
+          Kept zero-sized so it never paints or costs layout.
+        */}
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          width="0"
+          height="0"
+          style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }}
+        >
+          <defs>
+            <filter
+              id="tybuel-refract"
+              x="-12%"
+              y="-12%"
+              width="124%"
+              height="124%"
+              colorInterpolationFilters="sRGB"
+            >
+              {/* Smooth low-frequency displacement field (edge refraction). */}
+              <feTurbulence
+                type="fractalNoise"
+                baseFrequency="0.014 0.021"
+                numOctaves={1}
+                seed={11}
+                result="map"
+              />
+              {/* Restrained chromatic dispersion: each channel displaced by a
+                  slightly different magnitude from the same field. */}
+              <feColorMatrix
+                in="SourceGraphic"
+                type="matrix"
+                values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+                result="r"
+              />
+              <feDisplacementMap in="r" in2="map" scale={5.6} xChannelSelector="R" yChannelSelector="G" result="rd" />
+              <feColorMatrix
+                in="SourceGraphic"
+                type="matrix"
+                values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
+                result="g"
+              />
+              <feDisplacementMap in="g" in2="map" scale={4.4} xChannelSelector="R" yChannelSelector="G" result="gd" />
+              <feColorMatrix
+                in="SourceGraphic"
+                type="matrix"
+                values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
+                result="b"
+              />
+              <feDisplacementMap in="b" in2="map" scale={3.3} xChannelSelector="R" yChannelSelector="G" result="bd" />
+              <feComposite in="rd" in2="gd" operator="arithmetic" k1={0} k2={1} k3={1} k4={0} result="rg" />
+              <feComposite in="rg" in2="bd" operator="arithmetic" k1={0} k2={1} k3={1} k4={0} />
+            </filter>
+          </defs>
+        </svg>
         <Providers>{children}</Providers>
       </body>
     </html>

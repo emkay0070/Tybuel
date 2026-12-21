@@ -62,13 +62,13 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex relative overflow-hidden bg-canvas text-ink">
       {/* Left side - Editorial brand experience (always dark atmospheric panel over photo) */}
-      <div className="hidden lg:flex lg:w-1/2 relative min-h-screen overflow-hidden bg-[#050112]">
+      <div className="hidden lg:flex lg:w-1/2 relative min-h-screen overflow-hidden bg-canvas">
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-55"
           style={{ backgroundImage: `url('/images/salon-dark.jpg')` }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050112]/95 via-[#0F0224]/75 to-[#1A073D]/55" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_25%,rgba(124,28,240,0.28)_0%,rgba(5,1,18,0.65)_70%)]" />
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas/95 via-[#0F0224]/75 to-[#1A073D]/55" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_25%,rgba(124,28,240,0.28)_0%,rgba(14,13,18,0.65)_70%)]" />
 
         <motion.div
           className="relative z-10 flex flex-col justify-between p-14 xl:p-16 h-full w-full"
@@ -88,13 +88,13 @@ export default function LoginPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.25 }}
             >
-              <h2 className="font-display text-4xl xl:text-5xl font-bold text-[#F9F6FF] leading-tight mb-5">
+              <h2 className="font-display text-4xl xl:text-5xl font-bold text-ink leading-tight mb-5">
                 BEAUTY &amp; WELLNESS,<br />
-                <span className="bg-gradient-to-r from-[#D5A2FE] via-[#AD61F9] to-[#7C1CF0] bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-brand-lilac via-brand-orchid to-brand-vivid bg-clip-text text-transparent">
                   CONNECTED.
                 </span>
               </h2>
-              <p className="text-lg text-[#CDB7F6] leading-relaxed max-w-md font-light">
+              <p className="text-lg text-ink-soft leading-relaxed max-w-md font-light">
                 Everything your business needs to operate beautifully in the TYBUEL ecosystem.
               </p>
             </motion.div>
@@ -112,10 +112,10 @@ export default function LoginPage() {
                 <span key={i} className="text-[#F59E0B] text-sm">★</span>
               ))}
             </div>
-            <p className="text-[#CDB7F6] text-sm italic font-light leading-relaxed max-w-sm">
+            <p className="text-ink-soft text-sm italic font-light leading-relaxed max-w-sm">
               &ldquo;Cinematic, refined and remarkably powerful. An entire ecosystem in our hands.&rdquo;
             </p>
-            <p className="text-[#8D74BD] text-xs mt-2 tracking-wide font-mono uppercase">
+            <p className="text-ink-mute text-xs mt-2 tracking-wide font-mono uppercase">
               — TYBUEL by EOXY STUDIO
             </p>
           </motion.div>
@@ -192,7 +192,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand transition-colors duration-200 cursor-pointer"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand-ink transition-colors duration-200 cursor-pointer"
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -216,7 +216,7 @@ export default function LoginPage() {
             <div className="text-center">
               <Link
                 href="/forgot-password"
-                className="text-ink-soft text-sm hover:text-brand transition-colors duration-200"
+                className="text-ink-soft text-sm hover:text-brand-ink transition-colors duration-200"
               >
                 Forgot password?
               </Link>
@@ -226,7 +226,7 @@ export default function LoginPage() {
                 New to TYBUEL?{' '}
                 <Link
                   href="/register"
-                  className="text-brand hover:underline font-semibold transition-colors duration-200"
+                  className="text-brand-ink hover:underline font-semibold transition-colors duration-200"
                 >
                   Create your space →
                 </Link>
@@ -237,7 +237,7 @@ export default function LoginPage() {
                 Customer or specialist?{' '}
                 <Link
                   href="/portal/login"
-                  className="text-ink-soft hover:text-brand font-medium transition-colors duration-200"
+                  className="text-ink-soft hover:text-brand-ink font-medium transition-colors duration-200"
                 >
                   Sign in here →
                 </Link>

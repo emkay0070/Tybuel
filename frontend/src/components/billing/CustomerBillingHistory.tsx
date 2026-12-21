@@ -90,7 +90,7 @@ export function CustomerBillingHistory({
                   <button
                     type="button"
                     onClick={() => onResumeInvoice(invoice)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand/15 text-brand border border-brand/25 text-xs font-semibold hover:bg-brand/20 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand/15 text-brand-ink border border-brand/25 text-xs font-semibold hover:bg-brand/20 transition-colors cursor-pointer"
                   >
                     <span>{invoice.status === 'pending_verification' ? 'View status' : 'Pay / Submit'}</span>
                     <ExternalLink className="w-3 h-3" />
@@ -144,7 +144,7 @@ export function CustomerBillingHistory({
                             <button
                               type="button"
                               onClick={() => onDownloadProof(payment.id)}
-                              className="inline-flex items-center gap-1 text-brand hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-brand-ink hover:underline cursor-pointer"
                             >
                               <FileText className="w-3 h-3" />
                               Proof

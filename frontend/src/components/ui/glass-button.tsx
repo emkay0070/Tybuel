@@ -14,8 +14,8 @@ interface GlassButtonProps {
 }
 
 const variantStyles = {
-  primary: 'bg-gradient-to-r from-brand to-brand-2 text-on-brand shadow-md',
-  secondary: 'bg-panel-2/60 hover:bg-panel-2 border border-edge-soft text-ink shadow-sm',
+  primary: 'optical-solid',
+  secondary: 'optical-clear text-ink',
   ghost: 'bg-transparent hover:bg-edge-soft text-ink',
 };
 
@@ -55,7 +55,6 @@ export function GlassButton({
         ${disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
         rounded-xl
         font-medium
-        backdrop-blur-xl
         transition-colors duration-300
         flex items-center justify-center
         ${className}

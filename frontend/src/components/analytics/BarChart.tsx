@@ -55,7 +55,7 @@ export function BarChart({ data, dataKey, xAxisKey, height = 300, formatTooltip,
           />
           <Bar dataKey={dataKey} radius={[4, 4, 4, 4]} barSize={isVertical ? 24 : 32}>
              {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={index === 0 ? '#FFD700' : 'rgba(255,215,0,0.4)'} />
+                <Cell key={`cell-${index}`} fill={index === 0 ? 'var(--accent-gold)' : 'rgba(255,215,0,0.4)'} />
              ))}
           </Bar>
         </RechartsBarChart>

@@ -84,8 +84,8 @@ export function LocationCard({
         </div>
         {rating && (
           <div className="flex items-center gap-1 px-3 py-1 rounded-full bg-gold/10 border border-gold/20">
-            <Star className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} />
-            <span className="font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>{rating}</span>
+            <Star className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
+            <span className="font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>{rating}</span>
           </div>
         )}
       </div>
@@ -129,7 +129,7 @@ export function LocationCard({
             onClick={onBook}
             className="flex-1 px-4 py-2.5 text-white font-semibold rounded-xl transition-all"
             style={{
-              background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+              background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
               borderRadius: 'var(--brand-border-radius, 16px)',
               boxShadow: 'var(--brand-shadow-sm, 0 2px 8px rgba(0,0,0,0.05))'
             }}

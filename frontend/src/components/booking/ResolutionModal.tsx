@@ -345,7 +345,7 @@ export default function ResolutionModal({ isOpen, onClose, booking, onSuccess }:
                     <button
                       onClick={handleConfirm}
                       disabled={resolveMutation.isPending}
-                      className="w-full py-3 rounded-xl font-medium bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-obsidian hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full py-3 rounded-xl font-medium bg-gradient-to-r from-accent-gold to-accent-gold-2 text-obsidian hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {resolveMutation.isPending ? 'Saving...' : 'Save decision'}
                     </button>

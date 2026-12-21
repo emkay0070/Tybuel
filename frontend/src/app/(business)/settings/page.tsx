@@ -126,7 +126,7 @@ export default function SettingsPage() {
                       : 'text-ink-soft hover:bg-panel-2/40 hover:text-ink'
                   }`}
                 >
-                  <tab.icon className={`w-4 h-4 shrink-0 ${activeTab === tab.id ? 'text-brand' : 'text-ink-soft/70'}`} />
+                  <tab.icon className={`w-4 h-4 shrink-0 ${activeTab === tab.id ? 'text-brand-ink' : 'text-ink-soft/70'}`} />
                   <span>{tab.label}</span>
                 </button>
               ))}
@@ -318,7 +318,7 @@ export default function SettingsPage() {
                         <p className="text-ink font-medium">Experience Family</p>
                         <p className="text-ink-soft text-xs">Choose your design language</p>
                       </div>
-                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand-ink text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
@@ -328,7 +328,7 @@ export default function SettingsPage() {
                         <p className="text-ink font-medium">Brand Colors</p>
                         <p className="text-ink-soft text-xs">Primary, secondary, and accent colors</p>
                       </div>
-                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand-ink text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
@@ -338,7 +338,7 @@ export default function SettingsPage() {
                         <p className="text-ink font-medium">Typography</p>
                         <p className="text-ink-soft text-xs">Heading and body fonts</p>
                       </div>
-                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand-ink text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
@@ -348,7 +348,7 @@ export default function SettingsPage() {
                         <p className="text-ink font-medium">Logo & Images</p>
                         <p className="text-ink-soft text-xs">Upload your business logo and background</p>
                       </div>
-                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand-ink text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
@@ -358,7 +358,7 @@ export default function SettingsPage() {
                         <p className="text-ink font-medium">White Label</p>
                         <p className="text-ink-soft text-xs">Customize logo, colors and branding</p>
                       </div>
-                      <Link href="/settings/branding" className="text-brand text-sm font-medium hover:underline">
+                      <Link href="/settings/branding" className="text-brand-ink text-sm font-medium hover:underline">
                         Customize →
                       </Link>
                     </div>
@@ -401,7 +401,7 @@ export default function SettingsPage() {
                         <p className="text-ink font-medium">Current Plan</p>
                         <p className="text-ink-soft text-xs">View your current subscription details</p>
                       </div>
-                      <Link href="/settings/membership" className="text-brand text-sm font-medium hover:underline">
+                      <Link href="/settings/membership" className="text-brand-ink text-sm font-medium hover:underline">
                         View →
                       </Link>
                     </div>
@@ -411,7 +411,7 @@ export default function SettingsPage() {
                         <p className="text-ink font-medium">Usage & Limits</p>
                         <p className="text-ink-soft text-xs">Monitor your resource usage</p>
                       </div>
-                      <Link href="/settings/membership" className="text-brand text-sm font-medium hover:underline">
+                      <Link href="/settings/membership" className="text-brand-ink text-sm font-medium hover:underline">
                         View →
                       </Link>
                     </div>
@@ -421,7 +421,7 @@ export default function SettingsPage() {
                         <p className="text-ink font-medium">Billing History</p>
                         <p className="text-ink-soft text-xs">View past invoices and payments</p>
                       </div>
-                      <Link href="/settings/membership" className="text-brand text-sm font-medium hover:underline">
+                      <Link href="/settings/membership" className="text-brand-ink text-sm font-medium hover:underline">
                         View →
                       </Link>
                     </div>
@@ -431,7 +431,7 @@ export default function SettingsPage() {
                         <p className="text-ink font-medium">Payment Methods</p>
                         <p className="text-ink-soft text-xs">Manage your payment options</p>
                       </div>
-                      <Link href="/settings/membership" className="text-brand text-sm font-medium hover:underline">
+                      <Link href="/settings/membership" className="text-brand-ink text-sm font-medium hover:underline">
                         View →
                       </Link>
                     </div>

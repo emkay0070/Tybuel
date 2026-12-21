@@ -31,7 +31,7 @@ export default function SignalsBoard({ signals }: SignalsBoardProps) {
     critical: { label: 'CRITICAL', color: 'text-bad', border: 'border-bad/30' },
     high: { label: 'HIGH', color: 'text-warn', border: 'border-warn/30' },
     medium: { label: 'MEDIUM', color: 'text-warn', border: 'border-warn/30' },
-    low: { label: 'LOW', color: 'text-brand', border: 'border-brand/30' },
+    low: { label: 'LOW', color: 'text-brand-ink', border: 'border-brand/30' },
   };
 
   return (
@@ -41,7 +41,7 @@ export default function SignalsBoard({ signals }: SignalsBoardProps) {
       className="bg-panel min-w-0 rounded-3xl p-4 md:p-6 h-full "
     >
       <div className="flex items-center gap-2 mb-6">
-        <AlertTriangle className="w-5 h-5 text-brand" />
+        <AlertTriangle className="w-5 h-5 text-brand-ink" />
         <h2 className="text-lg font-semibold text-text-primary">Intelligence Signals</h2>
       </div>
 
@@ -65,11 +65,11 @@ export default function SignalsBoard({ signals }: SignalsBoardProps) {
                     <p className="text-xs text-text-secondary">{signal.summary}</p>
                     <p className="text-xs text-text-muted italic">{signal.impact}</p>
                     {signal.deep_link ? (
-                      <Link href={signal.deep_link} className="text-xs font-medium text-brand hover:underline inline-flex items-center gap-1 mt-1 transition-transform group-hover:translate-x-1">
+                      <Link href={signal.deep_link} className="text-xs font-medium text-brand-ink hover:underline inline-flex items-center gap-1 mt-1 transition-transform group-hover:translate-x-1">
                         {signal.recommended_action} <ArrowRight className="w-3 h-3" />
                       </Link>
                     ) : (
-                      <div className="text-xs font-medium text-brand mt-1">
+                      <div className="text-xs font-medium text-brand-ink mt-1">
                         {signal.recommended_action}
                       </div>
                     )}

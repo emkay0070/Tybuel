@@ -144,7 +144,7 @@ export default function ConsoleLocationsPage() {
                   {group.provider?.slug && (
                     <Link
                       href={providerRoutes(group.provider.slug).dashboard}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline"
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-ink hover:underline"
                     >
                       Enter Workspace
                       <ArrowUpRight className="w-4 h-4" />
@@ -294,7 +294,7 @@ function AddLocationModal({ onClose }: { onClose: () => void }) {
         <div className="space-y-3">
           <div>
             <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-1.5">
-              Business <span className="text-brand">*</span>
+              Business <span className="text-brand-ink">*</span>
             </label>
             <select
               value={form.provider_id}
@@ -314,7 +314,7 @@ function AddLocationModal({ onClose }: { onClose: () => void }) {
 
           <div>
             <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-1.5">
-              Location name <span className="text-brand">*</span>
+              Location name <span className="text-brand-ink">*</span>
             </label>
             <input
               type="text"
@@ -327,7 +327,7 @@ function AddLocationModal({ onClose }: { onClose: () => void }) {
 
           <div>
             <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase mb-1.5">
-              Address <span className="text-brand">*</span>
+              Address <span className="text-brand-ink">*</span>
             </label>
             <input
               type="text"
@@ -461,7 +461,7 @@ function LocationCard({
 
       <div className="flex flex-wrap gap-2">
         {location.is_primary && (
-          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-brand/15 text-brand border border-brand/25">
+          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-brand/15 text-brand-ink border border-brand/25">
             Primary
           </span>
         )}
@@ -507,7 +507,7 @@ function LocationCard({
           </button>
           <Link
             href={ORGANIZATION_PEOPLE_ROUTE}
-            className="font-medium text-brand hover:underline shrink-0"
+            className="font-medium text-brand-ink hover:underline shrink-0"
           >
             Manage access
           </Link>

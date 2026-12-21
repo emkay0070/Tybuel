@@ -105,7 +105,7 @@ function ScheduleBar({ done, total }: { done: number; total: number }) {
           <div
             key={i}
             className={`h-1.5 flex-1 rounded-full transition-all ${
-              i < filled ? 'bg-[#FFD700]' : 'bg-white/10'
+              i < filled ? 'bg-accent-gold' : 'bg-white/10'
             }`}
           />
         ))}
@@ -123,7 +123,7 @@ function StarRating({ rating }: { rating: number }) {
       {Array.from({ length: 5 }).map((_, i) => (
         <Star
           key={i}
-          className={`w-3 h-3 ${i < full ? 'text-gold fill-[#FFD700]' : 'text-text-primary/20 fill-white/10'}`}
+          className={`w-3 h-3 ${i < full ? 'text-gold fill-accent-gold' : 'text-text-primary/20 fill-white/10'}`}
         />
       ))}
       <span className="text-text-primary/70 text-[11px] ml-1 font-medium">{rating}</span>
@@ -252,7 +252,7 @@ function StaffCard({ member, onClick }: { member: StaffMember; onClick: () => vo
       </div>
 
       {/* Hover glow overlay */}
-      <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none ring-1 ring-inset ring-[#FFD700]/20" />
+      <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none ring-1 ring-inset ring-accent-gold/20" />
     </motion.div>
   );
 }
@@ -284,12 +284,12 @@ function Timeline({ schedule }: { schedule: ScheduleSlot[] }) {
             {/* Timeline dot */}
             <div className={`absolute -left-[21px] top-2 w-2.5 h-2.5 rounded-full border-2 border-[#121212] ${
               isDone    ? 'bg-zinc-600' :
-              isCurrent ? 'bg-[#FFD700] shadow-[0_0_10px_rgba(255,215,0,0.5)]' :
+              isCurrent ? 'bg-accent-gold shadow-[0_0_10px_rgba(255,215,0,0.5)]' :
                           'bg-white/25'
             }`} />
             <div className={`rounded-xl p-3 border transition-colors ${
               isCurrent
-                ? 'bg-[#FFD700]/8 border-[#FFD700]/20'
+                ? 'bg-accent-gold/8 border-accent-gold/20'
                 : isDone
                 ? 'bg-black/10 border-white/5 opacity-60'
                 : 'bg-card border-border-medium'
@@ -297,7 +297,7 @@ function Timeline({ schedule }: { schedule: ScheduleSlot[] }) {
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-xs text-text-secondary font-mono">{slot.time}</span>
                 {isCurrent && (
-                  <span className="text-[10px] px-1.5 py-0.5 bg-[#FFD700]/15 text-gold border border-[#FFD700]/25 rounded font-semibold">NOW</span>
+                  <span className="text-[10px] px-1.5 py-0.5 bg-accent-gold/15 text-gold border border-accent-gold/25 rounded font-semibold">NOW</span>
                 )}
                 {isDone && (
                   <span className="text-[10px] text-zinc-600 font-medium">✓ Done</span>
@@ -418,7 +418,7 @@ function ProfileDrawer({ member, onClose, onAssignBooking, onEditStaff }: { memb
         <div className="px-5 py-4 flex gap-2 shrink-0">
           <button 
             onClick={onAssignBooking}
-            className="flex-1 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10"
+            className="flex-1 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-accent-gold/10"
           >
             Assign Booking
           </button>
@@ -514,7 +514,7 @@ function ProfileDrawer({ member, onClose, onAssignBooking, onEditStaff }: { memb
             <div className="flex flex-wrap gap-2">
               {Array.isArray(member.skills) && member.skills.length > 0 ? (
                 member.skills.map((skill, i) => (
-                  <span key={i} className="px-3 py-1.5 bg-[#FFD700]/10 border border-[#FFD700]/20 text-gold text-xs rounded-full flex items-center gap-1.5">
+                  <span key={i} className="px-3 py-1.5 bg-accent-gold/10 border border-accent-gold/20 text-gold text-xs rounded-full flex items-center gap-1.5">
                     <CheckCircle2 className="w-3 h-3" /> {skill}
                   </span>
                 ))
@@ -860,7 +860,7 @@ export default function StaffPage() {
           {staffQuota && ((staffQuota as any).available || (staffQuota as any).remaining) > 0 ? (
             <button
               onClick={() => { setAddError(''); setIsAddModalOpen(true); }}
-              className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10 text-sm"
+              className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-accent-gold/10 text-sm"
             >
               <Plus className="w-4 h-4" />
               Add Staff Member
@@ -868,7 +868,7 @@ export default function StaffPage() {
           ) : (
             <button
               onClick={() => window.location.href = '/settings/membership'}
-              className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10 text-sm"
+              className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-accent-gold/10 text-sm"
             >
               <Crown className="w-4 h-4" />
               Upgrade to Add Staff
@@ -887,7 +887,7 @@ export default function StaffPage() {
                   onClick={() => setActiveFilter(chip.key)}
                   className={`px-3.5 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-1.5 ${
                     isActive
-                      ? 'bg-[#FFD700] text-black shadow-lg shadow-[#FFD700]/15'
+                      ? 'bg-brand text-on-brand shadow-lg shadow-accent-gold/15'
                       : 'bg-card text-text-secondary hover:bg-white/8 hover:text-text-primary border border-border-medium'
                   }`}
                 >
@@ -909,7 +909,7 @@ export default function StaffPage() {
               placeholder="Search team..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 bg-card border border-border-medium rounded-full text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-[#FFD700]/40 focus:bg-white/8 transition-all text-sm"
+              className="w-full pl-9 pr-4 py-2.5 bg-card border border-border-medium rounded-full text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-accent-gold/40 focus:bg-white/8 transition-all text-sm"
             />
           </div>
         </div>
@@ -1031,7 +1031,7 @@ export default function StaffPage() {
                     required
                     value={staffForm.name}
                     onChange={e => setStaffForm({ ...staffForm, name: e.target.value })}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                     placeholder="e.g. Jane Nakato"
                   />
                 </div>
@@ -1042,7 +1042,7 @@ export default function StaffPage() {
                   <select
                     value={staffForm.professionId}
                     onChange={e => setStaffForm({ ...staffForm, professionId: e.target.value })}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm cursor-pointer"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary focus:outline-none focus:border-accent-gold/50 transition-all text-sm cursor-pointer"
                   >
                     <option value="" className="bg-[#161616]">Select profession…</option>
                     {professions.map(p => (
@@ -1061,7 +1061,7 @@ export default function StaffPage() {
                     type="text"
                     value={staffForm.jobTitle}
                     onChange={e => setStaffForm({ ...staffForm, jobTitle: e.target.value })}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                     placeholder="e.g. Senior Stylist, Barber"
                   />
                   <p className="text-white/30 text-xs mt-1.5">
@@ -1080,7 +1080,7 @@ export default function StaffPage() {
                       type="email"
                       value={staffForm.email}
                       onChange={e => setStaffForm({ ...staffForm, email: e.target.value })}
-                      className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                      className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                       placeholder="jane@example.com"
                     />
                   </div>
@@ -1100,7 +1100,7 @@ export default function StaffPage() {
                     type="tel"
                     value={staffForm.phone}
                     onChange={e => setStaffForm({ ...staffForm, phone: e.target.value })}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                     placeholder="+256 700 000 000"
                   />
                 </div>
@@ -1117,7 +1117,7 @@ export default function StaffPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 px-4 py-3 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity shadow-lg shadow-[#FFD700]/20 text-sm"
+                    className="flex-1 px-4 py-3 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity shadow-lg shadow-accent-gold/20 text-sm"
                   >
                     {isSubmitting ? 'Adding...' : 'Add Staff Member'}
                   </button>
@@ -1177,7 +1177,7 @@ export default function StaffPage() {
                     required
                     value={editForm.name}
                     onChange={e => setEditForm({ ...editForm, name: e.target.value })}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                   />
                 </div>
 
@@ -1187,7 +1187,7 @@ export default function StaffPage() {
                     type="text"
                     value={editForm.jobTitle}
                     onChange={e => setEditForm({ ...editForm, jobTitle: e.target.value })}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                     placeholder="e.g. Senior Stylist, Barber"
                   />
                   <p className="text-white/30 text-xs mt-1.5">
@@ -1201,7 +1201,7 @@ export default function StaffPage() {
                     type="email"
                     value={editForm.email}
                     onChange={e => setEditForm({ ...editForm, email: e.target.value })}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                   />
                 </div>
 
@@ -1211,7 +1211,7 @@ export default function StaffPage() {
                     type="tel"
                     value={editForm.phone}
                     onChange={e => setEditForm({ ...editForm, phone: e.target.value })}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 transition-all text-sm"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                   />
                 </div>
 
@@ -1226,7 +1226,7 @@ export default function StaffPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 px-4 py-3 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity shadow-lg shadow-[#FFD700]/20 text-sm"
+                    className="flex-1 px-4 py-3 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity shadow-lg shadow-accent-gold/20 text-sm"
                   >
                     {isSubmitting ? 'Saving...' : 'Save Changes'}
                   </button>

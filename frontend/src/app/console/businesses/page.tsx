@@ -106,7 +106,7 @@ export default function ConsoleBusinessesPage() {
                 {provider.slug ? (
                   <Link
                     href={providerRoutes(provider.slug).dashboard}
-                    className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-brand/15 text-brand border border-brand/25 text-sm font-semibold hover:bg-brand/20 transition-colors"
+                    className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-brand/15 text-brand-ink border border-brand/25 text-sm font-semibold hover:bg-brand/20 transition-colors"
                   >
                     Enter Workspace
                     <ArrowUpRight className="w-4 h-4" />

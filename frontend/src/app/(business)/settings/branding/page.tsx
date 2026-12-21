@@ -334,7 +334,7 @@ export default function BrandingSettingsPage() {
                                 console.error('Failed to upload background image:', error);
                               }
                             }}
-                            className="px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                            className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
                           >
                             Save Image
                           </button>

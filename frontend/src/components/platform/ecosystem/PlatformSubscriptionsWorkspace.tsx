@@ -94,7 +94,7 @@ export default function PlatformSubscriptionsWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand-ink text-xs font-semibold mb-2">
             <CreditCard className="w-3.5 h-3.5" />
             <span>TYBUEL Commercial Governance</span>
           </div>
@@ -106,7 +106,7 @@ export default function PlatformSubscriptionsWorkspace() {
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-panel border border-edge text-xs text-ink-soft">
-          <Shield className="w-4 h-4 text-brand" />
+          <Shield className="w-4 h-4 text-brand-ink" />
           <span>{meta ? `${meta.total} subscription(s)` : 'Loading…'}</span>
         </div>
       </header>

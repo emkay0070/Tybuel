@@ -15,7 +15,7 @@ function TabsList({
   return (
     <TabsListBase
       className={cn(
-        'inline-flex h-10 items-center justify-center gap-1 rounded-xl bg-panel-2 p-1 text-ink-soft',
+        'optical-segment inline-flex h-10 items-center justify-center gap-1 rounded-xl p-1 text-ink-soft',
         className,
       )}
       {...props}
@@ -32,7 +32,6 @@ function TabsTrigger({
       className={cn(
         'inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium',
         'transition-colors outline-none',
-        'data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-sm',
         'data-[state=inactive]:hover:text-ink',
         'focus-visible:ring-2 focus-visible:ring-[var(--focus)]',
         className,

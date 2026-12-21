@@ -59,7 +59,7 @@ export default function RoleSwitcher() {
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 px-3.5 py-2 min-h-[40px] bg-panel-2 border border-edge rounded-xl text-ink hover:border-edge-strong transition-all w-full cursor-pointer"
       >
-        <Settings className="w-4 h-4 text-brand shrink-0" />
+        <Settings className="w-4 h-4 text-brand-ink shrink-0" />
         <span className="text-sm font-medium truncate">{currentRoleLabel}</span>
         <ChevronDown className={`w-4 h-4 text-ink-soft ml-auto transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
@@ -86,7 +86,7 @@ export default function RoleSwitcher() {
                     <Link
                       href={ORGANIZATION_CONSOLE_ROUTE}
                       onClick={() => setIsOpen(false)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-brand/15 text-brand text-[11px] font-medium hover:bg-brand/20 transition-colors shrink-0"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-brand/15 text-brand-ink text-[11px] font-medium hover:bg-brand/20 transition-colors shrink-0"
                     >
                       Console
                       <ArrowUpRight className="w-3 h-3" />
@@ -101,10 +101,10 @@ export default function RoleSwitcher() {
               <div className="p-3 border-b border-edge-soft">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-brand" />
+                    <Building2 className="w-4 h-4 text-brand-ink" />
                     <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Business</span>
                   </div>
-                  <span className="text-[10px] text-brand font-medium">{userProviders.length} available</span>
+                  <span className="text-[10px] text-brand-ink font-medium">{userProviders.length} available</span>
                 </div>
 
                 <div className="space-y-1">
@@ -116,12 +116,12 @@ export default function RoleSwitcher() {
                         onClick={() => handleProviderSwitch(p.slug)}
                         className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-all ${
                           isCurrent
-                            ? 'bg-brand/15 text-brand font-medium'
+                            ? 'bg-brand/15 text-brand-ink font-medium'
                             : 'text-ink hover:bg-panel-2'
                         }`}
                       >
                         <span className="truncate">{p.name || p.display_name}</span>
-                        {isCurrent && <Check className="w-3.5 h-3.5 text-brand shrink-0 ml-2" />}
+                        {isCurrent && <Check className="w-3.5 h-3.5 text-brand-ink shrink-0 ml-2" />}
                       </button>
                     );
                   })}
@@ -133,7 +133,7 @@ export default function RoleSwitcher() {
             {adaptiveWorkspace.showLocationSwitcher && (
               <div className="p-3 border-b border-edge-soft">
                 <div className="flex items-center gap-2 mb-2">
-                  <MapPin className="w-4 h-4 text-brand" />
+                  <MapPin className="w-4 h-4 text-brand-ink" />
                   <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Location</span>
                 </div>
                 <div className="space-y-1">
@@ -141,7 +141,7 @@ export default function RoleSwitcher() {
                     onClick={handleProviderWide}
                     className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
                       !locationId
-                        ? 'bg-brand/15 text-brand font-medium'
+                        ? 'bg-brand/15 text-brand-ink font-medium'
                         : 'text-ink hover:bg-panel-2'
                     }`}
                   >
@@ -153,7 +153,7 @@ export default function RoleSwitcher() {
                       onClick={() => handleLocationChange(loc)}
                       className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
                         locationId === loc.id
-                          ? 'bg-brand/15 text-brand font-medium'
+                          ? 'bg-brand/15 text-brand-ink font-medium'
                           : 'text-ink hover:bg-panel-2'
                       }`}
                     >
@@ -167,7 +167,7 @@ export default function RoleSwitcher() {
             {/* Role Section */}
             <div className="p-3">
               <div className="flex items-center gap-2 mb-2">
-                <User className="w-4 h-4 text-brand" />
+                <User className="w-4 h-4 text-brand-ink" />
                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Role</span>
               </div>
               <div className="space-y-1">
@@ -177,7 +177,7 @@ export default function RoleSwitcher() {
                     onClick={() => handleRoleChange(r.value)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
                       role === r.value
-                        ? 'bg-brand/15 text-brand font-medium'
+                        ? 'bg-brand/15 text-brand-ink font-medium'
                         : 'text-ink hover:bg-panel-2'
                     }`}
                   >

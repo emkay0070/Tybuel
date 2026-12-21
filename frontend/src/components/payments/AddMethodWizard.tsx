@@ -155,7 +155,7 @@ function ChannelForm({ onClose, providerId }: AddMethodWizardProps) {
           {Object.values(PROVIDERS).map(item=>{
             const {Icon}=appearance(item.id);
             return <label key={item.id} className="flex min-h-16 cursor-pointer items-center gap-3 py-3">
-              <Icon size={18} className="text-brand"/><span className="flex-1">{item.name}</span>
+              <Icon size={18} className="text-brand-ink"/><span className="flex-1">{item.name}</span>
               <input type="radio" className="size-5 accent-brand" name="channel" value={item.id} checked={selectedProvider===item.id} onChange={()=>{setFormData({});setSelectedProvider(item.id)}}/>
             </label>
           })}

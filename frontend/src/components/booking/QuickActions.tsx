@@ -29,7 +29,7 @@ export default function QuickActions({
     { 
       icon: Plus, 
       label: 'New Booking', 
-      color: 'from-[#FFD700] to-[#C9A227]',
+      color: 'from-accent-gold to-accent-gold-2',
       onClick: onNewBooking,
       visible: canCreateBooking
     },
@@ -43,7 +43,7 @@ export default function QuickActions({
     { 
       icon: RotateCcw, 
       label: 'Reschedule', 
-      color: 'from-[#FF622B] to-[#CC4E22]',
+      color: 'from-warn to-[#CC4E22]',
       onClick: onReschedule,
       visible: canReschedule
     },

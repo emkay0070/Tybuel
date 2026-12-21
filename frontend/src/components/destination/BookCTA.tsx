@@ -29,8 +29,8 @@ export function BookCTA({
       animate={{ opacity: 1, y: 0 }}
       className={`${baseStyles} ${variant === 'floating' ? floatingStyles : ''}`}
       style={{
-        background: 'linear-gradient(135deg, var(--brand-primary, #FFD700)10, var(--brand-secondary, #C9A227)5)',
-        border: `1px solid var(--brand-primary, #FFD700)30`,
+        background: 'linear-gradient(135deg, var(--brand-primary, var(--brand))10, var(--brand-secondary, var(--brand-2))5)',
+        border: `1px solid var(--brand-primary, var(--brand))30`,
         borderRadius: 'var(--brand-border-radius, 16px)',
         boxShadow: 'var(--brand-shadow-lg, 0 8px 24px rgba(0,0,0,0.10))'
       }}
@@ -51,7 +51,7 @@ export function BookCTA({
             </div>
           )}
           {price && (
-            <div className="flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+            <div className="flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
               <DollarSign className="w-4 h-4" />
               <span>{price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
             </div>
@@ -64,7 +64,7 @@ export function BookCTA({
         onClick={onBook}
         className="px-6 py-3 text-white font-semibold rounded-xl flex items-center gap-2 transition-all hover:scale-105"
         style={{
-          background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+          background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
           borderRadius: 'var(--brand-border-radius, 16px)',
           boxShadow: 'var(--brand-shadow-sm, 0 2px 8px rgba(0,0,0,0.05))'
         }}

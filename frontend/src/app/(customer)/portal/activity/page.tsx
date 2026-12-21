@@ -66,7 +66,7 @@ export default function ActivityPage() {
             }`}
             style={{
               ...(filter === f.id
-                ? { backgroundColor: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }
+                ? { backgroundColor: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }
                 : { borderRadius: 'var(--brand-border-radius, 16px)' })
             }}
           >
@@ -94,7 +94,7 @@ export default function ActivityPage() {
         transition={{ delay: 0.6 }}
         className="text-center"
       >
-        <button className="px-6 py-3 text-sm font-medium rounded-xl" style={{ backgroundColor: 'var(--brand-primary, #FFD700)20', color: 'var(--brand-primary, #FFD700)', borderRadius: 'var(--brand-border-radius, 16px)' }}>
+        <button className="px-6 py-3 text-sm font-medium rounded-xl" style={{ backgroundColor: 'var(--brand-primary, var(--brand))20', color: 'var(--brand-primary, var(--brand))', borderRadius: 'var(--brand-border-radius, 16px)' }}>
           Load More
         </button>
       </motion.div>

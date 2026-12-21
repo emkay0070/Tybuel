@@ -82,7 +82,7 @@ function PaymentPendingContent() {
           <TybuelLogo size="sm" animated />
         </div>
         <div className="w-16 h-16 bg-brand/15 border border-brand/25 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-brand/20">
-          <Clock className="w-8 h-8 text-brand animate-spin" />
+          <Clock className="w-8 h-8 text-brand-ink animate-spin" />
         </div>
         <h2 className="font-display text-2xl font-bold text-ink mb-4">Payment Pending</h2>
         <p className="text-ink-soft text-sm mb-8">
@@ -96,7 +96,7 @@ function PaymentPendingContent() {
           </div>
           <div className="flex justify-between items-center py-2">
             <span className="text-ink-soft text-sm">Status</span>
-            <span className="text-brand font-semibold text-sm">Pending Verification</span>
+            <span className="text-brand-ink font-semibold text-sm">Pending Verification</span>
           </div>
         </div>
 

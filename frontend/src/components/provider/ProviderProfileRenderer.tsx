@@ -35,7 +35,7 @@ export default function ProviderProfileRenderer({ mode, providerData, services, 
       {/* Header / Cover */}
       <div className="relative w-full pt-[40%] bg-gradient-to-br from-[#1C1C22] to-[#0A0A0C] border-b border-white/[0.04]">
         {/* Abstract Pattern overlay */}
-        <div className="absolute inset-0 opacity-20 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#FFD700]/10 via-transparent to-transparent" />
+        <div className="absolute inset-0 opacity-20 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-accent-gold/10 via-transparent to-transparent" />
         
         {/* Logo overlapping the bottom edge */}
         <div className="absolute -bottom-10 left-6">
@@ -60,7 +60,7 @@ export default function ProviderProfileRenderer({ mode, providerData, services, 
               {displayCategory}
             </span>
             <span className="flex items-center gap-1.5">
-              <Star className="w-3.5 h-3.5 text-[#FFD700]" />
+              <Star className="w-3.5 h-3.5 text-accent-gold" />
               {displayVibe}
             </span>
           </div>
@@ -90,7 +90,7 @@ export default function ProviderProfileRenderer({ mode, providerData, services, 
         {/* CTA (Disabled in preview) */}
         <div className="mt-2">
           <button 
-            className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold rounded-xl hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand font-semibold rounded-xl hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={isPreview}
           >
             Book Appointment
@@ -128,7 +128,7 @@ export default function ProviderProfileRenderer({ mode, providerData, services, 
                     <span className="font-medium text-white/90">{service.name}</span>
                     <span className="text-xs text-white/50">{service.category} • {service.duration} min</span>
                   </div>
-                  <span className="font-semibold text-[#FFD700]">
+                  <span className="font-semibold text-accent-gold">
                     {service.price === 0 ? 'Free' : (service.price === '' ? 'TBD' : `UGX ${Number(service.price).toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`)}
                   </span>
                 </div>

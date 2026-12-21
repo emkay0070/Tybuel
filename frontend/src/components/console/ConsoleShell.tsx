@@ -142,7 +142,7 @@ export default function ConsoleShell({ children }: { children: React.ReactNode }
                       : 'text-ink-soft hover:text-ink hover:bg-panel-2 border-transparent'
                   }`}
                 >
-                  <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-brand' : 'text-ink-mute'}`} />
+                  <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-brand-ink' : 'text-ink-mute'}`} />
                   <span className={`text-sm whitespace-nowrap ${active ? 'font-semibold' : 'font-normal'}`}>
                     {item.label}
                   </span>
@@ -206,7 +206,7 @@ export default function ConsoleShell({ children }: { children: React.ReactNode }
 function ConsoleBoot({ label }: { label: string }) {
   return (
     <div className="min-h-[100dvh] flex flex-col items-center justify-center gap-4 bg-canvas">
-      <Loader2 className="w-12 h-12 text-brand animate-spin" />
+      <Loader2 className="w-12 h-12 text-brand-ink animate-spin" />
       <p className="text-ink-soft text-sm">{label}</p>
     </div>
   );

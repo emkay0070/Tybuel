@@ -139,7 +139,7 @@ export default function PlatformSpecialistsWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand-ink text-xs font-semibold mb-2">
             <UserCheck className="w-3.5 h-3.5" />
             <span>TYBUEL Ecosystem Directory</span>
           </div>
@@ -153,7 +153,7 @@ export default function PlatformSpecialistsWorkspace() {
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-panel border border-edge text-xs text-ink-soft">
-          <Shield className="w-4 h-4 text-brand" />
+          <Shield className="w-4 h-4 text-brand-ink" />
           <span>{meta ? `${meta.total} specialist(s)` : 'Loading…'}</span>
         </div>
       </header>
@@ -275,7 +275,7 @@ export default function PlatformSpecialistsWorkspace() {
                         setError(null);
                         setNotice(null);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand-ink border border-brand/25 font-semibold hover:bg-brand/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <BadgeCheck className="w-3.5 h-3.5" />
                       <span>Verify</span>
@@ -468,7 +468,7 @@ export default function PlatformSpecialistsWorkspace() {
                     {detail.administrative_activity.map((a) => (
                       <div key={a.id} className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="font-mono text-brand">{a.action}</p>
+                          <p className="font-mono text-brand-ink">{a.action}</p>
                           <p className="text-ink-mute">
                             {a.actor_name ?? 'System'} • {a.reason ?? 'No reason recorded'}
                           </p>

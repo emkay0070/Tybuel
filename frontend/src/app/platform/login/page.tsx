@@ -80,7 +80,7 @@ export default function PlatformLoginPage() {
             <TybuelMark size={20} />
           </div>
           <span className="font-display text-sm font-bold tracking-tight text-ink">TYBUEL</span>
-          <span className="px-1.5 py-0.5 rounded-md bg-brand/15 border border-brand/25 text-[9px] font-mono uppercase tracking-wider text-brand font-semibold">
+          <span className="px-1.5 py-0.5 rounded-md bg-brand/15 border border-brand/25 text-[9px] font-mono uppercase tracking-wider text-brand-ink font-semibold">
             Platform
           </span>
         </div>
@@ -93,7 +93,7 @@ export default function PlatformLoginPage() {
             <div className="flex flex-col items-center text-center">
               <TybuelLogo size="md" showTrademark />
               <div className="mt-6 w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 flex items-center justify-center">
-                <ShieldCheck className="w-6 h-6 text-brand" />
+                <ShieldCheck className="w-6 h-6 text-brand-ink" />
               </div>
               <h1 className="font-display text-xl sm:text-2xl font-bold text-ink mt-4">
                 Platform Administration
@@ -152,7 +152,7 @@ export default function PlatformLoginPage() {
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand transition-colors duration-200 cursor-pointer"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand-ink transition-colors duration-200 cursor-pointer"
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>

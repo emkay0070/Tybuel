@@ -25,8 +25,8 @@ function SelectTrigger({
   return (
     <SelectTriggerBase
       className={cn(
-        'flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-field-border bg-field px-3.5 py-2.5 shadow-sm',
-        'text-sm text-ink placeholder:text-ink-mute transition-colors outline-none hover:border-field-border-hover',
+        'optical-clear flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-field-border px-3.5 py-2.5',
+        'text-sm text-ink placeholder:text-ink-mute transition-colors outline-none',
         'focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus)]/20',
         'disabled:opacity-50 data-[placeholder]:text-ink-mute',
         className,
@@ -52,7 +52,7 @@ function SelectContent({
       <SelectContentBase
         position={position}
         className={cn(
-          'relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-xl fluid-frost fluid-overlay border',
+          'relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-xl optical-popover optical-refract fluid-overlay border',
           'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
           position === 'popper' && 'data-[side=bottom]:translate-y-1',
@@ -83,7 +83,7 @@ function SelectItem({
     >
       <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
         <SelectIndicator>
-          <Check className="h-4 w-4 text-brand" aria-hidden />
+          <Check className="h-4 w-4 text-brand-ink" aria-hidden />
         </SelectIndicator>
       </span>
       <SelectItemText>{children}</SelectItemText>

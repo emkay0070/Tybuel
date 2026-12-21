@@ -210,7 +210,7 @@ export default function CalendarPage() {
       case 'in_service':
         return 'bg-purple-500/20 border-purple-500/50';
       default:
-        return 'bg-[#FFD700]/20 border-[#FFD700]/50';
+        return 'bg-accent-gold/20 border-accent-gold/50';
     }
   };
 
@@ -264,7 +264,7 @@ export default function CalendarPage() {
               <button
                 onClick={() => setViewMode('day')}
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                  viewMode === 'day' ? 'bg-[#FFD700] text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+                  viewMode === 'day' ? 'bg-accent-gold text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
                 }`}
               >
                 Day
@@ -273,7 +273,7 @@ export default function CalendarPage() {
                 <button
                   onClick={() => setViewMode('week')}
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                    viewMode === 'week' ? 'bg-[#FFD700] text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+                    viewMode === 'week' ? 'bg-accent-gold text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
                   }`}
                 >
                   Week
@@ -281,7 +281,7 @@ export default function CalendarPage() {
               ) : (
                 <button
                   onClick={() => window.location.href = '/settings/membership'}
-                  className="px-3 py-1.5 rounded-lg text-sm font-medium text-text-secondary flex items-center gap-1.5 hover:text-[#FFD700] transition-colors"
+                  className="px-3 py-1.5 rounded-lg text-sm font-medium text-text-secondary flex items-center gap-1.5 hover:text-accent-gold transition-colors"
                   title="Week calendar available on Professional plan"
                 >
                   <Crown className="w-3 h-3" />
@@ -292,7 +292,7 @@ export default function CalendarPage() {
                 <button
                   onClick={() => setViewMode('month')}
                   className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                    viewMode === 'month' ? 'bg-[#FFD700] text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+                    viewMode === 'month' ? 'bg-accent-gold text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
                   }`}
                 >
                   Month
@@ -300,7 +300,7 @@ export default function CalendarPage() {
               ) : (
                 <button
                   onClick={() => window.location.href = '/settings/membership'}
-                  className="px-3 py-1.5 rounded-lg text-sm font-medium text-text-secondary flex items-center gap-1.5 hover:text-[#FFD700] transition-colors"
+                  className="px-3 py-1.5 rounded-lg text-sm font-medium text-text-secondary flex items-center gap-1.5 hover:text-accent-gold transition-colors"
                   title="Month calendar available on Professional plan"
                 >
                   <Crown className="w-3 h-3" />
@@ -324,7 +324,7 @@ export default function CalendarPage() {
                 className="pl-10 pr-4 py-2 bg-card border border-border-light rounded-xl text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-[rgba(255,215,0,0.4)] transition-colors w-full"
               />
             </div>
-            <button className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-obsidian rounded-xl font-medium hover:opacity-90 transition-opacity text-sm shrink-0">
+            <button className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-gradient-to-r from-accent-gold to-accent-gold-2 text-obsidian rounded-xl font-medium hover:opacity-90 transition-opacity text-sm shrink-0">
               <Plus className="w-4 sm:w-5 h-4 sm:h-5" />
               <span className="hidden sm:inline">New Booking</span>
               <span className="sm:hidden">Add</span>
@@ -504,8 +504,8 @@ export default function CalendarPage() {
                       key={index}
                       onClick={() => setSelectedDate(date)}
                       className={`aspect-square rounded-xl border p-2 cursor-pointer transition-all hover:scale-105 ${
-                        isSelected ? 'border-[#FFD700] bg-[#FFD700]/10' :
-                          isToday ? 'border-[#FFD700]/50 bg-white/5' :
+                        isSelected ? 'border-accent-gold bg-accent-gold/10' :
+                          isToday ? 'border-accent-gold/50 bg-white/5' :
                           'border-border-light bg-card'
                       }`}
                     >
@@ -589,7 +589,7 @@ export default function CalendarPage() {
             className="bg-card border border-border-light rounded-xl p-4 backdrop-blur-2xl"
           >
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full bg-[#FFD700]" />
+              <div className="w-5 h-5 rounded-full bg-accent-gold" />
               <div>
                 <p className="text-text-secondary text-xs">Pending</p>
                 <p className="text-lg font-bold text-text-primary">{getBookingsForDate(selectedDate).filter(b => b.status === 'pending' || b.status === 'pending_payment').length}</p>

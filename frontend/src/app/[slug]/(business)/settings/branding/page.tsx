@@ -187,7 +187,7 @@ export default function SalonBrandingSettingsPage({ params }: { params: Promise<
                       value={formData.primary_color}
                       onChange={(e) => setFormData({ ...formData, primary_color: e.target.value })}
                       className="flex-1 px-4 py-2 rounded-xl bg-background border border-border-light text-text-primary focus:border-gold focus:outline-none"
-                      placeholder="#FF622B"
+                      placeholder="var(--warn)"
                     />
                   </div>
                 </div>
@@ -223,7 +223,7 @@ export default function SalonBrandingSettingsPage({ params }: { params: Promise<
                       value={formData.accent_color}
                       onChange={(e) => setFormData({ ...formData, accent_color: e.target.value })}
                       className="flex-1 px-4 py-2 rounded-xl bg-background border border-border-light text-text-primary focus:border-gold focus:outline-none"
-                      placeholder="#FFD700"
+                      placeholder="var(--accent-gold)"
                     />
                   </div>
                 </div>

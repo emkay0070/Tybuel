@@ -156,7 +156,7 @@ export default function CelebrationScene() {
             >
               <p className="text-xs text-ink-mute tracking-widest uppercase font-semibold mb-3">Share your {terminology.business.toLowerCase()}</p>
               <div className="flex items-center gap-3">
-                <div className="flex-1 bg-panel-2 border border-edge rounded-xl px-4 py-3 font-mono text-sm text-brand overflow-hidden text-ellipsis">
+                <div className="flex-1 bg-panel-2 border border-edge rounded-xl px-4 py-3 font-mono text-sm text-brand-ink overflow-hidden text-ellipsis">
                   {providerLink}
                 </div>
                 <button

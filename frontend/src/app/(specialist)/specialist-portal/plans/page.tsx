@@ -313,7 +313,7 @@ function statusBadge(status?: string): { label: string; className: string } {
     case 'trialing':
       return {
         label: '30-Day Free Trial',
-        className: 'bg-brand/15 text-brand border-brand/25',
+        className: 'bg-brand/15 text-brand-ink border-brand/25',
       };
     case 'trial_expired':
       return {
@@ -604,7 +604,7 @@ export default function PlansPage() {
   if (isLoading) {
     return (
       <div className="p-6 flex items-center gap-3 text-ink-soft text-sm">
-        <Loader2 className="w-5 h-5 animate-spin text-brand" />
+        <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
         <span>Loading specialist subscription status…</span>
       </div>
     );
@@ -742,8 +742,8 @@ export default function PlansPage() {
     <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-5xl mx-auto">
       <header className="space-y-2">
         <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-brand/15 rounded-full">
-          <Crown className="w-4 h-4 text-brand" />
-          <span className="text-xs font-semibold text-brand uppercase tracking-wider">
+          <Crown className="w-4 h-4 text-brand-ink" />
+          <span className="text-xs font-semibold text-brand-ink uppercase tracking-wider">
             Specialist Subscription
           </span>
         </div>
@@ -762,7 +762,7 @@ export default function PlansPage() {
 
       {actionNotice && (
         <div className="rounded-xl border border-brand/30 bg-brand/10 p-4 flex items-start gap-2.5 text-sm text-ink">
-          <Clock className="w-4 h-4 shrink-0 mt-0.5 text-brand" />
+          <Clock className="w-4 h-4 shrink-0 mt-0.5 text-brand-ink" />
           <span>{actionNotice}</span>
         </div>
       )}
@@ -801,7 +801,7 @@ export default function PlansPage() {
           <div className="rounded-xl border border-edge-soft bg-panel-2/40 p-3.5">
             <dt className="text-ink-mute text-xs uppercase tracking-wide">Remaining</dt>
             <dd className="text-ink font-medium mt-1 flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-brand" />
+              <Clock className="w-4 h-4 text-brand-ink" />
               <span>
                 {sub.is_trialing
                   ? `${sub.days_remaining} day${sub.days_remaining === 1 ? '' : 's'} left`
@@ -1073,7 +1073,7 @@ export default function PlansPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <div className="w-11 h-11 rounded-full bg-brand/15 flex items-center justify-center">
-                          <Sparkles className="w-5 h-5 text-brand" />
+                          <Sparkles className="w-5 h-5 text-brand-ink" />
                         </div>
                         <div>
                           <h3 className="text-xl font-bold text-ink">{plan.name}</h3>
@@ -1083,7 +1083,7 @@ export default function PlansPage() {
                         </div>
                       </div>
                       {isCurrent && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand/15 text-brand border border-brand/25">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand/15 text-brand-ink border border-brand/25">
                           Current
                         </span>
                       )}
@@ -1119,7 +1119,7 @@ export default function PlansPage() {
                       <ul className="space-y-2 pt-2">
                         {plan.features.map((feature) => (
                           <li key={feature} className="flex items-start gap-2.5 text-sm text-ink">
-                            <Check className="w-4 h-4 text-brand shrink-0 mt-0.5" />
+                            <Check className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" />
                             <span>{feature}</span>
                           </li>
                         ))}
@@ -1152,7 +1152,7 @@ export default function PlansPage() {
       {/* Billing History */}
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <Receipt className="w-5 h-5 text-brand" />
+          <Receipt className="w-5 h-5 text-brand-ink" />
           <h2 className="text-lg font-semibold text-ink">Invoices &amp; Payment Submissions</h2>
         </div>
         <CustomerBillingHistory
@@ -1178,7 +1178,7 @@ export default function PlansPage() {
       {/* Commercial Policy Summary */}
       <section className="bg-panel border border-edge rounded-2xl p-6 space-y-3">
         <div className="flex items-center gap-2 text-ink font-semibold text-sm">
-          <ShieldCheck className="w-4 h-4 text-brand" />
+          <ShieldCheck className="w-4 h-4 text-brand-ink" />
           <span>Specialist Subscription Policy</span>
         </div>
         <ul className="text-sm text-ink-soft space-y-1.5 list-disc pl-5">

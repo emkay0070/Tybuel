@@ -71,7 +71,7 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
             <p className="font-medium text-ink">MTN Mobile Money</p>
             <p className="text-xs text-ink-soft">Fastest • Instant transfer</p>
           </div>
-          {method === 'mtn' && <CheckCircle className="ml-auto h-5 w-5 text-brand" />}
+          {method === 'mtn' && <CheckCircle className="ml-auto h-5 w-5 text-brand-ink" />}
         </div>
 
         <div
@@ -87,7 +87,7 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
             <p className="font-medium text-ink">Airtel Money</p>
             <p className="text-xs text-ink-soft">Fastest • Instant transfer</p>
           </div>
-          {method === 'airtel' && <CheckCircle className="ml-auto h-5 w-5 text-brand" />}
+          {method === 'airtel' && <CheckCircle className="ml-auto h-5 w-5 text-brand-ink" />}
         </div>
 
         <div
@@ -96,14 +96,14 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
             method === 'bank' ? 'border-brand bg-brand/10' : 'border-edge-soft hover:border-edge-strong'
           }`}
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand/15 text-brand">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand/15 text-brand-ink">
             <Landmark className="h-5 w-5" />
           </div>
           <div>
             <p className="font-medium text-ink">Bank Account</p>
             <p className="text-xs text-ink-soft">Takes 1-2 business days</p>
           </div>
-          {method === 'bank' && <CheckCircle className="ml-auto h-5 w-5 text-brand" />}
+          {method === 'bank' && <CheckCircle className="ml-auto h-5 w-5 text-brand-ink" />}
         </div>
       </div>
 
@@ -132,7 +132,7 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
         <button 
           type="button"
           onClick={() => !existingProfile && setStep(1)}
-          className={`text-sm ${!existingProfile ? 'text-brand hover:underline cursor-pointer' : 'text-ink-soft cursor-default'}`}
+          className={`text-sm ${!existingProfile ? 'text-brand-ink hover:underline cursor-pointer' : 'text-ink-soft cursor-default'}`}
         >
           {method === 'mtn' ? 'MTN MoMo' : method === 'airtel' ? 'Airtel Money' : 'Bank Account'}
         </button>
@@ -226,7 +226,7 @@ export default function AddPaymentProfileModal({ existingProfile, onClose, onSav
           id="is_default"
           checked={formData.is_default}
           onChange={(e) => setFormData({ ...formData, is_default: e.target.checked })}
-          className="h-4 w-4 rounded border-edge text-brand focus:ring-brand accent-brand"
+          className="h-4 w-4 rounded border-edge text-brand-ink focus:ring-brand accent-brand"
         />
         <label htmlFor="is_default" className="text-sm text-ink">
           Set as default payment method

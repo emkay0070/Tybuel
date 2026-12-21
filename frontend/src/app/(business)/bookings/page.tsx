@@ -525,7 +525,7 @@ export default function BookingsPage() {
               <button
                 onClick={() => setCalendarView('day')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                  calendarView === 'day' ? 'bg-[#FFD700] text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+                  calendarView === 'day' ? 'bg-accent-gold text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
                 }`}
               >
                 Today
@@ -533,7 +533,7 @@ export default function BookingsPage() {
               <button
                 onClick={() => setCalendarView('week')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                  calendarView === 'week' ? 'bg-[#FFD700] text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+                  calendarView === 'week' ? 'bg-accent-gold text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
                 }`}
               >
                 Week
@@ -541,7 +541,7 @@ export default function BookingsPage() {
               <button
                 onClick={() => setCalendarView('month')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                  calendarView === 'month' ? 'bg-[#FFD700] text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+                  calendarView === 'month' ? 'bg-accent-gold text-obsidian' : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
                 }`}
               >
                 Month
@@ -674,7 +674,7 @@ export default function BookingsPage() {
                               className={`rounded-lg p-1.5 border-2 cursor-pointer hover:scale-105 transition-transform ${
                                 booking.status === 'completed' ? 'bg-green-500/20 border-green-500/50' :
                                   booking.status === 'cancelled' ? 'bg-red-500/20 border-red-500/50' :
-                                  'bg-[#FFD700]/20 border-[#FFD700]/50'
+                                  'bg-accent-gold/20 border-accent-gold/50'
                               } ${draggedBooking?.id === booking.id ? 'opacity-50' : ''}`}
                             >
                               <p className="text-text-primary font-semibold text-[10px] truncate">{booking.customerName}</p>
@@ -729,8 +729,8 @@ export default function BookingsPage() {
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={() => handleDrop('09:00', date)}
                       className={`aspect-square rounded-xl border p-2 cursor-pointer transition-all hover:scale-105 ${
-                        isSelected ? 'border-[#FFD700] bg-[#FFD700]/10' :
-                          isToday ? 'border-[#FFD700]/50 bg-white/5' :
+                        isSelected ? 'border-accent-gold bg-accent-gold/10' :
+                          isToday ? 'border-accent-gold/50 bg-white/5' :
                           'border-border-light bg-card'
                       }`}
                     >
@@ -748,7 +748,7 @@ export default function BookingsPage() {
                             className={`text-[10px] px-1 py-0.5 rounded truncate cursor-pointer hover:scale-105 transition-transform ${
                               booking.status === 'completed' ? 'bg-green-500/20 text-green-300' :
                                 booking.status === 'cancelled' ? 'bg-red-500/20 text-red-300' :
-                                'bg-[#FFD700]/20 text-gold'
+                                'bg-accent-gold/20 text-gold'
                             } ${draggedBooking?.id === booking.id ? 'opacity-50' : ''}`}
                           >
                             {booking.time} {booking.customerName}

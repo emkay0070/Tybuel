@@ -129,7 +129,7 @@ function CreateAccountContent() {
         <div className="flex items-center justify-between">
           <button
             onClick={() => router.push('/portal/login')}
-            className="flex items-center gap-2 text-xs text-ink-soft hover:text-brand transition-colors duration-200 group cursor-pointer"
+            className="flex items-center gap-2 text-xs text-ink-soft hover:text-brand-ink transition-colors duration-200 group cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
             <span>Back to sign in</span>
@@ -288,7 +288,7 @@ function CreateAccountContent() {
             >
               <div className="text-center mb-6">
                 <div className="w-14 h-14 rounded-full bg-brand/15 flex items-center justify-center mx-auto mb-4 border border-brand/25">
-                  <User className="w-7 h-7 text-brand" />
+                  <User className="w-7 h-7 text-brand-ink" />
                 </div>
                 <h2 className="text-xl font-bold font-display text-ink mb-2">Profile Found!</h2>
                 <p className="text-ink-soft text-xs">
@@ -298,7 +298,7 @@ function CreateAccountContent() {
 
               <div className="bg-panel border border-edge rounded-xl p-4 mb-6">
                 <div className="flex items-center gap-3 mb-3">
-                  <CheckCircle2 className="w-4.5 h-4.5 text-brand" />
+                  <CheckCircle2 className="w-4.5 h-4.5 text-brand-ink" />
                   <span className="text-ink font-medium text-sm">{existingCustomer.name}</span>
                 </div>
                 <div className="text-xs text-ink-soft space-y-1 font-mono">
@@ -366,14 +366,14 @@ function CreateAccountContent() {
       </div>
 
       {/* RIGHT COLUMN: HIGH-END SALON IMAGE BANNER (dark atmospheric showcase) */}
-      <div className="hidden md:block md:col-span-7 lg:col-span-8 relative h-screen overflow-hidden bg-[#050112]">
+      <div className="hidden md:block md:col-span-7 lg:col-span-8 relative h-screen overflow-hidden bg-canvas">
         <img
           src="/images/salon-barber.jpg"
           alt="Premium Salon Station"
           className="absolute inset-0 w-full h-full object-cover opacity-55 mix-blend-luminosity hover:mix-blend-normal transition-all duration-1000"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050112] via-[#0F0224]/45 to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#050112]/80 via-transparent to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas via-[#0F0224]/45 to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-canvas/80 via-transparent to-transparent z-10 pointer-events-none" />
 
         <div className="absolute bottom-12 left-12 right-12 z-20 max-w-lg">
           <div className="p-8 rounded-2xl border border-white/15 backdrop-blur-xl bg-[#0F0224]/75 shadow-2xl">
@@ -383,17 +383,17 @@ function CreateAccountContent() {
               ))}
             </div>
 
-            <p className="text-[#F9F6FF]/90 text-sm leading-relaxed mb-6 font-medium font-sans italic">
+            <p className="text-ink/90 text-sm leading-relaxed mb-6 font-medium font-sans italic">
               &ldquo;Setting up our salon workspace took less than five minutes. Our clients are completely amazed by the styling of their scheduling screens, and payments process seamlessly.&rdquo;
             </p>
 
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#7C1CF0] to-[#3A0299] flex items-center justify-center text-xs font-bold text-white font-display">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-brand-vivid to-brand-deep flex items-center justify-center text-xs font-bold text-white font-display">
                 SL
               </div>
               <div className="flex flex-col">
-                <span className="text-xs font-bold text-[#F9F6FF]">Sophia Lin</span>
-                <span className="text-[10px] text-[#CDB7F6]">Colorist &amp; Owner, Luminary Lab</span>
+                <span className="text-xs font-bold text-ink">Sophia Lin</span>
+                <span className="text-[10px] text-ink-soft">Colorist &amp; Owner, Luminary Lab</span>
               </div>
             </div>
           </div>
@@ -408,7 +408,7 @@ export default function CreateAccountPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-canvas">
-          <Loader2 className="w-8 h-8 text-brand animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
         </div>
       }
     >

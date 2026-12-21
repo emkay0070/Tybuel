@@ -65,7 +65,7 @@ function Details({data,slug,tab}:{data:Profile;slug:string;tab:string}){
   const unit=tx[0]?.currency;
   const net=tx.length&&tx.every(t=>t.currency===unit&&t.gross_amount!=null)&&tx.some(t=>t.type==='payment')
     ? tx.reduce((sum,t)=>sum+(t.type==='refund'?-Math.abs(Number(t.gross_amount)):Number(t.gross_amount)),0):null;
-  const visit=(v:Visit)=><a key={v.id} href={'/'+slug+'/bookings?appointment='+encodeURIComponent(v.id)} className={row+' flex items-center justify-between gap-2 hover:text-brand'}>
+  const visit=(v:Visit)=><a key={v.id} href={'/'+slug+'/bookings?appointment='+encodeURIComponent(v.id)} className={row+' flex items-center justify-between gap-2 hover:text-brand-ink'}>
     <div className="min-w-0"><strong>{v.service||'Appointment'}</strong>
       <p className="mt-1 text-sm">{date(v.date)} · {v.time||'Time unavailable'} {v.zone}</p>
       <p className={muted}>{[v.staff,v.location,v.status.replaceAll('_',' ')].filter(Boolean).join(' · ')}</p></div><ChevronRight className="shrink-0" size={16}/></a>;
@@ -122,7 +122,7 @@ function Relationship({client,provider,slug,scope,close,open,invite,scopeName}:{
       </div>
       <nav aria-label="Profile sections" className="profile-tabs sticky top-0 z-10 flex gap-3 overflow-x-auto border-b border-edge bg-panel px-4 sm:justify-between">
         {tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={e=>{setTab(t);const el=scrollRef.current!;if(el.scrollTop>110)el.scrollTop+=e.currentTarget.parentElement!.getBoundingClientRect().top-el.getBoundingClientRect().top}}
-          className={'min-h-12 shrink-0 border-b-2 text-sm font-medium '+(t===tab?'border-brand text-brand':'border-transparent text-ink-soft')}>{t}</button>)}
+          className={'min-h-12 shrink-0 border-b-2 text-sm font-medium '+(t===tab?'border-brand text-brand-ink':'border-transparent text-ink-soft')}>{t}</button>)}
       </nav>
       <div className="min-h-full break-words px-4 pt-4 text-sm sm:px-6">
         {tab==='Overview'&&<div className="space-y-1 break-all">{client.phone&&<p>{client.phone}</p>}{client.email&&<p>{client.email}</p>}</div>}

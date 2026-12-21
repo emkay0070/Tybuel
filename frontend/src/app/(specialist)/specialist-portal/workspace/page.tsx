@@ -271,7 +271,7 @@ export default function WorkspacePage() {
         className="bg-panel border border-edge-soft rounded-2xl p-6"
       >
         <h2 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2">
-          <Calendar className="w-5 h-5 text-brand" />
+          <Calendar className="w-5 h-5 text-brand-ink" />
           Today
         </h2>
 

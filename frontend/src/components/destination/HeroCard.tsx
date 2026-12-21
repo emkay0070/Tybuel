@@ -33,15 +33,15 @@ export function HeroCard({
   const getGradient = () => {
     switch (variant) {
       case 'service':
-        return 'linear-gradient(135deg, var(--brand-primary, #FFD700)20, var(--brand-secondary, #C9A227)20)';
+        return 'linear-gradient(135deg, var(--brand-primary, var(--brand))20, var(--brand-secondary, var(--brand-2))20)';
       case 'specialist':
-        return 'linear-gradient(135deg, var(--brand-primary, #FFD700)15, var(--brand-secondary, #C9A227)10)';
+        return 'linear-gradient(135deg, var(--brand-primary, var(--brand))15, var(--brand-secondary, var(--brand-2))10)';
       case 'salon':
-        return 'linear-gradient(135deg, var(--brand-primary, #FFD700)10, var(--brand-secondary, #C9A227)5)';
+        return 'linear-gradient(135deg, var(--brand-primary, var(--brand))10, var(--brand-secondary, var(--brand-2))5)';
       case 'provider':
-        return 'linear-gradient(135deg, var(--brand-primary, #FFD700)20, var(--brand-secondary, #C9A227)15)';
+        return 'linear-gradient(135deg, var(--brand-primary, var(--brand))20, var(--brand-secondary, var(--brand-2))15)';
       default:
-        return 'linear-gradient(135deg, var(--brand-primary, #FFD700)20, var(--brand-secondary, #C9A227)20)';
+        return 'linear-gradient(135deg, var(--brand-primary, var(--brand))20, var(--brand-secondary, var(--brand-2))20)';
     }
   };
 
@@ -52,7 +52,7 @@ export function HeroCard({
       className="relative overflow-hidden rounded-2xl"
       style={{
         background: getGradient(),
-        border: `1px solid var(--brand-primary, #FFD700)30`,
+        border: `1px solid var(--brand-primary, var(--brand))30`,
         borderRadius: 'var(--brand-border-radius, 16px)',
         boxShadow: 'var(--brand-shadow-lg, 0 8px 24px rgba(0,0,0,0.10))'
       }}
@@ -66,7 +66,7 @@ export function HeroCard({
               <div
                 className="w-32 h-32 md:w-48 md:h-48 rounded-2xl overflow-hidden"
                 style={{
-                  background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+                  background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                   borderRadius: 'var(--brand-border-radius, 16px)'
                 }}
               >
@@ -89,9 +89,9 @@ export function HeroCard({
                     key={index}
                     className="flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium"
                     style={{
-                      backgroundColor: 'var(--brand-primary, #FFD700)10',
-                      borderColor: 'var(--brand-primary, #FFD700)20',
-                      color: 'var(--brand-primary, #FFD700)'
+                      backgroundColor: 'var(--brand-primary, var(--brand))10',
+                      borderColor: 'var(--brand-primary, var(--brand))20',
+                      color: 'var(--brand-primary, var(--brand))'
                     }}
                   >
                     <badge.icon className="w-4 h-4" />
@@ -124,7 +124,7 @@ export function HeroCard({
               <div className="flex items-center gap-4 mb-6">
                 {rating && (
                   <div className="flex items-center gap-2">
-                    <Star className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                    <Star className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                     <span className="font-semibold text-text-primary">{rating}</span>
                     {reviewCount && (
                       <span className="text-sm text-text-secondary">({reviewCount} reviews)</span>
@@ -147,7 +147,7 @@ export function HeroCard({
                   onClick={primaryAction.onClick}
                   className="px-6 py-3 text-white font-semibold rounded-xl flex items-center gap-2 transition-all"
                   style={{
-                    background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+                    background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
                     borderRadius: 'var(--brand-border-radius, 16px)',
                     boxShadow: 'var(--brand-shadow-sm, 0 2px 8px rgba(0,0,0,0.05))'
                   }}

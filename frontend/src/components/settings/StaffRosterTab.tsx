@@ -128,7 +128,7 @@ function SpecialistScheduleDrawer({
         <div className="flex items-center justify-between px-6 py-5 border-b border-border-light">
           <div>
             <h3 className="text-text-primary font-semibold flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#FFD700]" />
+              <Clock className="w-4 h-4 text-accent-gold" />
               Working Hours
             </h3>
             <p className="text-text-secondary text-xs mt-0.5">{name}</p>
@@ -142,7 +142,7 @@ function SpecialistScheduleDrawer({
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {isLoading ? (
             <div className="flex justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-[#FFD700]" />
+              <Loader2 className="w-6 h-6 animate-spin text-accent-gold" />
             </div>
           ) : (
             <>
@@ -156,16 +156,16 @@ function SpecialistScheduleDrawer({
                       onClick={() => setScheduleMode(mode)}
                       className={`flex items-start gap-2 p-3 rounded-xl border text-left transition-all ${
                         scheduleMode === mode
-                          ? 'border-[#FFD700] bg-[#FFD700]/10'
+                          ? 'border-accent-gold bg-accent-gold/10'
                           : 'border-border-light bg-panel-2 hover:border-border-medium'
                       }`}
                     >
                       {mode === 'INHERIT'
-                        ? <GitBranch className={`w-4 h-4 mt-0.5 flex-shrink-0 ${scheduleMode === mode ? 'text-[#FFD700]' : 'text-text-secondary'}`} />
-                        : <Settings2 className={`w-4 h-4 mt-0.5 flex-shrink-0 ${scheduleMode === mode ? 'text-[#FFD700]' : 'text-text-secondary'}`} />
+                        ? <GitBranch className={`w-4 h-4 mt-0.5 flex-shrink-0 ${scheduleMode === mode ? 'text-accent-gold' : 'text-text-secondary'}`} />
+                        : <Settings2 className={`w-4 h-4 mt-0.5 flex-shrink-0 ${scheduleMode === mode ? 'text-accent-gold' : 'text-text-secondary'}`} />
                       }
                       <div>
-                        <p className={`text-xs font-semibold ${scheduleMode === mode ? 'text-[#FFD700]' : 'text-text-primary'}`}>
+                        <p className={`text-xs font-semibold ${scheduleMode === mode ? 'text-accent-gold' : 'text-text-primary'}`}>
                           {mode === 'INHERIT' ? 'Salon Hours' : 'Custom Hours'}
                         </p>
                         <p className="text-[10px] text-text-secondary mt-0.5 leading-tight">
@@ -195,7 +195,7 @@ function SpecialistScheduleDrawer({
                         <button
                           onClick={() => toggle(s.day_of_week)}
                           className={`w-10 h-5 rounded-full transition-colors flex items-center p-0.5 ${
-                            !s.is_closed ? 'bg-[#FFD700]' : 'bg-panel-2 border border-border-light'
+                            !s.is_closed ? 'bg-accent-gold' : 'bg-panel-2 border border-border-light'
                           }`}
                         >
                           <div className={`w-4 h-4 rounded-full bg-foreground transition-transform ${!s.is_closed ? 'translate-x-5' : 'translate-x-0.5'}`} />
@@ -209,14 +209,14 @@ function SpecialistScheduleDrawer({
                             type="time"
                             value={s.open_time}
                             onChange={e => changeTime(s.day_of_week, 'open_time', e.target.value)}
-                            className="flex-1 bg-field border border-field-border rounded-lg px-2 py-1.5 text-text-primary text-xs focus:outline-none focus:border-[#FFD700]"
+                            className="flex-1 bg-field border border-field-border rounded-lg px-2 py-1.5 text-text-primary text-xs focus:outline-none focus:border-accent-gold"
                           />
                           <span className="text-text-secondary text-xs">–</span>
                           <input
                             type="time"
                             value={s.close_time}
                             onChange={e => changeTime(s.day_of_week, 'close_time', e.target.value)}
-                            className="flex-1 bg-field border border-field-border rounded-lg px-2 py-1.5 text-text-primary text-xs focus:outline-none focus:border-[#FFD700]"
+                            className="flex-1 bg-field border border-field-border rounded-lg px-2 py-1.5 text-text-primary text-xs focus:outline-none focus:border-accent-gold"
                           />
                         </div>
                       )}
@@ -235,7 +235,7 @@ function SpecialistScheduleDrawer({
           <button
             onClick={() => saveMutation.mutate()}
             disabled={saveMutation.isPending}
-            className="w-full flex items-center justify-center gap-2 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black text-sm font-semibold rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity"
+            className="w-full flex items-center justify-center gap-2 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand text-sm font-semibold rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity"
           >
             {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save Schedule
@@ -282,7 +282,7 @@ export default function StaffRosterTab() {
   if (isLoading) {
     return (
       <div className="flex justify-center items-center py-20">
-        <Loader2 className="w-8 h-8 text-[#FFD700] animate-spin" />
+        <Loader2 className="w-8 h-8 text-accent-gold animate-spin" />
       </div>
     );
   }
@@ -292,7 +292,7 @@ export default function StaffRosterTab() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-semibold text-text-primary mb-1 flex items-center gap-2">
-            <Users className="w-5 h-5 text-[#FFD700]" />
+            <Users className="w-5 h-5 text-accent-gold" />
             Staff Roster
           </h2>
           <p className="text-sm text-text-secondary">
@@ -326,8 +326,8 @@ export default function StaffRosterTab() {
               >
                 <div className="flex items-center gap-4">
                   {/* Avatar */}
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FFD700]/30 to-[#C9A227]/10 flex items-center justify-center flex-shrink-0 border border-[#FFD700]/20">
-                    <span className="text-[#FFD700] font-semibold text-sm">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-accent-gold/30 to-accent-gold-2/10 flex items-center justify-center flex-shrink-0 border border-accent-gold/20">
+                    <span className="text-accent-gold font-semibold text-sm">
                       {(specialist.display_name ?? specialist.name ?? '?')[0].toUpperCase()}
                     </span>
                   </div>
@@ -339,7 +339,7 @@ export default function StaffRosterTab() {
                         {specialist.display_name ?? specialist.name ?? 'Unknown'}
                       </p>
                       {specialist.rating && (
-                        <span className="flex items-center gap-1 text-xs text-[#FFD700]">
+                        <span className="flex items-center gap-1 text-xs text-accent-gold">
                           <Star className="w-3 h-3 fill-current" />
                           {Number(specialist.rating).toFixed(1)}
                         </span>
@@ -356,7 +356,7 @@ export default function StaffRosterTab() {
                       <select
                         value={newRole}
                         onChange={(e) => setNewRole(e.target.value)}
-                        className="bg-field border border-[#FFD700]/40 rounded-lg px-2 py-1 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                        className="bg-field border border-accent-gold/40 rounded-lg px-2 py-1 text-text-primary text-sm focus:outline-none focus:border-accent-gold"
                       >
                         {ROLE_OPTIONS.map(({ value, label }) => (
                           <option key={value} value={value}>{label}</option>
@@ -365,7 +365,7 @@ export default function StaffRosterTab() {
                       <button
                         onClick={() => updateMutation.mutate({ id: specialist.id, data: { role: newRole } })}
                         disabled={updateMutation.isPending}
-                        className="px-3 py-1 bg-[#FFD700] text-black text-xs font-semibold rounded-lg hover:opacity-90 disabled:opacity-50"
+                        className="px-3 py-1 bg-brand text-on-brand text-xs font-semibold rounded-lg hover:opacity-90 disabled:opacity-50"
                       >
                         {updateMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Save'}
                       </button>

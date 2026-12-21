@@ -56,7 +56,7 @@ export default function IntelligencePage() {
         <>
       {isLoading ? (
         <div className="flex items-center justify-center py-24">
-          <Loader2 className="w-8 h-8 text-brand animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
         </div>
       ) : isError ? (
         <div className="bg-panel border border-edge-soft rounded-2xl p-12 text-center">
@@ -98,8 +98,8 @@ export default function IntelligencePage() {
               </div>
               <div className="text-right">
                 <p className="text-sm text-ink-soft">Suggest</p>
-                <p className="text-sm font-medium text-brand">{item.suggestedService}</p>
-                <button className="mt-2 px-3 py-1.5 bg-brand/15 text-brand rounded-lg text-xs font-medium hover:bg-brand/25 transition-colors cursor-pointer">
+                <p className="text-sm font-medium text-brand-ink">{item.suggestedService}</p>
+                <button className="mt-2 px-3 py-1.5 bg-brand/15 text-brand-ink rounded-lg text-xs font-medium hover:bg-brand/25 transition-colors cursor-pointer">
                   Send Reminder
                 </button>
               </div>
@@ -139,7 +139,7 @@ export default function IntelligencePage() {
                   }`}>
                     {trend.impact} impact
                   </span>
-                  <button className="px-3 py-1.5 bg-brand/15 text-brand rounded-lg text-xs font-medium hover:bg-brand/25 transition-colors cursor-pointer">
+                  <button className="px-3 py-1.5 bg-brand/15 text-brand-ink rounded-lg text-xs font-medium hover:bg-brand/25 transition-colors cursor-pointer">
                     Apply
                   </button>
                 </div>
@@ -179,9 +179,9 @@ export default function IntelligencePage() {
                 </div>
               </div>
               <div className="text-right">
-                <p className="text-sm font-medium text-brand">{opp.product}</p>
+                <p className="text-sm font-medium text-brand-ink">{opp.product}</p>
                 <p className="text-xs text-ink-soft">{opp.likelihood}% likely</p>
-                <button className="mt-2 px-3 py-1.5 bg-brand/15 text-brand rounded-lg text-xs font-medium hover:bg-brand/25 transition-colors cursor-pointer">
+                <button className="mt-2 px-3 py-1.5 bg-brand/15 text-brand-ink rounded-lg text-xs font-medium hover:bg-brand/25 transition-colors cursor-pointer">
                   Suggest
                 </button>
               </div>
@@ -198,7 +198,7 @@ export default function IntelligencePage() {
         className="bg-panel border border-edge-soft rounded-2xl p-6"
       >
         <div className="flex items-center gap-2 mb-4">
-          <Brain className="w-5 h-5 text-brand" />
+          <Brain className="w-5 h-5 text-brand-ink" />
           <h3 className="font-semibold text-ink">Your Strengths</h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -212,7 +212,7 @@ export default function IntelligencePage() {
             >
               <div className="flex items-center justify-between mb-2">
                 <p className="font-medium text-ink">{strength.service}</p>
-                <span className="text-lg font-bold text-brand">{strength.rating}%</span>
+                <span className="text-lg font-bold text-brand-ink">{strength.rating}%</span>
               </div>
               <div className="h-2 bg-panel rounded-full overflow-hidden mb-2">
                 <div
@@ -261,7 +261,7 @@ export default function IntelligencePage() {
                 }`}>
                   {customer.risk} risk
                 </span>
-                <button className="px-3 py-1.5 bg-brand/15 text-brand rounded-lg text-xs font-medium hover:bg-brand/25 transition-colors cursor-pointer">
+                <button className="px-3 py-1.5 bg-brand/15 text-brand-ink rounded-lg text-xs font-medium hover:bg-brand/25 transition-colors cursor-pointer">
                   Reach Out
                 </button>
               </div>

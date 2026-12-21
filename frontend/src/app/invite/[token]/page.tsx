@@ -174,7 +174,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
           <p className="text-ink-soft text-sm mb-6">{error}</p>
           <button
             onClick={() => router.push('/')}
-            className="text-brand hover:underline transition-colors text-sm font-semibold cursor-pointer"
+            className="text-brand-ink hover:underline transition-colors text-sm font-semibold cursor-pointer"
           >
             Go to TYBUEL
           </button>
@@ -200,13 +200,13 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
           </div>
           <h2 className="font-display text-2xl font-bold text-ink mb-2">You&apos;re in.</h2>
           <p className="text-ink-soft text-sm mb-3">
-            Welcome to <span className="text-brand font-semibold">{primaryTitle}</span>.
+            Welcome to <span className="text-brand-ink font-semibold">{primaryTitle}</span>.
           </p>
           {isOrgInvitation ? (
             <div className="text-ink-soft text-sm mb-6 space-y-1">
               <p>
                 Organization role:{' '}
-                <span className="text-brand font-semibold">
+                <span className="text-brand-ink font-semibold">
                   {organizationRoleLabel(invitation?.organization_role)}
                 </span>
               </p>
@@ -214,7 +214,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
                 <p>
                   Provider access at{' '}
                   <span className="text-ink font-medium">{providerName}</span>:{' '}
-                  <span className="text-brand font-semibold">
+                  <span className="text-brand-ink font-semibold">
                     {providerRoleLabel(invitation?.role)}
                   </span>
                 </p>
@@ -223,7 +223,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
           ) : (
             <p className="text-ink-soft text-sm mb-6">
               Your TYBUEL account is ready and you&apos;ve joined the team as{' '}
-              <span className="text-brand font-semibold capitalize">{invitation?.role}</span>.
+              <span className="text-brand-ink font-semibold capitalize">{invitation?.role}</span>.
             </p>
           )}
           <button
@@ -243,18 +243,18 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
   if (showRegistration) {
     return (
       <div className="min-h-screen flex overflow-hidden bg-canvas text-ink">
-        <div className="hidden lg:flex lg:w-[50%] relative overflow-hidden bg-[#050112]">
+        <div className="hidden lg:flex lg:w-[50%] relative overflow-hidden bg-canvas">
           <div
             className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-55"
             style={{ backgroundImage: `url('/images/salon-styling.jpg')` }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#050112]/40 via-[#0F0224]/45 to-[#050112]/85" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#050112]/90 via-transparent to-[#050112]/50" />
+          <div className="absolute inset-0 bg-gradient-to-r from-canvas/40 via-[#0F0224]/45 to-canvas/85" />
+          <div className="absolute inset-0 bg-gradient-to-t from-canvas/90 via-transparent to-canvas/50" />
 
           <div className="relative z-10 flex flex-col justify-between p-10 w-full">
             <div className="flex items-center justify-between">
               <TybuelLogo size="md" tone="light" animated />
-              <span className="text-[#CDB7F6] text-sm font-medium">{primaryTitle}</span>
+              <span className="text-ink-soft text-sm font-medium">{primaryTitle}</span>
             </div>
 
             <div>
@@ -263,13 +263,13 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.25, duration: 0.7 }}
               >
-                <p className="text-[#AD61F9] text-xs font-semibold tracking-[0.2em] uppercase mb-4 font-mono">
+                <p className="text-brand-orchid text-xs font-semibold tracking-[0.2em] uppercase mb-4 font-mono">
                   Welcome to TYBUEL
                 </p>
-                <h2 className="font-display text-4xl font-bold text-[#F9F6FF] leading-tight mb-6">
+                <h2 className="font-display text-4xl font-bold text-ink leading-tight mb-6">
                   Let&apos;s get your
                   <br />
-                  <span className="bg-gradient-to-r from-[#D5A2FE] via-[#AD61F9] to-[#7C1CF0] bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-brand-lilac via-brand-orchid to-brand-vivid bg-clip-text text-transparent">
                     account ready
                   </span>
                 </h2>
@@ -401,18 +401,18 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
 
   return (
     <div className="min-h-screen flex overflow-hidden bg-canvas text-ink">
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-[#050112]">
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-canvas">
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-55"
           style={{ backgroundImage: `url('/images/salon-styling.jpg')` }}
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#050112]/40 via-[#0F0224]/45 to-[#050112]/90" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050112]/90 via-transparent to-[#050112]/50" />
+        <div className="absolute inset-0 bg-gradient-to-r from-canvas/40 via-[#0F0224]/45 to-canvas/90" />
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas/90 via-transparent to-canvas/50" />
 
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <div className="flex items-center justify-between">
             <TybuelLogo size="md" tone="light" animated />
-            <span className="text-[#CDB7F6] text-base font-semibold tracking-tight">
+            <span className="text-ink-soft text-base font-semibold tracking-tight">
               {primaryTitle}
             </span>
           </div>
@@ -423,13 +423,13 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.25, duration: 0.7 }}
             >
-              <p className="text-[#AD61F9] text-xs font-semibold tracking-[0.28em] uppercase mb-5 font-mono">
+              <p className="text-brand-orchid text-xs font-semibold tracking-[0.28em] uppercase mb-5 font-mono">
                 Invitation
               </p>
-              <h2 className="font-display text-4xl xl:text-5xl font-bold text-[#F9F6FF] leading-tight mb-5">
+              <h2 className="font-display text-4xl xl:text-5xl font-bold text-ink leading-tight mb-5">
                 {getRoleHeadline()}
               </h2>
-              <p className="text-[#CDB7F6] text-lg max-w-md">
+              <p className="text-ink-soft text-lg max-w-md">
                 {isOrgInvitation
                   ? `Review your organization role${providerName ? ` and operational access at ${providerName}` : ''} before accepting.`
                   : `Join the team at ${primaryTitle} on TYBUEL and start managing your schedule with ease.`}
@@ -456,11 +456,11 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
         >
           <div className="lg:hidden text-center mb-8">
             <div className="w-16 h-16 rounded-2xl bg-panel border border-edge flex items-center justify-center shadow-lg mx-auto mb-4">
-              <Building2 className="w-8 h-8 text-brand" />
+              <Building2 className="w-8 h-8 text-brand-ink" />
             </div>
             <h1 className="font-display text-3xl font-bold text-ink mb-2">{getRoleHeadline()}</h1>
             <p className="text-ink-soft text-base">
-              Join <span className="text-brand font-semibold">{primaryTitle}</span>
+              Join <span className="text-brand-ink font-semibold">{primaryTitle}</span>
             </p>
           </div>
 
@@ -486,14 +486,14 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
             {isOrgInvitation && (
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-brand/12 border border-brand/25 flex items-center justify-center flex-shrink-0">
-                  <Shield className="w-6 h-6 text-brand" />
+                  <Shield className="w-6 h-6 text-brand-ink" />
                 </div>
                 <div className="flex-1">
                   <p className="text-ink-soft font-medium mb-1 text-xs uppercase font-mono">
                     Organization membership
                   </p>
                   <p className="text-ink font-semibold text-base">{orgName}</p>
-                  <p className="text-brand font-display font-bold text-lg">
+                  <p className="text-brand-ink font-display font-bold text-lg">
                     {organizationRoleLabel(invitation?.organization_role)}
                   </p>
                 </div>
@@ -503,7 +503,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
             {(providerName || !isOrgInvitation) && (
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-brand/12 border border-brand/25 flex items-center justify-center flex-shrink-0">
-                  <User className="w-6 h-6 text-brand" />
+                  <User className="w-6 h-6 text-brand-ink" />
                 </div>
                 <div className="flex-1">
                   <p className="text-ink-soft font-medium mb-1 text-xs uppercase font-mono">
@@ -512,7 +512,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
                   {providerName && (
                     <p className="text-ink font-semibold text-base">{providerName}</p>
                   )}
-                  <p className="text-brand font-display font-bold text-lg">
+                  <p className="text-brand-ink font-display font-bold text-lg">
                     {providerRoleLabel(invitation?.role)}
                     {invitation?.authority_scope
                       ? ` · ${authorityScopeLabel(invitation.authority_scope)}`
@@ -525,7 +525,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
             {(locationLabels.length > 0 || invitation?.authority_scope === 'provider_wide') && (
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-brand/12 border border-brand/25 flex items-center justify-center flex-shrink-0">
-                  <MapPin className="w-6 h-6 text-brand" />
+                  <MapPin className="w-6 h-6 text-brand-ink" />
                 </div>
                 <div className="flex-1">
                   <p className="text-ink-soft font-medium mb-1 text-xs uppercase font-mono">
@@ -575,7 +575,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
             <div className="mt-8 text-center">
               <p className="text-ink-soft text-sm">
                 This invitation was sent to{' '}
-                <span className="text-brand font-semibold">{invitation.email}</span>
+                <span className="text-brand-ink font-semibold">{invitation.email}</span>
               </p>
             </div>
           )}

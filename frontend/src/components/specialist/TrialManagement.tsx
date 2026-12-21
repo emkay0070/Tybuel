@@ -96,16 +96,16 @@ export default function TrialManagement({ capabilities, onConvertToPaid }: Trial
             {/* Trial Benefits */}
             <div className="grid grid-cols-2 gap-2 mb-4">
               <div className="flex items-center gap-2 text-sm">
-                <Check className="w-4 h-4 text-brand" />
+                <Check className="w-4 h-4 text-brand-ink" />
                 <span className="text-ink">Career tracking</span>
               </div>
               {/* CE-1: Intelligence benefit hidden until its backend ships. */}
               <div className="flex items-center gap-2 text-sm">
-                <Check className="w-4 h-4 text-brand" />
+                <Check className="w-4 h-4 text-brand-ink" />
                 <span className="text-ink">Finance reports</span>
               </div>
               <div className="flex items-center gap-2 text-sm">
-                <Check className="w-4 h-4 text-brand" />
+                <Check className="w-4 h-4 text-brand-ink" />
                 <span className="text-ink">Journey goals</span>
               </div>
             </div>
@@ -164,7 +164,7 @@ export default function TrialManagement({ capabilities, onConvertToPaid }: Trial
           className="bg-gradient-to-br from-brand/10 to-brand-2/5 border border-brand/20 rounded-xl p-4"
         >
           <div className="flex items-start gap-3">
-            <Sparkles className="w-5 h-5 text-brand shrink-0 mt-0.5" />
+            <Sparkles className="w-5 h-5 text-brand-ink shrink-0 mt-0.5" />
             <div>
               <p className="font-medium text-ink mb-1">Make the most of your trial</p>
               <p className="text-sm text-ink-soft">

@@ -127,7 +127,7 @@ export default function PlatformOverviewPage() {
       {/* Header Banner */}
       <section className="bg-panel border border-edge rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 border border-brand/25 text-brand text-xs font-semibold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 border border-brand/25 text-brand-ink text-xs font-semibold">
             <Shield className="w-3.5 h-3.5" />
             <span>TYBUEL Platform Administration • {roleLabel}</span>
           </div>
@@ -155,7 +155,7 @@ export default function PlatformOverviewPage() {
               href={PLATFORM_ROUTES.collectionAccounts}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-panel-2 border border-edge text-xs font-semibold text-ink hover:border-edge-strong transition-colors"
             >
-              <Wallet className="w-4 h-4 text-brand" />
+              <Wallet className="w-4 h-4 text-brand-ink" />
               <span>Collection Accounts</span>
             </Link>
           )}
@@ -183,7 +183,7 @@ export default function PlatformOverviewPage() {
         </section>
       ) : overviewQuery.isLoading ? (
         <section className="bg-panel border border-edge rounded-2xl p-10 flex items-center justify-center gap-3 text-sm text-ink-soft">
-          <Loader2 className="w-5 h-5 animate-spin text-brand" />
+          <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
           <span>Loading authoritative platform metrics…</span>
         </section>
       ) : overviewQuery.isError ? (
@@ -235,7 +235,7 @@ export default function PlatformOverviewPage() {
                           Org: {formatCurrency(row.organization_total, row.currency)}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <UserCheck className="w-3 h-3 text-brand" />
+                          <UserCheck className="w-3 h-3 text-brand-ink" />
                           Spec: {formatCurrency(row.specialist_total, row.currency)}
                         </span>
                       </div>
@@ -278,7 +278,7 @@ export default function PlatformOverviewPage() {
 
               <Link
                 href={`${PLATFORM_ROUTES.payments}?status=pending_verification`}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline pt-1"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink hover:underline pt-1"
               >
                 <span>Inspect review queue</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -318,7 +318,7 @@ export default function PlatformOverviewPage() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href={PLATFORM_ROUTES.reconciliation}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline"
                 >
                   <span>Open reconciliation queue</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -417,7 +417,7 @@ export default function PlatformOverviewPage() {
                       value: ecosystem?.totals.providers ?? 0,
                       href: PLATFORM_ROUTES.organizations,
                       icon: Layers,
-                      tone: 'text-brand',
+                      tone: 'text-brand-ink',
                     },
                     {
                       label: 'Locations',
@@ -431,7 +431,7 @@ export default function PlatformOverviewPage() {
                       value: ecosystem?.totals.independent_specialists ?? 0,
                       href: PLATFORM_ROUTES.specialists,
                       icon: UserCheck,
-                      tone: 'text-brand',
+                      tone: 'text-brand-ink',
                     },
                     {
                       label: 'Customers',
@@ -455,7 +455,7 @@ export default function PlatformOverviewPage() {
                         <p className="text-3xl font-bold text-ink">
                           {ecosystemQuery.isLoading ? '—' : card.value}
                         </p>
-                        <p className="text-[11px] text-ink-mute group-hover:text-brand">
+                        <p className="text-[11px] text-ink-mute group-hover:text-brand-ink">
                           Open directory →
                         </p>
                       </Link>
@@ -468,7 +468,7 @@ export default function PlatformOverviewPage() {
                 <div className="bg-panel border border-edge rounded-2xl p-5 space-y-3">
                   <div className="flex items-center justify-between text-xs text-ink-soft">
                     <span className="font-medium">Subscription Posture (both billing domains)</span>
-                    <CreditCard className="w-4 h-4 text-brand shrink-0" />
+                    <CreditCard className="w-4 h-4 text-brand-ink shrink-0" />
                   </div>
 
                   {ecosystemQuery.isLoading ? (
@@ -477,10 +477,10 @@ export default function PlatformOverviewPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                       {[
                         { label: 'Org active', value: ecosystem?.subscriptions.organization.active ?? 0, tone: 'text-ok' },
-                        { label: 'Org trialing', value: ecosystem?.subscriptions.organization.trialing ?? 0, tone: 'text-brand' },
+                        { label: 'Org trialing', value: ecosystem?.subscriptions.organization.trialing ?? 0, tone: 'text-brand-ink' },
                         { label: 'Org expired', value: ecosystem?.subscriptions.organization.expired ?? 0, tone: 'text-bad' },
                         { label: 'Spec active', value: ecosystem?.subscriptions.specialist.active ?? 0, tone: 'text-ok' },
-                        { label: 'Spec trialing', value: ecosystem?.subscriptions.specialist.trialing ?? 0, tone: 'text-brand' },
+                        { label: 'Spec trialing', value: ecosystem?.subscriptions.specialist.trialing ?? 0, tone: 'text-brand-ink' },
                         { label: 'Spec expired', value: ecosystem?.subscriptions.specialist.expired ?? 0, tone: 'text-bad' },
                       ].map((cell) => (
                         <div
@@ -514,7 +514,7 @@ export default function PlatformOverviewPage() {
                       className="bg-panel border border-edge hover:border-brand/40 rounded-2xl p-4 flex items-center justify-between gap-3 transition-colors group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-brand/15 text-brand flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-brand/15 text-brand-ink flex items-center justify-center shrink-0">
                           <Layers className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
@@ -524,7 +524,7 @@ export default function PlatformOverviewPage() {
                           </p>
                         </div>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+                      <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
                     </Link>
                   )}
 
@@ -534,7 +534,7 @@ export default function PlatformOverviewPage() {
                       className="bg-panel border border-edge hover:border-brand/40 rounded-2xl p-4 flex items-center justify-between gap-3 transition-colors group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge text-brand flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge text-brand-ink flex items-center justify-center shrink-0">
                           <CreditCard className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
@@ -544,7 +544,7 @@ export default function PlatformOverviewPage() {
                           </p>
                         </div>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+                      <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
                     </Link>
                   )}
                 </div>
@@ -559,7 +559,7 @@ export default function PlatformOverviewPage() {
               className="bg-panel border border-edge hover:border-brand/40 rounded-2xl p-4 flex items-center justify-between gap-3 transition-colors group"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-brand/15 text-brand flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-brand/15 text-brand-ink flex items-center justify-center shrink-0">
                   <FileCheck2 className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -567,7 +567,7 @@ export default function PlatformOverviewPage() {
                   <p className="text-xs text-ink-mute truncate">Manual &amp; gateway payments</p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
             </Link>
 
             <Link
@@ -575,7 +575,7 @@ export default function PlatformOverviewPage() {
               className="bg-panel border border-edge hover:border-brand/40 rounded-2xl p-4 flex items-center justify-between gap-3 transition-colors group"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge text-brand flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge text-brand-ink flex items-center justify-center shrink-0">
                   <ReceiptText className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -585,7 +585,7 @@ export default function PlatformOverviewPage() {
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
             </Link>
 
             <Link
@@ -603,7 +603,7 @@ export default function PlatformOverviewPage() {
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
             </Link>
 
             <Link
@@ -611,7 +611,7 @@ export default function PlatformOverviewPage() {
               className="bg-panel border border-edge hover:border-brand/40 rounded-2xl p-4 flex items-center justify-between gap-3 transition-colors group"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge text-brand flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge text-brand-ink flex items-center justify-center shrink-0">
                   <Wallet className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -621,7 +621,7 @@ export default function PlatformOverviewPage() {
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
             </Link>
 
             <Link
@@ -637,7 +637,7 @@ export default function PlatformOverviewPage() {
                   <p className="text-xs text-ink-mute truncate">Verification &amp; method trail</p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
             </Link>
 
             <Link
@@ -655,7 +655,7 @@ export default function PlatformOverviewPage() {
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+              <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
             </Link>
           </section>
 
@@ -674,7 +674,7 @@ export default function PlatformOverviewPage() {
                 </div>
                 <Link
                   href={PLATFORM_ROUTES.payments}
-                  className="text-xs font-semibold text-brand hover:underline"
+                  className="text-xs font-semibold text-brand-ink hover:underline"
                 >
                   Open queue
                 </Link>
@@ -682,7 +682,7 @@ export default function PlatformOverviewPage() {
 
               {pendingQueueQuery.isLoading ? (
                 <div className="p-8 flex items-center justify-center gap-2 text-xs text-ink-soft">
-                  <Loader2 className="w-4 h-4 animate-spin text-brand" />
+                  <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
                   <span>Loading pending submissions…</span>
                 </div>
               ) : pendingItems.length === 0 ? (
@@ -750,7 +750,7 @@ export default function PlatformOverviewPage() {
                 </div>
                 <Link
                   href={PLATFORM_ROUTES.auditLogs}
-                  className="text-xs font-semibold text-brand hover:underline"
+                  className="text-xs font-semibold text-brand-ink hover:underline"
                 >
                   View all
                 </Link>
@@ -758,7 +758,7 @@ export default function PlatformOverviewPage() {
 
               {auditLogsQuery.isLoading ? (
                 <div className="p-8 flex items-center justify-center gap-2 text-xs text-ink-soft">
-                  <Loader2 className="w-4 h-4 animate-spin text-brand" />
+                  <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
                   <span>Loading administrative activity…</span>
                 </div>
               ) : auditItems.length === 0 ? (
@@ -774,7 +774,7 @@ export default function PlatformOverviewPage() {
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-brand">
+                          <span className="font-mono text-xs font-bold text-brand-ink">
                             {log.action}
                           </span>
                           {log.billing_domain && (
@@ -823,7 +823,7 @@ export default function PlatformOverviewPage() {
           {canViewAdministrators && governanceQuery.data && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {[
-                { label: 'Protected owners', value: governanceQuery.data.protected_owners, tone: 'text-brand' },
+                { label: 'Protected owners', value: governanceQuery.data.protected_owners, tone: 'text-brand-ink' },
                 { label: 'Active admins', value: governanceQuery.data.assignments.active, tone: 'text-ok' },
                 { label: 'Invitations pending', value: governanceQuery.data.assignments.invited, tone: 'text-indigo-300' },
                 { label: 'Awaiting verification', value: governanceQuery.data.assignments.awaiting_verification, tone: 'text-warn' },
@@ -845,7 +845,7 @@ export default function PlatformOverviewPage() {
                 className="bg-panel border border-edge hover:border-brand/40 rounded-2xl p-4 flex items-center justify-between gap-3 transition-colors group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-brand/15 text-brand flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-brand/15 text-brand-ink flex items-center justify-center shrink-0">
                     <UserCheck className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
@@ -857,7 +857,7 @@ export default function PlatformOverviewPage() {
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+                <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
               </Link>
             )}
 
@@ -877,7 +877,7 @@ export default function PlatformOverviewPage() {
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+                <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
               </Link>
             )}
 
@@ -897,7 +897,7 @@ export default function PlatformOverviewPage() {
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+                <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
               </Link>
             )}
 
@@ -907,7 +907,7 @@ export default function PlatformOverviewPage() {
                 className="bg-panel border border-edge hover:border-brand/40 rounded-2xl p-4 flex items-center justify-between gap-3 transition-colors group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge text-brand flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-panel-2 border border-edge text-brand-ink flex items-center justify-center shrink-0">
                     <FileCheck2 className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
@@ -917,7 +917,7 @@ export default function PlatformOverviewPage() {
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand shrink-0" />
+                <ArrowRight className="w-4 h-4 text-ink-mute group-hover:text-brand-ink shrink-0" />
               </Link>
             )}
           </div>
@@ -926,7 +926,7 @@ export default function PlatformOverviewPage() {
 
       {/* Platform Workspace Scope Notice */}
       <section className="bg-panel-2/60 border border-edge-soft rounded-2xl p-4 flex items-start gap-3">
-        <Layers className="w-4 h-4 text-brand shrink-0 mt-0.5" />
+        <Layers className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" />
         <div className="text-xs text-ink-soft space-y-1">
           <p className="font-semibold text-ink">
             Platform Administration Workspace (PO-1 → PO-4)

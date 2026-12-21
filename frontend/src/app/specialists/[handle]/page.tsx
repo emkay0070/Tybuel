@@ -127,7 +127,7 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 animate-spin" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+        <Loader2 className="w-10 h-10 animate-spin" style={{ color: 'var(--brand-primary, var(--brand))' }} />
       </div>
     );
   }
@@ -141,7 +141,7 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
           onClick={() => router.back()}
           className="px-6 py-2 text-white font-medium rounded-xl transition-colors"
           style={{
-            background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+            background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >
@@ -211,12 +211,12 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
               {Array.isArray(specialist.skills) && specialist.skills.length > 0 && (
                 <div className="bg-surface border border-border-light rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-3">
-                    <Scissors className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                    <Scissors className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                     <h4 className="font-semibold text-text-primary">Skills</h4>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {specialist.skills.map((skill, i) => (
-                      <span key={i} className="px-3 py-1 rounded-full text-xs border" style={{ backgroundColor: 'var(--brand-primary, #FFD700)10', borderColor: 'var(--brand-primary, #FFD700)20', color: 'var(--brand-primary, #FFD700)' }}>{skill}</span>
+                      <span key={i} className="px-3 py-1 rounded-full text-xs border" style={{ backgroundColor: 'var(--brand-primary, var(--brand))10', borderColor: 'var(--brand-primary, var(--brand))20', color: 'var(--brand-primary, var(--brand))' }}>{skill}</span>
                     ))}
                   </div>
                 </div>
@@ -224,12 +224,12 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
               {Array.isArray(specialist.specialties) && specialist.specialties.length > 0 && (
                 <div className="bg-surface border border-border-light rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-3">
-                    <Award className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                    <Award className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                     <h4 className="font-semibold text-text-primary">Specialties</h4>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {specialist.specialties.map((specialty, i) => (
-                      <span key={i} className="px-3 py-1 rounded-full text-xs border" style={{ backgroundColor: 'var(--brand-primary, #FFD700)10', borderColor: 'var(--brand-primary, #FFD700)20', color: 'var(--brand-primary, #FFD700)' }}>{specialty}</span>
+                      <span key={i} className="px-3 py-1 rounded-full text-xs border" style={{ backgroundColor: 'var(--brand-primary, var(--brand))10', borderColor: 'var(--brand-primary, var(--brand))20', color: 'var(--brand-primary, var(--brand))' }}>{specialty}</span>
                     ))}
                   </div>
                 </div>
@@ -237,7 +237,7 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
               {Array.isArray(specialist.certifications) && specialist.certifications.length > 0 && (
                 <div className="bg-surface border border-border-light rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-3">
-                    <Shield className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                    <Shield className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                     <h4 className="font-semibold text-text-primary">Certifications</h4>
                   </div>
                   <ul className="space-y-2">
@@ -253,7 +253,7 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
             {Array.isArray(specialist.languages) && specialist.languages.length > 0 && (
               <div className="mt-4 bg-surface border border-border-light rounded-xl p-4">
                 <div className="flex items-center gap-2 mb-3">
-                  <Languages className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                  <Languages className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                   <h4 className="font-semibold text-text-primary">Languages</h4>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -313,7 +313,7 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
               <div className="space-y-6">
                 {specialist.career_timeline.map((milestone, index) => (
                   <div key={index} className="relative pl-10">
-                    <div className="absolute left-2 top-2 w-5 h-5 rounded-full border-2 bg-background" style={{ borderColor: 'var(--brand-primary, #FFD700)' }} />
+                    <div className="absolute left-2 top-2 w-5 h-5 rounded-full border-2 bg-background" style={{ borderColor: 'var(--brand-primary, var(--brand))' }} />
                     <div className="bg-surface border border-border-light rounded-xl p-4">
                       <p className="font-semibold text-text-primary">{milestone.year}</p>
                       <p className="text-text-primary font-medium">{milestone.title}</p>
@@ -332,7 +332,7 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
             <div className="grid md:grid-cols-2 gap-4">
               {specialist.achievements.map((achievement, index) => (
                 <div key={index} className="flex items-center gap-3 bg-surface border border-border-light rounded-xl p-4">
-                  <Award className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                  <Award className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                   <span className="text-text-secondary">{achievement}</span>
                 </div>
               ))}

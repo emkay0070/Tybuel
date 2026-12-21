@@ -49,9 +49,9 @@ export default function AnalyticsLayout({children}: {children: React.ReactNode})
           <div className="grid overflow-hidden rounded-3xl bg-panel md:grid-cols-2 md:gap-3 md:bg-transparent xl:grid-cols-3">
             {reports.map(({id,name,hint,icon:Icon})=><Link key={id} href={analytics+'/'+id}
               className="flex items-center gap-3 bg-panel p-4 transition-colors hover:bg-panel-2 max-md:border-b max-md:border-edge-soft last:border-0 md:rounded-2xl md:p-5">
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand"><Icon size={19}/></span>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand-ink"><Icon size={19}/></span>
               <span className="flex-1 font-semibold">{name}<span className="block text-sm font-normal text-ink-soft">{hint}</span></span>
-              <ChevronRight size={17} className="text-brand"/>
+              <ChevronRight size={17} className="text-brand-ink"/>
             </Link>)}
           </div>
         </nav>}

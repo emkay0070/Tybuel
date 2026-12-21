@@ -187,11 +187,11 @@ export default function PortalHomePage() {
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center"
               style={{
-                backgroundColor: 'var(--brand-primary, #FFD700)20',
+                backgroundColor: 'var(--brand-primary, var(--brand))20',
                 borderRadius: 'var(--brand-border-radius, 16px)'
               }}
             >
-              <Clock className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+              <Clock className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
             </div>
             <h2 className="text-lg font-semibold text-text-primary">Today's Appointment</h2>
           </div>
@@ -212,7 +212,7 @@ export default function PortalHomePage() {
                   onClick={() => router.push(`/portal/bookings/${upcomingBooking.id}/check-in`)}
                   className="flex-1 px-4 py-2 text-sm font-medium transition-colors rounded-lg"
                   style={{
-                    backgroundColor: 'var(--brand-primary, #FFD700)',
+                    backgroundColor: 'var(--brand-primary, var(--brand))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                   onMouseEnter={(e) => {
@@ -228,15 +228,15 @@ export default function PortalHomePage() {
                   onClick={() => router.push(`/portal/bookings/new?reschedule=${upcomingBooking.id}`)}
                   className="flex-1 px-4 py-2 text-sm font-medium transition-colors rounded-lg"
                   style={{
-                    backgroundColor: 'var(--brand-primary, #FFD700)20',
-                    color: 'var(--brand-primary, #FFD700)',
+                    backgroundColor: 'var(--brand-primary, var(--brand))20',
+                    color: 'var(--brand-primary, var(--brand))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, #FFD700)30';
+                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, var(--brand))30';
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, #FFD700)20';
+                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, var(--brand))20';
                   }}
                 >
                   Reschedule
@@ -261,15 +261,15 @@ export default function PortalHomePage() {
                   onClick={() => router.push(`/portal/bookings/new?reschedule=${upcomingBooking.id}`)}
                   className="flex-1 px-4 py-2 text-sm font-medium transition-colors rounded-lg"
                   style={{
-                    backgroundColor: 'var(--brand-primary, #FFD700)20',
-                    color: 'var(--brand-primary, #FFD700)',
+                    backgroundColor: 'var(--brand-primary, var(--brand))20',
+                    color: 'var(--brand-primary, var(--brand))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, #FFD700)30';
+                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, var(--brand))30';
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, #FFD700)20';
+                    e.currentTarget.style.backgroundColor = 'var(--brand-primary, var(--brand))20';
                   }}
                 >
                   Reschedule
@@ -278,7 +278,7 @@ export default function PortalHomePage() {
                   onClick={() => router.push('/portal/bookings/new')}
                   className="flex-1 px-4 py-2 text-sm font-medium transition-colors rounded-lg"
                   style={{
-                    backgroundColor: 'var(--brand-primary, #FFD700)',
+                    backgroundColor: 'var(--brand-primary, var(--brand))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                   onMouseEnter={(e) => {
@@ -300,7 +300,7 @@ export default function PortalHomePage() {
                 onClick={() => router.push('/portal/bookings/new')}
                 className="px-6 py-2 text-white text-sm font-medium transition-colors rounded-full"
                 style={{
-                  backgroundColor: 'var(--brand-primary, #FFD700)',
+                  backgroundColor: 'var(--brand-primary, var(--brand))',
                   borderRadius: 'var(--brand-border-radius, 16px)'
                 }}
                 onMouseEnter={(e) => {
@@ -325,8 +325,8 @@ export default function PortalHomePage() {
               transition={{ duration: 0.5, delay: 0.25 }}
               className="p-6"
               style={{
-                background: `linear-gradient(to right, var(--brand-primary, #FFD700)20, var(--brand-secondary, #C9A227)20)`,
-                border: `1px solid var(--brand-primary, #FFD700)30`,
+                background: `linear-gradient(to right, var(--brand-primary, var(--brand))20, var(--brand-secondary, var(--brand-2))20)`,
+                border: `1px solid var(--brand-primary, var(--brand))30`,
                 borderRadius: 'var(--brand-border-radius, 16px)',
                 boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
               }}
@@ -335,11 +335,11 @@ export default function PortalHomePage() {
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center"
                   style={{
-                    backgroundColor: 'var(--brand-primary, #FFD700)20',
+                    backgroundColor: 'var(--brand-primary, var(--brand))20',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                 >
-                  <Repeat className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                  <Repeat className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 </div>
                 <div>
                   <h2 className="text-lg font-semibold text-text-primary">Continue where you left off</h2>
@@ -357,7 +357,7 @@ export default function PortalHomePage() {
                   onClick={() => router.push(`/portal/bookings/new?service=${lastBooking.service?.id}&staff=${lastBooking.staff?.id}`)}
                   className="px-4 py-2 text-white text-sm font-medium transition-colors rounded-lg flex items-center gap-2"
                   style={{
-                    backgroundColor: 'var(--brand-primary, #FFD700)',
+                    backgroundColor: 'var(--brand-primary, var(--brand))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                   onMouseEnter={(e) => {
@@ -441,7 +441,7 @@ export default function PortalHomePage() {
               <a
                 href="/portal/discover"
                 className="text-sm hover:underline flex items-center gap-1"
-                style={{ color: 'var(--brand-primary, #FFD700)' }}
+                style={{ color: 'var(--brand-primary, var(--brand))' }}
               >
                 See all <ChevronRight className="w-4 h-4" />
               </a>
@@ -486,7 +486,7 @@ export default function PortalHomePage() {
                   className="h-2 rounded-full transition-all"
                   style={{ 
                     width: `${loyaltySummary?.tier_progress || 0}%`,
-                    background: `linear-gradient(to right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`
+                    background: `linear-gradient(to right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`
                   }}
                 />
               </div>
@@ -526,7 +526,7 @@ export default function PortalHomePage() {
                     style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
                     onClick={() => router.push(`/portal/bookings/new?service=${visit.service?.id}&staff=${visit.staff?.id}`)}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.borderColor = 'var(--brand-primary, #FFD700)';
+                      e.currentTarget.style.borderColor = 'var(--brand-primary, var(--brand))';
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.borderColor = '';
@@ -556,8 +556,8 @@ export default function PortalHomePage() {
               transition={{ duration: 0.5, delay: 0.5 }}
               className="p-6"
               style={{ 
-                background: `linear-gradient(to right, var(--brand-primary, #FFD700)10, var(--brand-secondary, #C9A227)10)`,
-                border: `1px solid var(--brand-primary, #FFD700)20`,
+                background: `linear-gradient(to right, var(--brand-primary, var(--brand))10, var(--brand-secondary, var(--brand-2))10)`,
+                border: `1px solid var(--brand-primary, var(--brand))20`,
                 borderRadius: 'var(--brand-border-radius, 16px)',
                 boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
               }}
@@ -566,11 +566,11 @@ export default function PortalHomePage() {
                 <div 
                   className="w-10 h-10 rounded-xl flex items-center justify-center"
                   style={{ 
-                    backgroundColor: 'var(--brand-primary, #FFD700)20',
+                    backgroundColor: 'var(--brand-primary, var(--brand))20',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                 >
-                  <User className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                  <User className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 </div>
                 <h2 className="text-lg font-semibold text-text-primary">Your Stylist</h2>
               </div>
@@ -579,7 +579,7 @@ export default function PortalHomePage() {
                   <div 
                     className="w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold"
                     style={{ 
-                      background: `linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))`,
+                      background: `linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))`,
                       borderRadius: 'var(--brand-border-radius, 16px)'
                     }}
                   >
@@ -594,7 +594,7 @@ export default function PortalHomePage() {
                   onClick={() => router.push(`/portal/bookings/new?staff=${favoriteStylist.id}`)}
                   className="px-4 py-2 text-white text-sm font-medium transition-colors rounded-lg"
                   style={{ 
-                    backgroundColor: 'var(--brand-primary, #FFD700)',
+                    backgroundColor: 'var(--brand-primary, var(--brand))',
                     borderRadius: 'var(--brand-border-radius, 16px)'
                   }}
                   onMouseEnter={(e) => {
@@ -632,7 +632,7 @@ export default function PortalHomePage() {
             <a
               href="/portal/discover"
               className="text-sm hover:underline flex items-center gap-1"
-              style={{ color: 'var(--brand-primary, #FFD700)' }}
+              style={{ color: 'var(--brand-primary, var(--brand))' }}
             >
               See all <ChevronRight className="w-4 h-4" />
             </a>
@@ -700,7 +700,7 @@ function StatCard({ icon: Icon, label, value }: { icon: any, label: string, valu
       }}
     >
       <div className="flex items-center gap-2 mb-2">
-        <Icon className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+        <Icon className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
         <p className="text-xs text-text-secondary">{label}</p>
       </div>
       <p className="text-2xl font-bold text-text-primary">{value}</p>
@@ -719,7 +719,7 @@ function QuickServiceCard({ service }: { service: any }) {
       }}
       onClick={() => router.push(`/services/${service.id}`)}
       onMouseEnter={(e) => {
-        e.currentTarget.style.borderColor = 'var(--brand-primary, #FFD700)';
+        e.currentTarget.style.borderColor = 'var(--brand-primary, var(--brand))';
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.borderColor = '';

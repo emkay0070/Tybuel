@@ -86,7 +86,7 @@ export default function UpgradeModal({ isOpen, onClose, featureName }: UpgradeMo
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-4">
                     <div className="w-14 h-14 rounded-full bg-brand/25 flex items-center justify-center">
-                      <Sparkles className="w-7 h-7 text-brand" />
+                      <Sparkles className="w-7 h-7 text-brand-ink" />
                     </div>
                     <div>
                       <h2 className="text-2xl font-bold text-ink">Upgrade to Pro</h2>
@@ -131,7 +131,7 @@ export default function UpgradeModal({ isOpen, onClose, featureName }: UpgradeMo
                       return (
                         <div key={feature.name} className="flex items-start gap-3 p-3 bg-panel-2 rounded-xl">
                           <div className="w-8 h-8 rounded-lg bg-brand/20 flex items-center justify-center shrink-0">
-                            <Icon className="w-4 h-4 text-brand" />
+                            <Icon className="w-4 h-4 text-brand-ink" />
                           </div>
                           <div>
                             <p className="font-medium text-ink text-sm">{feature.name}</p>
@@ -149,7 +149,7 @@ export default function UpgradeModal({ isOpen, onClose, featureName }: UpgradeMo
                   <div className="grid grid-cols-2 gap-2">
                     {starterFeatures.map((feature) => (
                       <div key={feature.name} className="flex items-center gap-2 text-sm">
-                        <Check className="w-4 h-4 text-brand shrink-0" />
+                        <Check className="w-4 h-4 text-brand-ink shrink-0" />
                         <span className="text-ink-soft">{feature.name}</span>
                       </div>
                     ))}

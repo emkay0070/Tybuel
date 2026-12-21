@@ -111,7 +111,7 @@ export function PaymentReviewModal({
         <div className="sticky top-0 z-10 px-6 py-4 bg-panel border-b border-edge flex items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs text-ink-mute uppercase tracking-wider">
-              <span className="font-semibold text-brand">
+              <span className="font-semibold text-brand-ink">
                 {domain === 'organization' ? 'Organization Billing' : 'Specialist Billing'}
               </span>
               <span>•</span>
@@ -139,7 +139,7 @@ export function PaymentReviewModal({
         <div className="p-6 space-y-6">
           {isLoading || !detail ? (
             <div className="py-12 flex items-center justify-center gap-2 text-sm text-ink-soft">
-              <Loader2 className="w-5 h-5 animate-spin text-brand" />
+              <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
               <span>Loading payment inspection details…</span>
             </div>
           ) : (
@@ -204,7 +204,7 @@ export function PaymentReviewModal({
                     </p>
                     <p className="text-ink-soft">
                       Requested package:{' '}
-                      <span className="text-brand font-semibold">
+                      <span className="text-brand-ink font-semibold">
                         {detail.transition.requested_plan_name ?? '—'} ({detail.transition.billing_cycle})
                       </span>
                     </p>
@@ -219,7 +219,7 @@ export function PaymentReviewModal({
                   <p className="text-[11px] uppercase tracking-wider text-ink-mute font-semibold">
                     Deposit Snapshot &amp; Transaction
                   </p>
-                  <p className="text-2xl font-bold text-brand">
+                  <p className="text-2xl font-bold text-brand-ink">
                     {formatCurrency(detail.invoice.total, detail.invoice.currency)}
                   </p>
                   {detail.invoice.prorated && (
@@ -275,7 +275,7 @@ export function PaymentReviewModal({
                       href={proofPreviewUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-brand-ink hover:underline"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       <span>Open in new tab</span>
@@ -296,7 +296,7 @@ export function PaymentReviewModal({
                   )
                 ) : proofQuery.isLoading ? (
                   <div className="flex items-center gap-2 text-xs text-ink-soft">
-                    <Loader2 className="w-4 h-4 animate-spin text-brand" />
+                    <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
                     <span>Loading encrypted private proof…</span>
                   </div>
                 ) : proofPreviewUrl && proofMime?.startsWith('image/') ? (
@@ -307,7 +307,7 @@ export function PaymentReviewModal({
                   />
                 ) : proofPreviewUrl ? (
                   <div className="flex items-center gap-2 text-xs text-ink">
-                    <FileText className="w-4 h-4 text-brand" />
+                    <FileText className="w-4 h-4 text-brand-ink" />
                     <span>PDF proof ready. Use &ldquo;Open in new tab&rdquo; to inspect.</span>
                   </div>
                 ) : (

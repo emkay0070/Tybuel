@@ -120,7 +120,7 @@ export default function CreateBusinessModal({
       <div className="w-full max-w-lg bg-panel border border-edge rounded-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-edge-soft">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-brand/15 text-brand flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-brand/15 text-brand-ink flex items-center justify-center">
               <Building2 className="w-4 h-4" />
             </div>
             <div>
@@ -151,7 +151,7 @@ export default function CreateBusinessModal({
                     <Link
                       href={ORGANIZATION_SUBSCRIPTION_ROUTE}
                       onClick={onClose}
-                      className="text-brand font-semibold hover:underline"
+                      className="text-brand-ink font-semibold hover:underline"
                     >
                       Upgrade plan →
                     </Link>

@@ -251,7 +251,7 @@ export default function ClientsPage() {
                 transition={{ delay: i * 0.08 }}
                 className="bg-panel border border-edge-soft rounded-2xl p-4"
               >
-                <Icon className="w-5 h-5 text-brand mb-2" />
+                <Icon className="w-5 h-5 text-brand-ink mb-2" />
                 <p className="text-xl font-bold text-ink truncate">{stat.value}</p>
                 <p className="text-sm text-ink-soft">{stat.label}</p>
               </motion.div>
@@ -273,7 +273,7 @@ export default function ClientsPage() {
             </h3>
             <div className="flex gap-3 flex-wrap">
               {p.is_favorite && (
-                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand/15 text-brand text-sm font-medium">
+                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand/15 text-brand-ink text-sm font-medium">
                   <Star className="w-3.5 h-3.5 fill-brand" /> Favourite
                 </span>
               )}
@@ -296,7 +296,7 @@ export default function ClientsPage() {
           className="bg-panel border border-edge-soft rounded-2xl p-6"
         >
           <h3 className="font-semibold text-ink mb-4 flex items-center gap-2">
-            <Scissors className="w-5 h-5 text-brand" />
+            <Scissors className="w-5 h-5 text-brand-ink" />
             Assessments
           </h3>
           {clientDetails?.assessments && clientDetails.assessments.length > 0 ? (
@@ -327,7 +327,7 @@ export default function ClientsPage() {
           className="bg-panel border border-edge-soft rounded-2xl p-6"
         >
           <h3 className="font-semibold text-ink mb-4 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-brand" />
+            <MessageSquare className="w-5 h-5 text-brand-ink" />
             Notes
           </h3>
           {clientDetails?.notes && clientDetails.notes.length > 0 ? (
@@ -428,7 +428,7 @@ export default function ClientsPage() {
       {/* Loading */}
       {isLoading && (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 text-brand animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
         </div>
       )}
 

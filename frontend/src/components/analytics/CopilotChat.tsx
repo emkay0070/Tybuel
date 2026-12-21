@@ -260,7 +260,7 @@ export function CopilotChat({ defaultOpen = false, initialContext, isEmbedded = 
                   <button
                     key={prompt}
                     onClick={() => sendMessage(prompt)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand/10 border border-brand/30 text-brand text-xs font-medium hover:bg-brand/20 transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand/10 border border-brand/30 text-brand-ink text-xs font-medium hover:bg-brand/20 transition-colors"
                   >
                     <Sparkles className="w-3 h-3" />
                     {prompt}

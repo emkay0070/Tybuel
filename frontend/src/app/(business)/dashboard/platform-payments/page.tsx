@@ -33,7 +33,7 @@ export default function LegacyPlatformPaymentsRedirectPage() {
   if (isLoading || (user && platformCapabilities?.role)) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 p-6">
-        <Loader2 className="w-8 h-8 animate-spin text-brand" />
+        <Loader2 className="w-8 h-8 animate-spin text-brand-ink" />
         <div className="text-center space-y-2">
           <p className="text-sm font-medium text-ink">
             {isLoading
@@ -43,7 +43,7 @@ export default function LegacyPlatformPaymentsRedirectPage() {
           {!isLoading && platformCapabilities?.role && (
             <Link
               href={PLATFORM_ROUTES.payments}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink hover:underline"
             >
               <span>Continue to Platform Payments</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -60,7 +60,7 @@ export default function LegacyPlatformPaymentsRedirectPage() {
         <div className="bg-panel border border-bad/30 rounded-2xl p-6 flex items-start gap-3 text-sm">
           <AlertCircle className="w-5 h-5 text-bad shrink-0 mt-0.5" />
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink">
               <Shield className="w-3.5 h-3.5" />
               <span>TYBUEL Platform Finance Governance</span>
             </div>

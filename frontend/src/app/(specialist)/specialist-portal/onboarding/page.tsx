@@ -78,7 +78,7 @@ function Capsule({
           animate={{ scale: 1 }}
           exit={{ scale: 0 }}
         >
-          <Check className="w-2.5 h-2.5 text-brand" strokeWidth={3} />
+          <Check className="w-2.5 h-2.5 text-brand-ink" strokeWidth={3} />
         </motion.span>
       )}
       {label}
@@ -360,7 +360,7 @@ export default function SpecialistOnboardingPage() {
           {/* ───────── STEP 0: WELCOME ───────── */}
           {currentStep === 0 && (
             <motion.div key="step-0" variants={slideVariants} initial="initial" animate="animate" exit="exit" className="space-y-8">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand/12 border border-brand/30 text-xs font-semibold text-brand tracking-wide uppercase">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand/12 border border-brand/30 text-xs font-semibold text-brand-ink tracking-wide uppercase">
                 <Sparkles className="w-3.5 h-3.5" />
                 Specialist Network
               </div>
@@ -417,7 +417,7 @@ export default function SpecialistOnboardingPage() {
                 <motion.p
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="text-center text-sm text-brand font-semibold"
+                  className="text-center text-sm text-brand-ink font-semibold"
                 >
                   {selectedProfessionIds.length} role{selectedProfessionIds.length > 1 ? 's' : ''} selected
                 </motion.p>
@@ -467,7 +467,7 @@ export default function SpecialistOnboardingPage() {
                     <motion.p
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="text-center text-sm text-brand font-semibold"
+                      className="text-center text-sm text-brand-ink font-semibold"
                     >
                       {selectedExpertiseIds.length} craft area{selectedExpertiseIds.length > 1 ? 's' : ''} selected
                     </motion.p>
@@ -559,7 +559,7 @@ export default function SpecialistOnboardingPage() {
                     />
                   </div>
                   <p className="text-xs text-ink-soft">
-                    Your booking link: <span className="font-medium text-brand">tybuel.com/@{identityData.handle || 'yourhandle'}</span>
+                    Your booking link: <span className="font-medium text-brand-ink">tybuel.com/@{identityData.handle || 'yourhandle'}</span>
                   </p>
                 </div>
 
@@ -626,9 +626,9 @@ export default function SpecialistOnboardingPage() {
                 />
                 <div className="w-16 h-16 bg-panel-2 border border-edge rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
                   {verificationFileName ? (
-                    <FileText className="w-6 h-6 text-brand" />
+                    <FileText className="w-6 h-6 text-brand-ink" />
                   ) : (
-                    <Upload className="w-6 h-6 text-brand" />
+                    <Upload className="w-6 h-6 text-brand-ink" />
                   )}
                 </div>
                 <h3 className="font-semibold text-lg mb-1 text-ink">
@@ -637,13 +637,13 @@ export default function SpecialistOnboardingPage() {
                 <p className="text-sm text-ink-soft mb-4">
                   {verificationFileName ? 'Selected — click to replace file' : 'PNG, JPG, or PDF up to 5MB'}
                 </p>
-                <span className="inline-block text-sm font-semibold text-brand bg-brand/12 border border-brand/25 px-4 py-2 rounded-lg">
+                <span className="inline-block text-sm font-semibold text-brand-ink bg-brand/12 border border-brand/25 px-4 py-2 rounded-lg">
                   {verificationFileName ? 'Change File' : 'Browse Files'}
                 </span>
               </div>
 
               <div className="bg-brand/10 border border-brand/25 rounded-xl p-4 flex gap-3">
-                <CheckCircle className="w-5 h-5 text-brand shrink-0 mt-0.5" />
+                <CheckCircle className="w-5 h-5 text-brand-ink shrink-0 mt-0.5" />
                 <p className="text-sm text-ink-soft">
                   You can skip this step for now, but your profile won&apos;t be visible in the marketplace until our moderation team verifies you.
                 </p>
@@ -687,7 +687,7 @@ export default function SpecialistOnboardingPage() {
                           arr[i] = { ...arr[i], active: e.target.checked };
                           setAvailabilityData(arr);
                         }}
-                        className="w-4 h-4 accent-[#7C1CF0] rounded cursor-pointer"
+                        className="w-4 h-4 accent-brand-vivid rounded cursor-pointer"
                       />
                       <span className={`text-sm font-semibold ${dayObj.active ? 'text-ink' : 'text-ink-mute'}`}>
                         {dayObj.day}
@@ -745,7 +745,7 @@ export default function SpecialistOnboardingPage() {
           {currentStep === 6 && (
             <motion.div key="step-6" variants={slideVariants} initial="initial" animate="animate" exit="exit" className="space-y-6">
               <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand text-xs font-semibold mb-3">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 text-brand-ink text-xs font-semibold mb-3">
                   <Crown className="w-3.5 h-3.5" />
                   <span>
                     {plansData?.capabilities?.subscription?.is_trialing
@@ -807,7 +807,7 @@ export default function SpecialistOnboardingPage() {
                         <ul className="space-y-1.5 text-xs text-ink-soft">
                           {plan.features.slice(0, 5).map((feat) => (
                             <li key={feat} className="flex items-start gap-2">
-                              <Check className="w-3.5 h-3.5 text-brand shrink-0 mt-0.5" />
+                              <Check className="w-3.5 h-3.5 text-brand-ink shrink-0 mt-0.5" />
                               <span>{feat}</span>
                             </li>
                           ))}

@@ -79,7 +79,7 @@ export function FileDropzone({
         className,
       )}
     >
-      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-panel-2 text-brand">
+      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-panel-2 text-brand-ink">
         <UploadCloud className="h-5 w-5" aria-hidden />
       </div>
       <div className="space-y-0.5">

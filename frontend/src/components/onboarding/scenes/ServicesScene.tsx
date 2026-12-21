@@ -96,7 +96,7 @@ export default function ServicesScene() {
   return (
     <SceneLayout nextLabel={services.length > 0 ? `Continue (${services.length} selected)` : 'Skip for now'}>
       <div className="text-center mb-8">
-        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3 font-mono">Services</p>
+        <p className="text-brand-ink text-xs font-semibold tracking-widest uppercase mb-3 font-mono">Services</p>
         <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
           What services do you offer?
         </h2>
@@ -107,7 +107,7 @@ export default function ServicesScene() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-8 h-8 text-brand animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
         </div>
       ) : !providerData.category ? (
         <div className="text-center py-12">
@@ -136,10 +136,10 @@ export default function ServicesScene() {
                   className="w-full flex items-center justify-between px-5 py-4 hover:bg-panel-2 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className="w-4 h-4 text-brand" />
+                    <Icon className="w-4 h-4 text-brand-ink" />
                     <span className="text-sm font-semibold text-ink">{cat.name}</span>
                     {catSelected > 0 && (
-                      <span className="text-xs bg-brand/15 text-brand px-2 py-0.5 rounded-full font-semibold">
+                      <span className="text-xs bg-brand/15 text-brand-ink px-2 py-0.5 rounded-full font-semibold">
                         {catSelected}
                       </span>
                     )}
@@ -193,7 +193,7 @@ export default function ServicesScene() {
 
                               {selected && (
                                 <div className="flex items-center gap-2 pl-8 md:pl-0">
-                                  <span className="text-xs text-brand font-semibold font-mono">UGX</span>
+                                  <span className="text-xs text-brand-ink font-semibold font-mono">UGX</span>
                                   <input
                                     type="number"
                                     value={currentPrice}

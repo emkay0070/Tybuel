@@ -97,7 +97,7 @@ export default function ProviderDetailsDrawer({ isOpen, onClose, provider }: Pro
             )}
             {provider.rating && (
               <div className="flex items-center gap-1">
-                <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, #FFD700)' }} fill="currentColor" />
+                <Star className="w-3 h-3" style={{ color: 'var(--brand-primary, var(--brand))' }} fill="currentColor" />
                 <span className="text-xs text-text-secondary">{provider.rating}</span>
                 <span className="text-xs text-text-secondary">({provider.review_count || 0})</span>
               </div>
@@ -145,7 +145,7 @@ export default function ProviderDetailsDrawer({ isOpen, onClose, provider }: Pro
                         <span>{service.duration} min</span>
                       </div>
                     </div>
-                    <span className="text-sm font-semibold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+                    <span className="text-sm font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
                       {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                     </span>
                   </div>
@@ -190,7 +190,7 @@ export default function ProviderDetailsDrawer({ isOpen, onClose, provider }: Pro
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-white text-xs font-bold"
                           style={{
-                            background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))'
+                            background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))'
                           }}
                         >
                           {specialist.name.charAt(0)}
@@ -221,7 +221,7 @@ export default function ProviderDetailsDrawer({ isOpen, onClose, provider }: Pro
           onClick={handleBook}
           className="w-full py-3 text-white font-semibold rounded-xl transition-all flex items-center justify-center gap-2"
           style={{
-            backgroundColor: 'var(--brand-primary, #FFD700)',
+            backgroundColor: 'var(--brand-primary, var(--brand))',
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
         >

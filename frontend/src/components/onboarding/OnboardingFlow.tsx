@@ -187,7 +187,7 @@ function OnboardingScenes() {
                         exit={{ opacity: 0 }}
                         className="flex items-center gap-1.5 text-ink-soft text-xs"
                       >
-                        <Cloud className="w-3 h-3 animate-pulse text-brand" />
+                        <Cloud className="w-3 h-3 animate-pulse text-brand-ink" />
                         Saving…
                       </motion.div>
                     )}
@@ -261,7 +261,7 @@ function OnboardingScenes() {
                     className="hidden lg:flex w-[400px] xl:w-[500px] h-full border-l border-edge-soft bg-panel/60 z-20 flex-col shadow-2xl relative"
                   >
                     <div className="flex-1 w-full h-full p-6 xl:p-12 flex items-center justify-center backdrop-blur-2xl">
-                      <div className="w-[375px] h-[812px] bg-[#050112] rounded-[3rem] border-[8px] border-[#1A073D] overflow-hidden shadow-2xl relative flex flex-col ring-1 ring-brand/25 shrink-0 transform scale-90 xl:scale-100 origin-center transition-transform">
+                      <div className="w-[375px] h-[812px] bg-canvas rounded-[3rem] border-[8px] border-[#1A073D] overflow-hidden shadow-2xl relative flex flex-col ring-1 ring-brand/25 shrink-0 transform scale-90 xl:scale-100 origin-center transition-transform">
                         <div className="absolute top-0 inset-x-0 h-7 flex justify-center z-50">
                           <div className="w-32 h-6 bg-[#1A073D] rounded-b-3xl" />
                         </div>

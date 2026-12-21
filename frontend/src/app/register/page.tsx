@@ -175,7 +175,7 @@ export default function RegisterPage() {
           >
             <Link
               href="/login"
-              className="text-ink-soft text-sm font-medium hover:text-brand transition-colors duration-200"
+              className="text-ink-soft text-sm font-medium hover:text-brand-ink transition-colors duration-200"
             >
               Sign in →
             </Link>
@@ -233,7 +233,7 @@ export default function RegisterPage() {
                     >
                       <div className="flex flex-col items-center text-center gap-4">
                         <div className="w-14 h-14 rounded-2xl bg-panel-2 border border-edge group-hover:bg-brand/15 group-hover:border-brand/40 flex items-center justify-center transition-colors">
-                          <Icon className="w-7 h-7 text-ink-soft group-hover:text-brand transition-colors duration-200" />
+                          <Icon className="w-7 h-7 text-ink-soft group-hover:text-brand-ink transition-colors duration-200" />
                         </div>
                         <div className="flex-1">
                           <p className="text-ink font-semibold text-lg mb-1 font-display">{config.label}</p>
@@ -267,8 +267,8 @@ export default function RegisterPage() {
                         className="flex items-center gap-3 mb-5"
                       >
                         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand/12 border border-brand/30">
-                          <Check className="w-4 h-4 text-brand" />
-                          <span className="text-brand text-sm font-semibold">Business</span>
+                          <Check className="w-4 h-4 text-brand-ink" />
+                          <span className="text-brand-ink text-sm font-semibold">Business</span>
                         </div>
                         <div className="flex-1 h-px bg-edge-soft" />
                       </motion.div>
@@ -331,7 +331,7 @@ export default function RegisterPage() {
                           setJourney(null);
                           setBusinessType(null);
                         }}
-                        className="text-ink-soft text-sm font-medium hover:text-brand transition-colors duration-200 cursor-pointer"
+                        className="text-ink-soft text-sm font-medium hover:text-brand-ink transition-colors duration-200 cursor-pointer"
                       >
                         ← Back to journey selection
                       </button>
@@ -346,8 +346,8 @@ export default function RegisterPage() {
                       className="flex items-center gap-3 mb-5"
                     >
                       <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand/12 border border-brand/30">
-                        <Check className="w-4 h-4 text-brand" />
-                        <span className="text-brand text-sm font-semibold">{journeyConfig[journey].label}</span>
+                        <Check className="w-4 h-4 text-brand-ink" />
+                        <span className="text-brand-ink text-sm font-semibold">{journeyConfig[journey].label}</span>
                       </div>
                       <div className="flex-1 h-px bg-edge-soft" />
                     </motion.div>
@@ -426,7 +426,7 @@ export default function RegisterPage() {
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand transition-colors duration-200 cursor-pointer"
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand-ink transition-colors duration-200 cursor-pointer"
                         >
                           {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                         </button>
@@ -450,7 +450,7 @@ export default function RegisterPage() {
                           type="button"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                           aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand transition-colors duration-200 cursor-pointer"
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-mute hover:text-brand-ink transition-colors duration-200 cursor-pointer"
                         >
                           {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                         </button>
@@ -477,7 +477,7 @@ export default function RegisterPage() {
                         setShowForm(false);
                         setJourney(null);
                       }}
-                      className="text-ink-soft text-sm font-medium hover:text-brand transition-colors duration-200 cursor-pointer"
+                      className="text-ink-soft text-sm font-medium hover:text-brand-ink transition-colors duration-200 cursor-pointer"
                     >
                       ← Back to journey selection
                     </button>

@@ -215,7 +215,7 @@ export default function ScheduleExceptionsTab() {
   if (roleLoading || isLoading) {
     return (
       <div className="flex justify-center items-center py-20">
-        <Loader2 className="w-8 h-8 text-[#FFD700] animate-spin" />
+        <Loader2 className="w-8 h-8 text-accent-gold animate-spin" />
       </div>
     );
   }
@@ -237,7 +237,7 @@ export default function ScheduleExceptionsTab() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-text-primary mb-1 flex items-center gap-2">
-            <CalendarClock className="w-5 h-5 text-[#FFD700]" />
+            <CalendarClock className="w-5 h-5 text-accent-gold" />
             Holidays &amp; Closures
           </h2>
           <p className="text-sm text-text-secondary">
@@ -248,7 +248,7 @@ export default function ScheduleExceptionsTab() {
         <button
           onClick={openCreate}
           disabled={!canMutate}
-          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity"
+          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity"
         >
           <Plus className="w-4 h-4" />
           Add Exception
@@ -276,7 +276,7 @@ export default function ScheduleExceptionsTab() {
               onClick={() => { setScope(key); }}
               className={`relative px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                 scope === key
-                  ? 'bg-[#FFD700]/10 text-[#FFD700] ring-1 ring-[#FFD700]/30'
+                  ? 'bg-accent-gold/10 text-accent-gold ring-1 ring-accent-gold/30'
                   : 'text-text-secondary hover:text-text-primary'
               } ${key === 'assignment' && scopesDisabled.assignment ? 'opacity-40 cursor-not-allowed' : ''}`}
             >
@@ -294,7 +294,7 @@ export default function ScheduleExceptionsTab() {
           <select
             value={assignmentId ?? ''}
             onChange={(e) => setAssignmentId(e.target.value || undefined)}
-            className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-[#FFD700]"
+            className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent-gold"
           >
             <option value="">Pick a specialist…</option>
             {(specialists ?? []).map((s: any) => (
@@ -306,7 +306,7 @@ export default function ScheduleExceptionsTab() {
 
       {isLoading && (
         <div className="flex justify-center items-center py-20">
-          <Loader2 className="w-8 h-8 text-[#FFD700] animate-spin" />
+          <Loader2 className="w-8 h-8 text-accent-gold animate-spin" />
         </div>
       )}
 
@@ -345,7 +345,7 @@ export default function ScheduleExceptionsTab() {
                     <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-md bg-panel-2 text-text-secondary">
                       {meta.label}
                     </span>
-                    <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-md bg-[#FFD700]/10 text-[#FFD700]/80">
+                    <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-md bg-accent-gold/10 text-accent-gold/80">
                       {e.scope_level}
                     </span>
                     {e.recurring_yearly && (
@@ -402,7 +402,7 @@ export default function ScheduleExceptionsTab() {
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                     placeholder="e.g. Christmas Day"
-                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold"
                   />
                 </div>
                 <div>
@@ -410,7 +410,7 @@ export default function ScheduleExceptionsTab() {
                   <select
                     value={form.type}
                     onChange={(e) => setForm({ ...form, type: e.target.value as ExceptionType })}
-                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-[#FFD700]"
+                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent-gold"
                   >
                     {TYPE_OPTIONS.map(opt => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -426,7 +426,7 @@ export default function ScheduleExceptionsTab() {
                     type="date"
                     value={form.start_date}
                     onChange={(e) => setForm({ ...form, start_date: e.target.value })}
-                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold"
                   />
                 </div>
                 <div>
@@ -435,7 +435,7 @@ export default function ScheduleExceptionsTab() {
                     type="date"
                     value={form.end_date ?? ''}
                     onChange={(e) => setForm({ ...form, end_date: e.target.value || null })}
-                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                    className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold"
                   />
                 </div>
               </div>
@@ -446,7 +446,7 @@ export default function ScheduleExceptionsTab() {
                     type="checkbox"
                     checked={form.is_closed}
                     onChange={(e) => setForm({ ...form, is_closed: e.target.checked })}
-                    className="accent-[#FFD700]"
+                    className="accent-accent-gold"
                   />
                   <span className="text-sm text-text-primary">Closed all day</span>
                 </label>
@@ -455,7 +455,7 @@ export default function ScheduleExceptionsTab() {
                     type="checkbox"
                     checked={form.recurring_yearly}
                     onChange={(e) => setForm({ ...form, recurring_yearly: e.target.checked })}
-                    className="accent-[#FFD700]"
+                    className="accent-accent-gold"
                   />
                   <span className="text-sm text-text-primary">Repeat every year</span>
                 </label>
@@ -469,7 +469,7 @@ export default function ScheduleExceptionsTab() {
                       type="time"
                       value={form.open_time ?? ''}
                       onChange={(e) => setForm({ ...form, open_time: e.target.value || null })}
-                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold"
                     />
                   </div>
                   <div>
@@ -478,7 +478,7 @@ export default function ScheduleExceptionsTab() {
                       type="time"
                       value={form.close_time ?? ''}
                       onChange={(e) => setForm({ ...form, close_time: e.target.value || null })}
-                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold"
                     />
                   </div>
                   <div>
@@ -487,7 +487,7 @@ export default function ScheduleExceptionsTab() {
                       type="time"
                       value={form.break_start ?? ''}
                       onChange={(e) => setForm({ ...form, break_start: e.target.value || null })}
-                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold"
                     />
                   </div>
                   <div>
@@ -496,7 +496,7 @@ export default function ScheduleExceptionsTab() {
                       type="time"
                       value={form.break_end ?? ''}
                       onChange={(e) => setForm({ ...form, break_end: e.target.value || null })}
-                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700]"
+                      className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold"
                     />
                   </div>
                 </div>
@@ -509,7 +509,7 @@ export default function ScheduleExceptionsTab() {
                   value={form.notes ?? ''}
                   onChange={(e) => setForm({ ...form, notes: e.target.value || null })}
                   placeholder="Optional – explain the reason."
-                  className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-[#FFD700] resize-none"
+                  className="w-full bg-field border border-field-border rounded-lg px-3 py-2 text-text-primary text-sm focus:outline-none focus:border-accent-gold resize-none"
                 />
               </div>
             </div>
@@ -524,7 +524,7 @@ export default function ScheduleExceptionsTab() {
               <button
                 onClick={submit}
                 disabled={!form.title || !form.start_date || (!form.is_closed && (!form.open_time || !form.close_time)) || createMutation.isPending || updateMutation.isPending}
-                className="px-5 py-2 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center gap-2"
+                className="px-5 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center gap-2"
               >
                 {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="w-4 h-4 animate-spin" />}
                 {editing ? 'Save changes' : 'Add exception'}

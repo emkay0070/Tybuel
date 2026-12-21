@@ -165,7 +165,7 @@ function CustomerDrawer({
             <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/40 to-surface" />
             {/* Gold tint for VIP */}
             {customer.isVip && (
-              <div className="absolute inset-0 bg-gradient-to-br from-[#FFD700]/10 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-br from-accent-gold/10 to-transparent" />
             )}
             
             <motion.div style={{ opacity: mainHeaderOpacity }} className="absolute inset-0 pointer-events-none">
@@ -190,7 +190,7 @@ function CustomerDrawer({
                   </div>
                   {/* VIP crown */}
                   {customer.isVip && (
-                    <div className="absolute -top-2 -right-2 w-6 h-6 bg-[#FFD700] rounded-full flex items-center justify-center shadow-lg">
+                    <div className="absolute -top-2 -right-2 w-6 h-6 bg-accent-gold rounded-full flex items-center justify-center shadow-lg">
                       <Crown className="w-3 h-3 text-black" />
                     </div>
                   )}
@@ -207,7 +207,7 @@ function CustomerDrawer({
                     </p>
                   </div>
                   {customer.isVip && (
-                    <span className="shrink-0 flex items-center gap-1 px-2.5 py-1 bg-[#FFD700]/15 border border-[#FFD700]/30 rounded-full text-gold text-xs font-bold">
+                    <span className="shrink-0 flex items-center gap-1 px-2.5 py-1 bg-accent-gold/15 border border-accent-gold/30 rounded-full text-gold text-xs font-bold">
                       <Star className="w-3 h-3 fill-current" /> VIP
                     </span>
                   )}
@@ -220,7 +220,7 @@ function CustomerDrawer({
 
         {/* ── Quick Actions ───────────────────────────────────── */}
         <div className="px-5 py-4 flex gap-2 shrink-0">
-          <button className="flex-1 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10">
+          <button className="flex-1 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-accent-gold/10">
             Book Appointment
           </button>
           <button 
@@ -262,7 +262,7 @@ function CustomerDrawer({
               onClick={() => setActiveTab(tab.key)}
               className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
                 activeTab === tab.key
-                  ? 'border-[#FFD700] text-text-primary'
+                  ? 'border-accent-gold text-text-primary'
                   : 'border-transparent text-text-secondary hover:text-text-primary hover:border-white/20'
               }`}
             >
@@ -306,7 +306,7 @@ function CustomerDrawer({
                     <div className="relative pl-4 border-l border-border-light space-y-4">
                       {customerBookings.slice(0, 4).map((booking: any, index: number) => (
                         <div key={booking.id} className="relative">
-                          <div className={`absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full border-2 border-[#111] ${index === 0 ? 'bg-[#FFD700] shadow-[0_0_8px_rgba(255,215,0,0.5)]' : 'bg-white/20'}`} />
+                          <div className={`absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full border-2 border-[#111] ${index === 0 ? 'bg-accent-gold shadow-[0_0_8px_rgba(255,215,0,0.5)]' : 'bg-white/20'}`} />
                           <div className="bg-card border border-border-medium rounded-xl p-3">
                             <div className="flex justify-between items-start mb-1">
                               <p className="text-text-primary text-sm font-medium">{booking.service?.name || 'Service'}</p>
@@ -347,7 +347,7 @@ function CustomerDrawer({
                     <h3 className="text-text-secondary text-xs font-semibold uppercase tracking-widest mb-3 flex items-center gap-2">
                       <Sparkles className="w-3.5 h-3.5 text-gold" /> Insights
                     </h3>
-                    <div className="bg-[#FFD700]/5 border border-[#FFD700]/20 rounded-xl p-4 space-y-3">
+                    <div className="bg-accent-gold/5 border border-accent-gold/20 rounded-xl p-4 space-y-3">
                       <div className="flex justify-between items-center text-sm">
                         <span className="text-text-secondary">Total visits</span>
                         <span className="text-text-primary font-semibold">{customerBookings.length}</span>
@@ -646,7 +646,7 @@ export default function CustomersPage() {
             </button>
             <button
               onClick={() => setIsModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/10 text-sm"
+              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-accent-gold/10 text-sm"
             >
               <Plus className="w-4 h-4" /> New Customer
             </button>
@@ -676,14 +676,14 @@ export default function CustomersPage() {
               onClick={() => setSelectedLocationCategory(category.id)}
               className={`px-3.5 py-2 rounded-xl font-medium text-xs transition-all flex items-center gap-2 ${
                 selectedLocationCategory === category.id
-                  ? 'bg-[#FFD700]/20 text-gold border border-[#FFD700]/30'
+                  ? 'bg-accent-gold/20 text-gold border border-accent-gold/30'
                   : 'bg-card text-text-secondary hover:bg-white/8 hover:text-text-primary border border-border-medium'
               }`}
             >
               {category.name}
               <span className={`text-[10px] px-1.5 py-0.5 rounded ${
                 selectedLocationCategory === category.id
-                  ? 'bg-[#FFD700]/30 text-gold'
+                  ? 'bg-accent-gold/30 text-gold'
                   : 'bg-white/5 text-text-secondary'
               }`}>
                 {category.count}
@@ -701,7 +701,7 @@ export default function CustomersPage() {
               placeholder="Search clients by name, phone or email..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-card border border-border-medium rounded-xl text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-[#FFD700]/40 transition-colors text-sm"
+              className="w-full pl-10 pr-4 py-2.5 bg-card border border-border-medium rounded-xl text-text-primary placeholder-[#A0A0A0] focus:outline-none focus:border-accent-gold/40 transition-colors text-sm"
             />
           </div>
           <div className="flex gap-2">
@@ -711,7 +711,7 @@ export default function CustomersPage() {
                 onClick={() => setSelectedFilter(filter)}
                 className={`px-3.5 py-2 rounded-xl font-medium text-xs capitalize transition-all ${
                   selectedFilter === filter
-                    ? 'bg-[#FFD700]/20 text-gold border border-[#FFD700]/30'
+                    ? 'bg-accent-gold/20 text-gold border border-accent-gold/30'
                     : 'bg-card text-text-secondary hover:bg-white/8 hover:text-text-primary border border-border-medium'
                 }`}
               >
@@ -754,7 +754,7 @@ export default function CustomersPage() {
                 {selectedLocationCategory === 'all' && (
                   <button
                     onClick={() => setIsModalOpen(true)}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold text-sm hover:opacity-90 transition-opacity"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-semibold text-sm hover:opacity-90 transition-opacity"
                   >
                     <Plus className="w-4 h-4" /> Add First Client
                   </button>
@@ -785,7 +785,7 @@ export default function CustomersPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-text-primary font-medium text-sm truncate">{customer.name}</span>
                         {customer.isVip && (
-                          <span className="shrink-0 inline-flex items-center gap-0.5 bg-[#FFD700]/10 text-gold text-[10px] px-1.5 py-0.5 rounded font-semibold border border-[#FFD700]/20">
+                          <span className="shrink-0 inline-flex items-center gap-0.5 bg-accent-gold/10 text-gold text-[10px] px-1.5 py-0.5 rounded font-semibold border border-accent-gold/20">
                             <Crown className="w-2.5 h-2.5" /> VIP
                           </span>
                         )}
@@ -849,7 +849,7 @@ export default function CustomersPage() {
                     onClick={() => setCurrentPage(i + 1)}
                     className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors ${
                       currentPage === i + 1
-                        ? 'bg-[#FFD700]/20 text-gold border border-[#FFD700]/30'
+                        ? 'bg-accent-gold/20 text-gold border border-accent-gold/30'
                         : 'text-text-secondary hover:bg-white/8'
                     }`}
                   >
@@ -941,7 +941,7 @@ export default function CustomersPage() {
                       required
                       value={formData.name}
                       onChange={e => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 focus:bg-white/8 transition-all text-sm"
+                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 focus:bg-white/8 transition-all text-sm"
                       placeholder="Jane Smith"
                     />
                   </div>
@@ -954,7 +954,7 @@ export default function CustomersPage() {
                       required
                       value={formData.phone}
                       onChange={e => setFormData({ ...formData, phone: e.target.value })}
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 focus:bg-white/8 transition-all text-sm"
+                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 focus:bg-white/8 transition-all text-sm"
                       placeholder="+256 700 000 000"
                     />
                   </div>
@@ -968,7 +968,7 @@ export default function CustomersPage() {
                       type="email"
                       value={formData.email}
                       onChange={e => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 focus:bg-white/8 transition-all text-sm"
+                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 focus:bg-white/8 transition-all text-sm"
                       placeholder="jane@example.com"
                     />
                   </div>
@@ -982,7 +982,7 @@ export default function CustomersPage() {
                       value={formData.notes}
                       onChange={e => setFormData({ ...formData, notes: e.target.value })}
                       rows={2}
-                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-[#FFD700]/50 focus:bg-white/8 transition-all resize-none text-sm"
+                      className="w-full px-4 py-3 bg-card border border-border-light rounded-xl text-text-primary placeholder-white/20 focus:outline-none focus:border-accent-gold/50 focus:bg-white/8 transition-all resize-none text-sm"
                       placeholder="Allergies, preferences..."
                     />
                   </div>
@@ -997,7 +997,7 @@ export default function CustomersPage() {
                     </button>
                     <button
                       type="submit"
-                      className="flex-1 px-4 py-3 bg-gradient-to-r from-[#FFD700] to-[#C9A227] text-black rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-[#FFD700]/20 text-sm"
+                      className="flex-1 px-4 py-3 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-xl font-semibold hover:opacity-90 transition-opacity shadow-lg shadow-accent-gold/20 text-sm"
                     >
                       Add Client
                     </button>

@@ -86,7 +86,7 @@ export default function BusinessProfileScene() {
   return (
     <SceneLayout nextDisabled={!isValid} hint="Takes about 30 seconds">
       <div className="text-center mb-10">
-        <p className="text-brand text-xs font-semibold tracking-widest uppercase mb-3 font-mono">
+        <p className="text-brand-ink text-xs font-semibold tracking-widest uppercase mb-3 font-mono">
           Your {terminology.business}
         </p>
         <h2 className="font-display text-3xl md:text-4xl font-bold text-ink mb-3">
@@ -101,7 +101,7 @@ export default function BusinessProfileScene() {
         {/* Locations */}
         <div>
           <div className="flex items-center gap-2.5 mb-1.5">
-            <MapPin className="w-4 h-4 text-brand" />
+            <MapPin className="w-4 h-4 text-brand-ink" />
             <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase font-mono">
               How many locations do you operate?
             </label>
@@ -120,7 +120,7 @@ export default function BusinessProfileScene() {
         {/* Team size */}
         <div>
           <div className="flex items-center gap-2.5 mb-1.5">
-            <Users className="w-4 h-4 text-brand" />
+            <Users className="w-4 h-4 text-brand-ink" />
             <label className="block text-xs font-semibold text-ink-soft tracking-widest uppercase font-mono">
               How many people work in your business?
             </label>

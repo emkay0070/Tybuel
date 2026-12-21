@@ -98,7 +98,7 @@ export default function FinancePage() {
             onClick={() => setActiveTab('earnings')}
             className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium cursor-pointer ${
               activeTab === 'earnings'
-                ? 'border-brand text-brand'
+                ? 'border-brand text-brand-ink'
                 : 'border-transparent text-ink-soft hover:border-edge-soft hover:text-ink'
             }`}
           >
@@ -108,7 +108,7 @@ export default function FinancePage() {
             onClick={() => setActiveTab('payment_methods')}
             className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium cursor-pointer ${
               activeTab === 'payment_methods'
-                ? 'border-brand text-brand'
+                ? 'border-brand text-brand-ink'
                 : 'border-transparent text-ink-soft hover:border-edge-soft hover:text-ink'
             }`}
           >
@@ -198,7 +198,7 @@ export default function FinancePage() {
         className="bg-panel border border-edge-soft rounded-2xl p-6"
       >
         <div className="flex items-center gap-2 mb-4">
-          <TrendingUp className="w-5 h-5 text-brand" />
+          <TrendingUp className="w-5 h-5 text-brand-ink" />
           <h3 className="font-semibold text-ink">Pending Earnings</h3>
         </div>
         <div className="flex items-center justify-between">
@@ -234,7 +234,7 @@ export default function FinancePage() {
               >
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="font-semibold text-ink">{goal.title}</h3>
-                  <Target className="w-5 h-5 text-brand" />
+                  <Target className="w-5 h-5 text-brand-ink" />
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
@@ -261,7 +261,7 @@ export default function FinancePage() {
           className="bg-panel border border-edge-soft rounded-2xl p-6 flex flex-col items-center justify-center text-center space-y-4"
         >
           <div className="w-16 h-16 rounded-full bg-panel-2 flex items-center justify-center">
-            <Target className="w-8 h-8 text-brand" />
+            <Target className="w-8 h-8 text-brand-ink" />
           </div>
           <div>
             <h3 className="font-semibold text-ink text-lg">Set Your Financial Goals</h3>
@@ -327,7 +327,7 @@ export default function FinancePage() {
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-edge-soft bg-panel p-12 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand/15 text-brand mb-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand/15 text-brand-ink mb-4">
                 <Wallet className="h-6 w-6" />
               </div>
               <h3 className="text-lg font-medium text-ink mb-1">No payment methods</h3>

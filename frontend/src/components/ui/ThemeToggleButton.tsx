@@ -38,8 +38,8 @@ export function ThemeToggleButton({
   const dimClass = size === 'sm' ? 'w-9 h-9' : 'w-10 h-10';
   const surfaceClass =
     tone === 'light'
-      ? 'bg-white/10 border-white/20 text-[#F9F6FF] hover:bg-white/20'
-      : 'bg-panel border-edge text-ink-soft hover:text-ink hover:border-edge-strong shadow-sm';
+      ? 'bg-white/10 border-white/20 text-ink hover:bg-white/20 rounded-full'
+      : 'optical-pearl rounded-full text-ink-soft hover:text-ink';
 
   return (
     <button
@@ -47,7 +47,7 @@ export function ThemeToggleButton({
       onClick={() => setTheme(isLight ? 'noir' : 'light')}
       title={isLight ? 'Switch to TYBUEL Noir' : 'Switch to TYBUEL Light'}
       aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
-      className={`${dimClass} flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${surfaceClass} ${className}`}
+      className={`${dimClass} flex items-center justify-center border transition-colors cursor-pointer ${surfaceClass} ${className}`}
     >
       {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
     </button>

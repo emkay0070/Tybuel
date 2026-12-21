@@ -366,7 +366,7 @@ export function LocationPicker({ initialLocation, onLocationSelect, onCancel, br
       <div className="p-4 bg-panel-2 border-t border-border-light flex gap-3">
         <button
           onClick={onCancel}
-          className="flex-1 py-3.5 bg-field border border-field-border rounded-xl text-sm font-semibold text-brand hover:bg-card transition-colors"
+          className="flex-1 py-3.5 bg-field border border-field-border rounded-xl text-sm font-semibold text-brand-ink hover:bg-card transition-colors"
         >
           Cancel
         </button>

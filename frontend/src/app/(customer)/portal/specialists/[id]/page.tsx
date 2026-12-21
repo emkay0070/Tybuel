@@ -75,7 +75,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
         <div className="flex items-start gap-6">
           <div className="w-24 h-24 rounded-full flex items-center justify-center text-white text-3xl font-bold flex-shrink-0"
             style={{
-              background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+              background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
               borderRadius: 'var(--brand-border-radius, 16px)'
             }}
           >
@@ -85,7 +85,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
             <h2 className="text-2xl font-bold text-text-primary mb-2">{specialist.name}</h2>
             <div className="flex items-center gap-4 mb-3">
               <div className="flex items-center gap-1">
-                <Star className="w-4 h-4" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Star className="w-4 h-4" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 <span className="font-semibold text-text-primary">{specialist.rating || '0.0'}</span>
                 <span className="text-text-secondary">({specialist.review_count || 0} reviews)</span>
               </div>
@@ -97,7 +97,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
               href="/portal/bookings/new"
               className="inline-flex items-center gap-2 px-6 py-3 text-white font-medium rounded-full transition-all"
               style={{
-                backgroundColor: 'var(--brand-primary, #FFD700)',
+                backgroundColor: 'var(--brand-primary, var(--brand))',
                 borderRadius: 'var(--brand-border-radius, 16px)'
               }}
             >
@@ -123,7 +123,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
               : 'text-text-secondary hover:text-text-primary'
           }`}
           style={{
-            borderColor: selectedTab === 'about' ? 'var(--brand-primary, #FFD700)' : 'transparent'
+            borderColor: selectedTab === 'about' ? 'var(--brand-primary, var(--brand))' : 'transparent'
           }}
         >
           About
@@ -136,7 +136,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
               : 'text-text-secondary hover:text-text-primary'
           }`}
           style={{
-            borderColor: selectedTab === 'reviews' ? 'var(--brand-primary, #FFD700)' : 'transparent'
+            borderColor: selectedTab === 'reviews' ? 'var(--brand-primary, var(--brand))' : 'transparent'
           }}
         >
           Reviews ({specialist.review_count || 0})
@@ -157,7 +157,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
               style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
             >
               <h3 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-                <Scissors className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Scissors className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 Specialties
               </h3>
               <div className="flex flex-wrap gap-2">
@@ -180,7 +180,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
               style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
             >
               <h3 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-                <MessageCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <MessageCircle className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 Languages
               </h3>
               <div className="flex flex-wrap gap-2">
@@ -203,14 +203,14 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
               style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
             >
               <h3 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-                <Award className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Award className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 Qualifications
               </h3>
               <ul className="space-y-2">
                 {specialist.qualifications.map((qualification: string, index: number) => (
                   <li key={index} className="flex items-start gap-2 text-text-secondary">
                     <div className="w-1.5 h-1.5 rounded-full mt-2 flex-shrink-0"
-                      style={{ backgroundColor: 'var(--brand-primary, #FFD700)' }}
+                      style={{ backgroundColor: 'var(--brand-primary, var(--brand))' }}
                     />
                     {qualification}
                   </li>
@@ -249,7 +249,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
               style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
             >
               <h3 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+                <Clock className="w-5 h-5" style={{ color: 'var(--brand-primary, var(--brand))' }} />
                 Availability
               </h3>
               <div className="space-y-2">
@@ -285,7 +285,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold"
                       style={{
-                        background: 'linear-gradient(to bottom right, var(--brand-primary, #FFD700), var(--brand-secondary, #C9A227))',
+                        background: 'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                         borderRadius: 'var(--brand-border-radius, 16px)'
                       }}
                     >

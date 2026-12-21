@@ -116,7 +116,7 @@ function FlutterwaveCheckoutContent() {
           <TybuelLogo size="sm" animated />
         </div>
         <div className="w-16 h-16 bg-brand/15 border border-brand/25 rounded-full flex items-center justify-center mx-auto mb-6">
-          <Loader2 className="w-8 h-8 text-brand animate-spin" />
+          <Loader2 className="w-8 h-8 text-brand-ink animate-spin" />
         </div>
         <h2 className="font-display text-2xl font-bold text-ink mb-4">
           {redirecting ? 'Redirecting to Flutterwave...' : 'Initializing Payment...'}
@@ -127,7 +127,7 @@ function FlutterwaveCheckoutContent() {
         <div className="bg-panel border border-edge-soft rounded-2xl p-6 text-left">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-8 h-8 rounded-xl bg-brand/15 flex items-center justify-center shrink-0">
-              <MessageCircle className="w-4 h-4 text-brand" />
+              <MessageCircle className="w-4 h-4 text-brand-ink" />
             </div>
             <div>
               <p className="text-ink text-sm font-medium">What happens next?</p>
@@ -136,7 +136,7 @@ function FlutterwaveCheckoutContent() {
           </div>
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-xl bg-brand/15 flex items-center justify-center shrink-0">
-              <CheckCircle className="w-4 h-4 text-brand" />
+              <CheckCircle className="w-4 h-4 text-brand-ink" />
             </div>
             <div>
               <p className="text-ink text-sm font-medium">Return here after payment</p>

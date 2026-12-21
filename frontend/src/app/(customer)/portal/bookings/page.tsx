@@ -103,7 +103,7 @@ export default function BookingsPage() {
             onClick={() => refetch()}
             className="px-6 py-2 text-white rounded-full font-medium transition-colors"
             style={{ 
-              backgroundColor: 'var(--brand-primary, #FFD700)',
+              backgroundColor: 'var(--brand-primary, var(--brand))',
               borderRadius: 'var(--brand-border-radius, 16px)'
             }}
             onMouseEnter={(e) => {
@@ -136,7 +136,7 @@ export default function BookingsPage() {
           href="/portal/bookings/new"
           className="flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors rounded-full"
           style={{
-            backgroundColor: 'var(--brand-primary, #FFD700)',
+            backgroundColor: 'var(--brand-primary, var(--brand))',
             borderRadius: 'var(--brand-border-radius, 16px)'
           }}
           onMouseEnter={(e) => {
@@ -161,7 +161,7 @@ export default function BookingsPage() {
               : 'text-text-secondary hover:text-text-primary'
           }`}
           style={{
-            borderColor: activeTab === 'upcoming' ? 'var(--brand-primary, #FFD700)' : 'transparent'
+            borderColor: activeTab === 'upcoming' ? 'var(--brand-primary, var(--brand))' : 'transparent'
           }}
         >
           Upcoming
@@ -174,7 +174,7 @@ export default function BookingsPage() {
               : 'text-text-secondary hover:text-text-primary'
           }`}
           style={{
-            borderColor: activeTab === 'history' ? 'var(--brand-primary, #FFD700)' : 'transparent'
+            borderColor: activeTab === 'history' ? 'var(--brand-primary, var(--brand))' : 'transparent'
           }}
         >
           History
@@ -208,7 +208,7 @@ export default function BookingsPage() {
                 href="/portal/bookings/new"
                 className="inline-flex items-center gap-2 px-6 py-2 text-white text-sm font-medium transition-colors rounded-full"
                 style={{
-                  backgroundColor: 'var(--brand-primary, #FFD700)',
+                  backgroundColor: 'var(--brand-primary, var(--brand))',
                   borderRadius: 'var(--brand-border-radius, 16px)'
                 }}
               >
@@ -238,7 +238,7 @@ function WalletBookingCard({ booking, index }: { booking: any, index: number }) 
       className="relative overflow-hidden cursor-pointer group"
       style={{
         borderRadius: 'var(--brand-border-radius, 16px)',
-        background: `linear-gradient(135deg, var(--brand-primary, #FFD700)10, var(--brand-secondary, #FF8C5A)5)`,
+        background: `linear-gradient(135deg, var(--brand-primary, var(--brand))10, var(--brand-secondary, #FF8C5A)5)`,
         boxShadow: 'var(--brand-shadow-md, 0 4px 12px rgba(0,0,0,0.08))'
       }}
     >
@@ -274,7 +274,7 @@ function WalletBookingCard({ booking, index }: { booking: any, index: number }) 
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-lg font-bold" style={{ color: 'var(--brand-primary, #FFD700)' }}>
+            <span className="text-lg font-bold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
               {booking.service?.price}
             </span>
           </div>
@@ -283,7 +283,7 @@ function WalletBookingCard({ booking, index }: { booking: any, index: number }) 
 
       {/* Apple Wallet-style corner accent */}
       <div className="absolute top-0 right-0 w-16 h-16 opacity-20">
-        <div className="absolute top-0 right-0 w-8 h-8 rounded-bl-3xl" style={{ backgroundColor: 'var(--brand-primary, #FFD700)' }} />
+        <div className="absolute top-0 right-0 w-8 h-8 rounded-bl-3xl" style={{ backgroundColor: 'var(--brand-primary, var(--brand))' }} />
       </div>
     </motion.div>
   );
@@ -305,7 +305,7 @@ function BookingCard({ booking }: { booking: any }) {
         boxShadow: 'var(--brand-shadow-sm, 0 2px 8px rgba(0,0,0,0.05))'
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.borderColor = 'var(--brand-primary, #FFD700)';
+        e.currentTarget.style.borderColor = 'var(--brand-primary, var(--brand))';
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.borderColor = '';
@@ -316,11 +316,11 @@ function BookingCard({ booking }: { booking: any }) {
           <div 
             className="w-12 h-12 rounded-xl flex items-center justify-center"
             style={{ 
-              backgroundColor: 'var(--brand-primary, #FFD700)20',
+              backgroundColor: 'var(--brand-primary, var(--brand))20',
               borderRadius: 'var(--brand-border-radius, 16px)'
             }}
           >
-            <Calendar className="w-6 h-6" style={{ color: 'var(--brand-primary, #FFD700)' }} />
+            <Calendar className="w-6 h-6" style={{ color: 'var(--brand-primary, var(--brand))' }} />
           </div>
           <div>
             <h3 className="font-semibold text-text-primary">{booking.service?.name}</h3>

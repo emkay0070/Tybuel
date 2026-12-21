@@ -56,7 +56,7 @@ export default function BookingSteps({ currentStep, onStepClick }: BookingStepsP
                 <span
                   className={`font-medium transition-colors text-xs sm:text-sm lg:text-base ${
                     isActive
-                      ? 'text-brand'
+                      ? 'text-brand-ink'
                       : isCompleted
                       ? 'text-ink'
                       : 'text-ink-soft'

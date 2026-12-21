@@ -257,9 +257,9 @@ export default function AddOnsTab() {
   return (
     <div className="space-y-10 relative">
       {/* Hero Section */}
-      <div className="bg-gradient-to-br from-[#FFD700]/10 via-[#FFD700]/5 to-transparent border border-[#FFD700]/25 rounded-2xl p-8 relative overflow-hidden">
+      <div className="bg-gradient-to-br from-accent-gold/10 via-accent-gold/5 to-transparent border border-accent-gold/25 rounded-2xl p-8 relative overflow-hidden">
         <div className="absolute top-0 right-0 p-8 opacity-20 pointer-events-none">
-          <Plus className="w-48 h-48 text-[#FFD700]" />
+          <Plus className="w-48 h-48 text-accent-gold" />
         </div>
 
         <h2 className="text-2xl font-bold text-text-primary mb-2">Expand your workspace as you grow.</h2>
@@ -272,10 +272,10 @@ export default function AddOnsTab() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10 max-w-xl">
           <div className="bg-card/50 backdrop-blur-sm border border-border-light rounded-xl p-5">
             <div className="flex items-center gap-2 mb-1">
-              <Users className="w-4 h-4 text-[#FFD700]" />
+              <Users className="w-4 h-4 text-accent-gold" />
               <p className="text-text-secondary text-sm">Staff</p>
             </div>
-            <p className="text-3xl font-bold text-[#FFD700]">
+            <p className="text-3xl font-bold text-accent-gold">
               {staffMetric
                 ? `${staffMetric.current_value} / ${staffMetric.limit === -1 ? '∞' : staffMetric.limit}`
                 : '—'}
@@ -284,10 +284,10 @@ export default function AddOnsTab() {
           </div>
           <div className="bg-card/50 backdrop-blur-sm border border-border-light rounded-xl p-5">
             <div className="flex items-center gap-2 mb-1">
-              <Building2 className="w-4 h-4 text-[#FFD700]" />
+              <Building2 className="w-4 h-4 text-accent-gold" />
               <p className="text-text-secondary text-sm">Branches</p>
             </div>
-            <p className="text-3xl font-bold text-[#FFD700]">
+            <p className="text-3xl font-bold text-accent-gold">
               {branchMetric
                 ? `${branchMetric.current_value} / ${branchMetric.limit === -1 ? '∞' : branchMetric.limit}`
                 : '—'}
@@ -299,7 +299,7 @@ export default function AddOnsTab() {
 
       {isLoadingAddOns ? (
         <div className="flex justify-center py-12">
-          <Loader2 className="w-8 h-8 text-[#FFD700] animate-spin" />
+          <Loader2 className="w-8 h-8 text-accent-gold animate-spin" />
         </div>
       ) : (
         <div className="space-y-12">
@@ -307,8 +307,8 @@ export default function AddOnsTab() {
           {capacityProducts.length > 0 && (
             <section>
               <div className="mb-6 flex items-center gap-3 border-b border-border-light pb-4">
-                <div className="w-10 h-10 rounded-lg bg-[#FFD700]/10 flex items-center justify-center">
-                  <Users className="w-5 h-5 text-[#FFD700]" />
+                <div className="w-10 h-10 rounded-lg bg-accent-gold/10 flex items-center justify-center">
+                  <Users className="w-5 h-5 text-accent-gold" />
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-text-primary">Team &amp; Locations</h3>
@@ -424,7 +424,7 @@ export default function AddOnsTab() {
 
                     <div className="w-full bg-card border border-border-medium rounded-xl p-6 mt-8">
                       <p className="text-text-secondary text-sm mb-1">Capacity Added</p>
-                      <p className="text-3xl font-bold text-[#FFD700]">+{purchaseSuccess.units}</p>
+                      <p className="text-3xl font-bold text-accent-gold">+{purchaseSuccess.units}</p>
                     </div>
 
                     <button
@@ -440,8 +440,8 @@ export default function AddOnsTab() {
                     animate={{ opacity: 1, scale: 1 }}
                     className="flex flex-col items-center justify-center h-full text-center space-y-6"
                   >
-                    <div className="w-20 h-20 bg-[#FFD700]/10 rounded-full flex items-center justify-center border border-[#FFD700]/30">
-                      <Banknote className="w-10 h-10 text-[#FFD700]" />
+                    <div className="w-20 h-20 bg-accent-gold/10 rounded-full flex items-center justify-center border border-accent-gold/30">
+                      <Banknote className="w-10 h-10 text-accent-gold" />
                     </div>
                     <div>
                       <h3 className="text-2xl font-bold text-text-primary mb-2">Deposit Submitted</h3>
@@ -468,7 +468,7 @@ export default function AddOnsTab() {
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-text-secondary text-sm">Amount Due</span>
-                        <span className="text-xl font-bold text-[#FFD700]">
+                        <span className="text-xl font-bold text-accent-gold">
                           {formatAmount(pendingInvoice.amount_due, pendingInvoice.currency)}
                         </span>
                       </div>
@@ -488,7 +488,7 @@ export default function AddOnsTab() {
                                 onClick={() => setDepositForm((f) => ({ ...f, payment_method_id: method.id }))}
                                 className={`w-full text-left p-4 rounded-xl border transition-all ${
                                   depositForm.payment_method_id === method.id
-                                    ? 'bg-[#FFD700]/10 border-[#FFD700]'
+                                    ? 'bg-accent-gold/10 border-accent-gold'
                                     : 'bg-card border-border-medium hover:border-border-light'
                                 }`}
                               >
@@ -536,28 +536,28 @@ export default function AddOnsTab() {
                           placeholder="Payer name *"
                           value={depositForm.payer_name}
                           onChange={(e) => setDepositForm((f) => ({ ...f, payer_name: e.target.value }))}
-                          className="w-full px-4 py-3 bg-card border border-border-medium rounded-xl text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-[#FFD700]"
+                          className="w-full px-4 py-3 bg-card border border-border-medium rounded-xl text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent-gold"
                         />
                         <input
                           type="text"
                           placeholder="Transaction reference *"
                           value={depositForm.external_reference}
                           onChange={(e) => setDepositForm((f) => ({ ...f, external_reference: e.target.value }))}
-                          className="w-full px-4 py-3 bg-card border border-border-medium rounded-xl text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-[#FFD700]"
+                          className="w-full px-4 py-3 bg-card border border-border-medium rounded-xl text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent-gold"
                         />
                         <input
                           type="text"
                           placeholder="Contact (phone or email, optional)"
                           value={depositForm.payer_contact}
                           onChange={(e) => setDepositForm((f) => ({ ...f, payer_contact: e.target.value }))}
-                          className="w-full px-4 py-3 bg-card border border-border-medium rounded-xl text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-[#FFD700]"
+                          className="w-full px-4 py-3 bg-card border border-border-medium rounded-xl text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent-gold"
                         />
                         <textarea
                           placeholder="Notes (optional)"
                           rows={2}
                           value={depositForm.customer_notes}
                           onChange={(e) => setDepositForm((f) => ({ ...f, customer_notes: e.target.value }))}
-                          className="w-full px-4 py-3 bg-card border border-border-medium rounded-xl text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-[#FFD700]"
+                          className="w-full px-4 py-3 bg-card border border-border-medium rounded-xl text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent-gold"
                         />
                         <div>
                           <label className="text-text-secondary text-xs block mb-2">
@@ -567,7 +567,7 @@ export default function AddOnsTab() {
                             type="file"
                             accept=".jpg,.jpeg,.png,.pdf"
                             onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
-                            className="w-full text-text-secondary text-sm file:mr-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-[#FFD700]/15 file:text-[#FFD700] file:cursor-pointer"
+                            className="w-full text-text-secondary text-sm file:mr-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-accent-gold/15 file:text-accent-gold file:cursor-pointer"
                           />
                         </div>
                       </div>
@@ -592,7 +592,7 @@ export default function AddOnsTab() {
                             <div className="flex items-center gap-3">
                               <button
                                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                                className="w-8 h-8 rounded-lg bg-surface border border-border-medium flex items-center justify-center text-text-primary hover:border-[#FFD700] transition-colors"
+                                className="w-8 h-8 rounded-lg bg-surface border border-border-medium flex items-center justify-center text-text-primary hover:border-accent-gold transition-colors"
                                 aria-label="Decrease quantity"
                               >
                                 <Minus className="w-4 h-4" />
@@ -600,7 +600,7 @@ export default function AddOnsTab() {
                               <span className="w-8 text-center text-text-primary font-bold">{quantity}</span>
                               <button
                                 onClick={() => setQuantity((q) => Math.min(50, q + 1))}
-                                className="w-8 h-8 rounded-lg bg-surface border border-border-medium flex items-center justify-center text-text-primary hover:border-[#FFD700] transition-colors"
+                                className="w-8 h-8 rounded-lg bg-surface border border-border-medium flex items-center justify-center text-text-primary hover:border-accent-gold transition-colors"
                                 aria-label="Increase quantity"
                               >
                                 <Plus className="w-4 h-4" />
@@ -634,10 +634,10 @@ export default function AddOnsTab() {
                               quantity,
                             })}
                             disabled={createManualInvoice.isPending}
-                            className="w-full flex items-center gap-3 p-4 rounded-xl border bg-card border-border-medium hover:border-[#FFD700] transition-all text-left disabled:opacity-60"
+                            className="w-full flex items-center gap-3 p-4 rounded-xl border bg-card border-border-medium hover:border-accent-gold transition-all text-left disabled:opacity-60"
                           >
                             <div className="w-10 h-10 rounded-lg bg-surface flex items-center justify-center border border-border-light">
-                              <Banknote className="w-5 h-5 text-[#FFD700]" />
+                              <Banknote className="w-5 h-5 text-accent-gold" />
                             </div>
                             <div className="text-left flex-1">
                               <p className="text-text-primary font-medium">Manual Bank Deposit</p>
@@ -646,7 +646,7 @@ export default function AddOnsTab() {
                               </p>
                             </div>
                             {createManualInvoice.isPending && (
-                              <Loader2 className="w-5 h-5 text-[#FFD700] animate-spin" />
+                              <Loader2 className="w-5 h-5 text-accent-gold animate-spin" />
                             )}
                           </button>
                         )}
@@ -660,13 +660,13 @@ export default function AddOnsTab() {
                                 onClick={() => setSelectedPaymentMethodId(method.id)}
                                 className={`w-full flex items-center justify-between p-4 rounded-xl border transition-all ${
                                   selectedPaymentMethodId === method.id
-                                    ? 'bg-[#FFD700]/10 border-[#FFD700]'
+                                    ? 'bg-accent-gold/10 border-accent-gold'
                                     : 'bg-card border-border-medium hover:border-border-light hover:bg-surface'
                                 }`}
                               >
                                 <div className="flex items-center gap-3">
                                   <div className="w-10 h-10 rounded-lg bg-surface flex items-center justify-center border border-border-light">
-                                    <CreditCard className={`w-5 h-5 ${selectedPaymentMethodId === method.id ? 'text-[#FFD700]' : 'text-text-secondary'}`} />
+                                    <CreditCard className={`w-5 h-5 ${selectedPaymentMethodId === method.id ? 'text-accent-gold' : 'text-text-secondary'}`} />
                                   </div>
                                   <div className="text-left">
                                     <p className="text-text-primary font-medium capitalize">{method.provider.replace('_', ' ')}</p>
@@ -674,9 +674,9 @@ export default function AddOnsTab() {
                                   </div>
                                 </div>
                                 <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                                  selectedPaymentMethodId === method.id ? 'border-[#FFD700]' : 'border-border-medium'
+                                  selectedPaymentMethodId === method.id ? 'border-accent-gold' : 'border-border-medium'
                                 }`}>
-                                  {selectedPaymentMethodId === method.id && <div className="w-2.5 h-2.5 rounded-full bg-[#FFD700]" />}
+                                  {selectedPaymentMethodId === method.id && <div className="w-2.5 h-2.5 rounded-full bg-accent-gold" />}
                                 </div>
                               </button>
                             ))}
@@ -723,7 +723,7 @@ export default function AddOnsTab() {
                       (selectedPaymentMethodId || manualDestinations.length > 0) &&
                       !gatewayPurchase.isPending &&
                       !createManualInvoice.isPending
-                        ? 'bg-[#FFD700] text-black hover:bg-[#FFD700]/90 shadow-lg shadow-[#FFD700]/20'
+                        ? 'bg-brand text-on-brand hover:bg-accent-gold/90 shadow-lg shadow-accent-gold/20'
                         : 'bg-surface text-text-secondary cursor-not-allowed border border-border-medium'
                     }`}
                   >
@@ -748,7 +748,7 @@ export default function AddOnsTab() {
                     disabled={submitDeposit.isPending}
                     className={`w-full py-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${
                       !submitDeposit.isPending
-                        ? 'bg-[#FFD700] text-black hover:bg-[#FFD700]/90 shadow-lg shadow-[#FFD700]/20'
+                        ? 'bg-brand text-on-brand hover:bg-accent-gold/90 shadow-lg shadow-accent-gold/20'
                         : 'bg-surface text-text-secondary cursor-not-allowed border border-border-medium'
                     }`}
                   >
@@ -773,8 +773,8 @@ export default function AddOnsTab() {
 
 function ProductCard({ product, features, onSelect }: { product: AddOnProduct; features: string[]; onSelect: () => void }) {
   return (
-    <div className="bg-card border border-border-medium rounded-2xl p-6 flex flex-col h-full hover:border-[#FFD700]/50 transition-colors group relative overflow-hidden">
-      <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#FFD700] to-[#C9A227] opacity-0 group-hover:opacity-100 transition-opacity" />
+    <div className="bg-card border border-border-medium rounded-2xl p-6 flex flex-col h-full hover:border-accent-gold/50 transition-colors group relative overflow-hidden">
+      <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-accent-gold to-accent-gold-2 opacity-0 group-hover:opacity-100 transition-opacity" />
 
       <div className="mb-4 flex-1">
         <h4 className="text-lg font-bold text-text-primary mb-2">{product.name}</h4>
@@ -790,7 +790,7 @@ function ProductCard({ product, features, onSelect }: { product: AddOnProduct; f
         <div className="space-y-2">
           {features.map((feature, i) => (
             <div key={i} className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#FFD700] shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-accent-gold shrink-0 mt-0.5" />
               <span className="text-sm text-text-primary/90">{feature}</span>
             </div>
           ))}
@@ -799,7 +799,7 @@ function ProductCard({ product, features, onSelect }: { product: AddOnProduct; f
 
       <button
         onClick={onSelect}
-        className="w-full py-3 bg-surface border border-border-medium rounded-xl text-text-primary font-medium hover:bg-[#FFD700] hover:text-black hover:border-transparent transition-all mt-4"
+        className="w-full py-3 bg-surface border border-border-medium rounded-xl text-text-primary font-medium hover:bg-accent-gold hover:text-black hover:border-transparent transition-all mt-4"
       >
         Buy Add-on
       </button>
