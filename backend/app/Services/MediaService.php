@@ -3,225 +3,133 @@
 namespace App\Services;
 
 use App\Models\Media;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\UploadedFile;
-use Intervention\Image\ImageManager;
-use Intervention\Image\Drivers\Gd\Driver;
-use Exception;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class MediaService
 {
-    protected ImageManager $imageManager;
+    private const FORMATS = ['image/jpeg'=>'jpg', 'image/png'=>'png', 'image/gif'=>'gif', 'image/webp'=>'webp'];
+    private const PURPOSES = [
+        'providers/logos'=>'branding','providers/covers'=>'branding','brand/backgrounds'=>'branding',
+        'brand-experience'=>'branding','staff/photos'=>'staff','specialists/photos'=>'portrait',
+        'profile-photos'=>'profile','services'=>'service','gallery'=>'gallery','timeline'=>'timeline',
+        'uploads'=>'image','portfolio'=>'portfolio',
+    ];
 
-    public function __construct()
-    {
-        $this->imageManager = new ImageManager(new Driver());
-    }
+    public function __construct(private MediaAuthorizationService $authorization) {}
 
-    /**
-     * Upload a file and create a media record (transactional)
-     */
     public function upload(UploadedFile $file, array $options = []): Media
     {
-        $disk = $options['disk'] ?? 'public';
-        $directory = $options['directory'] ?? 'uploads';
-        $providerId = $options['provider_id'] ?? null;
-        $locationId = $options['location_id'] ?? null;
-        $altText = $options['alt_text'] ?? null;
-        $visibility = $options['visibility'] ?? Media::VISIBILITY_PUBLIC;
-
-        // Uploader resolution
-        $uploader = $options['uploader'] ?? auth()->user();
-        $uploaderType = $uploader ? get_class($uploader) : null;
-        $uploaderId = $uploader ? $uploader->getKey() : null;
-        // Legacy fallback
-        $uploadedBy = ($uploader instanceof \App\Models\User) ? $uploaderId : null;
-
-        // Attachable resolution
-        $attachable = $options['attachable'] ?? null;
-        $attachableType = $attachable ? get_class($attachable) : null;
-        $attachableId = $attachable ? $attachable->getKey() : null;
-
-        // Generate unique filename
-        $filename = $this->generateFilename($file);
-        $path = $directory . '/' . $filename;
-
-        // Get file info before storage
-        $mimeType = $file->getMimeType();
-        $size = $file->getSize();
-
-        // Get image dimensions if it's an image (using native PHP for reliability)
-        $width = null;
-        $height = null;
-        if (str_starts_with($mimeType, 'image/')) {
-            try {
-                // Use native PHP getimagesize() for dimension extraction
-                // This is more reliable than Intervention Image for simple metadata
-                $imageInfo = getimagesize($file->getRealPath());
-                if ($imageInfo !== false) {
-                    $width = $imageInfo[0];
-                    $height = $imageInfo[1];
-                }
-            } catch (Exception $e) {
-                // If we can't read the image dimensions, continue without them
-                // Log the error for debugging
-                \Log::warning('Failed to read image dimensions', [
-                    'file' => $file->getClientOriginalName(),
-                    'error' => $e->getMessage(),
-                ]);
-            }
+        if (isset($options['disk']) || isset($options['path']) || isset($options['owner_kind'])) {
+            throw ValidationException::withMessages(['file'=>'Storage is server managed.']);
+        }
+        $purpose = self::PURPOSES[$options['directory'] ?? 'uploads'] ?? null;
+        if (!$purpose || !$file->isValid() || !$file->getSize() || $file->getSize() > 10485760) {
+            throw ValidationException::withMessages(['file'=>'Invalid upload or image larger than 10 MB.']);
+        }
+        $mime = $file->getMimeType();
+        $dimensions = @getimagesize($file->getRealPath());
+        $extension = strtolower($file->getClientOriginalExtension());
+        if (!isset(self::FORMATS[$mime]) || !$dimensions || $dimensions['mime'] !== $mime
+            || ($extension === 'jpeg' ? 'jpg' : $extension) !== self::FORMATS[$mime]
+            || $dimensions[0]*$dimensions[1] > 20000000) {
+            throw ValidationException::withMessages(['file'=>'Expected a JPEG, PNG, GIF or WebP image.']);
+        }
+        $bytes = file_get_contents($file->getRealPath());
+        if (!@imagecreatefromstring($bytes)) {
+            throw ValidationException::withMessages(['file'=>'Unable to decode image.']);
         }
 
-        // Use transaction to ensure atomicity
-        return DB::transaction(function () use ($file, $disk, $directory, $filename, $path, $providerId, $locationId, $uploaderType, $uploaderId, $uploadedBy, $attachableType, $attachableId, $visibility, $altText, $mimeType, $size, $width, $height, $options) {
-            // Store the file
-            $file->storeAs($directory, $filename, $disk);
-
-            // Create media record
-            return Media::create([
-                'provider_id' => $providerId,
-                'location_id' => $locationId,
-                'uploaded_by' => $uploadedBy,
-                'uploader_type' => $uploaderType,
-                'uploader_id' => $uploaderId,
-                'attachable_type' => $attachableType,
-                'attachable_id' => $attachableId,
-                'visibility' => $visibility,
-                'disk' => $disk,
-                'path' => $path,
-                'filename' => $filename,
-                'mime_type' => $mimeType,
-                'size' => $size,
-                'width' => $width,
-                'height' => $height,
-                'alt_text' => $altText,
-                'metadata' => $options['metadata'] ?? [],
+        $actor = auth()->user();
+        $scope = $this->authorization->scope($actor,$options['provider_id'] ?? null,$options['location_id'] ?? null);
+        $kind = $scope['owner_kind'];
+        $target = $options['attachable'] ?? null;
+        if ($target) {
+            abort_unless($this->authorization->canUploadFor($actor,$target),403);
+        }
+        abort_if($purpose==='timeline' && (!$target instanceof \App\Models\CustomerTimeline || $kind!=='customer'),403);
+        abort_if($kind==='customer' && !in_array($purpose,['timeline','image'],true),403);
+        abort_if($kind==='specialist' && !in_array($purpose,['portrait','portfolio','service','image'],true),403);
+        abort_if($kind==='organization' && !$scope['wide'] && !in_array($purpose,['gallery','image'],true),403);
+        if ($purpose==='portrait' && $kind==='organization') {
+            // Onboarding creates the global identity before registering the portrait.
+            $new = $options['new_specialist'] ?? null;
+            abort_unless($new instanceof \App\Models\Specialist && $new->wasRecentlyCreated && $scope['wide'],403);
+            $scope = ['owner_kind'=>'specialist','specialist_id'=>$new->id];
+        }
+        $publish = $kind!=='customer' && in_array($purpose,['branding','staff','portrait','profile','service','portfolio'],true)
+            && ($options['visibility'] ?? 'public') === 'public';
+        $id = (string) Str::uuid();
+        $filename = $id.'.'.self::FORMATS[$mime];
+        $path = 'media/'.$filename;
+        return $this->authorization->within($scope, function () use ($scope,$actor,$target,$purpose,$id,$filename,$path,$publish,$options,$bytes,$mime,$dimensions) {
+            $media = new Media();
+            unset($scope['wide']);
+            $media->forceFill($scope + [
+                'id'=>$id,'purpose'=>$purpose,'disk'=>'local','path'=>$path,'filename'=>$filename,
+                'mime_type'=>$mime,'size'=>strlen($bytes),'width'=>$dimensions[0],'height'=>$dimensions[1],
+                'uploader_type'=>get_class($actor),'uploader_id'=>$actor->getKey(),
+                'uploaded_by'=>$actor instanceof \App\Models\User ? $actor->id : null,
+                'attachable_type'=>$target ? get_class($target) : null,'attachable_id'=>$target?->getKey(),
+                'alt_text'=>$options['alt_text'] ?? null,'metadata'=>$options['metadata'] ?? [],
+                'visibility'=>$publish ? 'public' : (($options['visibility'] ?? '')==='authenticated' && $scope['owner_kind']!=='customer' ? 'authenticated' : 'private'),
+                'published_at'=>$publish ? now() : null,
             ]);
+            $media->saveOrFail();
+            $disk = Storage::disk('local');
+            DB::connection()->afterRollBack(static function () use ($disk,$path) {
+                try {
+                    if ($disk->exists($path) && !$disk->delete($path)) {
+                        throw new \RuntimeException('Unable to remove rolled-back media.');
+                    }
+                } catch (\Throwable $error) {
+                    logger()->error('Media storage reconciliation required', ['path'=>$path,'exception'=>$error]);
+                }
+            });
+            if (!Storage::disk('local')->put($path,$bytes)) {
+                throw new \RuntimeException('Image storage failed.');
+            }
+            return $media;
         });
     }
 
-    /**
-     * Upload from base64 string (transactional)
-     */
     public function uploadFromBase64(string $base64Data, array $options = []): Media
     {
-        // Parse the base64 string
-        if (preg_match('/^data:image\/(\w+);base64,/', $base64Data, $matches)) {
-            $type = $matches[1];
-            $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
-            $base64Data = base64_decode($base64Data);
-        } else {
-            throw new Exception('Invalid base64 image data');
+        if (strlen($base64Data)>13981100 || !preg_match('~^data:image/(jpeg|jpg|png|gif|webp);base64,~D',$base64Data,$match)) {
+            throw ValidationException::withMessages(['data'=>'Invalid image data.']);
         }
-
-        // Create a temporary file
-        $tempPath = tempnam(sys_get_temp_dir(), 'media_');
-        file_put_contents($tempPath, $base64Data);
-
+        $encoded = substr($base64Data,strlen($match[0]));
+        $bytes = base64_decode($encoded,true);
+        if (!$bytes || base64_encode($bytes)!==$encoded) {
+            throw ValidationException::withMessages(['data'=>'Invalid Base64 encoding.']);
+        }
+        $tmp = tmpfile();
         try {
-            // Create UploadedFile instance
-            $file = new UploadedFile(
-                $tempPath,
-                'image.' . $type,
-                'image/' . $type,
-                null,
-                true
-            );
-
-            // Upload using the regular upload method
-            $media = $this->upload($file, $options);
-
-            return $media;
+            fwrite($tmp,$bytes);
+            return $this->upload(new UploadedFile(stream_get_meta_data($tmp)['uri'],'image.'.$match[1],null,null,true),$options);
         } finally {
-            // Clean up temp file even if upload fails
-            if (file_exists($tempPath)) {
-                unlink($tempPath);
-            }
+            fclose($tmp);
         }
     }
 
-    /**
-     * Delete a media file and record (reference-safe)
-     */
     public function delete(Media $media): bool
     {
+        abort_unless($this->authorization->canDelete($media,auth()->user()),403);
         return DB::transaction(function () use ($media) {
-            // Check if media is still referenced by other entities
-            if ($this->isReferenced($media)) {
-                // Only delete the record, not the file
-                return $media->delete();
+            $locked = Media::whereKey($media->id)->lockForUpdate()->firstOrFail();
+            if (DB::selectOne('select media_in_use(?) as used',[$locked->id])->used) {
+                throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
+                    'code'=>'media_in_use','message'=>'Unlink existing usages before deleting this asset.',
+                    'usages'=>DB::table('media_usages')->where('media_id',$locked->id)
+                        ->get(['consumer','consumer_id','slot']),
+                ],409));
             }
-
-            // Delete the file from storage
-            Storage::disk($media->disk)->delete($media->path);
-
-            // Delete the media record
-            return $media->delete();
+            abort_if($locked->disk==='public',409,'Historical file requires privacy reconciliation.');
+            DB::table('media_grants')->where('media_id',$locked->id)->delete();
+            return $locked->delete();
         });
-    }
-
-    /**
-     * Check if media is still referenced by other entities
-     */
-    protected function isReferenced(Media $media): bool
-    {
-        // Check if referenced by services
-        $serviceCount = \App\Models\Service::where('image_media_id', $media->id)->count();
-        if ($serviceCount > 0) return true;
-
-        // Check if referenced by staff (photo field)
-        $staffCount = \App\Models\Staff::where('photo', $media->id)->count();
-        if ($staffCount > 0) return true;
-
-        // Check if referenced by provider (logo or cover_image)
-        $providerLogoCount = \App\Models\Provider::where('logo', $media->id)->count();
-        if ($providerLogoCount > 0) return true;
-
-        $providerCoverCount = \App\Models\Provider::where('cover_image', $media->id)->count();
-        if ($providerCoverCount > 0) return true;
-
-
-
-        // Check if referenced by BrandExperience (background_image only - logo removed)
-        // BrandExperience no longer owns identity assets
-        $brandBgCount = \App\Models\BrandExperience::where('background_image', $media->id)->count();
-        if ($brandBgCount > 0) return true;
-
-        // Check if referenced by CustomerTimeline (before_photo or after_photo)
-        $timelineBeforeCount = \App\Models\CustomerTimeline::where('before_photo', $media->id)->count();
-        if ($timelineBeforeCount > 0) return true;
-
-        $timelineAfterCount = \App\Models\CustomerTimeline::where('after_photo', $media->id)->count();
-        if ($timelineAfterCount > 0) return true;
-
-        return false;
-    }
-
-    /**
-     * Generate a unique filename
-     */
-    protected function generateFilename(UploadedFile $file): string
-    {
-        $extension = $file->getClientOriginalExtension();
-        $basename = uniqid('', true);
-        
-        return $basename . '.' . $extension;
-    }
-
-    /**
-     * Get image dimensions
-     */
-    protected function getImageDimensions(string $path): array
-    {
-        try {
-            $image = $this->imageManager->read($path);
-            return [
-                'width' => $image->width(),
-                'height' => $image->height(),
-            ];
-        } catch (Exception $e) {
-            return ['width' => null, 'height' => null];
-        }
     }
 }

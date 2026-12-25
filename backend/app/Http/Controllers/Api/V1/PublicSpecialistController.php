@@ -72,7 +72,7 @@ class PublicSpecialistController extends Controller
         ];
 
         // Get portfolio items
-        $portfolio = $specialist->portfolio ?? [];
+        $portfolio = $specialist->publicPortfolio() ?? [];
 
         return response()->json([
             'id' => $specialist->id,
@@ -151,35 +151,8 @@ class PublicSpecialistController extends Controller
 
     public function submitVerification(Request $request): JsonResponse
     {
-        $specialist = $request->user()->specialist;
-
-        $validated = $request->validate([
-            'documents' => 'required|array',
-            'portfolio_link' => 'nullable|url',
-            'social_links' => 'nullable|string',
-        ]);
-
-        // Create verification record
-        $verification = $specialist->verifications()->create([
-            'status' => \App\Domain\Specialist\VerificationStatus::SUBMITTED,
-            'previous_status' => $specialist->verification_status,
-            'documents' => $validated['documents'],
-            'metadata' => [
-                'portfolio_link' => $validated['portfolio_link'] ?? null,
-                'social_links' => $validated['social_links'] ?? null,
-            ],
-        ]);
-
-        // Update specialist status
-        $specialist->update([
-            'verification_status' => \App\Domain\Specialist\VerificationStatus::SUBMITTED,
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'verification_id' => $verification->id,
-            'status' => 'submitted',
-        ]);
+        // MS-01: never accept sensitive files until protected delivery is available.
+        return response()->json(['message' => 'Secure uploads are temporarily unavailable.'], 503);
     }
 
     public function careerEvents(Request $request): JsonResponse

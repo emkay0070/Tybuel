@@ -51,8 +51,8 @@ class PulseController extends Controller
             ->where('location_id', $locationId)
             ->get();
 
-        // 2. Fetch Today's Bookings
-        $bookings = Booking::with(['customer', 'service', 'staff'])
+        // 2. Fetch Today's Bookings (with persisted service-session state)
+        $bookings = Booking::with(['customer', 'service', 'staff', 'bookingServices'])
             ->where('location_id', $locationId)
             ->whereDate('date', $today)
             ->orderBy('time', 'asc')
@@ -68,6 +68,16 @@ class PulseController extends Controller
         $notifications = [];
         $appointmentsRemaining = 0;
 
+        // Active execution is determined ONLY from persisted service-session
+        // state (booking_service.session_status = in_progress), never inferred
+        // from an appointment's scheduled time window.
+        $activeSessionFor = function ($booking) {
+            if (!$booking->relationLoaded('bookingServices')) {
+                $booking->load('bookingServices');
+            }
+            return $booking->bookingServices->firstWhere('session_status', 'in_progress');
+        };
+
         foreach ($staffMembers as $index => $staff) {
             $chairNum = $index + 1;
             
@@ -75,24 +85,30 @@ class PulseController extends Controller
             $staffBookings = $bookings->where('staff_id', $staff->id)->values();
             
             $currentBooking = null;
+            $currentSession = null;
             foreach ($staffBookings as $b) {
-                $startTime = Carbon::parse($today->toDateString() . ' ' . $b->time);
-                $duration = $b->service ? $b->service->duration : 30; // Default 30 min if missing
-                $endTime = $startTime->copy()->addMinutes($duration);
-
-                // Is the booking happening right now?
-                if ($currentTime->between($startTime, $endTime) && !in_array($b->status, ['cancelled', 'completed'])) {
+                if (in_array($b->status, ['cancelled', 'completed'])) {
+                    continue;
+                }
+                $session = $activeSessionFor($b);
+                if ($session) {
                     $currentBooking = $b;
+                    $currentSession = $session;
                     break;
                 }
             }
 
             if ($currentBooking) {
                 $busyCount++;
-                $startTime = Carbon::parse($today->toDateString() . ' ' . $currentBooking->time);
                 $duration = $currentBooking->service ? $currentBooking->service->duration : 30;
-                $endTime = $startTime->copy()->addMinutes($duration);
-                $minutesRemaining = max(0, $currentTime->diffInMinutes($endTime, false));
+                if ($currentSession && $currentSession->started_at) {
+                    $expectedEnd = Carbon::parse($currentSession->started_at)->addMinutes($duration);
+                    $minutesRemaining = max(0, $currentTime->diffInMinutes($expectedEnd, false));
+                } else {
+                    $startTime = Carbon::parse($today->toDateString() . ' ' . $currentBooking->time);
+                    $endTime = $startTime->copy()->addMinutes($duration);
+                    $minutesRemaining = max(0, $currentTime->diffInMinutes($endTime, false));
+                }
 
                 $activeAppointments[] = $currentBooking;
 
@@ -136,17 +152,19 @@ class PulseController extends Controller
                 }
             }
 
-            // Timeline status logic
+            // Timeline status — execution status from persisted session state
             $timelineStatus = 'waiting';
+            $activeSession = $activeSessionFor($b);
             if ($b->status === 'completed') {
                 $timelineStatus = 'completed';
             } elseif ($b->status === 'cancelled') {
                 $timelineStatus = 'cancelled';
-            } elseif ($currentTime->between($startTime, $endTime)) {
+            } elseif ($activeSession) {
                 $timelineStatus = 'in_progress';
-            } elseif ($currentTime->isAfter($endTime)) {
-                 $timelineStatus = 'completed'; // Should be completed if past end time and not cancelled
-            } elseif (ceil($currentTime->diffInMinutes($startTime, false)) <= 15) {
+            } elseif ($b->bookingServices->isEmpty() && $b->status === 'in_progress') {
+                // Legacy rows without service-session state: trust persisted status.
+                $timelineStatus = 'in_progress';
+            } elseif (ceil($currentTime->diffInMinutes($startTime, false)) <= 15 && $startTime->isAfter($currentTime)) {
                 $timelineStatus = 'checking_in';
             }
 
@@ -158,29 +176,27 @@ class PulseController extends Controller
             ];
         }
 
-        // 5. Generate Notifications
-        // We will generate 3-4 dynamic notifications based on recent/current events
+        // 5. Generate Notifications from persisted execution timestamps
         foreach ($bookings as $b) {
-            $startTime = Carbon::parse($today->toDateString() . ' ' . $b->time);
-            $duration = $b->service ? $b->service->duration : 30;
-            $endTime = $startTime->copy()->addMinutes($duration);
-            
             $customerName = $b->customer ? $b->customer->name : 'Guest';
             $staffName = $b->staff ? $b->staff->name : 'Unassigned';
             $serviceName = $b->service ? $b->service->name : 'Service';
 
-            // Just completed (within last 30 mins)
-            if ($b->status === 'completed' && $currentTime->isAfter($endTime) && $currentTime->diffInMinutes($endTime) < 30) {
+            // Completed: use genuine actual_end_at when present
+            $finishedSessions = $b->bookingServices->filter(fn ($s) => $s->actual_end_at);
+            $completedAt = $finishedSessions->sortByDesc('actual_end_at')->first()?->actual_end_at;
+            if ($b->status === 'completed' && $completedAt && $currentTime->diffInMinutes($completedAt) < 30) {
                 $notifications[] = [
                     'id' => 'comp_' . $b->id,
                     'type' => 'success',
                     'message' => "$staffName completed $serviceName for $customerName.",
-                    'time' => $endTime->format('H:i'),
-                    'timestamp' => $endTime->timestamp
+                    'time' => Carbon::parse($completedAt)->format('H:i'),
+                    'timestamp' => Carbon::parse($completedAt)->timestamp
                 ];
             }
 
-            // Late arrival
+            // Late arrival (scheduled window only; unaffected)
+            $startTime = Carbon::parse($today->toDateString() . ' ' . $b->time);
             if ($b->status === 'pending' && $currentTime->isAfter($startTime) && $currentTime->diffInMinutes($startTime) > 5) {
                 $minsLate = ceil($currentTime->diffInMinutes($startTime));
                 $notifications[] = [
@@ -192,14 +208,18 @@ class PulseController extends Controller
                 ];
             }
 
-            // Recently started
-            if ($currentTime->between($startTime, $startTime->copy()->addMinutes(15))) {
-                 $notifications[] = [
+            // Recently started: genuine started_at from persisted session state
+            $startedAt = $b->bookingServices
+                ->filter(fn ($s) => $s->started_at)
+                ->sortBy('started_at')
+                ->first()?->started_at;
+            if ($startedAt && $currentTime->diffInMinutes($startedAt) < 15) {
+                $notifications[] = [
                     'id' => 'start_' . $b->id,
                     'type' => 'info',
                     'message' => "$staffName began $serviceName with $customerName.",
-                    'time' => $startTime->format('H:i'),
-                    'timestamp' => $startTime->timestamp
+                    'time' => Carbon::parse($startedAt)->format('H:i'),
+                    'timestamp' => Carbon::parse($startedAt)->timestamp
                 ];
             }
         }

@@ -177,7 +177,7 @@ function UsageCard({ metric }: { metric: UsageMetric }) {
   };
 
   const labels: Record<string, string> = {
-    staff: 'Staff',
+    staff: 'Team',
     branches: 'Branches',
     bookings: 'Bookings',
   };
@@ -390,7 +390,7 @@ function PlanCard({
 
       <div className="space-y-3 mb-6">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-text-secondary">Staff</span>
+          <span className="text-text-secondary">Team</span>
           <span className="text-text-primary font-medium">{plan.staff_limit === null || plan.staff_limit === -1 ? 'Unlimited' : plan.staff_limit}</span>
         </div>
         <div className="flex items-center justify-between text-sm">

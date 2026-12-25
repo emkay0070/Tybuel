@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, Clock, User, ArrowRight, ChevronLeft, Sparkles, MessageCircle, CheckCircle, Lock, LockOpen } from 'lucide-react';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
@@ -18,7 +19,7 @@ type ProviderOption = {
   business_category?: { name: string } | null;
 };
 
-type SpecialistOption = { id: string; name: string; role?: string | null };
+type SpecialistOption = { photo_url?: string | null; id: string; name: string; role?: string | null };
 
 function NewBookingPageInner() {
   // We only need `customer` and `salons` (for the multi-salon picker).
@@ -704,7 +705,7 @@ function SpecialistStep({ availableSpecialists, specialistLoading, selectedSpeci
                   background: 'linear-gradient(135deg, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                 }}
               >
-                {specialist.name?.charAt(0)}
+                {specialist.photo_url ? <MediaImage src={specialist.photo_url} alt={specialist.name} className="size-full rounded-[inherit] object-cover" /> : specialist.name?.charAt(0)}
               </div>
               <div className="flex-1">
                 <h3 className="font-semibold text-text-primary">{specialist.name}</h3>

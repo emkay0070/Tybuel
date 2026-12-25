@@ -144,6 +144,17 @@ function BookPageContent({ slug }: { slug: string }) {
     }
   }, [salonSlug]);
 
+  // Service allocation: once services are chosen, only professionals
+  // allocated to them are offered as performers (server enforces the same).
+  useEffect(()=>{
+    if(step!=='staff'||!salonSlug||selectedServices.length===0)return;
+    let cancelled=false;
+    apiClient.getAssignableSpecialists(salonSlug,primaryLocationId||undefined,selectedServices[0].id)
+      .then(rows=>{if(!cancelled&&Array.isArray(rows))setStaff(rows);})
+      .catch(()=>{});
+    return ()=>{cancelled=true};
+  },[step,salonSlug,primaryLocationId,selectedServices]);
+
   const handleServiceSelect = (service: Service) => {
     // Toggle service selection (allow multiple)
     const isSelected = selectedServices.some(s => s.id === service.id);

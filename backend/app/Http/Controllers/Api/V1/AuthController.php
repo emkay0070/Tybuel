@@ -239,8 +239,7 @@ class AuthController extends Controller
                 'providers.organization',
                 'organizations',
             ]);
-            // Get profile photo manually since profilePhoto() returns a query builder, not a relationship
-            $user->profile_photo = $user->profilePhoto()->first();
+            $user->loadProfilePhoto();
 
             // Load provider user authority information
             $providerAuthorities = [];

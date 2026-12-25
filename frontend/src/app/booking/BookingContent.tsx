@@ -67,8 +67,9 @@ export default function BookingContent() {
   });
 
   const { data: staffData = [], isLoading: staffLoading } = useQuery({
-    queryKey: ['staff', providerId],
-    queryFn: () => apiClient.getAssignableSpecialists(providerId!),
+    queryKey: ['staff', providerId, selectedService?.id ?? ''],
+    // Only professionals allocated to the selected service are offered.
+    queryFn: () => apiClient.getAssignableSpecialists(providerId!, undefined, selectedService?.id),
     enabled: !!providerId,
   });
 

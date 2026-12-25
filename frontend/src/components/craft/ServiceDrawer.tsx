@@ -1,5 +1,7 @@
 'use client';
 
+import { MediaPicker } from '@/components/media/MediaLibrary';
+import { MediaAssetImage } from '@/components/ui/MediaImage';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Clock, DollarSign, Star, Edit, Trash2, Scissors, Building2, Award, X } from 'lucide-react';
@@ -128,16 +130,19 @@ export default function ServiceDrawer({
             className="p-6 space-y-6"
           >
             {/* Service Image - Spatial Card */}
-            {service.image_url ? (
+            {service.image_url || service.image_media_id ? (
               <motion.div 
                 whileHover={{ scale: 1.02, y: -4 }}
                 transition={{ type: "spring", stiffness: 300, damping: 20 }}
                 className="relative h-52 rounded-2xl overflow-hidden border border-edge backdrop-blur-xl shadow-2xl"
               >
-                <img
+                <MediaAssetImage
                   src={service.image_url}
+                  mediaId={service.image_media_id}
+                  actor="specialist"
                   alt={service.name}
                   className="w-full h-full object-cover"
+                  placeholder={<Scissors className="w-14 h-14 text-ink-mute" />}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
               </motion.div>
@@ -151,6 +156,7 @@ export default function ServiceDrawer({
               </motion.div>
             )}
 
+            <MediaPicker actor="specialist" target="craft" entity={service.id}/>
             {/* Service Name & Craft Taxonomy */}
             <div>
               <h3 className="text-xl font-bold text-ink mb-2">{service.name}</h3>

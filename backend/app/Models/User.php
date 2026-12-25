@@ -82,10 +82,17 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function profilePhoto()
     {
-        // Query via uploaded_by since users have integer IDs but media.attachable_id is UUID
-        return \App\Models\Media::where('uploaded_by', $this->id)
-            ->where('alt_text', 'like', '%profile%')
-            ->latest();
+        return \App\Models\Media::whereKey($this->profile_media_id);
+    }
+
+    public function loadProfilePhoto(): void
+    {
+        // Account reads have no provider media scope. Only project a published avatar.
+        $url = Media::publishedUrl($this->profile_media_id);
+        $this->setRelation('profile_photo', $url ? new \Illuminate\Support\Fluent([
+            'id' => $this->profile_media_id,
+            'url' => $url,
+        ]) : null);
     }
 
     public function isOnboarding(): bool

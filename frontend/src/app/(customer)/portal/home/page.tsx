@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
@@ -60,6 +61,7 @@ interface SalonItem {
   display_name?: string;
   city?: string;
   logo?: string;
+  logo_url?: string | null;
 }
 
 function formatLongDate(dateStr?: string): string {
@@ -226,13 +228,13 @@ export default function PortalHomePage() {
       key: `s-${s.id}`,
       name: s.name || 'Specialist',
       sub: s.headline || s.specialties?.[0] || 'Specialist',
-      photo: s.photo || s.photo_url,
+      photo: s.photo_url || s.photo,
     })),
     ...salons.slice(0, 1).map((p) => ({
       key: `p-${p.id}`,
       name: p.display_name || p.name || 'Business',
       sub: p.city || 'Salon',
-      photo: p.logo,
+      photo: p.logo_url || p.logo,
     })),
   ].slice(0, 4);
 
@@ -442,8 +444,7 @@ export default function PortalHomePage() {
                 className="rounded-2xl bg-panel border border-edge p-4 flex flex-col items-center text-center gap-2 hover:border-brand/40 transition-colors"
               >
                 {item.photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <MediaImage
                     src={item.photo}
                     alt=""
                     className="w-14 h-14 rounded-full object-cover border border-edge"

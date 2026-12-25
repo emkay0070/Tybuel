@@ -36,17 +36,29 @@ class ResolveLocationContext
 
         // Special case: "all" or null means Provider-wide context (no Location filtering)
         if ($locationId === 'all' || $locationId === null) {
+            $authorityService = app(\App\Services\ProviderUserAuthorityService::class);
+
+            // Enforce: location-scoped users cannot request provider-wide scope
+            if (!$authorityService->validateLocationScope($providerId, null)) {
+                // Fail-closed default: a location-scoped user holding exactly
+                // ONE authorized location resolves it here, so single-location
+                // workspaces and personal endpoints (notifications, notification
+                // preferences) work without an explicit header. This never
+                // widens access — the resolved location is already permitted.
+                $sole = $authorityService->solePermittedLocation($providerId);
+                if (!$sole) {
+                    return response()->json([
+                        'message' => 'Location-scoped users must specify a permitted location',
+                    ], Response::HTTP_FORBIDDEN);
+                }
+                $request->attributes->set('location_id', $sole->id);
+                $request->attributes->set('location', $sole);
+                $request->attributes->set('location_scope', 'specific');
+                return $next($request);
+            }
+
             $request->attributes->set('location_id', null);
             $request->attributes->set('location_scope', 'all');
-            
-            // Enforce: location-scoped users cannot request provider-wide scope
-            $authorityService = app(\App\Services\ProviderUserAuthorityService::class);
-            if (!$authorityService->validateLocationScope($providerId, null)) {
-                return response()->json([
-                    'message' => 'Location-scoped users must specify a permitted location',
-                ], Response::HTTP_FORBIDDEN);
-            }
-            
             return $next($request);
         }
 

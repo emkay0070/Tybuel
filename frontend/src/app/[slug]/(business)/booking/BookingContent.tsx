@@ -80,8 +80,10 @@ export default function ProviderBookingContent() {
   }, [customersData, requestedClient]);
 
   const { data: staffData = [], isLoading: staffLoading } = useQuery({
-    queryKey: ['assignable-specialists', providerId, locationId],
-    queryFn: () => apiClient.getAssignableSpecialists(providerId!, locationId || undefined),
+    queryKey: ['assignable-specialists', providerId, locationId, selectedService?.id ?? ''],
+    // Service-scoped: only professionals allocated to the selected service
+    // can be chosen as its performer (server enforces the same rule).
+    queryFn: () => apiClient.getAssignableSpecialists(providerId!, locationId || undefined, selectedService?.id),
     enabled: !!providerId,
   });
 

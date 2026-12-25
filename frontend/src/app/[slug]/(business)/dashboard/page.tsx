@@ -78,8 +78,11 @@ export default function SalonDashboardPage({ params }: { params: Promise<{ slug:
   });
 
   const { data: staffData, error: staffError, isLoading: loadingStaff } = useQuery({
-    queryKey: ['staff', providerId, slug, locationId],
-    queryFn: () => apiClient.getAssignableSpecialists(slug as string, locationId || undefined),
+    queryKey: ['staff', providerId, slug, locationId, 'directory'],
+    // Canonical workforce directory (Staff + Professionals alike) — the
+    // assignable-specialists endpoint is booking eligibility only and must
+    // not be used as a general team listing.
+    queryFn: () => apiClient.getStaff({ provider_id: providerId, location_id: locationId || undefined, directory: 1 }),
     enabled: isContextReady,
   });
 
@@ -220,7 +223,7 @@ export default function SalonDashboardPage({ params }: { params: Promise<{ slug:
       case 'owner':
         return <OwnerDashboard userName={userName} bookings={bookings} staff={staff} />;
       case 'manager':
-        return <ManagerDashboard userName={userName} />;
+        return <ManagerDashboard userName={userName} bookings={bookings} staff={staff} />;
       case 'employee':
         return <EmployeeDashboard userName={userName} />;
       case 'receptionist':

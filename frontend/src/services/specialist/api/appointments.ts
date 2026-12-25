@@ -7,7 +7,8 @@ export const specialistAppointmentsApi = {
   },
 
   updateBookingStatus: async (bookingId: string, status: string) => {
-    return await apiClient.put(`/v1/specialist-portal/bookings/${bookingId}/status`, { status });
+    // Route is PATCH /specialist-portal/bookings/{id}/status — PUT returns 405.
+    return await apiClient.patch(`/v1/specialist-portal/bookings/${bookingId}/status`, { status });
   },
 
   getTodayBookings: async () => {

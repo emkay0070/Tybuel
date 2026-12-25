@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -98,7 +99,7 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
             {/* Logo */}
             <div className="flex items-center gap-3">
               {salon.logo_url ? (
-                <img src={salon.logo_url} alt={salon.name} className="w-10 h-10 rounded-xl object-cover" />
+                <MediaImage src={salon.logo_url} alt={salon.name} className="w-10 h-10 rounded-xl object-cover" />
               ) : (
                 <div 
                   className="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-display font-bold"

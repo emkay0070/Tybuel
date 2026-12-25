@@ -27,6 +27,7 @@ class BookingServiceResource extends JsonResource
             'session_status' => $this->session_status,
             'started_at' => $this->started_at,
             'actual_end_at' => $this->actual_end_at,
+            'cancelled_at' => $this->cancelled_at,
             'expected_end_at' => $expectedEndAt,
             'overrun' => $overrun,
         ];

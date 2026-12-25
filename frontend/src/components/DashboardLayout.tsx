@@ -1,5 +1,6 @@
 'use client';
 
+import { Images } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -24,7 +25,6 @@ import {
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
 import RoleSwitcher from './RoleSwitcher';
-import { NotificationCenter } from './Notifications/NotificationCenter';
 import { useSidebar } from '@/contexts/SidebarContext';
 import { useProviderBranding } from '@/hooks/useProviderBranding';
 import OnboardingChecklist from '@/components/dashboard/OnboardingChecklist';
@@ -106,18 +106,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       ];
     }
 
-    // Default to full access for unknown roles
+    // Fail closed: unknown or missing roles get the least-privileged set
+    // (identical to employee) — never full access.
     return [
       ...baseItems,
       { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-      { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
-      { icon: Scissors, label: 'Services', routeKey: 'services', href: '/services' },
-      { icon: UserCheck, label: terminology.specialistPlural, routeKey: 'staff', href: '/staff' },
-      { icon: TrendingUp, label: 'Analytics', routeKey: 'analytics', href: '/analytics' },
-      { icon: Brain, label: 'Intelligence', href: '/analytics/intelligence' },
-      { icon: CreditCard, label: 'Payments', routeKey: 'payments', href: '/payments' },
-      { icon: DollarSign, label: 'Team Finance', routeKey: 'financeTeam', href: '/finance/team' },
-      { icon: Activity, label: 'Pulse', routeKey: 'pulse', href: '/pulse' },
       { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
     ];
   };
@@ -129,6 +122,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   );
   const fullNavItems: NavItem[] = [
     ...navItems,
+    ...(['owner','admin','manager'].includes(role ?? '') && providerSlug ? [{icon: Images, label: 'Media Library', href: '/'+providerSlug+'/media'}] : []),
     ...(adaptiveWorkspace.showOrganizationConsoleNav
       ? [{ icon: Building2, label: 'Organization Console', href: ORGANIZATION_CONSOLE_ROUTE }]
       : []),
@@ -137,11 +131,17 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       : []),
   ];
 
-  const mobileNavItems: NavItem[] = [
-    { icon: LayoutDashboard, label: 'Home', routeKey: 'dashboard', href: '/dashboard' },
+  // Mobile nav mirrors the role-aware desktop set so both stay consistent:
+  // each destination only appears when the role has it on the desktop nav.
+  const hasNav = (key: string) => navItems.some((i) => i.routeKey === key);
+  const mobileCandidates: NavItem[] = [
     { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
     { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
     { icon: TrendingUp, label: 'Stats', routeKey: 'analytics', href: '/analytics' },
+  ];
+  const mobileNavItems: NavItem[] = [
+    { icon: LayoutDashboard, label: 'Home', routeKey: 'dashboard', href: '/dashboard' },
+    ...mobileCandidates.filter((i) => !!i.routeKey && hasNav(i.routeKey)),
   ];
 
   // Convert navItems to use salonRoutes helper
@@ -161,17 +161,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   };
 
   return (
-    <div className="workspace-spatial min-h-[100dvh] bg-background flex font-sans overflow-x-hidden relative">
-
-      {/* Global background image texture – very subtle noir depth, hidden in light mode */}
-      <div
-        className="fixed inset-0 bg-cover bg-center pointer-events-none z-0"
-        style={{
-          backgroundImage: `url('${provider?.logo_url || '/images/salon-dark.jpg'}')`,
-          opacity: 'var(--texture-opacity, 0.04)',
-        }}
-      />
-
+    <div className="workspace-spatial min-h-[100dvh] bg-canvas flex font-sans overflow-x-hidden relative">
 
       {/* Desktop Sidebar (hidden on mobile) */}
       <motion.aside
@@ -224,6 +214,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                title={item.label}
+                aria-label={item.label}
+                aria-current={isActive ? 'page' : undefined}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
                   isActive
                     ? 'bg-panel-2 text-ink border border-edge fluid-inset'
@@ -257,9 +250,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       <main
         className={`relative z-10 flex-1 min-w-0 overflow-x-hidden transition-all duration-300 pb-[calc(5rem+var(--dock-gap))] lg:pb-0 ${sidebarOpen ? 'lg:ml-[260px]' : 'lg:ml-[80px]'}`}
       >
-        <div className="px-3.5 py-3 sm:p-5 lg:p-8">
-          <div className="workspace-topline flex items-center justify-between lg:justify-end gap-2 mb-3 lg:mb-5">
-            <div className="flex items-center gap-2.5 min-w-0 lg:hidden">
+        <div className="px-2 py-2.5 sm:p-5 lg:p-8">
+          <div className="workspace-topline flex items-center justify-between gap-2 mb-3 lg:hidden">
+            <div className="flex items-center gap-2.5 min-w-0">
               {provider?.logo_url ? (
                 <img
                   src={provider.logo_url}
@@ -275,7 +268,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 {provider?.name || 'TYBUEL Space'}
               </span>
             </div>
-            <NotificationCenter />
           </div>
           
           <AnimatePresence mode="wait">

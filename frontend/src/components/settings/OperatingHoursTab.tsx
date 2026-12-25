@@ -99,7 +99,7 @@ export default function OperatingHoursTab() {
       }
       return hasMultipleBranches
         ? apiClient.updateProviderSchedules(validProviderId!, 'CUSTOM', schedules)
-        : apiClient.updateProviderSchedules(backendProviderId, JSON.stringify(schedules));
+        : apiClient.updateProviderSchedules(backendProviderId, 'CUSTOM', schedules);
     },
     onSuccess: (resp: any) => {
       queryClient.invalidateQueries({ queryKey: hasMultipleBranches ? ['location-schedules', validProviderId] : ['provider-schedules', backendProviderId] });

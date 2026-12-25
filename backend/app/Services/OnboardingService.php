@@ -14,6 +14,7 @@ use App\Models\PaymentMethod;
 use App\Models\Provider;
 use App\Models\ProviderType;
 use App\Services\MediaService;
+use App\Support\RlsContext;
 use App\Support\SeatLock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -48,7 +49,21 @@ class OnboardingService
      */
     public function complete(User $user, array $onboardingData): Provider
     {
-        return DB::transaction(function () use ($user, $onboardingData) {
+        // One canonical runtime connection for the whole completion: the
+        // media_guard trigger and FORCE-RLS policies must see the Organization /
+        // Provider rows this transaction creates, so every participating write
+        // (including media uploads) shares one session and one transaction.
+        $connectionName = RlsContext::connectionName();
+        $previousDefault = DB::getDefaultConnection();
+        DB::setDefaultConnection($connectionName);
+        // Eloquent pins retrieved models to the connection they were hydrated
+        // on (auth:sanctum resolves the principal on the default connection
+        // before this method runs). Rebind it so its relation writes
+        // (providers()->attach, status update, onboardingSession) execute on
+        // the canonical session inside this transaction, not a stale one.
+        $user->setConnection($connectionName);
+        try {
+            return DB::connection($connectionName)->transaction(function () use ($user, $onboardingData) {
             // Serialize completion for this principal. The lock is taken first
             // so a second, concurrent request cannot pass the checks below
             // while the first is still creating records.
@@ -96,17 +111,6 @@ class OnboardingService
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'salon.address' => 'A primary location address is required before onboarding can be completed.',
                 ]);
-            }
-
-            // Upload logo
-            $logoMediaId = null;
-            if (!empty($businessData['logo']) && str_starts_with($businessData['logo'], 'data:image')) {
-                $logoMedia = $this->mediaService->uploadFromBase64($businessData['logo'], [
-                    'directory'   => 'providers/logos',
-                    'provider_id' => null,
-                    'alt_text'    => ($businessData['name'] ?? 'Provider') . ' logo',
-                ]);
-                $logoMediaId = $logoMedia->id;
             }
 
             // Determine provider type key from the selected business category.
@@ -166,17 +170,12 @@ class OnboardingService
                 'display_name'        => $businessData['name'] ?? 'New Business',
                 'slug'                => $this->generateUniqueSlug($businessData['name'] ?? 'New Business'),
                 'description'         => $businessData['description'] ?? null,
-                'logo'                => $logoMediaId,
+                'logo'                => null,
                 'phone'               => $businessData['phone'] ?? null,
                 'email'               => $businessData['email'] ?? null,
                 'active'              => true,
                 'business_category_id' => $businessCategoryId,
             ]);
-
-            // Link logo media to provider
-            if ($logoMediaId) {
-                $logoMedia->update(['provider_id' => $provider->id]);
-            }
 
             // Create the primary Location. The address was required above, so
             // a successfully onboarded business always has exactly one valid
@@ -235,6 +234,16 @@ class OnboardingService
                 'authority_scope' => 'provider_wide'
             ]);
             $user->update(['status' => 'active']);
+
+            // Upload logo
+            if (!empty($businessData['logo']) && str_starts_with($businessData['logo'], 'data:image')) {
+                $logoMedia = $this->mediaService->uploadFromBase64($businessData['logo'], [
+                    'directory'   => 'providers/logos',
+                    'provider_id' => $provider->id,
+                    'alt_text'    => ($businessData['name'] ?? 'Provider') . ' logo',
+                ]);
+                $provider->update(['logo'=>$logoMedia->id]);
+            }
 
             // Organization already established above and linked to provider
 
@@ -296,26 +305,36 @@ class OnboardingService
                         throw new Exception('Staff limit reached for the selected plan.');
                     }
 
-                    $photoMediaId = null;
-                    if (!empty($teamMember['photo']) && str_starts_with($teamMember['photo'], 'data:image')) {
-                        $photoMedia = $this->mediaService->uploadFromBase64($teamMember['photo'], [
-                            'directory'   => 'specialists/photos',
-                            'provider_id' => $provider->id,
-                            'alt_text'    => $teamMember['name'] ?? 'Specialist photo',
-                        ]);
-                        $photoMediaId = $photoMedia->id;
-                    }
-
-                    // Specialist = global identity (no tenant ownership column).
                     $specialist = Specialist::create([
                         'name'          => $teamMember['name'] ?? 'Team Member',
                         'phone'         => $teamMember['phone'] ?? null,
                         'email'         => $teamMember['email'] ?? null,
                         'specialties'   => $teamMember['specializations'] ?? [],
-                        'photo_media_id'=> $photoMediaId,
+                        'photo_media_id'=> null,
                         'active'        => true,
                     ]);
 
+                    $photoMediaId = null;
+                    if (!empty($teamMember['photo']) && str_starts_with($teamMember['photo'], 'data:image')) {
+                        $photoMedia = $this->mediaService->uploadFromBase64($teamMember['photo'], [
+                            'directory'   => 'specialists/photos',
+                            'new_specialist' => $specialist,
+                            'provider_id' => $provider->id,
+                            'alt_text'    => $teamMember['name'] ?? 'Specialist photo',
+                        ]);
+                        $photoMediaId = $photoMedia->id;
+                        // NOTE: photo_media_id is deliberately NOT written here.
+                        // specialists RLS (specialist_assignment_select /
+                        // specialist_tenant_update_unclaimed) only makes the row
+                        // visible/updatable once the ACTIVE SpecialistAssignment
+                        // exists, so a pre-assignment update would silently
+                        // affect 0 rows and record_media_slot()'s staff-portrait
+                        // branch would then fail on s.photo_media_id = m.id
+                        // ("Media assignment denied"). Written below, after the
+                        // assignment is created.
+                    }
+
+                    // Specialist = global identity (no tenant ownership column).
                     // Profession = the craft chosen from the DB-backed professions
                     // reference in the team step. Persisted on the canonical
                     // profession_specialist pivot (is_primary) so the specialist's
@@ -335,7 +354,7 @@ class OnboardingService
                         // Business-specific designation (display only); never
                         // an authorization role.
                         'job_title'       => $teamMember['job_title'] ?? null,
-                        'photo'           => $photoMediaId,
+                        'photo'           => null,
                         'active'          => true,
                         'commission_rate' => $teamMember['commission_rate'] ?? 0,
                     ]);
@@ -366,6 +385,16 @@ class OnboardingService
                         'status'          => 'ACTIVE',
                         'starts_at'       => now(),
                     ]);
+                    if ($photoMediaId) {
+                        // The ACTIVE assignment now exists, so the specialists
+                        // RLS policies make the row visible and updatable and
+                        // the write persists (specialist sync_media trigger
+                        // registers the specialist-owned usage row).
+                        $specialist->update(['photo_media_id'=>$photoMediaId]);
+                        DB::selectOne("select set_config('app.onboarding_portrait',?,true)",[$photoMediaId]);
+                        $staff->update(['photo'=>$photoMediaId]);
+                        DB::selectOne("select set_config('app.onboarding_portrait','',true)");
+                    }
                 }
             }
 
@@ -398,10 +427,21 @@ class OnboardingService
                         'card'   => 'Card',
                         default  => 'Cash',
                     };
+                    // wallet.paymentMethods carries provider identifiers
+                    // (cash/mtn/airtel/card); payment_methods.type must hold
+                    // the canonical channel type enforced by
+                    // payment_methods_type_check. The identifier stays in
+                    // `provider`, matching PaymentMethodController/Transaction
+                    // workflows.
+                    $type = match ($methodId) {
+                        'mtn', 'airtel' => 'mobile_money',
+                        'card'          => 'card',
+                        default         => 'cash',
+                    };
                     PaymentMethod::create([
                         'provider_id'  => $provider->id,
                         'provider'     => $methodId,
-                        'type'         => $methodId,
+                        'type'         => $type,
                         'display_name' => $displayName,
                         'is_primary'   => false,
                     ]);
@@ -417,7 +457,10 @@ class OnboardingService
             // Specialists are no longer tenant-owned via specialists.provider_id,
             // so the team is exposed through the canonical assignment relation.
             return $provider->load(['assignments.specialist', 'subscription', 'organization']);
-        });
+            });
+        } finally {
+            DB::setDefaultConnection($previousDefault);
+        }
     }
 
     /**

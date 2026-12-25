@@ -117,14 +117,14 @@ class AssignableSpecialistsTest extends TestCase
         $this->assertNotContains($this->locationASpecialist->id, $specialistIds);
     }
 
-    /** TC-4: Provider-wide assignment (location_id=NULL) should be excluded from location-specific query */
-    public function test_provider_wide_assignment_excluded_from_location_specific_query(): void
+    /** TC-4: Provider-wide assignment (location_id=NULL) authorizes every location of THIS provider */
+    public function test_provider_wide_assignment_included_in_location_specific_query(): void
     {
         $response = $this->getJson("/api/v1/providers/{$this->provider->id}/assignable-specialists?location_id={$this->locationA->id}");
 
         $response->assertStatus(200);
         $specialistIds = collect($response->json())->pluck('id')->toArray();
-        $this->assertNotContains($this->providerWideSpecialist->id, $specialistIds);
+        $this->assertContains($this->providerWideSpecialist->id, $specialistIds);
     }
 
     /** TC-5: Provider-wide assignment should be included in provider-wide query */
@@ -160,8 +160,9 @@ class AssignableSpecialistsTest extends TestCase
         // Should include locationASpecialist (assigned to locationA)
         $this->assertContains($this->locationASpecialist->id, $specialistIds);
 
-        // Should NOT include providerWideSpecialist (location_id = NULL)
-        $this->assertNotContains($this->providerWideSpecialist->id, $specialistIds);
+        // Provider-wide assignment (location_id = NULL) is branch-agnostic for
+        // this provider and stays eligible at location A.
+        $this->assertContains($this->providerWideSpecialist->id, $specialistIds);
         // Should NOT include danglingSpecialist (no assignment)
         $this->assertNotContains($this->danglingSpecialist->id, $specialistIds);
         // Should NOT include inactiveAssignmentSpecialist (inactive status)

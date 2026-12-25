@@ -8,7 +8,7 @@ use App\Models\Booking;
 use App\Services\MediaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Storage;
+
 
 class TimelineController extends Controller
 {
@@ -44,8 +44,7 @@ class TimelineController extends Controller
             'total_spent' => CustomerTimeline::forCustomer($customerId)->sum('price') ?? 0,
             'avg_rating' => CustomerTimeline::forCustomer($customerId)->whereNotNull('rating')->avg('rating') ?? 0,
             'total_photos' => CustomerTimeline::forCustomer($customerId)
-                ->whereNotNull('before_photo')
-                ->orWhereNotNull('after_photo')
+                ->where(fn($query)=>$query->whereNotNull('before_photo')->orWhereNotNull('after_photo'))
                 ->count(),
         ];
         
@@ -70,30 +69,30 @@ class TimelineController extends Controller
 
     public function uploadPhoto(Request $request, string $id): JsonResponse
     {
-        $validated = $request->validate([
-            'photo' => 'required|image|max:10240', // Max 10MB
-            'type' => 'required|in:before,after',
-        ]);
-        
-        $customerId = $request->attributes->get('customer_id');
-        
-        $entry = CustomerTimeline::where('id', $id)
-            ->where('customer_id', $customerId)
-            ->firstOrFail();
-        
-        $media = $this->mediaService->upload($request->file('photo'), [
-            'directory' => "timeline/{$customerId}",
-            'alt_text' => "Timeline photo for entry {$id}",
-        ]);
-        
-        $column = $validated['type'] . '_photo';
-        $entry->$column = $media->id;
-        $entry->save();
-        
-        return response()->json([
-            'message' => 'Photo uploaded successfully',
-            'entry' => $entry,
-        ]);
+        $data = $request->validate(['photo'=>'required_without:media_id,unlink|prohibits:media_id,unlink|file|max:10240','media_id'=>'sometimes|uuid','unlink'=>'sometimes|accepted|required_with:expected','expected'=>'required_with:unlink|uuid','type'=>'required|in:before,after']);
+        $customer = $request->user('portal')->customer_id;
+        abort_unless($customer && $request->attributes->get('customer_id') === $customer,403);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($customer,$id,$request,$data) {
+            $entry = CustomerTimeline::whereKey($id)->where('customer_id',$customer)->lockForUpdate()->firstOrFail();
+            Booking::whereKey($entry->booking_id)->where('customer_id',$customer)
+                ->where('provider_id',$entry->provider_id)->firstOrFail();
+            $slot=$data['type'].'_photo';
+            if (!empty($data['unlink'])) {
+                abort_if($entry->{$slot}!==$data['expected'],409);
+                $entry->{$slot}=null;
+            } elseif (isset($data['media_id'])) {
+                $access=app(\App\Services\MediaAuthorizationService::class);
+                $entry->{$slot}=$access->within($access->scope($request->user('portal')),fn()=>
+                    \App\Models\Media::where('customer_id',$customer)->where('purpose','timeline')
+                        ->where('visibility','private')->whereKey($data['media_id'])->firstOrFail()->id);
+            } else {
+                $entry->{$slot}=$this->mediaService->upload($request->file('photo'),[
+                    'directory'=>'timeline','attachable'=>$entry,'visibility'=>'private',
+                ])->id;
+            }
+            $entry->saveOrFail();
+            return response()->json(['entry'=>$entry],201);
+        });
     }
 
     public function update(Request $request, string $id): JsonResponse
@@ -126,25 +125,7 @@ class TimelineController extends Controller
             ->where('customer_id', $customerId)
             ->firstOrFail();
         
-        // Delete photos if they exist
-        if ($entry->before_photo && \Illuminate\Support\Str::isUuid($entry->before_photo)) {
-            $media = \App\Models\Media::find($entry->before_photo);
-            if ($media) {
-                $this->mediaService->delete($media);
-            }
-        } else if ($entry->before_photo) {
-            Storage::disk('public')->delete($entry->before_photo);
-        }
-        
-        if ($entry->after_photo && \Illuminate\Support\Str::isUuid($entry->after_photo)) {
-            $media = \App\Models\Media::find($entry->after_photo);
-            if ($media) {
-                $this->mediaService->delete($media);
-            }
-        } else if ($entry->after_photo) {
-            Storage::disk('public')->delete($entry->after_photo);
-        }
-        
+        // Removing a timeline entry does not authorize destruction of the original files.
         $entry->delete();
         
         return response()->json(['message' => 'Timeline entry deleted']);

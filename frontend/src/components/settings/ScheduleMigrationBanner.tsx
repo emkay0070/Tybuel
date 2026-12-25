@@ -7,16 +7,19 @@ import { AlertTriangle, Rocket, Loader2, CheckCircle, X } from 'lucide-react';
 import { useRole } from '@/contexts/RoleContext';
 
 export default function ScheduleMigrationBanner() {
-  const { providerId, isLoading: roleLoading } = useRole();
+  const { providerId, role, isLoading: roleLoading } = useRole();
   const queryClient = useQueryClient();
   const [dismissed, setDismissed] = useState(false);
 
   const validProviderId = providerId && providerId !== 'null' && providerId !== 'undefined' ? providerId : null;
 
+  // Admin schedule status endpoint — only owners/managers may call it.
+  const canView = role === 'owner' || role === 'manager';
+
   const { data: migrationStatus, isLoading } = useQuery({
     queryKey: ['schedule-migration-status', validProviderId],
     queryFn: () => apiClient.checkScheduleMigration(),
-    enabled: !!validProviderId && !roleLoading && !dismissed,
+    enabled: !!validProviderId && !roleLoading && !dismissed && canView,
   });
 
   const migrateMutation = useMutation({

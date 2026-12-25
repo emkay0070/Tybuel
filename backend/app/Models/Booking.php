@@ -43,6 +43,10 @@ class Booking extends Model
         'arrived_at',
         'waiting_since',
         'queue_position',
+        // Cancellation tracking (genuine timestamps, never backfilled)
+        'cancelled_at',
+        'cancelled_by_actor_id',
+        'cancelled_by_actor_type',
         // Grace period tracking
         'grace_period_started_at',
         'grace_period_ends_at',
@@ -59,6 +63,10 @@ class Booking extends Model
         'arrived_at'      => 'datetime',
         'waiting_since'   => 'datetime',
         'queue_position'  => 'integer',
+        // Cancellation tracking
+        'cancelled_at'            => 'datetime',
+        'cancelled_by_actor_id'   => 'string',
+        'cancelled_by_actor_type' => 'string',
         // Grace period tracking
         'grace_period_started_at' => 'datetime',
         'grace_period_ends_at' => 'datetime',

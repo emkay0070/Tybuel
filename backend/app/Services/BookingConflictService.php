@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Models\BookingService;
+use App\Models\ProviderBookingConfig;
 use App\Models\Service;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -115,6 +116,16 @@ class BookingConflictService
         return (int) $result->hash;
     }
 
+    public function resolveProviderBufferMinutes(?string $providerId): int
+    {
+        if (!$providerId) {
+            return 0;
+        }
+        $config = ProviderBookingConfig::where('provider_id', $providerId)->first();
+        $minutes = $config?->availability_policy['buffer_minutes'] ?? 0;
+        return max(0, (int) $minutes);
+    }
+
     /**
      * Calculate occupied interval including buffers
      *
@@ -128,10 +139,17 @@ class BookingConflictService
         Carbon $serviceStart,
         Carbon $serviceEnd,
         Service $service,
-        ?object $locationServiceOverride = null
+        ?object $locationServiceOverride = null,
+        ?int $providerBufferMinutes = null
     ): array {
         $bufferBefore = $this->getBufferBefore($service, $locationServiceOverride);
         $bufferAfter = $this->getBufferAfter($service, $locationServiceOverride);
+        if ($bufferAfter === 0) {
+            $fallback = $providerBufferMinutes ?? $this->resolveProviderBufferMinutes($service->provider_id);
+            if ($fallback > 0) {
+                $bufferAfter = $fallback;
+            }
+        }
         
         $occupiedStart = $serviceStart->copy()->subMinutes($bufferBefore);
         $occupiedEnd = $serviceEnd->copy()->addMinutes($bufferAfter);
@@ -251,11 +269,21 @@ class BookingConflictService
         $service = $booking->service;
 
         if ($booking->bookingServices->isNotEmpty() && $booking->bookingServices->every(fn($r)=>$r->start_time && $r->end_time)) {
-            $intervals = $booking->bookingServices->sortBy('start_time')->values()->map(function ($row,$i) use ($booking) {
+            $providerBuffer = $this->resolveProviderBufferMinutes($booking->provider_id);
+            $intervals = $booking->bookingServices->sortBy('start_time')->values()->map(function ($row,$i) use ($booking, $providerBuffer) {
                 $line = $booking->payment_snapshot['service_lines'][$i] ?? [];
+                $bufferAfter = (int) ($line['buffer_after'] ?? $row->service?->buffer_after ?? 0);
+                if ($bufferAfter === 0 && $providerBuffer > 0) {
+                    $bufferAfter = $providerBuffer;
+                }
+                $endTime = $row->end_time;
+                if ($endTime->lte($row->start_time)) {
+                    $duration = (int) ($row->service?->duration ?? 60);
+                    $endTime = $row->start_time->copy()->addMinutes($duration > 0 ? $duration : 60);
+                }
                 return [
                     'start'=>$row->start_time->copy()->subMinutes($line['buffer_before'] ?? $row->service?->buffer_before ?? 0),
-                    'end'=>$row->end_time->copy()->addMinutes($line['buffer_after'] ?? $row->service?->buffer_after ?? 0),
+                    'end'=>$endTime->copy()->addMinutes($bufferAfter),
                 ];
             });
             return ['start'=>$intervals->min('start'),'end'=>$intervals->max('end')];

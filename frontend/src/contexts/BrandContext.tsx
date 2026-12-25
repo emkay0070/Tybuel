@@ -59,7 +59,9 @@ interface ColorPalette {
 }
 
 interface BrandData {
-  salon: SalonInfo;
+  /** Business identity as returned by the brand-experience contract (`provider`); `salon` kept for older payloads. */
+  salon?: SalonInfo;
+  provider?: SalonInfo;
   brand: BrandSettings;
   experience: ExperienceSettings;
   colors: ColorPalette;

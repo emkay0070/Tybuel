@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {useState, useRef} from 'react';
 import {useSearchParams, useRouter} from 'next/navigation';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {ChevronRight, Receipt} from 'lucide-react';
+import {Check, ChevronRight, Receipt} from 'lucide-react';
 import {apiClient} from '@/lib/api-client';
 import {WorkspaceSheet, RoundedInput, ResponsiveChoice} from '@/components/ui/WorkspaceSheets';
 import type {Method} from './channels';
@@ -39,19 +39,43 @@ export default function Collections(props:Props) {
       onClick={()=>router.push(base+'?collect=1',{scroll:false})}>
       <Receipt size={18} className="text-brand-ink"/>Outstanding payments<ChevronRight size={17} className="ml-auto"/>
     </button>
-    {target && <WorkspaceSheet full title="Outstanding payments" close={close}>
-      {notice && <p role="status" className="mb-3 text-sm">{notice}</p>}
-      {query.isPending ? <p>Loading payments...</p> : query.isError ? <button onClick={()=>query.refetch()}>Payments unavailable. Retry</button> :
+    {target && <WorkspaceSheet title="Outstanding payments" close={close} footer={
+      !id && !query.isPending && !query.isError && !query.data?.rows.length
+        ? <button type="button" onClick={close} className="spatial-cta block w-full rounded-2xl py-3.5 text-center text-sm font-semibold">Back to payments</button>
+        : undefined
+    }>
+      {notice && <p role="status" className="mb-3 text-sm text-ink">{notice}</p>}
+      {query.isPending ? <p className="py-6 text-center text-sm text-ink-soft">Loading payments…</p> : query.isError ? <button className="py-6 text-sm text-bad underline" onClick={()=>query.refetch()}>Payments unavailable. Retry</button> :
       id ? <>
-        <button className="mb-3 text-sm text-brand-ink" onClick={()=>{select(undefined);setNotice('');router.replace(base+'?collect=1',{scroll:false})}}>All obligations</button>
-        {current ? <Payment key={id} {...props} row={current} notify={setNotice}/> : <p>Booking unavailable in this location.</p>}
-      </> : <>
-        {Object.entries(query.data.totals).map(([code,value])=><p key={code} className="mb-3 text-xl font-semibold">Due now {money(value,code)}</p>)}
-        {!query.data.rows.length && <p>No outstanding payments</p>}
-        <div className="divide-y divide-edge-soft rounded-2xl bg-panel px-4">
-          {query.data.rows.map(row=><button key={row.id} onClick={()=>select(row.id)} className="flex w-full items-center justify-between gap-2 py-4 text-left text-sm">
-            <span>{row.name || 'Unnamed customer'}<small className="block text-ink-soft">{row.date} {row.time} / {row.service} / {row.location}</small></span>
-            <span className="text-right">{row.status==='review'?'Needs review':money(row.due,row.currency)}
+        <button className="mb-3 text-sm font-medium text-brand-ink" onClick={()=>{select(undefined);setNotice('');router.replace(base+'?collect=1',{scroll:false})}}>All obligations</button>
+        {current ? <Payment key={id} {...props} row={current} notify={setNotice}/> : <p className="py-4 text-sm text-ink-soft">Booking unavailable in this location.</p>}
+      </> : !query.data.rows.length ? (
+        <div className="space-y-4 py-3 text-center">
+          <div className="spatial-chip mx-auto grid size-14 place-items-center rounded-full">
+            <Check size={24} className="text-brand-ink"/>
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold tracking-tight text-ink">You’re all caught up.</h3>
+            <p className="mt-1 text-xs text-ink-soft">No outstanding payments to collect right now.</p>
+          </div>
+          <div className="spatial-recessed rounded-2xl p-4 text-left">
+            <p className="text-xs text-ink-soft">Total outstanding</p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-ink">
+              {Object.entries(query.data.totals).length
+                ? Object.entries(query.data.totals).map(([code,value])=>money(value,code)).join(' · ')
+                : '0'}
+            </p>
+          </div>
+        </div>
+      ) : <>
+        <div className="spatial-recessed mb-3 rounded-2xl p-4">
+          <p className="text-xs text-ink-soft">Total outstanding</p>
+          {Object.entries(query.data.totals).map(([code,value])=><p key={code} className="mt-1 text-xl font-semibold tabular-nums text-ink">{money(value,code)}</p>)}
+        </div>
+        <div className="divide-y divide-[var(--spatial-divider)]">
+          {query.data.rows.map(row=><button key={row.id} onClick={()=>select(row.id)} className="flex w-full items-center justify-between gap-2 py-3.5 text-left text-sm transition-colors hover:opacity-80">
+            <span><strong className="font-medium text-ink">{row.name || 'Unnamed customer'}</strong><small className="block text-ink-soft">{row.date} {row.time} / {row.service} / {row.location}</small></span>
+            <span className="text-right tabular-nums text-ink">{row.status==='review'?'Needs review':money(row.due,row.currency)}
               <small className="block text-brand-ink">{row.advance?'Advance ':''}{row.status.replace('_',' ')}</small></span>
           </button>)}
         </div>

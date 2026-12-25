@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Bell, X, Check } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import OnboardingChecklist from '@/components/dashboard/OnboardingChecklist';
 
 interface Notification {
   id: number;
@@ -83,7 +84,9 @@ export function NotificationCenter() {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 optical-popover optical-refract fluid-overlay border rounded-xl shadow-2xl z-50">
+        <div className="absolute right-0 mt-2 w-80 optical-popover optical-refract fluid-overlay border rounded-xl shadow-2xl z-50 overflow-hidden">
+          {/* Setup steps live here rather than as a banner on Settings */}
+          <OnboardingChecklist variant="center" />
           <div className="p-4 border-b border-edge-soft flex items-center justify-between">
             <h3 className="font-semibold text-ink">Notifications</h3>
             <div className="flex items-center gap-2">

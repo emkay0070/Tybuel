@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, User, Phone, Scissors, CheckCircle2 } from 'lucide-react';
+import { X, Plus, Scissors } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
 import { apiClient } from '@/lib/api-client';
@@ -114,255 +114,188 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
     <AnimatePresence>
       {isOpen && (
         <>
-          {/* Backdrop */}
+          {/* Controlled spatial backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xl z-50"
+            className="spatial-overlay fixed inset-0 z-50"
           />
 
-          {/* Modal */}
+          {/* Compact neutral spatial glass dialog */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            initial={{ opacity: 0, scale: 0.97, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+            exit={{ opacity: 0, scale: 0.97, y: 8 }}
+            transition={{ duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            onClick={onClose}
           >
             <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="walk-in-dialog-title"
               onClick={e => e.stopPropagation()}
-              className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-3xl w-full max-w-2xl max-h-[90vh] shadow-2xl overflow-hidden flex flex-col sm:flex-row"
+              className="spatial-dialog flex w-full max-w-[440px] max-h-[88dvh] flex-col overflow-hidden rounded-[26px]"
             >
-              {/* ── Left: Cinematic Photo Panel ──────────────────── */}
-              <div className="relative hidden sm:flex flex-col justify-end w-[240px] shrink-0 overflow-hidden">
-                <img
-                  src="/images/salon-hero.jpg"
-                  alt=""
-                  className="absolute inset-0 w-full h-full object-cover"
-                  style={{ objectPosition: 'center 20%' }}
-                />
-                {/* Layered scrims */}
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent to-black/60" />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/70" />
-
-                {/* Walk-in badge */}
-                <div className="absolute top-5 left-5">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand/20 border border-brand/30 rounded-full text-brand-ink text-xs font-bold backdrop-blur-sm">
-                    ✦ Walk-in
-                  </span>
+              {/* Header */}
+              <div className="flex shrink-0 items-center gap-3 px-5 pt-5 pb-4">
+                <span className="spatial-chip grid size-10 shrink-0 place-items-center rounded-xl">
+                  <Plus className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 id="walk-in-dialog-title" className="text-lg font-semibold leading-tight tracking-tight text-ink">
+                    New walk-in
+                  </h2>
+                  <p className="mt-0.5 text-xs text-ink-soft">A great visit starts here.</p>
                 </div>
-
-                {/* Tagline */}
-                <div className="relative p-6">
-                  <p className="text-brand-ink text-xs font-semibold uppercase tracking-widest mb-2">
-                    Welcome
-                  </p>
-                  <p className="text-white text-lg font-semibold leading-snug">
-                    Walk-in?{' '}
-                    <span className="text-brand-ink">We&apos;ve got you.</span>
-                  </p>
-                  <p className="text-white/50 text-xs mt-2 leading-relaxed">
-                    Every great visit starts right here.
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="grid size-8 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-[var(--spatial-surface-hover)] hover:text-ink"
+                >
+                  <X className="size-4" />
+                </button>
               </div>
 
-              {/* ── Right: Form ──────────────────────────────────── */}
-              <div className="flex-1 flex flex-col min-h-0">
-                {/* Form header */}
-                <div className="flex items-center justify-between p-5 pb-0 shrink-0">
-                  <div>
-                    <h2 className="text-lg font-semibold text-white">New Walk-in</h2>
-                    <p className="text-white/70 text-xs mt-0.5">Fill in the details below</p>
-                  </div>
-                  <motion.button
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    onClick={onClose}
-                    className="p-2 bg-white/10 hover:bg-white/20 border border-white/10 rounded-full transition-colors"
-                  >
-                    <X className="w-4 h-4 text-white/50 hover:text-white" />
-                  </motion.button>
-                </div>
-
-                {/* Scrollable form body */}
-                <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
-
-                  {/* Customer details */}
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 }}
-                    className="space-y-3"
-                  >
-                    <label className="block text-white/50 text-xs font-semibold uppercase tracking-wider">
-                      Customer <span className="text-white/30 normal-case font-normal">(optional)</span>
+              {/* Form */}
+              <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pb-5">
+                  {/* Customer */}
+                  <div className="space-y-2">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
+                      Customer · Optional
                     </label>
-                    <motion.div 
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.15 }}
-                      className="relative"
-                    >
-                      <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
-                      <motion.input
-                        whileFocus={{ scale: 1.01 }}
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <input
                         type="text"
                         value={customerName}
                         onChange={e => setCustomerName(e.target.value)}
-                        className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-brand/50 transition-all text-sm"
+                        className="spatial-recessed h-11 w-full rounded-xl px-3.5 text-sm placeholder:text-ink-soft/75 focus:outline-none focus:ring-2 focus:ring-brand/40"
                         placeholder="Customer name"
                       />
-                    </motion.div>
-                    <motion.div 
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.2 }}
-                      className="relative"
-                    >
-                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
-                      <motion.input
-                        whileFocus={{ scale: 1.01 }}
+                      <input
                         type="tel"
                         value={customerPhone}
                         onChange={e => setCustomerPhone(e.target.value)}
-                        className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-brand/50 transition-all text-sm"
+                        className="spatial-recessed h-11 w-full rounded-xl px-3.5 text-sm placeholder:text-ink-soft/75 focus:outline-none focus:ring-2 focus:ring-brand/40"
                         placeholder="Phone number"
                       />
-                    </motion.div>
-                  </motion.div>
+                    </div>
+                  </div>
 
-                  {/* Service selection */}
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.25 }}
-                  >
-                    <label className="block text-white/50 text-xs font-semibold uppercase tracking-wider mb-3">
-                      Service <span className="text-red-400">*</span>
+                  {/* Select service */}
+                  <div className="space-y-2">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
+                      Select service <span className="text-bad">*</span>
                     </label>
                     {services.length === 0 ? (
-                      <div className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl p-5 text-center">
-                        <Scissors className="w-5 h-5 text-white/20 mx-auto mb-2" />
-                        <p className="text-white/50 text-sm">No services available</p>
+                      <div className="spatial-recessed rounded-2xl p-5 text-center">
+                        <Scissors className="mx-auto mb-1.5 size-4 text-ink-soft/60" />
+                        <p className="text-sm text-ink-soft">No services available</p>
                       </div>
                     ) : (
-                      <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
-                        {services.map((service: Service, index: number) => (
-                          <motion.button
-                            key={service.id}
-                            type="button"
-                            initial={{ opacity: 0, x: -10 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.3 + index * 0.05 }}
-                            whileHover={{ scale: 1.02, x: 2 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => setSelectedService(service)}
-                            className={`w-full p-3 rounded-xl border-2 transition-all text-left flex items-center justify-between group backdrop-blur-xl ${
-                              selectedService?.id === service.id
-                                ? 'border-brand bg-brand/20'
-                                : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <motion.div 
-                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
-                                  selectedService?.id === service.id
-                                    ? 'border-brand bg-brand'
-                                    : 'border-white/20'
-                                }`}
-                                animate={selectedService?.id === service.id ? {
-                                  scale: [1, 1.2, 1],
-                                } : {}}
-                                transition={{ duration: 0.3 }}
-                              >
-                                {selectedService?.id === service.id && (
-                                  <CheckCircle2 className="w-3 h-3 text-black" />
-                                )}
-                              </motion.div>
-                              <div>
-                                <p className="text-white font-medium text-sm">{service.name}</p>
-                                <p className="text-white/50 text-xs">{service.duration} min</p>
+                      <div className="max-h-[176px] space-y-2 overflow-y-auto pr-0.5">
+                        {services.map((service: Service) => {
+                          const isSelected = selectedService?.id === service.id;
+                          return (
+                            <button
+                              key={service.id}
+                              type="button"
+                              onClick={() => setSelectedService(service)}
+                              className={`flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-3 text-left transition-colors ${
+                                isSelected ? 'spatial-option-selected' : 'spatial-recessed'
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                <span
+                                  className={`grid size-[18px] shrink-0 place-items-center rounded-full border transition-colors ${
+                                    isSelected
+                                      ? 'border-brand bg-brand'
+                                      : 'border-ink-soft/35 bg-transparent'
+                                  }`}
+                                >
+                                  {isSelected && <span className="size-1.5 rounded-full bg-white" />}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold text-ink">{service.name}</p>
+                                  <p className="text-xs text-ink-soft">{service.duration} min</p>
+                                </div>
                               </div>
-                            </div>
-                            <span className={`text-sm font-bold ${selectedService?.id === service.id ? 'text-brand-ink' : 'text-white/50'}`}>
-                              UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                            </span>
-                          </motion.button>
-                        ))}
+                              <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">
+                                UGX {service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
-                  </motion.div>
+                  </div>
 
-                  {/* Staff selection */}
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.4 }}
-                  >
-                    <label className="block text-white/50 text-xs font-semibold uppercase tracking-wider mb-3">
-                      Assign Specialist <span className="text-white/30 normal-case font-normal">(optional)</span>
+                  {/* Assign specialist */}
+                  <div className="space-y-2">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
+                      Assign specialist · Optional
                     </label>
                     {staff.length === 0 ? (
-                      <p className="text-white/50 text-sm">No staff available</p>
+                      <p className="text-sm text-ink-soft">No staff available</p>
                     ) : (() => {
                       const assignable = staff.filter((m: Staff) => !!m.specialist_id);
                       const unassignable = staff.filter((m: Staff) => !m.specialist_id);
                       return (
-                        <div className="space-y-3">
+                        <div className="space-y-2.5">
                           {assignable.length === 0 && (
-                            <p className="text-amber-400/70 text-xs bg-amber-400/5 border border-amber-400/20 rounded-xl px-3 py-2">
+                            <p className="spatial-recessed rounded-xl px-3 py-2 text-xs text-warn">
                               No staff have an active specialist assignment. Create one in the Staff page first.
                             </p>
                           )}
                           {assignable.length > 0 && (
                             <div className="grid grid-cols-2 gap-2">
-                              {assignable.map((member: Staff, index: number) => (
-                                <motion.button
-                                  key={member.id}
-                                  type="button"
-                                  initial={{ opacity: 0, scale: 0.9 }}
-                                  animate={{ opacity: 1, scale: 1 }}
-                                  transition={{ delay: 0.45 + index * 0.05 }}
-                                  whileHover={{ scale: 1.05, y: -2 }}
-                                  whileTap={{ scale: 0.95 }}
-                                  onClick={() => setSelectedStaff(selectedStaff?.id === member.id ? null : member)}
-                                  className={`p-3 rounded-xl border-2 transition-all text-left flex items-center gap-2.5 backdrop-blur-xl ${
-                                    selectedStaff?.id === member.id
-                                      ? 'border-brand bg-brand/20'
-                                      : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
-                                  }`}
-                                >
-                                  <motion.div 
-                                    className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                                      selectedStaff?.id === member.id ? 'bg-brand text-on-brand' : 'bg-white/10 text-white'
+                              {assignable.map((member: Staff) => {
+                                const isSelected = selectedStaff?.id === member.id;
+                                return (
+                                  <button
+                                    key={member.id}
+                                    type="button"
+                                    onClick={() => setSelectedStaff(isSelected ? null : member)}
+                                    className={`flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-colors ${
+                                      isSelected ? 'spatial-option-selected' : 'spatial-recessed'
                                     }`}
-                                    animate={selectedStaff?.id === member.id ? { rotate: [0, 5, -5, 0] } : {}}
-                                    transition={{ duration: 0.5 }}
                                   >
-                                    {getInitials(member.name)}
-                                  </motion.div>
-                                  <p className="text-white font-medium text-xs truncate">{member.name}</p>
-                                </motion.button>
-                              ))}
+                                    <span
+                                      className={`grid size-7 shrink-0 place-items-center rounded-lg text-[11px] font-semibold ${
+                                        isSelected
+                                          ? 'bg-brand text-on-brand'
+                                          : 'bg-ink/10 text-ink'
+                                      }`}
+                                    >
+                                      {getInitials(member.name)}
+                                    </span>
+                                    <span className="truncate text-xs font-medium text-ink">{member.name}</span>
+                                  </button>
+                                );
+                              })}
                             </div>
                           )}
                           {unassignable.length > 0 && (
                             <div>
-                              <p className="text-white/25 text-[10px] uppercase tracking-wider mb-1.5">Support staff (no specialist link)</p>
+                              <p className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-ink-soft/70">
+                                Support staff (no specialist link)
+                              </p>
                               <div className="grid grid-cols-2 gap-2">
                                 {unassignable.map((member: Staff) => (
                                   <div
                                     key={member.id}
                                     title="This staff member has no active specialist assignment and cannot be booked as a specialist"
-                                    className="p-3 rounded-xl border-2 border-white/5 bg-white/[0.02] flex items-center gap-2.5 opacity-40 cursor-not-allowed"
+                                    className="spatial-recessed flex cursor-not-allowed items-center gap-2.5 rounded-2xl px-3 py-2.5 opacity-45"
                                   >
-                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 bg-white/5 text-white/40">
+                                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-ink/10 text-[11px] font-semibold text-ink-soft">
                                       {getInitials(member.name)}
-                                    </div>
-                                    <p className="text-white/40 font-medium text-xs truncate">{member.name}</p>
+                                    </span>
+                                    <span className="truncate text-xs font-medium text-ink-soft">{member.name}</span>
                                   </div>
                                 ))}
                               </div>
@@ -371,56 +304,51 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
                         </div>
                       );
                     })()}
-                  </motion.div>
-
+                  </div>
 
                   {/* Notes */}
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.55 }}
-                  >
-                    <label className="block text-white/50 text-xs font-semibold uppercase tracking-wider mb-2">
-                      Notes <span className="text-white/30 normal-case font-normal">(optional)</span>
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
+                      Notes · Optional
                     </label>
-                    <motion.textarea
-                      whileFocus={{ scale: 1.01 }}
+                    <textarea
                       value={notes}
                       onChange={e => setNotes(e.target.value)}
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 backdrop-blur-xl rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-brand/50 transition-all resize-none text-sm"
+                      className="spatial-recessed w-full resize-none rounded-xl px-3.5 py-2.5 text-sm placeholder:text-ink-soft/75 focus:outline-none focus:ring-2 focus:ring-brand/40"
                       rows={2}
                       placeholder="Preferences, allergies, special requests..."
                     />
-                  </motion.div>
+                  </div>
+                </div>
 
-                  {/* Submit */}
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.6 }}
-                    className="flex gap-3 pt-1 pb-2"
-                  >
-                    <motion.button
+                {/* Footer */}
+                <div className="flex shrink-0 items-center justify-between gap-4 border-t border-[var(--spatial-divider)] px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-ink-soft">Visit total</p>
+                    <p className="truncate text-lg font-semibold tracking-tight tabular-nums text-ink">
+                      {selectedService
+                        ? `UGX ${selectedService.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+                        : 'Select a service'}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
                       type="button"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
                       onClick={onClose}
-                      className="flex-1 py-3 rounded-xl font-medium bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-colors text-sm backdrop-blur-xl"
+                      className="spatial-recessed rounded-xl px-3.5 py-2.5 text-xs font-semibold text-ink transition-colors"
                     >
                       Cancel
-                    </motion.button>
-                    <motion.button
+                    </button>
+                    <button
                       type="submit"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
                       disabled={createBookingMutation.isPending || !selectedService}
-                      className="flex-1 py-3 rounded-xl font-semibold bg-brand-gradient text-on-brand hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-brand/30 text-sm"
+                      className="spatial-cta rounded-xl px-4 py-2.5 text-sm font-semibold"
                     >
-                      {createBookingMutation.isPending ? 'Creating...' : 'Create Walk-in'}
-                    </motion.button>
-                  </motion.div>
-                </form>
-              </div>
+                      {createBookingMutation.isPending ? 'Creating…' : 'Create walk-in'}
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
           </motion.div>
         </>

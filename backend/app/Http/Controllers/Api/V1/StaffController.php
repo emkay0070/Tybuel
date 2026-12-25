@@ -25,7 +25,17 @@ class StaffController extends Controller
 
     private function currentProviderId(): ?string
     {
-        return auth()->user()?->currentProvider()?->id;
+        return $this->actor()?->currentProvider()?->id;
+    }
+
+    /**
+     * Auth actor. GET /staff/{id} is registered on the public route group (no
+     * auth middleware), so fall back to the Sanctum guard to resolve a Bearer
+     * token — otherwise every authenticated call would read as anonymous.
+     */
+    private function actor(): ?\App\Models\User
+    {
+        return auth()->user() ?? auth()->guard('sanctum')->user();
     }
 
     private function staffBelongsToCurrentProvider(Staff $staff): bool
@@ -166,6 +176,13 @@ class StaffController extends Controller
             $rows[] = [
                 ...$member->only(['id','name','active','job_title','phone','email','created_at','photo_url']),
                 'specialist_id' => $assignment?->specialist_id,
+                // Actual profession from the canonical registry (D): shown when
+                // no business-specific job title is set — never a generic label.
+                'profession' => $assignment?->specialist_id ? DB::table('profession_specialist as ps')
+                    ->join('professions as p', 'p.id', '=', 'ps.profession_id')
+                    ->where('ps.specialist_id', $assignment->specialist_id)
+                    ->orderByDesc('ps.is_primary')
+                    ->value('p.name') : null,
                 'skills' => $skills->get($assignment?->specialist_id, collect())->pluck('name')->unique()->values(),
                 'hours' => $hours, 'timezone' => $zone, 'location' => $branch?->name,
             ];
@@ -261,28 +278,14 @@ class StaffController extends Controller
             // authority remains exclusively in ProviderUser.role. Runs inside
             // the same locked transaction as the STAFF_SEAT check above, so
             // seat capacity cannot be overshoot by concurrent requests.
+            //
+            // Shared with invitation acceptance so direct creation and the
+            // invite flow build the identical relationship structure, and an
+            // existing identity (same verified e-mail / linked account) is
+            // reused instead of duplicated.
             if ($professionId) {
-                $specialist = \App\Models\Specialist::create([
-                    'name'       => $data['name'],
-                    'phone'      => $data['phone'] ?? null,
-                    'email'      => $data['email'] ?? null,
-                    'specialties'=> [],
-                    'active'     => true,
-                ]);
-                $specialist->professions()->attach($professionId, ['is_primary' => true]);
-
-                \App\Models\SpecialistAssignment::create([
-                    'specialist_id'   => $specialist->id,
-                    'staff_id'        => $staffMember->id,
-                    'provider_id'     => $provider->id,
-                    'location_id'     => $staffMember->location_id,
-                    'role'            => 'SPECIALIST',
-                    'employment_type' => 'EMPLOYEE',
-                    'commission_rate' => $staffMember->commission_rate ?? 0,
-                    'is_primary'      => true,
-                    'status'          => 'ACTIVE',
-                    'starts_at'       => now(),
-                ]);
+                app(\App\Services\WorkforceProfessionalService::class)
+                    ->ensureProfessional($staffMember, $professionId);
             }
 
             return response()->json($staffMember->load(['provider', 'location']), 201);
@@ -307,33 +310,15 @@ class StaffController extends Controller
             ->where('provider_id', $staff->provider_id)
             ->first();
 
-        $services = collect();
-        if ($assignment) {
-            $services = \DB::table('services')
-                ->join('specialist_service', 'services.id', '=', 'specialist_service.service_id')
-                ->where('specialist_service.specialist_id', $assignment->specialist_id)
-                ->where('services.active', true)
-                ->select(
-                    'services.id',
-                    'services.name',
-                    'services.description',
-                    'services.price',
-                    'services.duration',
-                    'services.category',
-                    'services.image_url',
-                    'specialist_service.skill_level',
-                    'specialist_service.price_override'
-                )
-                ->get();
-        }
+        $services = $this->assignedServices($staff, $assignment);
 
         // Get reviews for this staff member
         $reviews = \DB::table('reviews')
-            ->where('reviewable_type', 'App\\Models\\Staff')
-            ->where('reviewable_id', $staff->id)
-            ->where('is_approved', true)
-            ->select('id', 'rating', 'comment', 'customer_name', 'created_at')
-            ->orderBy('created_at', 'desc')
+            ->leftJoin('customers', 'reviews.customer_id', '=', 'customers.id')
+            ->where('reviews.staff_id', $staff->id)
+            ->where('reviews.status', 'approved')
+            ->select('reviews.id', 'reviews.rating', 'reviews.comment', 'customers.name as customer_name', 'reviews.created_at')
+            ->orderBy('reviews.created_at', 'desc')
             ->limit(10)
             ->get()
             ->map(function ($review) {
@@ -381,6 +366,310 @@ class StaffController extends Controller
             ] : null,
             'services' => $services,
             'reviews' => $reviews,
+            // Team member details controls: access role (ProviderUser) and
+            // professional responsibilities (SpecialistAssignment) are separate
+            // dimensions and are reported independently.
+            'workforce' => $this->workforcePayload($staff, $assignment),
+        ]);
+    }
+
+    /**
+     * Access role + professional responsibilities as two independent
+     * dimensions (authority never derives from professional status).
+     */
+    private function workforcePayload(Staff $staff, ?\App\Models\SpecialistAssignment $assignment = null): array
+    {
+        $assignment = $assignment ?? \App\Models\SpecialistAssignment::where('staff_id', $staff->id)
+            ->where('provider_id', $staff->provider_id)
+            ->first();
+
+        $providerUser = $staff->user_id
+            ? \App\Models\ProviderUser::where('user_id', $staff->user_id)
+                ->where('provider_id', $staff->provider_id)
+                ->first()
+            : null;
+
+        $professionId = null;
+        $professionName = null;
+        if ($assignment) {
+            $professionId = \DB::table('profession_specialist')
+                ->where('specialist_id', $assignment->specialist_id)
+                ->orderByDesc('is_primary')
+                ->value('profession_id');
+            if ($professionId) {
+                $professionName = \DB::table('professions')->where('id', $professionId)->value('name');
+            }
+        }
+
+        return [
+            'access_role'       => $providerUser?->role,
+            'provider_user_id'  => $providerUser?->id,
+            'invitation_pending'=> !$staff->user_id,
+            'professional'      => (bool) $assignment && strtoupper((string) $assignment->status) === 'ACTIVE'
+                && $assignment->isEligible(),
+            'specialist_id'     => $assignment?->specialist_id,
+            'assignment_id'     => $assignment?->id,
+            'assignment_status' => $assignment?->status,
+            'profession_id'     => $professionId,
+            'profession'        => $professionName,
+        ];
+    }
+
+    /** Business services currently allocated to this Staff member's professional identity. */
+    private function assignedServices(Staff $staff, ?\App\Models\SpecialistAssignment $assignment = null)
+    {
+        $assignment = $assignment ?? \App\Models\SpecialistAssignment::where('staff_id', $staff->id)
+            ->where('provider_id', $staff->provider_id)
+            ->first();
+
+        if (!$assignment) {
+            return collect();
+        }
+
+        return \DB::table('services')
+            ->join('specialist_service', 'services.id', '=', 'specialist_service.service_id')
+            ->where('specialist_service.specialist_id', $assignment->specialist_id)
+            // Allocation is business-scoped: only THIS provider's services.
+            ->where('services.provider_id', $staff->provider_id)
+            ->where('services.active', true)
+            ->select(
+                'services.id',
+                'services.name',
+                'services.description',
+                'services.price',
+                'services.duration',
+                'services.category',
+                'services.image_path',
+                'services.image_media_id',
+                'specialist_service.skill_level',
+                'specialist_service.price_override'
+            )
+            ->get()
+            ->map(function ($service) {
+                $service->image_url = $service->image_media_id
+                    ? \App\Models\Media::publishedUrl($service->image_media_id)
+                    : ($service->image_path ? \App\Models\Media::legacyImageUrl($service->image_path) : null);
+                unset($service->image_path, $service->image_media_id);
+                return $service;
+            });
+    }
+
+    /**
+     * Authority gate for the workforce management endpoints.
+     *
+     * - Only owners and managers may manage responsibilities (employees,
+     *   receptionists and plain staff are rejected server-side).
+     * - A location-scoped actor only manages staff inside their permitted
+     *   locations (location restrictions stay enforced).
+     *
+     * @return array{0: ?JsonResponse, 1: ?\App\Models\ProviderUser} [denied, actor]
+     */
+    private function workforceActor(Staff $staff): array
+    {
+        $actor = \App\Models\ProviderUser::where('user_id', $this->actor()?->id)
+            ->where('provider_id', $staff->provider_id)
+            ->first();
+
+        if (!$actor || !in_array($actor->role, ['owner', 'manager'], true)) {
+            return [
+                response()->json(['message' => 'Only owners and managers can manage team member responsibilities.'], 403),
+                null,
+            ];
+        }
+
+        if ($actor->isLocationScoped()) {
+            $permitted = $actor->getPermittedLocations()->pluck('id');
+            if (!$staff->location_id || !$permitted->contains($staff->location_id)) {
+                return [
+                    response()->json(['message' => "You do not have access to this team member's location."], 403),
+                    null,
+                ];
+            }
+        }
+
+        return [null, $actor];
+    }
+
+    /**
+     * Team member details — independent controls for:
+     *  1. Workspace access role (ProviderUser.role; organization ownership and
+     *     location grants are never touched here).
+     *  2. Professional responsibilities (create/reactivate or deactivate the
+     *     SpecialistAssignment; the global Specialist identity and all
+     *     existing appointments are preserved).
+     *  3. Profession, only while professional responsibilities are enabled.
+     */
+    public function updateWorkforce(Request $request, Staff $staff): JsonResponse
+    {
+        if (!$this->staffBelongsToCurrentProvider($staff)) {
+            return response()->json(['message' => 'Staff member not found'], 404);
+        }
+
+        [$denied, $actor] = $this->workforceActor($staff);
+        if ($denied) {
+            return $denied;
+        }
+
+        $validated = $request->validate([
+            'access_role'   => ['sometimes', 'string', \Illuminate\Validation\Rule::in(['owner', 'manager', 'staff', 'receptionist'])],
+            'professional' => 'sometimes|boolean',
+            'profession_id' => 'nullable|uuid|exists:professions,id',
+            'confirm_future'=> 'sometimes|boolean',
+        ]);
+
+        $provider = \App\Models\Provider::find($staff->provider_id);
+        $workforce = app(\App\Services\WorkforceProfessionalService::class);
+
+        // 1. Workspace access role — ProviderUser.role only.
+        if (array_key_exists('access_role', $validated)) {
+            if (!$staff->user_id) {
+                return response()->json(['message' => 'This team member has not accepted an invitation yet.'], 422);
+            }
+
+            $target = \App\Models\ProviderUser::where('user_id', $staff->user_id)
+                ->where('provider_id', $staff->provider_id)
+                ->first();
+
+            if (!$target) {
+                return response()->json(['message' => 'No workspace access record exists for this team member yet.'], 422);
+            }
+
+            $role = $validated['access_role'];
+            if ($actor->role !== 'owner') {
+                // Managers cannot grant permissions beyond their own authority.
+                if ($role === 'owner') {
+                    return response()->json(['message' => 'Only an owner can grant the owner role.'], 403);
+                }
+                if ($target->role === 'owner') {
+                    return response()->json(['message' => "Only an owner can change an owner's access."], 403);
+                }
+            }
+
+            try {
+                app(\App\Services\ProviderUserAccessService::class)
+                    ->updateAccess($provider, $target, $role);
+            } catch (\InvalidArgumentException $e) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+        }
+
+        // 2/3. Professional responsibilities + profession.
+        if (array_key_exists('professional', $validated)) {
+            if ($validated['professional']) {
+                $workforce->ensureProfessional($staff, $validated['profession_id'] ?? null);
+            } else {
+                $future = $workforce->futureBookings($staff);
+                if ($future && !$validated['confirm_future']) {
+                    // Surface unresolved future appointments BEFORE deactivation.
+                    return response()->json([
+                        'message'         => 'This professional still has future appointments. Review them before removing service delivery.',
+                        'code'            => 'FUTURE_BOOKINGS',
+                        'future_bookings' => $future,
+                    ], 409);
+                }
+                $workforce->deactivateProfessional($staff);
+            }
+        } elseif (!empty($validated['profession_id'])) {
+            $active = \App\Models\SpecialistAssignment::where('staff_id', $staff->id)
+                ->where('provider_id', $staff->provider_id)
+                ->eligible()
+                ->first();
+
+            if (!$active) {
+                return response()->json(['message' => 'Enable professional responsibilities before setting a profession.'], 422);
+            }
+
+            $specialist = \App\Models\Specialist::find($active->specialist_id);
+            if ($specialist) {
+                $workforce->attachProfession($specialist, $validated['profession_id']);
+            }
+        }
+
+        return response()->json([
+            'message'   => 'Team member updated.',
+            'workforce' => $this->workforcePayload($staff),
+            'services'  => $this->assignedServices($staff),
+        ]);
+    }
+
+    /**
+     * Team member details — Services section.
+     *
+     * Replaces this professional's allocations for THIS provider only
+     * (canonical specialist_service relationship). Removing an allocation
+     * only prevents new bookings: existing appointments, snapshots and
+     * financial attribution are never touched.
+     */
+    public function updateServices(Request $request, Staff $staff): JsonResponse
+    {
+        if (!$this->staffBelongsToCurrentProvider($staff)) {
+            return response()->json(['message' => 'Staff member not found'], 404);
+        }
+
+        [$denied] = $this->workforceActor($staff);
+        if ($denied) {
+            return $denied;
+        }
+
+        $validated = $request->validate([
+            'service_ids'   => 'required|array',
+            'service_ids.*' => 'uuid',
+        ]);
+
+        $assignment = \App\Models\SpecialistAssignment::where('staff_id', $staff->id)
+            ->where('provider_id', $staff->provider_id)
+            ->eligible()
+            ->first();
+
+        if (!$assignment) {
+            return response()->json([
+                'message' => 'Enable professional responsibilities before assigning services.',
+                'code'    => 'NO_PROFESSIONAL_ASSIGNMENT',
+            ], 409);
+        }
+
+        $providerServiceIds = \App\Models\Service::where('provider_id', $staff->provider_id)->pluck('id')->all();
+        $requested = array_values(array_unique(array_filter(
+            $validated['service_ids'],
+            fn ($id) => in_array($id, $providerServiceIds, true)
+        )));
+
+        if (count($requested) !== count(array_unique($validated['service_ids']))) {
+            return response()->json(['message' => 'Services must belong to this business.'], 422);
+        }
+
+        \DB::transaction(function () use ($assignment, $providerServiceIds, $requested) {
+            // Drop only this professional's rows for this provider's services;
+            // allocations to other businesses are never modified.
+            \DB::table('specialist_service')
+                ->where('specialist_id', $assignment->specialist_id)
+                ->whereIn('service_id', $providerServiceIds)
+                ->whereNotIn('service_id', $requested)
+                ->delete();
+
+            $existing = \DB::table('specialist_service')
+                ->where('specialist_id', $assignment->specialist_id)
+                ->whereIn('service_id', $requested)
+                ->pluck('service_id')
+                ->all();
+
+            foreach (array_diff($requested, $existing) as $serviceId) {
+                \DB::table('specialist_service')->insert([
+                    'id'             => (string) \Illuminate\Support\Str::uuid(),
+                    'specialist_id'  => $assignment->specialist_id,
+                    'service_id'     => $serviceId,
+                    'skill_level'    => 'intermediate',
+                    'is_primary'     => false,
+                    'price_override' => null,
+                    'created_at'     => now(),
+                    'updated_at'     => now(),
+                ]);
+            }
+        });
+
+        return response()->json([
+            'message'  => 'Services updated.',
+            'services' => $this->assignedServices($staff, $assignment),
         ]);
     }
 
@@ -421,17 +710,6 @@ class StaffController extends Controller
         }
 
         if ($request->hasFile('photo')) {
-            // Delete old media if exists
-            if ($staff->photo && \Illuminate\Support\Str::isUuid($staff->photo)) {
-                $oldMedia = \App\Models\Media::find($staff->photo);
-                if ($oldMedia) {
-                    $this->mediaService->delete($oldMedia);
-                }
-            } else if ($staff->photo) {
-                // Delete old path if exists (backward compatibility)
-                Storage::disk('public')->delete($staff->photo);
-            }
-            
             $media = $this->mediaService->upload($request->file('photo'), [
                 'directory' => 'staff/photos',
                 'provider_id' => $staff->provider_id,
@@ -460,16 +738,7 @@ class StaffController extends Controller
             return response()->json(['message' => 'Staff member not found'], 404);
         }
 
-        // Delete media if exists
-        if ($staff->photo && \Illuminate\Support\Str::isUuid($staff->photo)) {
-            $media = \App\Models\Media::find($staff->photo);
-            if ($media) {
-                $this->mediaService->delete($media);
-            }
-        } else if ($staff->photo) {
-            // Delete old path if exists (backward compatibility)
-            Storage::disk('public')->delete($staff->photo);
-        }
+        // Unassign only. Referenced files may be shared or held for reconciliation.
         $staff->delete();
         return response()->json(null, 204);
     }

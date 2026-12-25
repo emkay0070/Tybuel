@@ -191,6 +191,7 @@ Route::prefix('v1')->group(function () {
             // Always accessible: auth context, profile, onboarding, and subscription/plans
             Route::get('/context', [SpecialistPortalController::class, 'context']);
             Route::post('/logout', [SpecialistPortalController::class, 'logout']);
+            Route::put('/media/{target}', [MediaController::class,'professional'])->whereIn('target',['portrait','portfolio']);
             Route::get('/profile', [SpecialistPortalController::class, 'getProfile']);
             Route::put('/profile', [SpecialistPortalController::class, 'updateProfile']);
             Route::get('/capabilities', [SpecialistPortalController::class, 'capabilities']);
@@ -341,8 +342,10 @@ Route::prefix('v1')->group(function () {
     Route::get('/add-ons', [AddOnPurchaseController::class, 'index']);
     Route::get('/billing/add-ons', [AddOnPurchaseController::class, 'index']);
 
-    // Public staff routes (for portal/discover)
-    Route::get('/staff/{id}', [StaffController::class, 'show']);
+    // NOTE: the old public `GET /staff/{id}` route was removed — it had no
+    // organization/db-context middleware, so RLS hid every staff row and it
+    // 404'd for anonymous callers anyway (no provider context). Authenticated
+    // detail reads use apiResource's staff.show with the full middleware chain.
 
     // Universal search routes
     Route::get('/search', [SearchController::class, 'universal']);
@@ -452,7 +455,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('/portal/favorites/{id}', [FavoriteController::class, 'destroy']);
 
             // Portal timeline
-            Route::get('/portal/timeline', [TimelineController::class, 'index']);
+            Route::get('/portal/photo-timeline', [TimelineController::class, 'index']);
             Route::get('/portal/timeline/{id}', [TimelineController::class, 'show']);
             Route::post('/portal/timeline/{id}/photos', [TimelineController::class, 'uploadPhoto']);
             Route::put('/portal/timeline/{id}', [TimelineController::class, 'update']);
@@ -530,8 +533,8 @@ Route::prefix('v1')->group(function () {
         // User profile routes (no salon context required)
         Route::get('/me', [UserController::class, 'me']);
         Route::patch('/me', [UserController::class, 'updateMe']);
-        Route::post('/me/profile-photo', [UserController::class, 'uploadProfilePhoto']);
-        Route::delete('/me/profile-photo', [UserController::class, 'removeProfilePhoto']);
+        Route::post('/me/profile-photo', [UserController::class, 'uploadProfilePhoto'])->middleware(['organization.context', 'organization.db_context', \App\Http\Middleware\MediaScope::class]);
+        Route::delete('/me/profile-photo', [UserController::class, 'removeProfilePhoto'])->middleware(['organization.context', 'organization.db_context', \App\Http\Middleware\MediaScope::class]);
 
         // PO-4 — Accept a platform administrator invitation. Not gated by
         // `platform.role`: the invitee holds no platform authority yet.
@@ -760,9 +763,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/floor/queue', [\App\Http\Controllers\Api\V1\FloorController::class, 'queue']);
         Route::get('/floor/live', [\App\Http\Controllers\Api\V1\FloorController::class, 'live']);
         Route::get('/floor/snapshot', [\App\Http\Controllers\Api\V1\FloorController::class, 'snapshot']);
+        Route::post('/floor/recovery/{recommendation}/assign', [\App\Http\Controllers\Api\V1\FloorController::class, 'assignRecovery']);
+        Route::post('/floor/recovery/{recommendation}/dismiss', [\App\Http\Controllers\Api\V1\FloorController::class, 'dismissRecovery']);
         
         // Services
         Route::apiResource('services', ServiceController::class);
+        Route::put('/services/{service}/professionals', [ServiceController::class, 'updateProfessionals']);
         Route::get('/providers/{provider}/services', [ServiceController::class, 'byProvider']);
 
         // Branch-level service management (location_service pivot)
@@ -774,6 +780,10 @@ Route::prefix('v1')->group(function () {
         
         // Staff
         Route::apiResource('staff', StaffController::class);
+        // Team member details controls: access role / professional
+        // responsibilities / profession, and service allocation.
+        Route::put('/staff/{staff}/workforce', [StaffController::class, 'updateWorkforce']);
+        Route::put('/staff/{staff}/services', [StaffController::class, 'updateServices']);
 
         // Specialists (global)
         Route::apiResource('specialists', SpecialistController::class)->except(['index', 'show']);
@@ -920,10 +930,12 @@ Route::prefix('v1')->group(function () {
         // (Moved to shared auth group at the bottom)
         
         // Gallery
-        Route::get('/gallery', [GalleryController::class, 'index']);
-        Route::post('/gallery', [GalleryController::class, 'store']);
-        Route::put('/gallery/{id}', [GalleryController::class, 'update']);
-        Route::delete('/gallery/{id}', [GalleryController::class, 'destroy']);
+        Route::get('/media/targets', [MediaController::class,'targets']);
+        Route::put('/media/placements/{target}/{id}', [MediaController::class, 'placement'])->whereUuid('id');
+        Route::get('/gallery', [GalleryController::class, 'index'])->middleware(\App\Http\Middleware\MediaScope::class);
+        Route::post('/gallery', [GalleryController::class, 'store'])->middleware(\App\Http\Middleware\MediaScope::class);
+        Route::put('/gallery/{id}', [GalleryController::class, 'update'])->middleware(\App\Http\Middleware\MediaScope::class);
+        Route::delete('/gallery/{id}', [GalleryController::class, 'destroy'])->middleware(\App\Http\Middleware\MediaScope::class);
 
         // Testimonials
         Route::get('/testimonials', [TestimonialController::class, 'index']);
@@ -972,13 +984,22 @@ Route::prefix('v1')->group(function () {
         Route::post('/schedule-migration/migrate', [ScheduleMigrationController::class, 'migrate']);
         });
     });
+    Route::get('/public/media/{media}', [MediaController::class, 'published'])->whereUuid('media');
+    Route::get('/public/providers/{provider}/gallery', [GalleryController::class, 'published'])->whereUuid('provider');
+
     // Shared universal authenticated routes (accessible by salon admin, specialist, or portal customer)
-    Route::middleware(['auth.any'])->group(function () {
+    Route::middleware(['auth.any', \App\Http\Middleware\MediaScope::class.':organization'])->group(function () {
         // Media
+        Route::patch('/media/{media}', [MediaController::class,'rename'])->whereUuid('media');
+        Route::get('/media/{media}/recipients', [MediaController::class,'recipients'])->whereUuid('media');
+        Route::get('/media/choices', [MediaController::class, 'choices']);
         Route::post('/media/upload', [MediaController::class, 'upload']);
         Route::post('/media/upload-base64', [MediaController::class, 'uploadBase64']);
-        Route::get('/media/{media}', [MediaController::class, 'show']);
-        Route::delete('/media/{media}', [MediaController::class, 'destroy']);
+        Route::get('/media/{media}/file', [MediaController::class, 'file'])->whereUuid('media');
+        Route::put('/media/{media}/share', [MediaController::class, 'share'])->whereUuid('media');
+        Route::put('/media/{media}/publication', [MediaController::class, 'publication'])->whereUuid('media');
+        Route::get('/media/{media}', [MediaController::class, 'show'])->whereUuid('media');
+        Route::delete('/media/{media}', [MediaController::class, 'destroy'])->whereUuid('media');
     });
 });
 

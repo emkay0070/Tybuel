@@ -1,5 +1,7 @@
 'use client';
 
+import { MediaPicker } from '@/components/media/MediaLibrary';
+import { MediaImage } from '@/components/ui/MediaImage';
 import { useSpecialistAuth } from '@/contexts/SpecialistAuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -194,13 +196,13 @@ export default function ProfilePage() {
             {/* Photo */}
             <div className="relative">
               {photoPreview ? (
-                <img
+                <MediaImage
                   src={photoPreview}
                   alt="Preview"
                   className={`w-32 h-32 rounded-2xl object-cover border-4 border-card shadow-xl ${uploadPhotoMutation.isPending ? 'opacity-50' : ''}`}
                 />
               ) : profileData?.photo_url || specialist?.photo_url ? (
-                <img
+                <MediaImage
                   src={profileData?.photo_url || specialist?.photo_url || ''}
                   alt={specialist?.name || 'Profile'}
                   className={`w-32 h-32 rounded-2xl object-cover border-4 border-card shadow-xl ${uploadPhotoMutation.isPending ? 'opacity-50' : ''}`}
@@ -220,6 +222,7 @@ export default function ProfilePage() {
               </button>
             </div>
 
+            <MediaPicker actor="specialist" target="portrait" label="Choose portrait" after={()=>setPhotoPreview(null)}/>
             {/* Progress */}
             <div className="hidden sm:flex flex-col items-end pb-2">
               <span className="text-xs text-text-secondary mb-1 uppercase tracking-widest">Profile Completeness</span>
@@ -480,11 +483,12 @@ export default function ProfilePage() {
               </div>
             </div>
 
+            <MediaPicker actor="specialist" target="portfolio" label="Add portfolio photos"/>
             {profileData?.portfolio?.length > 0 ? (
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 {profileData.portfolio.map((img: string, idx: number) => (
                   <div key={idx} className="aspect-square rounded-2xl bg-surface border border-border-light overflow-hidden group relative">
-                    <img src={img} alt="Portfolio" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                    <MediaImage src={img} alt="Portfolio" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                   </div>
                 ))}
               </div>
@@ -492,7 +496,7 @@ export default function ProfilePage() {
               <div className="py-16 border-2 border-dashed border-border-light rounded-2xl flex flex-col items-center justify-center text-center">
                 <Camera className="w-12 h-12 text-text-muted mb-4" />
                 <p className="text-text-primary font-heading font-semibold mb-1">No portfolio items yet</p>
-                <p className="text-sm text-text-secondary max-w-xs">Upload images of your best work to showcase your expertise. Coming as part of the Media architecture.</p>
+                <p className="text-sm text-text-secondary max-w-xs">Choose published photos to showcase your work.</p>
               </div>
             )}
           </motion.div>

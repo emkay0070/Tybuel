@@ -253,9 +253,10 @@ class SpecialistController extends Controller
             'specialties' => $specialist->specialties,
             'languages' => $specialist->languages,
             'qualifications' => $specialist->qualifications,
-            'portfolio' => $specialist->portfolio,
+            'portfolio' => $specialist->publicPortfolio(),
             'photo' => $specialist->photo_url,
-            'profile_image' => $specialist->profile_image,
+            'photo_url' => $specialist->photo_url,
+            'profile_image' => $specialist->photo_url,
             'skills' => $specialist->skills,
             'years_experience' => $specialist->years_experience,
             'certifications' => $specialist->certifications,
@@ -272,7 +273,7 @@ class SpecialistController extends Controller
                 'name' => $specialist->provider->name,
                 'display_name' => $specialist->provider->display_name,
                 'slug' => $specialist->provider->slug,
-                'logo' => $specialist->provider->logo,
+                'logo' => $specialist->provider->logo_url,
                 'provider_type' => $specialist->provider->providerTypeKey(),
             ] : null,
             'salons' => $specialist->assignments->map(function ($assignment) {
@@ -304,8 +305,8 @@ class SpecialistController extends Controller
             'specialties' => 'nullable|array',
             'languages' => 'nullable|array',
             'qualifications' => 'nullable|array',
-            'portfolio' => 'nullable|array',
-            'photo' => 'nullable|string',
+            'portfolio' => 'prohibited',
+            'photo' => 'prohibited',
             'active' => 'sometimes|boolean',
         ]);
 
@@ -329,8 +330,8 @@ class SpecialistController extends Controller
             'specialties' => 'nullable|array',
             'languages' => 'nullable|array',
             'qualifications' => 'nullable|array',
-            'portfolio' => 'nullable|array',
-            'photo' => 'nullable|string',
+            'portfolio' => 'prohibited',
+            'photo' => 'prohibited',
             'active' => 'sometimes|boolean',
         ]);
 

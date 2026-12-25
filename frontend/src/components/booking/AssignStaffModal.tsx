@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -26,6 +27,7 @@ interface Specialist {
   specialties?: string[];
   available?: boolean;
   photo?: string;
+  photo_url?: string;
   role?: string;
 }
 
@@ -229,7 +231,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
                                 }}
                               >
                                 <div className="w-14 h-14 md:w-20 md:h-20 rounded-full bg-gradient-to-br from-brand to-brand flex items-center justify-center text-black font-bold text-lg md:text-2xl shadow-xl">
-                                  {member.name.charAt(0)}
+                                  {member.photo_url ? <MediaImage src={member.photo_url} alt={member.name} className="size-full rounded-full object-cover" /> : member.name.charAt(0)}
                                 </div>
                                 <motion.div 
                                   className={`absolute -bottom-1 -right-1 w-4 h-4 md:w-5 md:h-5 rounded-full border-2 border-black ${

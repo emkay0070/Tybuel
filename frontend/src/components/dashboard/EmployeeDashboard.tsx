@@ -23,7 +23,7 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
 
   // Get current staff member by matching user_id
   // This must be computed before the early return to maintain hooks order
-  const { data: staff = [] } = useQuery({
+  const { data: staff = [], isLoading: staffLoading, isError: staffError, refetch: refetchStaff } = useQuery({
     queryKey: ['staff', providerId],
     queryFn: () => apiClient.getStaff({ provider_id: providerId }),
     enabled: !!providerId,
@@ -38,6 +38,25 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
     queryFn: () => apiClient.getBookings({ staff_id: currentStaff?.id }),
     enabled: !!providerId && !!currentStaff,
   });
+
+  // Loading, authorization/loading failure and a genuinely missing workforce
+  // relationship are three different states — never present one as another.
+  if (staffLoading) {
+    return (
+      <div className="flex items-center justify-center h-full" role="status">
+        <p className="text-ink-soft">Loading your workspace…</p>
+      </div>
+    );
+  }
+
+  if (staffError) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full gap-3" role="alert">
+        <p className="text-ink-soft">Your team directory could not be loaded right now.</p>
+        <button className="underline text-brand-ink text-sm" onClick={() => refetchStaff()}>Retry</button>
+      </div>
+    );
+  }
 
   // If no matching staff found, show empty state
   if (!currentStaff) {

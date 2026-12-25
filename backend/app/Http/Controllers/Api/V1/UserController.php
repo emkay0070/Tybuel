@@ -28,8 +28,7 @@ class UserController extends Controller
         $user = $request->user();
         // Load providers relationship with logo media, cover image media, and business category
         $user->load(['providers.logoMedia', 'providers.coverImageMedia', 'providers.businessCategory']);
-        // Get profile photo manually since profilePhoto() returns a query builder, not a relationship
-        $user->profile_photo = $user->profilePhoto()->first();
+        $user->loadProfilePhoto();
         
         // Debug logging
         \Log::info('UserController::me response', [
@@ -77,8 +76,7 @@ class UserController extends Controller
 
         // Load providers relationship with logo media, cover image media, and business category
         $user->load(['providers.logoMedia', 'providers.coverImageMedia', 'providers.businessCategory']);
-        // Get profile photo manually since profilePhoto() returns a query builder, not a relationship
-        $user->profile_photo = $user->profilePhoto()->first();
+        $user->loadProfilePhoto();
         
         return response()->json($user);
     }
@@ -95,26 +93,18 @@ class UserController extends Controller
             'file' => 'required|file|mimes:jpeg,png,jpg,gif,webp|max:5120', // Max 5MB
         ]);
 
-        // Delete existing profile photo if any (find by uploaded_by and alt_text)
-        $existingPhoto = \App\Models\Media::where('uploaded_by', $user->id)
-            ->where('alt_text', 'like', '%profile%')
-            ->first();
-        if ($existingPhoto) {
-            $this->mediaService->delete($existingPhoto);
-        }
-
-        // Upload the media using legacy uploaded_by column
+        // Keep the previous assignment until the replacement is stored.
         $media = $this->mediaService->upload($request->file('file'), [
             'directory' => 'profile-photos',
             'uploaded_by' => $user->id, // Use legacy integer column
             'visibility' => Media::VISIBILITY_PUBLIC,
             'alt_text' => 'profile photo',
         ]);
+        $user->forceFill(['profile_media_id'=>$media->id])->saveOrFail();
 
         // Load providers relationship with logo media, cover image media, and business category
         $user->load(['providers.logoMedia', 'providers.coverImageMedia', 'providers.businessCategory']);
-        // Get profile photo manually since profilePhoto() returns a query builder, not a relationship
-        $user->profile_photo = $user->profilePhoto()->first();
+        $user->loadProfilePhoto();
         
         return response()->json($user);
     }
@@ -127,18 +117,11 @@ class UserController extends Controller
     {
         $user = $request->user();
 
-        // Delete the profile photo media (find by uploaded_by and alt_text)
-        $profilePhoto = \App\Models\Media::where('uploaded_by', $user->id)
-            ->where('alt_text', 'like', '%profile%')
-            ->first();
-        if ($profilePhoto) {
-            $this->mediaService->delete($profilePhoto);
-        }
+        $user->forceFill(['profile_media_id'=>null])->saveOrFail();
 
         // Load providers relationship with logo media, cover image media, and business category
         $user->load(['providers.logoMedia', 'providers.coverImageMedia', 'providers.businessCategory']);
-        // Get profile photo manually since profilePhoto() returns a query builder, not a relationship
-        $user->profile_photo = $user->profilePhoto()->first();
+        $user->loadProfilePhoto();
         
         return response()->json($user);
     }

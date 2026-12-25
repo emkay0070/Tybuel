@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion } from 'framer-motion';
 import { ArrowRight, Scissors } from 'lucide-react';
 import { Provider, Theme, Brand, Colors } from '@/services/PublicProviderExperienceResolver';
@@ -38,7 +39,7 @@ export default function HeroSection({ provider, theme, brand, colors, bookingUrl
         >
           {/* Logo/Icon */}
           {provider.logo_url ? (
-            <img
+            <MediaImage
               src={provider.logo_url}
               alt={provider.name}
               className="w-20 h-20 mx-auto mb-8 rounded-2xl object-cover"

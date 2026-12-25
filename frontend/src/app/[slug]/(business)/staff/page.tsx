@@ -1,8 +1,9 @@
 'use client';
 
+import { MediaPicker } from '@/components/media/MediaLibrary';
 import { useEffect, useState, useMemo, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Pencil, ArrowLeft, ChevronDown, Clock, SlidersHorizontal, Users, Search, Plus, X, CalendarDays, ChevronRight, Mail, MessageSquare, Phone, Scissors } from 'lucide-react';
+import { Camera, Pencil, ArrowLeft, ChevronDown, Clock, SlidersHorizontal, Users, Search, Plus, X, CalendarDays, ChevronRight, Mail, MessageSquare, Phone, Scissors, MapPin, Star, Briefcase } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import Image from 'next/image';
 import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
@@ -21,6 +22,7 @@ interface Member {
   active: boolean;
   specialist_id?: string;
   job_title?: string;
+  profession?: string;
   photo_url?: string;
   created_at?: string;
   phone?: string;
@@ -50,13 +52,13 @@ function describe(member:Member, rows:Appointment[]|undefined, now:Date):StaffMe
   const schedule=linked.filter(b=>b.originalDate===local.date).sort((a,b)=>a.start-b.start);
   const open=schedule.filter(b=>!['cancelled','canceled','rejected','no_show','expired','completed','resolved'].includes(b.status)&&!b.resolution?.outcome);
   const next=open.find(b=>b.upcoming);
-  const known=!!rows && (!!member.specialist_id||linked.length>0);
+  const known=!!rows;
   const status = !member.active?'Inactive':!known?'Schedule unavailable':
     open.some(b=>[b.status,b.operational_state].some(v=>['in_progress','in-progress','in_service'].includes(v||'')))?'In service':
     open.some(b=>b.active)?'Checked in':
     open.some(b=>b.start<=local.minute&&local.minute<b.start+b.duration)?'Booked now':
     next?'Upcoming':'No remaining bookings';
-  return {...member,role:member.job_title||'Team member',status,schedule,next,known,
+  return {...member,role:member.job_title||member.profession||'Team member',status,schedule,next,known,
     completed:linked.filter(b=>b.status==='completed').length};
 }
 function Portrait({member,hero=false,compact=false}:{member:StaffMember;hero?:boolean;compact?:boolean}) {
@@ -99,13 +101,172 @@ function hoursForWeek(hours:Member['hours'], today:string){
   return groups;
 }
 
-function ProfileDrawer({member,onClose,slug,edit}:{edit?:()=>void;member:StaffMember;onClose:()=>void;slug:string}){
+type Workforce = {
+  access_role?: string|null; provider_user_id?: string|null; invitation_pending?: boolean;
+  professional?: boolean; specialist_id?: string|null; assignment_status?: string|null;
+  profession_id?: string|null; profession?: string|null;
+};
+type DetailService = { id:string; name:string; description?:string|null; price?:number|string|null; duration?:number|null; category?:string|null; skill_level?:string|null; price_override?:number|string|null };
+type DetailReview = { id:string; rating:number; comment?:string|null; author?:string|null; date?:string|null };
+type StaffDetail = {
+  id:string; user_id?:string|null; name:string; phone?:string|null; email?:string|null;
+  photo_url?:string|null; active?:boolean; rating?:number|null; review_count?:number;
+  total_bookings?:number; bio?:string|null; experience_years?:number|null;
+  location?:{ id:string; name:string; address?:string|null }|null;
+  services?:DetailService[]; reviews?:DetailReview[]; workforce?:Workforce;
+};
+type FutureBooking = { date:string; time?:string|null; status:string; customer?:string|null };
+
+// Team member details controls — three independent dimensions:
+// (1) workspace access role, (2) professional responsibilities,
+// (3) profession (only while professional) + (4) assigned services.
+// Server enforces authority; this section only surfaces it.
+function WorkforceSection({memberId,canManage,detailData,detailLoading}:{memberId:string;canManage:boolean;detailData?:StaffDetail;detailLoading?:boolean}){
+  const cache=useQueryClient();
+  const [msg,setMsg]=useState('');
+  const [err,setErr]=useState('');
+  const [future,setFuture]=useState<FutureBooking[]|null>(null);
+  const [saving,setSaving]=useState(false);
+  const servicesQuery=useQuery({
+    queryKey:['services','provider'],
+    queryFn:()=>apiClient.getServices({}),
+    enabled:canManage,
+    staleTime:60_000,
+  });
+  const professionsQuery=useQuery({
+    queryKey:['professions'],
+    queryFn:()=>apiClient.getProfessions(),
+    staleTime:5*60_000,
+  });
+  const workforce:Workforce|undefined=detailData?.workforce;
+  const allocated:DetailService[]=(detailData?.services??[]) as DetailService[];
+  const allServices:{id:string;name:string}[]=Array.isArray(servicesQuery.data)?servicesQuery.data:(servicesQuery.data?.data??[]);
+  const professionOptions:{id:string;name:string}[]=Array.isArray(professionsQuery.data)?professionsQuery.data:(professionsQuery.data?.data??[]);
+  const [selectedIds,setSelectedIds]=useState<string[]|null>(null);
+  const checked=selectedIds??allocated.map(s=>s.id);
+  if(!canManage)return null;
+
+  async function save(payload:Record<string,unknown>){
+    setSaving(true);setErr('');setMsg('');
+    try{
+      await apiClient.put('/v1/staff/'+memberId+'/workforce',payload);
+      await cache.invalidateQueries({queryKey:['staff-member',memberId]});
+      await cache.invalidateQueries({queryKey:['staff']});
+      setFuture(null);
+      setMsg('Saved.');
+    }catch(e){
+      const d=(e as {response?:{data?:{message?:string;code?:string;future_bookings?:FutureBooking[]}}})?.response?.data;
+      if(d?.code==='FUTURE_BOOKINGS'&&d.future_bookings){setFuture(d.future_bookings);}
+      else setErr(d?.message||'Could not save. Please try again.');
+    }finally{setSaving(false);}
+  }
+  async function saveServices(){
+    setSaving(true);setErr('');setMsg('');
+    try{
+      await apiClient.put('/v1/staff/'+memberId+'/services',{service_ids:checked});
+      await cache.invalidateQueries({queryKey:['staff-member',memberId]});
+      setSelectedIds(null);
+      setMsg('Services updated.');
+    }catch(e){
+      const d=(e as {response?:{data?:{message?:string}}})?.response?.data;
+      setErr(d?.message||'Could not save services. Please try again.');
+    }finally{setSaving(false);}
+  }
+
+  const selectCls='min-h-11 w-full rounded-2xl bg-panel-2 px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-brand';
+  return <section className="rounded-[22px] bg-panel p-4" aria-label="Team management">
+    <div className="flex items-center justify-between gap-2">
+      <h3 className="font-display text-base font-semibold">Team management</h3>
+      {workforce?.invitation_pending&&<span className="rounded-full bg-panel-2 px-2 py-0.5 text-xs text-ink-soft">Invite pending</span>}
+    </div>
+    {detailLoading?<p className="mt-2 text-ink-soft">Loading…</p>:<>
+      {/* 1. Workspace access role */}
+      <div className="mt-3 space-y-1.5">
+        <label className="text-sm text-ink-soft" htmlFor={'role-'+memberId}>Workspace access</label>
+        <select id={'role-'+memberId} className={selectCls} value={workforce?.access_role??''} disabled={saving||!workforce?.access_role}
+          onChange={e=>save({access_role:e.target.value})}>
+          {!workforce?.access_role&&<option value="">No workspace access yet</option>}
+          {['owner','manager','staff','receptionist'].map(r=><option key={r} value={r}>{r[0].toUpperCase()+r.slice(1)}</option>)}
+        </select>
+        <p className="text-xs text-ink-soft">Access authority only — never derived from profession.</p>
+      </div>
+      {/* 2. Professional responsibilities */}
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-panel-2 px-3 py-2.5">
+        <span className="min-w-0">
+          <strong className="block text-sm font-medium">Professional responsibilities</strong>
+          <span className="block text-xs text-ink-soft">{workforce?.professional?'Service delivery enabled':'Not delivering services'}</span>
+        </span>
+        <button type="button" role="switch" aria-checked={!!workforce?.professional} disabled={saving}
+          onClick={()=>save({professional:!workforce?.professional})}
+          className={'relative h-7 w-12 shrink-0 rounded-full transition-colors '+(workforce?.professional?'bg-brand':'bg-panel')}>
+          <span className={'absolute top-1 size-5 rounded-full bg-white shadow transition-all '+(workforce?.professional?'left-6':'left-1')}/>
+        </button>
+      </div>
+      {/* Future appointments must be reviewed before deactivation */}
+      {future&&<div className="mt-3 rounded-2xl bg-bad/10 p-3" role="alert">
+        <p className="text-sm font-medium text-bad">This professional still has future appointments:</p>
+        <ul className="mt-1 max-h-28 space-y-0.5 overflow-y-auto text-xs text-ink">
+          {future.map((b,i)=><li key={i}>{b.date}{b.time?' · '+b.time:''} · {b.status}{b.customer?' · '+b.customer:''}</li>)}
+        </ul>
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" variant="secondary" disabled={saving} onClick={()=>setFuture(null)}>Keep services</Button>
+          <Button size="sm" variant="danger" disabled={saving} onClick={()=>save({professional:false,confirm_future:true})}>
+            {saving?'Removing…':'Remove anyway'}
+          </Button>
+        </div>
+      </div>}
+      {/* 3. Profession — only while professional responsibilities are on */}
+      {workforce?.professional&&<div className="mt-3 space-y-1.5">
+        <label className="text-sm text-ink-soft" htmlFor={'profession-'+memberId}>Profession</label>
+        <select id={'profession-'+memberId} className={selectCls} value={workforce?.profession_id??''} disabled={saving}
+          onChange={e=>save({profession_id:e.target.value||null})}>
+          <option value="">No profession</option>
+          {professionOptions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </div>}
+      {/* 4. Assigned services */}
+      <div className="mt-4 border-t border-edge/60 pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold">Assigned services</h4>
+          <span className="text-xs text-ink-soft">{checked.length} selected</span>
+        </div>
+        {!workforce?.professional
+          ? <p className="mt-2 text-xs text-ink-soft">Enable professional responsibilities to allocate services.</p>
+          : servicesQuery.isLoading?<p className="mt-2 text-xs text-ink-soft">Loading services…</p>
+          : allServices.length===0?<p className="mt-2 text-xs text-ink-soft">No services in this business yet.</p>
+          :<>
+            <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+              {allServices.map(s=>{
+                const on=checked.includes(s.id);
+                return <label key={s.id} className={'flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-2 text-sm '+(on?'bg-brand/10 font-medium':'hover:bg-panel-2')}>
+                  <input type="checkbox" className="size-4 accent-brand" checked={on} disabled={saving}
+                    onChange={()=>setSelectedIds(on?checked.filter(id=>id!==s.id):[...checked,s.id])}/>
+                  <span className="min-w-0 truncate">{s.name}</span>
+                </label>;
+              })}
+            </div>
+            <Button size="sm" className="mt-2" disabled={saving} onClick={saveServices}>{saving?'Saving…':'Save services'}</Button>
+          </>}
+        {allocated.length>0&&selectedIds===null&&<p className="mt-2 text-xs text-ink-soft">Allocated: {allocated.map(s=>s.name).join(', ')}</p>}
+      </div>
+      {msg&&<p role="status" className="mt-3 text-xs text-ok">{msg}</p>}
+      {err&&<p role="alert" className="mt-3 text-xs text-bad">{err}</p>}
+    </>}
+  </section>;
+}
+
+function ProfileDrawer({member,onClose,slug,edit,canManage}:{edit?:()=>void;member:StaffMember;onClose:()=>void;slug:string;canManage?:boolean}){
   const dialog=useRef<HTMLDialogElement>(null);
   const container=useRef<HTMLDivElement>(null);
   const {scrollY}=useScroll({container});
   const fade=useTransform(scrollY,[24,168],[1,0]);
   const compact=useTransform(scrollY,[142,208],[0,1]);
   const spacer=useTransform(scrollY,[142,208],[1,0]);
+  const detail=useQuery<StaffDetail>({
+    queryKey:['staff-member',member.id],
+    queryFn:()=>apiClient.get('/v1/staff/'+member.id),
+  });
+  const info=detail.data;
   useEffect(()=>{
     const node=dialog.current!;
     const overflow=document.body.style.overflow;
@@ -113,7 +274,15 @@ function ProfileDrawer({member,onClose,slug,edit}:{edit?:()=>void;member:StaffMe
     node.showModal();
     return ()=>{node.close();document.body.style.overflow=overflow};
   },[]);
-  const phone=member.phone?.replace(/[^+0-9]/g,'');
+  const displayEmail=info?.email??member.email;
+  const displayPhone=info?.phone??member.phone;
+  const phone=displayPhone?.replace(/[^+0-9]/g,'');
+  const displayLocation=info?.location?.name??member.location;
+  const locationAddress=info?.location?.address;
+  const displayServices=info?.services??[];
+  const reviews=info?.reviews??[];
+  const isActive=info?.active??member.active;
+  const professionLabel=info?.workforce?.profession??member.profession;
   const today=new Intl.DateTimeFormat('en-GB',{weekday:'long',timeZone:member.timezone}).format(new Date());
   const contact='relative grid size-11 shrink-0 place-items-center rounded-full bg-black/25 text-white backdrop-blur-md transition hover:bg-black/40';
   const summary='flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 font-medium [&::-webkit-details-marker]:hidden';
@@ -126,7 +295,7 @@ function ProfileDrawer({member,onClose,slug,edit}:{edit?:()=>void;member:StaffMe
         <button aria-label="Close profile" className={contact} onClick={onClose}><ArrowLeft size={20}/></button>
         <motion.div aria-hidden="true" style={{flexGrow:spacer}} className="basis-0"/>
         {phone&&<><a aria-label="Call" className={contact} href={'tel:'+phone}><Phone size={17}/></a><a aria-label="Message" href={'sms:'+phone} className={contact}><MessageSquare size={17}/></a></>}
-        {member.email&&<a aria-label="Email" className={contact} href={'mailto:'+encodeURIComponent(member.email).replace('%40','@')}><Mail size={17}/></a>}
+        {displayEmail&&<a aria-label="Email" className={contact} href={'mailto:'+encodeURIComponent(displayEmail).replace('%40','@')}><Mail size={17}/></a>}
         <motion.div style={{opacity:compact,flexGrow:compact}} className="relative flex min-w-0 basis-0 items-center justify-end gap-2 overflow-hidden text-right">
           <strong className="min-w-0 truncate font-display text-sm">{member.name}</strong>
           <Portrait member={member} compact/>
@@ -149,6 +318,73 @@ function ProfileDrawer({member,onClose,slug,edit}:{edit?:()=>void;member:StaffMe
             <CalendarDays size={19} className="text-brand-ink"/>Appointments<ChevronRight size={17} className="ml-auto"/>
           </a>
           {edit&&<button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-panel px-4 font-medium" onClick={edit}><Pencil size={17}/>Edit specialist</button>}
+          <section className="rounded-[22px] bg-panel p-4" aria-label="Details">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-base font-semibold">Details</h3>
+              <span className={'rounded-full px-2.5 py-0.5 text-xs font-medium '+(isActive?'bg-ok/10 text-ok':'bg-panel-2 text-ink-soft')}>
+                {isActive?'Active':'Inactive'}
+              </span>
+            </div>
+            <dl className="mt-3 space-y-2.5">
+              <div className="flex items-start gap-3">
+                <Mail size={16} className="mt-0.5 shrink-0 text-ink-soft"/>
+                <div className="min-w-0 flex-1">
+                  <dt className="text-xs text-ink-soft">Email</dt>
+                  <dd className="break-all font-medium">
+                    {displayEmail?<a className="underline-offset-2 hover:underline" href={'mailto:'+encodeURIComponent(displayEmail).replace('%40','@')}>{displayEmail}</a>:<span className="font-normal text-ink-soft">Not provided</span>}
+                  </dd>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Phone size={16} className="mt-0.5 shrink-0 text-ink-soft"/>
+                <div className="min-w-0 flex-1">
+                  <dt className="text-xs text-ink-soft">Phone</dt>
+                  <dd className="font-medium tabular-nums">
+                    {displayPhone?<a className="underline-offset-2 hover:underline" href={'tel:'+phone}>{displayPhone}</a>:<span className="font-normal text-ink-soft">Not provided</span>}
+                  </dd>
+                </div>
+              </div>
+              {displayLocation&&<div className="flex items-start gap-3">
+                <MapPin size={16} className="mt-0.5 shrink-0 text-ink-soft"/>
+                <div className="min-w-0 flex-1">
+                  <dt className="text-xs text-ink-soft">Location</dt>
+                  <dd className="font-medium">{displayLocation}{locationAddress&&<span className="block text-xs font-normal text-ink-soft">{locationAddress}</span>}</dd>
+                </div>
+              </div>}
+              {(member.job_title||professionLabel)&&<div className="flex items-start gap-3">
+                <Briefcase size={16} className="mt-0.5 shrink-0 text-ink-soft"/>
+                <div className="min-w-0 flex-1">
+                  <dt className="text-xs text-ink-soft">Role & profession</dt>
+                  <dd className="font-medium">{[member.job_title,professionLabel&&professionLabel!==member.job_title?professionLabel:null].filter(Boolean).join(' · ')}</dd>
+                </div>
+              </div>}
+              {info?.experience_years!=null&&<div className="flex items-start gap-3">
+                <Clock size={16} className="mt-0.5 shrink-0 text-ink-soft"/>
+                <div className="min-w-0 flex-1">
+                  <dt className="text-xs text-ink-soft">Experience</dt>
+                  <dd className="font-medium">{info.experience_years} {info.experience_years===1?'year':'years'}</dd>
+                </div>
+              </div>}
+            </dl>
+            {info?.bio&&<p className="mt-3 border-t border-edge/60 pt-3 text-sm leading-relaxed text-ink-soft">{info.bio}</p>}
+            {info&&<div className="mt-3 grid grid-cols-3 gap-2 border-t border-edge/60 pt-3 text-center">
+              <div className="rounded-xl bg-panel-2 px-2 py-2">
+                <strong className="block text-base font-semibold tabular-nums">{info.total_bookings??0}</strong>
+                <span className="text-[11px] text-ink-soft">Bookings</span>
+              </div>
+              <div className="rounded-xl bg-panel-2 px-2 py-2">
+                <strong className="flex items-center justify-center gap-1 text-base font-semibold tabular-nums">
+                  <Star size={13} className="text-brand-ink"/>{Number(info.rating??0).toFixed(1)}
+                </strong>
+                <span className="text-[11px] text-ink-soft">{info.review_count??0} reviews</span>
+              </div>
+              <div className="rounded-xl bg-panel-2 px-2 py-2">
+                <strong className="block text-base font-semibold tabular-nums">{displayServices.length||member.skills.length}</strong>
+                <span className="text-[11px] text-ink-soft">Services</span>
+              </div>
+            </div>}
+          </section>
+          {canManage&&<WorkforceSection memberId={member.id} canManage detailData={info} detailLoading={detail.isLoading}/>}
           <section className="rounded-[22px] bg-panel p-4">
             <div className="flex items-center justify-between gap-2"><h3 className="font-display text-base font-semibold">Today</h3>
               <span className="text-right text-xs text-ink-soft">{member.status==='Upcoming'&&member.next?'Next at '+member.next.time:member.status}</span>
@@ -160,9 +396,32 @@ function ProfileDrawer({member,onClose,slug,edit}:{edit?:()=>void;member:StaffMe
           </section>
           <details className="group rounded-[22px] bg-panel">
             <summary className={summary}><Scissors size={18} className="text-brand-ink"/>Services
-              <span className="ml-auto text-ink-soft">{member.skills.length||''}</span><ChevronDown size={17} className="transition-transform group-open:rotate-180"/></summary>
-            <div className="space-y-2 px-4 pb-4 text-ink-soft">{member.skills.length?member.skills.map(skill=><p key={skill}>{skill}</p>):'No linked services recorded.'}</div>
+              <span className="ml-auto text-ink-soft">{displayServices.length||member.skills.length||''}</span><ChevronDown size={17} className="transition-transform group-open:rotate-180"/></summary>
+            <div className="space-y-2 px-4 pb-4 text-ink-soft">
+              {displayServices.length
+                ? displayServices.map(s=><div key={s.id} className="flex items-start justify-between gap-3 border-t border-edge/40 pt-2 first:border-t-0 first:pt-0">
+                    <span className="min-w-0">
+                      <strong className="block font-medium text-ink">{s.name}</strong>
+                      {(s.category||s.duration||s.skill_level)&&<span className="block text-xs text-ink-soft">{[s.category,s.duration?s.duration+' min':null,s.skill_level].filter(Boolean).join(' · ')}</span>}
+                    </span>
+                    {(s.price_override??s.price)!=null&&<span className="shrink-0 text-xs font-medium text-ink tabular-nums">{Number(s.price_override??s.price).toFixed(2)}</span>}
+                  </div>)
+                : member.skills.length?member.skills.map(skill=><p key={skill}>{skill}</p>):'No linked services recorded.'}
+            </div>
           </details>
+          {reviews.length>0&&<details className="group rounded-[22px] bg-panel">
+            <summary className={summary}><Star size={18} className="text-brand-ink"/>Reviews
+              <span className="ml-auto text-ink-soft">{reviews.length}</span><ChevronDown size={17} className="transition-transform group-open:rotate-180"/></summary>
+            <div className="space-y-3 px-4 pb-4">
+              {reviews.map(r=><div key={r.id} className="border-t border-edge/40 pt-2 first:border-t-0 first:pt-0">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <strong className="font-medium text-ink">{r.author||'Customer'}</strong>
+                  <span className="flex items-center gap-1 tabular-nums text-ink-soft"><Star size={12} className="text-brand-ink"/>{r.rating}</span>
+                </div>
+                {r.comment&&<p className="mt-1 text-xs text-ink-soft">{r.comment}</p>}
+              </div>)}
+            </div>
+          </details>}
           <details className="group rounded-[22px] bg-panel">
             <summary className={summary}><Clock size={18} className="text-brand-ink"/>Working hours<ChevronDown size={17} className="ml-auto transition-transform group-open:rotate-180"/></summary>
             <div className="px-4 pb-4">
@@ -176,7 +435,7 @@ function ProfileDrawer({member,onClose,slug,edit}:{edit?:()=>void;member:StaffMe
                 })}</>:<p className="text-ink-soft">Regular hours unavailable</p>}
             </div>
           </details>
-          <p className="text-center text-xs text-ink-soft">{[member.location,member.created_at?'Since '+member.created_at.slice(0,4):null].filter(Boolean).join(' · ')}</p>
+          <p className="text-center text-xs text-ink-soft">{[displayLocation,member.created_at?'Since '+member.created_at.slice(0,4):null].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
     </motion.div>
@@ -213,7 +472,19 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
   const [photo,setPhoto]=useState<File>();
   const staffPhotoPreview=useMemo(()=>photo?URL.createObjectURL(photo):undefined,[photo]);
   useEffect(()=>()=>{if(staffPhotoPreview)URL.revokeObjectURL(staffPhotoPreview)},[staffPhotoPreview]);
-  const [inviteRole, setInviteRole] = useState<'staff' | 'specialist' | 'manager' | 'receptionist'>('staff');
+  // Invitation configuration is split exactly as the workspace models it:
+  // position/profession (identity only), workspace access authority (the
+  // supported access roles), and authorized location scope. A position or
+  // profession NEVER derives elevated permissions — only the access choice does.
+  const FIXED_POSITIONS = ['Receptionist', 'Manager', 'General team member'];
+  const [invitePosition, setInvitePosition] = useState('');
+  const [inviteAccess, setInviteAccess] = useState<'team' | 'manager' | 'receptionist'>('team');
+  const [inviteLocation, setInviteLocation] = useState('');
+  const inviteRoleFor = (access: typeof inviteAccess, position: string): 'staff' | 'manager' | 'receptionist' | 'specialist' =>
+    access === 'manager' ? 'manager'
+    : access === 'receptionist' ? 'receptionist'
+    : position.startsWith('pro:') ? 'specialist'
+    : 'staff';
   // Verify user is authenticated
   useEffect(() => {
     if (!isRoleLoading && !user) {
@@ -267,12 +538,12 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
           setInvitationLink(result.join_url);
           setSharingTitle('Invite '+staffForm.name);
         } catch {
-          setInviteError('Specialist added. The invitation could not be created.');
+          setInviteError('Team member added. The invitation could not be created.');
         }
       }
     } catch (err) {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setAddError(message || `Failed to save ${terminology.specialist.toLowerCase()}. Please try again.`);
+      setAddError(message || 'Failed to save this team member. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -291,6 +562,14 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
   const professions: { id: string; name: string }[] = Array.isArray(professionsData)
     ? professionsData
     : (professionsData?.data ?? []);
+  // Computed after the professions registry is resolved (render-order safe).
+  const positionOptions = [
+    { value: '', label: 'Select a position' },
+    ...FIXED_POSITIONS.map((p) => ({ value: 'pos:' + p, label: p })),
+    ...professions.map((p) => ({ value: 'pro:' + p.id, label: p.name })),
+  ];
+  const positionLabel =
+    positionOptions.find((o) => o.value === invitePosition)?.label ?? 'team member';
   const [now,setNow]=useState(()=>new Date());
   useEffect(()=>{
     const timer=setInterval(()=>setNow(new Date()),30000);
@@ -381,18 +660,18 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
           <>
             {/* Header */}
             <div className="flex items-center justify-between gap-2">
-              <h1 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">{terminology.specialistPlural} <span className="text-base font-normal text-ink-soft">{data?.length}</span></h1>
+              <h1 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">Team <span className="text-base font-normal text-ink-soft">{data?.length}</span></h1>
               <div className="flex items-center gap-2">
                 {canInvite&&<Button variant="secondary" size="icon" className="!size-11" aria-label="Invite team member" onClick={()=>{setInviteError('');setInviteOpen(true)}}><Mail size={18}/></Button>}
-                {canManage&&<Button className="!min-h-11" aria-label="Add specialist" onClick={()=>openForm()}><Plus size={18}/><span className="hidden sm:inline">Add {terminology.specialist}</span></Button>}
+                {canManage&&<Button className="!min-h-11" aria-label="Add team member" onClick={()=>openForm()}><Plus size={18}/><span className="hidden sm:inline">Add team member</span></Button>}
               </div>
             </div>
             {inviteError&&!inviteOpen&&<p role="alert" className="text-sm text-bad">{inviteError}</p>}
             <div className="flex items-center gap-2 rounded-[18px] bg-panel py-1 pl-4 pr-1 focus-within:ring-2 focus-within:ring-brand/50">
               <Search size={18} className="shrink-0 text-ink-soft"/>
-              <input type="search" aria-label="Search team" placeholder="Search specialists" value={searchTerm} onChange={e=>setSearchTerm(e.target.value)}
+              <input type="search" aria-label="Search team" placeholder="Search team members" value={searchTerm} onChange={e=>setSearchTerm(e.target.value)}
                 className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-soft"/>
-              <ResponsiveChoice title="Availability" filterTitle="Filter specialists" value={activeFilter} change={setActiveFilter}
+              <ResponsiveChoice title="Availability" filterTitle="Filter team members" value={activeFilter} change={setActiveFilter}
                 options={[{value:'All',label:'All statuses',count:staff.length},...Object.keys(badges).map(key=>({value:key,label:key,count:staff.filter(s=>s.status===key).length}))]}>
                 <SlidersHorizontal size={19}/>
               </ResponsiveChoice>
@@ -403,7 +682,7 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
               <StaffSkeleton cardsOnly/>
             ) : filteredStaff.length === 0 ? (
               <div className="text-center py-12 text-ink-soft">
-                {searchTerm || activeFilter !== 'All' ? 'No staff match your filters.' : 'No staff members yet.'}
+                {searchTerm || activeFilter !== 'All' ? 'No team members match your filters.' : 'No team members yet.'}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
@@ -420,16 +699,16 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
             <AnimatePresence>
               {selectedStaff && (
                 <ProfileDrawer
-                  slug={slug} member={selectedStaff} edit={canManage?()=>openForm(selectedStaff):undefined}
+                  slug={slug} member={selectedStaff} edit={canManage?()=>openForm(selectedStaff):undefined} canManage={canManage}
                   onClose={() => setSelectedStaff(null)}
                 />
               )}
             </AnimatePresence>
-            {isAddModalOpen&&canManage&&<WorkspaceSheet full title={editing?'Edit specialist':'Add specialist'}
+            {isAddModalOpen&&canManage&&<WorkspaceSheet full title={editing?'Edit team member':'Add team member'}
               close={()=>{if(!isSubmitting)setIsAddModalOpen(false)}}
               footer={<div>{addError&&<p role="alert" className="mb-2 text-sm text-bad">{addError}</p>}
                 <Button form="specialist-form" type="submit" size="lg" className="w-full" disabled={isSubmitting}>
-                  {isSubmitting?'Saving…':editing?'Save changes':'Add specialist'}
+                  {isSubmitting?'Saving…':editing?'Save changes':'Add team member'}
                 </Button></div>}>
               <form id="specialist-form" onSubmit={handleAddStaff} className="grid gap-4">
                 <div className="text-center">
@@ -445,6 +724,7 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
                 <section className="grid gap-4 rounded-[22px] bg-panel p-4">
                   <h3 className="font-display font-semibold">Personal information</h3>
                   <RoundedInput label="Full name *" required autoComplete="name" placeholder="Enter full name" value={staffForm.name} onChange={e=>setStaffForm({...staffForm,name:e.target.value})}/>
+                  {editing&&<MediaPicker target="staff" entity={editing.id} after={()=>setIsAddModalOpen(false)}/>}
                   {!editing&&<div className="space-y-1.5"><p className="text-sm text-ink-soft">Profession</p>
                     <ResponsiveChoice title="Profession" value={staffForm.professionId} change={professionId=>setStaffForm({...staffForm,professionId})}
                       options={[{value:'',label:'Select profession'},...professions.map(p=>({value:p.id,label:p.name}))]}/>
@@ -460,15 +740,33 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
             </WorkspaceSheet>}
             {inviteOpen&&canInvite&&<WorkspaceSheet title="Invite team member" close={()=>{if(!isSubmitting)setInviteOpen(false)}}>
               <div className="grid gap-4">
-                <ResponsiveChoice title="Invitation role" value={inviteRole} change={value=>setInviteRole(value as typeof inviteRole)}
-                  options={['staff','specialist','manager','receptionist'].map(value=>({value,label:value[0].toUpperCase()+value.slice(1)}))}/>
+                <div className="space-y-1.5">
+                  <p className="text-sm text-ink-soft">Position or profession</p>
+                  <ResponsiveChoice title="Position or profession" value={invitePosition} change={setInvitePosition}
+                    options={positionOptions}/>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-sm text-ink-soft">Workspace access</p>
+                  <ResponsiveChoice title="Workspace access" value={inviteAccess} change={value=>setInviteAccess(value as typeof inviteAccess)}
+                    options={[{value:'team',label:'Team member'},{value:'manager',label:'Manager'},{value:'receptionist',label:'Receptionist'}]}/>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-sm text-ink-soft">Location</p>
+                  <ResponsiveChoice title="Location" value={inviteLocation} change={setInviteLocation}
+                    options={[{value:'',label:'All my authorized locations'},...(activeProvider?.locations??[]).map((l:{id:string;name:string})=>({value:l.id,label:l.name}))]}/>
+                </div>
                 {inviteError&&<p role="alert" className="text-sm text-bad">{inviteError}</p>}
-                <Button size="lg" disabled={isSubmitting} onClick={async()=>{
+                <Button size="lg" disabled={isSubmitting||!invitePosition} onClick={async()=>{
                   setIsSubmitting(true);
                   try{
-                    const result=await apiClient.createInvitation({role:inviteRole});
+                    const payload: { role: 'staff' | 'manager' | 'receptionist' | 'specialist'; location_id?: string; profession_id?: string } = { role: inviteRoleFor(inviteAccess, invitePosition) };
+                    // Position/profession (identity) travels with the invite;
+                    // only an explicit profession marks a service professional.
+                    if (invitePosition.startsWith('pro:')) payload.profession_id = invitePosition.slice(4);
+                    if (inviteLocation) payload.location_id = inviteLocation;
+                    const result=await apiClient.createInvitation(payload);
                     if(!result.join_url)throw Error();
-                    setSharingTitle('Invite '+inviteRole);
+                    setSharingTitle('Invite '+positionLabel);
                     setInvitationLink(result.join_url);
                     setInviteOpen(false);
                   }catch{setInviteError('Could not create invitation. Please try again.')}

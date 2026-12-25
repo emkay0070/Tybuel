@@ -1,5 +1,7 @@
 'use client';
 
+import { MediaPicker } from '@/components/media/MediaLibrary';
+import { MediaAssetImage, MediaImage } from '@/components/ui/MediaImage';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -15,7 +17,77 @@ import { DEFAULT_CURRENCY, formatCurrency } from '@/lib/currency';
 import { ServicesSkeleton } from '@/components/ui/DirectorySkeletons';
 
 const durationLabel = (minutes: number) => minutes > 0 ? minutes + ' min' : 'Duration not set';
-const serviceImage = (service: Service) => service.image_url || (service.image_path ? '/backend/storage/'+service.image_path : '');
+
+// Service details — Assigned professionals.
+// Writes the SAME canonical specialist_service allocation the Team member
+// details Services section writes (replace semantics for this service only).
+type AllocRow = { id:string; name:string; specialist_id?:string|null };
+function AssignedProfessionals({serviceId,providerId,canManage}:{serviceId:string;providerId:string;canManage:boolean}){
+  const cache=useQueryClient();
+  const [saving,setSaving]=useState(false);
+  const [msg,setMsg]=useState('');
+  const [err,setErr]=useState('');
+  const detail=useQuery({
+    queryKey:['service-detail',serviceId],
+    queryFn:()=>apiClient.get('/v1/services/'+serviceId),
+  });
+  const staffQuery=useQuery({
+    queryKey:['staff',providerId,'directory'],
+    queryFn:()=>apiClient.getStaff({provider_id:providerId,directory:1}),
+    enabled:!!providerId,
+  });
+  const allocatedSpecialistIds:string[]=(detail.data?.available_specialists??[]).map((s:{id:string})=>s.id);
+  // Eligible professionals = team members holding a professional assignment.
+  const candidates:AllocRow[]=(staffQuery.data??[]).filter((s:AllocRow)=>!!s.specialist_id);
+  const [picked,setPicked]=useState<string[]|null>(null); // staff ids
+  const checked=picked??candidates.filter(s=>allocatedSpecialistIds.includes(s.specialist_id!)).map(s=>s.id);
+
+  async function save(){
+    setSaving(true);setMsg('');setErr('');
+    try{
+      await apiClient.put('/v1/services/'+serviceId+'/professionals',{staff_ids:checked});
+      await cache.invalidateQueries({queryKey:['service-detail',serviceId]});
+      setPicked(null);
+      setMsg('Assigned professionals updated.');
+    }catch(e){
+      const d=(e as {response?:{data?:{message?:string}}})?.response?.data;
+      setErr(d?.message||'Could not update allocations.');
+    }finally{setSaving(false);}
+  }
+
+  return <section className="border-t border-edge pt-5" aria-label="Assigned professionals">
+    <div className="flex items-center justify-between gap-2">
+      <h4 className="text-sm font-semibold text-ink">Assigned professionals</h4>
+      <span className="text-xs text-ink-soft">{checked.length} allocated</span>
+    </div>
+    {detail.isLoading||staffQuery.isLoading
+      ? <p className="mt-2 text-sm text-ink-soft">Loading…</p>
+      : candidates.length===0
+        ? <p className="mt-2 text-sm text-ink-soft">No professionals in this business yet. Enable professional responsibilities on a team member first.</p>
+        :<>
+          {allocatedSpecialistIds.length===0&&picked===null&&
+            <p className="mt-2 text-sm text-ink-soft">No professional is allocated to this service yet — bookings cannot select a performer for it.</p>}
+          <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">
+            {candidates.map(s=>{
+              const on=checked.includes(s.id);
+              return <label key={s.id} className={'flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-2 text-sm '+(on?'bg-brand/10 font-medium':'hover:bg-brand/20')}>
+                <input type="checkbox" className="size-4 accent-brand" checked={on} disabled={!canManage||saving}
+                  onChange={()=>setPicked(on?checked.filter(id=>id!==s.id):[...checked,s.id])}/>
+                <span className="min-w-0 truncate text-ink">{s.name}</span>
+              </label>;
+            })}
+          </div>
+          {canManage&&<button type="button" onClick={save} disabled={saving}
+            className="mt-3 min-h-11 w-full rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand transition hover:brightness-95 disabled:opacity-50">
+            {saving?'Saving…':'Save allocations'}
+          </button>}
+          {!canManage&&<p className="mt-2 text-xs text-ink-soft">Only owners and managers can change allocations.</p>}
+        </>}
+    {msg&&<p role="status" className="mt-2 text-xs text-ok">{msg}</p>}
+    {err&&<p role="alert" className="mt-2 text-xs text-bad">{err}</p>}
+  </section>;
+}
+const serviceImage = (service: Service) => service.image_url || '';
 type Craft = { id: string; name: string };
 type Taxonomy = { name:string; children:{name:string;children:Craft[]}[] };
 
@@ -28,6 +100,7 @@ interface Service {
   category: string;
   active: boolean;
   image_path?: string;
+  image_media_id?: string | null;
   bookings_count?: number;
   activity?: Record<string,number>;
   image_url?: string;
@@ -37,8 +110,9 @@ interface Service {
 export default function SalonServicesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const router = useRouter();
-  const { providerId, locationId, user, activeProvider, providerAccessError, isLoading: isRoleLoading } = useRole();
+  const { providerId, locationId, user, activeProvider, providerAccessError, isLoading: isRoleLoading, role, capabilities } = useRole();
   const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
+  const canManage = capabilities?.manage_staff ?? ['owner','manager'].includes(role ?? '');
   const [status,setStatus] = useState('all');
   const [sections,setSections] = useState(false);
   const [saveError,setSaveError] = useState('');
@@ -136,6 +210,10 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
   const totalPages = Math.max(1, Math.ceil(filteredServices.length / itemsPerPage));
   const currentPage = Math.min(requestedPage,totalPages);
   const paginatedServices = filteredServices.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  // The details drawer must reflect the live list so an assignment made from the
+  // media picker shows up straight away instead of the snapshot taken on open.
+  const detailService = selectedService ? services.find(s => s.id === selectedService.id) ?? selectedService : null;
 
   const openEditModal = (service: Service) => {
     setCurrentStep(1);
@@ -368,7 +446,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                       <article key={service.id} className={'relative min-w-0 hover:bg-brand/5 '+(viewMode==='grid'?'rounded-2xl border border-edge bg-panel shadow-sm':'')}>
                         <button onClick={()=>openDetails(service)} className={'flex w-full gap-3 p-4 text-left '+(viewMode==='grid'?'flex-col':'items-center pr-14')}>
                           <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand/10 text-brand-ink">
-                            {serviceImage(service)?<img alt="" src={serviceImage(service)} className="size-full object-cover"/>:<Scissors size={20}/>}
+                            <MediaAssetImage alt="" src={service.image_url} mediaId={service.image_media_id} actor="business" className="size-full object-cover" placeholder={<Scissors size={20}/>}/>
                           </span>
                           <span className="min-w-0 flex-1 break-words">
                             <strong className="block text-base font-semibold text-ink">{service.name}</strong>
@@ -489,7 +567,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                         <div className="flex items-center gap-4">
                           <div className="w-16 h-16 rounded-xl bg-panel-2 border border-edge overflow-hidden flex items-center justify-center shrink-0">
                             {formData.image_preview ? (
-                              <img src={formData.image_preview} alt="Preview" className="w-full h-full object-cover" />
+                              <MediaImage src={formData.image_preview} alt="Preview" className="w-full h-full object-cover" />
                             ) : (
                               <Upload className="w-5 h-5 text-ink-soft" />
                             )}
@@ -806,7 +884,7 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
 
       {/* Service Details Drawer */}
       <AnimatePresence>
-        {isDetailsOpen && selectedService && (
+        {isDetailsOpen && selectedService && detailService && (
           <>
             <motion.div
               initial={{ opacity: 0 }}
@@ -830,7 +908,8 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
               </div>
 
               <div className="flex-1 overflow-y-auto">
-                {serviceImage(selectedService)&&<img src={serviceImage(selectedService)} alt={selectedService.name} className="w-full max-h-56 object-cover"/>}
+                <MediaPicker target="service" entity={detailService.id}/>
+                <MediaAssetImage src={detailService.image_url} mediaId={detailService.image_media_id} actor="business" alt={detailService.name} className="w-full max-h-56 object-cover" placeholder={<span className="flex w-full items-center gap-2 px-6 py-8 text-sm text-ink-soft"><Scissors size={16}/>No photo yet</span>}/>
 
                 <div className="p-6">
                   <div className="flex items-start justify-between mb-4">
@@ -860,6 +939,8 @@ export default function SalonServicesPage({ params }: { params: Promise<{ slug: 
                   <p className="mb-5 whitespace-pre-wrap text-sm text-ink-soft">
                     {selectedService.description || 'No description provided.'}
                   </p>
+
+                  <AssignedProfessionals serviceId={detailService.id} providerId={providerId ?? ''} canManage={canManage}/>
 
                   {selectedService.activity&&<section className="border-t border-edge pt-5">
                     <div className="flex justify-between text-sm text-ink-soft">Total bookings<strong className="text-ink">{selectedService.bookings_count}</strong></div>

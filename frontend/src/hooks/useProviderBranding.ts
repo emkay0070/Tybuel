@@ -16,7 +16,10 @@ export function useProviderBranding() {
   }
 
   return {
-    provider: brand.salon,
+    // The brand-experience contract returns the business identity under
+    // `provider`; older payloads used `salon`. Accept both so the workspace
+    // header shows the real business name instead of the fallback.
+    provider: brand.salon ?? brand.provider ?? null,
     colors: brand.colors,
     experience: brand.experience,
     brand: brand.brand,

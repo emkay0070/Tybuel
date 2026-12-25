@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion } from 'framer-motion';
 import { Star, Clock, DollarSign, Award, MapPin, Calendar, Shield } from 'lucide-react';
 
@@ -70,7 +71,7 @@ export function HeroCard({
                   borderRadius: 'var(--brand-border-radius, 16px)'
                 }}
               >
-                <img
+                <MediaImage
                   src={image}
                   alt={title}
                   className="w-full h-full object-cover"

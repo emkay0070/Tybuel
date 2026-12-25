@@ -1,10 +1,14 @@
 'use client';
 
+import { MediaPicker } from '@/components/media/MediaLibrary';
+import { ConfirmSheet } from '@/components/media/MediaParts';
+import { button as mediaButton, primary as mediaPrimary } from '@/components/media/media';
+import { MediaImage } from '@/components/ui/MediaImage';
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import { Settings, User, Bell, Lock, Globe, Palette, Save, CheckCircle, Crown, ChevronRight, Sparkles, Clock, ShieldAlert, CreditCard, Users, CalendarDays, Building2, MapPin, Phone as PhoneIcon, Mail, Link as LinkIcon, Image } from 'lucide-react';
+import { User, Bell, Lock, Globe, Palette, CheckCircle, Crown, ChevronLeft, ChevronRight, ExternalLink, Sparkles, Clock, ShieldAlert, CreditCard, Users, CalendarDays, Building2, MapPin, X, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import DashboardLayout from '@/components/DashboardLayout';
 import AddOnsTab from '@/components/settings/AddOnsTab';
@@ -17,31 +21,101 @@ import { useTheme as useNextTheme } from 'next-themes';
 import Link from 'next/link';
 import { useRole } from '@/contexts/RoleContext';
 import { useCategory } from '@/contexts/CategoryContext';
-import { Avatar } from '@/components/ui/Avatar';
 import { GlassSwitch } from '@/components/ui/switch';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import { providerRoutes } from '@/lib/routes';
 import { ORGANIZATION_CONSOLE_ROUTE } from '@/lib/organization';
 import { LocationPicker } from '@/components/settings/LocationPicker';
-import OnboardingChecklist from '@/components/dashboard/OnboardingChecklist';
 import ScheduleMigrationBanner from '@/components/settings/ScheduleMigrationBanner';
 import CreateBusinessModal from '@/components/console/CreateBusinessModal';
 import LocationConfigModal, { type LocationConfigTarget } from '@/components/locations/LocationConfigModal';
 
+/**
+ * The provider contract carries the business name in `display_name`, and the
+ * postal address, city, country and coordinates live on the primary location
+ * rather than on the provider row. Read both without inventing any value.
+ */
+type ProviderRecord = Record<string, unknown>;
+
+function providerLocation(provider: ProviderRecord | null | undefined) {
+  if (!provider) return null;
+  const locations = provider.locations as ProviderRecord[] | null | undefined;
+  return (provider.primary_location as ProviderRecord | null | undefined)
+    ?? locations?.find((location) => location?.is_primary)
+    ?? locations?.[0]
+    ?? null;
+}
+
+function providerField(provider: ProviderRecord | null | undefined, key: string) {
+  if (!provider) return '';
+  const value = provider[key] ?? providerLocation(provider)?.[key] ?? '';
+  return value == null ? '' : String(value);
+}
+
+function salonFormFrom(provider: ProviderRecord | null | undefined) {
+  return {
+    name: providerField(provider, 'display_name') || String(provider?.name ?? ''),
+    description: providerField(provider, 'description'),
+    phone: providerField(provider, 'phone'),
+    email: providerField(provider, 'email'),
+    website: providerField(provider, 'website'),
+    address: providerField(provider, 'address'),
+    city: providerField(provider, 'city'),
+    country: providerField(provider, 'country'),
+    lat: providerField(provider, 'lat'),
+    lng: providerField(provider, 'lng'),
+  };
+}
+
+
+/** Every destination the settings experience exposes — used to validate deep links. */
+const SETTINGS_TAB_IDS = [
+  'my-profile', 'notifications', 'security', 'appearance',
+  'salon-profile', 'branding', 'operating-hours', 'holidays-closures',
+  'locations', 'booking-rules', 'payment-methods', 'staff-roster',
+  'membership', 'add-ons',
+];
+
+/** Sections that render their own heading inside their component. */
+const SELF_HEADING_TABS = new Set([
+  'operating-hours', 'holidays-closures', 'booking-rules',
+  'payment-methods', 'staff-roster', 'add-ons',
+]);
+
 export default function ProviderSettingsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{tab?:string}> }) {
   const { slug } = use(params);
   const { tab } = use(searchParams);
-  const initialTab = tab === 'booking-rules' || tab === 'operating-hours' || tab === 'salon-profile' ? tab : 'my-profile';
-  return <ProviderSettingsForm key={slug + ':' + initialTab} slug={slug} initialTab={initialTab} />;
+  const initialTab = tab && SETTINGS_TAB_IDS.includes(tab) ? tab : 'my-profile';
+  const deepLinked = initialTab !== 'my-profile';
+  return <ProviderSettingsForm key={slug + ':' + initialTab} slug={slug} initialTab={initialTab} deepLinked={deepLinked} />;
 }
 
-function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: string }) {
+function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; initialTab: string; deepLinked: boolean }) {
   const router = useRouter();
-  const { user, providerId, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading, setActiveProvider, adaptiveWorkspace, refreshUser } = useRole();
+  const { user, providerId, activeProvider, providerSlug, providerAccessError, isLoading: isRoleLoading, adaptiveWorkspace, refreshUser } = useRole();
   const { terminology } = useCategory();
   const routes = providerRoutes(providerSlug);
   const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
+  // Authoritative business identity: `display_name` on the provider, postal
+  // fields on its primary location. Never fall back to a field that does not exist.
+  const businessName = activeProvider?.display_name ?? activeProvider?.name ?? '';
+  const businessAddress = providerField(activeProvider, 'address');
+  const businessCity = providerField(activeProvider, 'city');
+  const businessCountry = providerField(activeProvider, 'country');
+  const businessCategory = activeProvider?.business_category?.name ?? terminology.business;
+  const businessSlug = activeProvider?.slug ?? slug;
+  const ownerRole = activeProvider?.pivot?.role
+    ? String(activeProvider.pivot.role).replace(/^./, (c: string) => c.toUpperCase())
+    : '';
   const [activeTab, setActiveTab] = useState(initialTab);
+  // Mobile shows a grouped settings menu first; picking a destination opens the
+  // section view with an explicit back action. Desktop always shows both.
+  const [mobileView, setMobileView] = useState<'menu' | 'section'>(deepLinked ? 'section' : 'menu');
+  const goTo = (id: string) => {
+    setActiveTab(id);
+    setMobileView('section');
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [accentColor, setAccentColor] = useState('var(--accent-gold)');
   const [notificationSettings, setNotificationSettings] = useState({
@@ -122,22 +196,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
   // Populate salon form with salon data
   useEffect(() => {
     if (activeProvider) {
-      console.log('[Settings] activeProvider:', activeProvider);
-      console.log('[Settings] activeProvider.provider:', activeProvider.provider);
-      console.log('[Settings] activeProvider.provider.cover_image_url:', activeProvider.provider?.cover_image_url);
-      console.log('[Settings] activeProvider.logo_url:', activeProvider.logo_url);
-      setSalonForm({
-        name: activeProvider.name || '',
-        description: activeProvider.description || '',
-        phone: activeProvider.phone || '',
-        email: activeProvider.email || '',
-        website: activeProvider.website || '',
-        address: activeProvider.address || '',
-        city: activeProvider.city || '',
-        country: activeProvider.country || '',
-        lat: activeProvider.lat?.toString() || '',
-        lng: activeProvider.lng?.toString() || '',
-      });
+      setSalonForm(salonFormFrom(activeProvider));
     }
   }, [activeProvider]);
 
@@ -169,7 +228,20 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
 
   const handleSaveSalon = async () => {
     try {
-      await apiClient.updateProvider(providerId || '', salonForm);
+      // The provider contract stores the business name as `display_name` and has
+      // no address/city/country columns — those belong to the primary location.
+      // Send only accepted fields and never overwrite stored values with blanks.
+      const payload: Record<string, string> = {};
+      const put = (key: string, value: string) => { const v = value.trim(); if (v) payload[key] = v; };
+      put('display_name', salonForm.name);
+      put('description', salonForm.description);
+      put('phone', salonForm.phone);
+      put('email', salonForm.email);
+      put('website', salonForm.website);
+      if (Object.keys(payload).length) {
+        await apiClient.updateProvider(providerId || '', payload);
+        await refreshUser();
+      }
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
       setIsEditingSalon(false);
@@ -209,23 +281,12 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
   };
 
   const handleSalonLogoUpload = async () => {
-    if (!salonLogoFile || !providerId) return;
+    if (!salonLogoFile || !isContextReady || !providerId) return;
     try {
       const updatedSalon = await apiClient.uploadProviderLogo(providerId, salonLogoFile);
-      setSalonForm({
-        name: updatedSalon.name || '',
-        description: updatedSalon.description || '',
-        phone: updatedSalon.phone || '',
-        email: updatedSalon.email || '',
-        website: updatedSalon.website || '',
-        address: updatedSalon.address || '',
-        city: updatedSalon.city || '',
-        country: updatedSalon.country || '',
-        lat: updatedSalon.lat || '',
-        lng: updatedSalon.lng || '',
-      });
+      setSalonForm(salonFormFrom(updatedSalon));
       // Update active provider in context to refresh sidebar immediately
-      setActiveProvider({ ...activeProvider, logo_url: updatedSalon.logo_url });
+      await refreshUser();
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
       setSalonLogoFile(null);
@@ -239,18 +300,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
     if (!providerId) return;
     try {
       const updatedSalon = await apiClient.removeProviderLogo(providerId);
-      setSalonForm({
-        name: updatedSalon.name || '',
-        description: updatedSalon.description || '',
-        phone: updatedSalon.phone || '',
-        email: updatedSalon.email || '',
-        website: updatedSalon.website || '',
-        address: updatedSalon.address || '',
-        city: updatedSalon.city || '',
-        country: updatedSalon.country || '',
-        lat: updatedSalon.lat || '',
-        lng: updatedSalon.lng || '',
-      });
+      setSalonForm(salonFormFrom(updatedSalon));
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
     } catch (error) {
@@ -259,21 +309,11 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
   };
 
   const handleCoverImageUpload = async () => {
-    console.log('[handleCoverImageUpload] Starting upload', {
-      hasFile: !!coverImageFile,
-      fileName: coverImageFile?.name,
-      fileSize: coverImageFile?.size,
-      providerId: activeProvider?.provider_id,
-    });
-    
-    if (!coverImageFile || !activeProvider?.provider_id) {
-      console.error('[handleCoverImageUpload] Missing file or provider_id');
-      return;
-    }
-    
+    if (!coverImageFile || !isContextReady || !providerId) return;
+
     try {
-      const updatedProvider = await apiClient.uploadProviderCoverImage(activeProvider.provider_id, coverImageFile);
-      console.log('[handleCoverImageUpload] Upload successful', updatedProvider);
+      await apiClient.uploadProviderCoverImage(providerId, coverImageFile);
+      await refreshUser();
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
       setCoverImageFile(null);
@@ -297,27 +337,37 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
     }
   };
 
-  // Load brand experience data
+  // Workspace settings (business + membership) are visible only to roles that
+  // may administer the workspace. Employees — and any unknown or missing role —
+  // fail closed to the PERSONAL group only, so no admin section (and therefore
+  // no admin API request) is ever rendered for them.
+  const { role: accessRole } = useRole();
+  const workspaceSettingsVisible = ['owner', 'manager', 'receptionist'].includes(accessRole ?? '');
+  const personalTabIds = ['my-profile', 'notifications', 'security', 'appearance'];
+
+  // Load brand experience data — administrative resource, only when the
+  // workspace settings are visible to this role (never fetched for employees).
   useEffect(() => {
-    if (providerId) {
+    if (providerId && workspaceSettingsVisible) {
       apiClient.get(`/v1/brand-experience`).then((data) => {
         setBrandExperience(data.brand || data);
       }).catch((error) => {
         console.error('Failed to load brand experience:', error);
       });
     }
-  }, [providerId]);
+  }, [providerId, workspaceSettingsVisible]);
 
-  // Load gallery data
+  // Load gallery data — administrative resource, only when the workspace
+  // settings are visible to this role (fixes unauthorized GET /v1/gallery).
   useEffect(() => {
-    if (providerId) {
+    if (providerId && workspaceSettingsVisible) {
       apiClient.getGallery().then((data) => {
         setGallery(data.data || []);
       }).catch((error) => {
         console.error('Failed to load gallery:', error);
       });
     }
-  }, [providerId]);
+  }, [providerId, workspaceSettingsVisible]);
 
   const handleGalleryUpload = async () => {
     if (!galleryFile) return;
@@ -332,14 +382,30 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
     }
   };
 
-  const handleGalleryDelete = async (imageId: string) => {
+  const [galleryConfirm, setGalleryConfirm] = useState<{ kind: 'publish' | 'unpublish' | 'delete'; id: string } | null>(null);
+  const [galleryError, setGalleryError] = useState('');
+
+  // Gallery publication/removal goes through the shared confirmation dialog
+  // instead of native confirm/alert.
+  const runGalleryAction = async () => {
+    if (!galleryConfirm) return;
+    const { kind, id } = galleryConfirm;
     try {
-      await apiClient.deleteGalleryImage(imageId);
-      setGallery(gallery.filter(img => img.id !== imageId));
+      if (kind === 'delete') {
+        await apiClient.deleteGalleryImage(id);
+        setGallery(gallery.filter(img => img.id !== id));
+      } else {
+        const result = await apiClient.put('/v1/media/' + id + '/publication', { publish: kind === 'publish' });
+        setGallery(items => items.map(item => item.id === id ? { ...item, ...result } : item));
+      }
+      setGalleryError('');
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
     } catch (error) {
-      console.error('Failed to delete gallery image:', error);
+      console.error('Gallery action failed:', error);
+      setGalleryError(kind === 'delete' ? 'This photo could not be removed from your gallery.' : 'Gallery publication could not be changed.');
+    } finally {
+      setGalleryConfirm(null);
     }
   };
   
@@ -347,55 +413,72 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
 
   const settingsGroups = [
     {
-      id: 'account',
-      label: 'ACCOUNT',
+      id: 'personal',
+      label: 'PERSONAL',
       items: [
-        { id: 'my-profile', label: 'Profile', icon: User },
+        { id: 'my-profile', label: 'My profile', icon: User },
         { id: 'notifications', label: 'Notifications', icon: Bell },
         { id: 'security', label: 'Security', icon: Lock },
         { id: 'appearance', label: 'Appearance', icon: Palette },
       ],
     },
-    {
-      id: 'business-group',
-      label: terminology.business.toUpperCase(),
-      items: [
-        { id: 'salon-profile', label: 'Profile', icon: Building2 },
-        { id: 'branding', label: 'Branding', icon: Globe },
-        { id: 'operating-hours', label: 'Operating Hours', icon: Clock },
-        { id: 'holidays-closures', label: 'Holidays & Closures', icon: CalendarDays },
-      ],
-    },
-    {
-      id: 'booking',
-      label: 'BOOKING',
-      items: [
-        { id: 'booking-rules', label: 'Booking Rules', icon: ShieldAlert },
-      ],
-    },
+    ...(workspaceSettingsVisible ? [
     {
       id: 'business',
-      label: 'BUSINESS',
+      label: terminology.business.toUpperCase(),
       items: [
+        { id: 'salon-profile', label: `${terminology.business} profile`, icon: Building2 },
+        { id: 'branding', label: 'Brand experience', icon: Globe },
+        { id: 'operating-hours', label: 'Operating hours', icon: Clock },
+        { id: 'holidays-closures', label: 'Holidays & closures', icon: CalendarDays },
         { id: 'locations', label: 'Locations', icon: MapPin },
-        { id: 'payment-methods', label: 'Payment Methods', icon: CreditCard },
-        { id: 'staff-roster', label: `${terminology.specialistPlural} Roster`, icon: Users },
+        { id: 'booking-rules', label: 'Booking rules', icon: ShieldAlert },
+        { id: 'payment-methods', label: 'Payment methods', icon: CreditCard },
+        { id: 'staff-roster', label: `Team roster`, icon: Users },
       ],
     },
     {
-      id: 'plan',
-      label: 'PLAN',
+      id: 'membership',
+      label: 'MEMBERSHIP',
       items: [
         { id: 'membership', label: 'Membership', icon: Crown },
-        { id: 'add-ons', label: 'Add-ons & Credits', icon: Sparkles },
+        { id: 'add-ons', label: 'Add-ons & credits', icon: Sparkles },
       ],
     },
+    ] : []),
   ];
+
+  // A deep-linked or stale tab pointing at a hidden section falls back to the
+  // personal group instead of rendering admin content or firing admin requests.
+  useEffect(() => {
+    if (!workspaceSettingsVisible && !personalTabIds.includes(activeTab)) {
+      setActiveTab('my-profile');
+    }
+  }, [workspaceSettingsVisible, activeTab]);
+
+  /** Heading and supporting copy shown above every section's own content. */
+  const sectionMeta: Record<string, { title: string; description: string }> = {
+    'my-profile': { title: 'My profile', description: 'Manage your personal identity across TYBUEL.' },
+    notifications: { title: 'Notifications', description: 'Choose what you hear about and how.' },
+    security: { title: 'Security', description: 'Keep your account and sessions protected.' },
+    appearance: { title: 'Appearance', description: 'Make your workspace feel like yours.' },
+    'salon-profile': { title: `${terminology.business} profile`, description: `Shape how customers experience your ${terminology.business.toLowerCase()}.` },
+    branding: { title: 'Brand experience', description: 'Shape the visual identity of your business.' },
+    'operating-hours': { title: 'Operating hours', description: 'Set your regular business availability.' },
+    'holidays-closures': { title: 'Holidays & closures', description: 'Manage exceptions to your regular schedule.' },
+    locations: { title: 'Locations', description: `Where customers meet your ${terminology.business.toLowerCase()}.` },
+    'booking-rules': { title: 'Booking rules', description: 'Control how customers book your services.' },
+    'payment-methods': { title: 'Payment methods', description: 'Choose the ways customers can pay.' },
+    'staff-roster': { title: 'Team roster', description: 'The team members who work with you.' },
+    membership: { title: 'Membership', description: 'Your TYBUEL membership and included capabilities.' },
+    'add-ons': { title: 'Add-ons & credits', description: 'Extend your workspace when you need more.' },
+  };
+  const meta = sectionMeta[activeTab] ?? { title: 'Settings', description: '' };
 
   const SettingRow = ({ label, value, onClick }: { label: string, value?: string, onClick?: () => void }) => (
     <div 
       onClick={onClick}
-      className={`flex items-center justify-between py-4 border-b border-white/[0.04] last:border-0 group ${onClick ? 'cursor-pointer hover:bg-white/[0.02] -mx-4 px-4 transition-colors' : ''}`}
+      className={`flex items-center justify-between py-4 border-b border-edge last:border-0 group ${onClick ? 'cursor-pointer hover:bg-panel-2 -mx-4 px-4 transition-colors' : ''}`}
     >
       <span className="text-sm font-medium text-text-primary/90">{label}</span>
       <div className="flex items-center gap-3">
@@ -407,94 +490,117 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
 
   return (
     <DashboardLayout>
-      <div className="max-w-[1000px] mx-auto overflow-x-hidden font-sans">
+      <div className="max-w-[1000px] mx-auto overflow-x-clip font-sans">
         <div className="mb-5 sm:mb-6">
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">Settings</h1>
-          <p className="text-ink-soft text-xs sm:text-sm mt-1 mb-4">Configure your {terminology.business.toLowerCase()}, brand, bookings and workspace.</p>
-          <ScheduleMigrationBanner />
-          <OnboardingChecklist variant="full" />
-        </div>
-
-        {/* Mobile horizontal scrollable tab strip */}
-        <div className="md:hidden -mx-1 px-1 mb-4 flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
-          {settingsGroups.flatMap((g) => g.items).map((item) => {
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-brand/15 text-ink border-brand/25'
-                    : 'bg-panel text-ink-soft border-edge-soft hover:text-ink'
-                }`}
-              >
-                <item.icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-brand-ink' : 'text-ink-mute'}`} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+          <p className="text-ink-soft text-xs sm:text-sm mt-1 mb-4">
+            {workspaceSettingsVisible
+              ? `Configure your ${terminology.business.toLowerCase()}, brand, bookings and workspace.`
+              : 'Manage your personal profile, notifications and appearance.'}
+          </p>
+          {(accessRole === 'owner' || accessRole === 'manager') && <ScheduleMigrationBanner />}
         </div>
 
         <div className="flex flex-col md:flex-row gap-5 md:gap-8 items-start">
-          {/* Desktop Sidebar */}
-          <div className="hidden md:block w-[230px] flex-shrink-0">
-            <div className="flex flex-col gap-5">
+          {/* Desktop navigation — grouped, persistent and independently scrolled */}
+          <nav
+            aria-label="Settings sections"
+            className="hidden md:block w-[236px] flex-shrink-0 lg:sticky lg:top-4 self-start"
+          >
+            <div className="flex flex-col gap-4 rounded-2xl border border-edge bg-panel p-3 shadow-sm">
               {settingsGroups.map((group) => (
                 <div key={group.id}>
                   <div className="text-[11px] font-mono font-semibold text-ink-mute tracking-widest uppercase mb-1.5 px-3">
                     {group.label}
                   </div>
-                  <div className="flex flex-col gap-1">
-                    {group.items.map((item) => (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveTab(item.id)}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-colors text-sm cursor-pointer border ${
-                          activeTab === item.id
-                            ? 'bg-brand/15 text-ink border-brand/25 font-medium'
-                            : 'text-ink-soft border-transparent hover:bg-panel-2 hover:text-ink'
-                        }`}
-                      >
-                        <item.icon className={`w-4 h-4 shrink-0 ${activeTab === item.id ? 'text-brand-ink' : 'text-ink-mute'}`} />
-                        <span className="truncate">{item.label}</span>
-                      </button>
-                    ))}
+                  <div className="flex flex-col gap-0.5">
+                    {group.items.map((item) => {
+                      const active = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => goTo(item.id)}
+                          aria-current={active ? 'page' : undefined}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-colors text-sm cursor-pointer border ${
+                            active
+                              ? 'bg-brand/15 text-ink border-brand/25 font-medium'
+                              : 'text-ink-soft border-transparent hover:bg-panel-2 hover:text-ink'
+                          }`}
+                        >
+                          <item.icon className={`w-4 h-4 shrink-0 ${active ? 'text-brand-ink' : 'text-ink-mute'}`} />
+                          <span className="truncate text-left">{item.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          </nav>
+
+          {/* Mobile grouped menu — dedicated section views open from here */}
+          {mobileView === 'menu' && (
+            <div className="md:hidden w-full space-y-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {settingsGroups.map((group) => (
+                <div key={group.id} className="rounded-2xl border border-edge bg-panel p-2 shadow-sm">
+                  <div className="text-[11px] font-mono font-semibold text-ink-mute tracking-widest uppercase px-3 pt-2 pb-1">
+                    {group.label}
+                  </div>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => goTo(item.id)}
+                      className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-ink-soft hover:bg-panel-2 hover:text-ink transition-colors cursor-pointer"
+                    >
+                      <item.icon className="w-4 h-4 shrink-0 text-ink-mute" />
+                      <span className="flex-1 text-left truncate">{item.label}</span>
+                      <ChevronRight className="w-4 h-4 shrink-0 text-ink-mute" />
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Content */}
-          <div className="flex-1 min-w-0 w-full">
+          <div className={`${mobileView === 'section' ? '' : 'hidden'} md:block flex-1 min-w-0 w-full`}>
+            {mobileView === 'section' && (
+              <button
+                type="button"
+                onClick={() => setMobileView('menu')}
+                className="md:hidden mb-3 inline-flex items-center gap-1.5 rounded-xl border border-edge bg-panel px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden />
+                Settings
+              </button>
+            )}
+
+            {/* Section heading — breadcrumb, title and supporting copy */}
+            <div className="mb-5">
+              <nav aria-label="Breadcrumb" className="text-xs text-ink-mute">
+                Settings <span aria-hidden>/</span> {meta.title}
+              </nav>
+              {!SELF_HEADING_TABS.has(activeTab) && (
+                <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-ink">{meta.title}</h2>
+              )}
+              {!SELF_HEADING_TABS.has(activeTab) && meta.description && (
+                <p className="mt-1 text-sm text-ink-soft">{meta.description}</p>
+              )}
+            </div>
+
             {activeTab === 'my-profile' && (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="space-y-8"
               >
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <h2 className="text-lg font-medium text-text-primary">My Profile</h2>
-                    {!isEditingProfile && (
-                      <button
-                        onClick={() => setIsEditingProfile(true)}
-                        className="px-3 py-1.5 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium text-text-primary transition-colors"
-                      >
-                        Edit
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-sm text-text-secondary mb-6">Manage your personal information and identity.</p>
-
-                  {/* Profile Photo */}
-                  <div className="py-6 border-b border-white/[0.04]">
-                    <div className="text-sm font-medium text-text-primary mb-1">Profile Photo</div>
-                    <div className="text-xs text-text-secondary mb-3">Your personal identity across TYBUEL</div>
-                    
-                    <div className="relative w-32 h-32 rounded-full overflow-hidden bg-black/20 border-2 border-white/10">
+                <div className="space-y-5">
+                  {/* Personal identity header */}
+                  <div className="rounded-2xl border border-edge bg-panel p-4 sm:p-5 shadow-sm">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div className="relative w-20 h-20 shrink-0 overflow-hidden rounded-full border border-edge bg-panel-2">
                       {profilePhotoPreview ? (
                         <img 
                           src={profilePhotoPreview} 
@@ -506,18 +612,24 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           src={user.profile_photo.url} 
                           alt="Profile Photo" 
                           className="w-full h-full object-cover"
-                          onError={(e) => console.error('Profile photo failed to load:', user.profile_photo.url)}
+                          onError={() => console.error('Profile photo failed to load:', user.profile_photo.url)}
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-warn to-[#FF8C5A]">
-                          <span className="text-2xl font-semibold text-white">
+                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-brand to-brand-2">
+                          <span className="text-2xl font-semibold text-on-brand">
                             {profileForm.name?.charAt(0) || 'U'}
                           </span>
                         </div>
                       )}
                     </div>
-                    
-                    <div className="flex gap-3 mt-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display text-xl font-bold text-ink truncate">{profileForm.name || 'Not provided'}</p>
+                      <p className="text-sm text-ink-soft truncate">{user?.email}</p>
+                      <p className="mt-0.5 text-xs text-ink-mute">Personal account{ownerRole ? ` · ${ownerRole}` : ''}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-3">
                       <input
                         type="file"
                         accept="image/*"
@@ -535,7 +647,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         className="hidden"
                         id="profile-photo-upload"
                       />
-                      <label htmlFor="profile-photo-upload" className="px-4 py-2 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium text-text-primary transition-colors cursor-pointer">
+                      <label htmlFor="profile-photo-upload" className="px-4 py-2 border border-edge bg-panel-2 hover:bg-brand/10 rounded-lg text-sm font-medium text-ink transition-colors cursor-pointer">
                         Change photo
                       </label>
                       {profilePhotoFile && (
@@ -551,7 +663,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                               setProfilePhotoFile(null);
                               setProfilePhotoPreview(null);
                             }}
-                            className="px-4 py-2 text-text-secondary hover:text-red-400 text-sm font-medium transition-colors"
+                            className="px-4 py-2 text-ink-soft hover:text-bad text-sm font-medium transition-colors"
                           >
                             Cancel
                           </button>
@@ -559,14 +671,30 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       )}
                       <button
                         onClick={handleProfilePhotoRemove}
-                        className="px-4 py-2 text-text-secondary hover:text-red-400 text-sm font-medium transition-colors"
+                        className="px-4 py-2 text-ink-soft hover:text-bad text-sm font-medium transition-colors"
                       >
                         Remove
                       </button>
                     </div>
                   </div>
 
-                  <div className="mt-6 space-y-4">
+                  {/* Personal information */}
+                  <section className="rounded-2xl border border-edge bg-panel p-4 sm:p-5 shadow-sm">
+                    <div className="mb-4 flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-semibold text-ink">Personal information</h3>
+                        <p className="text-xs text-ink-soft">Your identity is shared across your TYBUEL experiences.</p>
+                      </div>
+                      {!isEditingProfile && (
+                        <button
+                          onClick={() => setIsEditingProfile(true)}
+                          className="rounded-lg border border-edge bg-panel-2 px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-brand/10"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="block text-sm font-medium text-text-secondary mb-2">Full Name</label>
                       {isEditingProfile ? (
@@ -593,6 +721,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         <p className="text-text-primary">{profileForm.email}</p>
                       )}
                     </div>
+                    </div>
                     {isEditingProfile && (
                       <div className="flex gap-3 mt-4">
                         <button
@@ -609,7 +738,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                               email: user?.email || '',
                             });
                           }}
-                          className="px-4 py-2 bg-card border border-border-light text-text-primary rounded-xl text-sm font-medium hover:bg-white/10 transition-colors"
+                          className="px-4 py-2 bg-card border border-border-light text-text-primary rounded-xl text-sm font-medium hover:bg-panel-2 transition-colors"
                         >
                           Cancel
                         </button>
@@ -622,7 +751,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         <span>Changes saved successfully</span>
                       </div>
                     )}
-                  </div>
+                  </section>
                 </div>
               </motion.div>
             )}
@@ -633,228 +762,164 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                 animate={{ opacity: 1, y: 0 }}
                 className="space-y-8"
               >
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <h2 className="text-lg font-medium text-text-primary">{terminology.business} Profile</h2>
-                    {!isEditingSalon && (
-                      <button
-                        onClick={() => setIsEditingSalon(true)}
-                        className="px-3 py-1.5 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium text-text-primary transition-colors"
-                      >
-                        Edit
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-sm text-text-secondary mb-6">Manage how your {terminology.business.toLowerCase()} is represented on TYBUEL.</p>
+                  {/* Unified business identity: cover, logo, name and category */}
+                  <div className="overflow-hidden rounded-2xl border border-edge bg-panel shadow-sm">
+                    <div className="relative">
+                      <div className="relative h-40 w-full overflow-hidden bg-panel-2 sm:h-48">
+                        {coverImagePreview ? (
+                          <img src={coverImagePreview} alt="Cover preview" className="h-full w-full object-cover" />
+                        ) : activeProvider?.cover_image_url ? (
+                          <MediaImage src={activeProvider.cover_image_url} alt={`${businessName} cover`} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="grid h-full w-full place-items-center text-sm text-ink-soft">
+                            No cover photo yet
+                          </div>
+                        )}
+                      </div>
 
-                  {/* Profile Images */}
-                  <div className="mb-8">
-                    <h3 className="text-xs font-semibold text-text-secondary/60 tracking-widest uppercase mb-4">PROFILE IMAGES</h3>
-
-                    {/* Business Logo */}
-                  <div className="flex items-center gap-6 py-6 border-b border-white/[0.04]">
-                    <div className="w-20 h-20 rounded-xl bg-card border border-border-light flex items-center justify-center overflow-hidden">
-                      {salonLogoPreview ? (
-                        <img src={salonLogoPreview} alt="Logo Preview" className="w-full h-full object-cover" />
-                      ) : activeProvider?.logo_url ? (
-                        <img 
-                          src={activeProvider?.logo_url} 
-                          alt="Salon Logo" 
-                          className="w-full h-full object-cover"
-                          onError={(e) => console.error('Logo failed to load:', activeProvider?.logo_url)}
-                        />
-                      ) : (
-                        <Building2 className="w-8 h-8 text-text-secondary/50" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-sm font-medium text-text-primary mb-1">{terminology.business} Logo</div>
-                      <div className="text-xs text-text-secondary mb-3">Represents your business across TYBUEL</div>
-                      <div className="flex gap-3 mt-1">
+                      <div className="absolute right-2 top-2 flex flex-wrap items-center justify-end gap-1.5">
                         <input
                           type="file"
                           accept="image/*"
                           onChange={(e) => {
-                            const file = e.target.files?.[0];
+                            const file = e.target.files?.[0] || null;
+                            setCoverImageFile(file);
                             if (file) {
-                              setSalonLogoFile(file);
                               const reader = new FileReader();
                               reader.onloadend = () => {
-                                setSalonLogoPreview(reader.result as string);
+                                setCoverImagePreview(reader.result as string);
                               };
                               reader.readAsDataURL(file);
                             }
                           }}
                           className="hidden"
-                          id="salon-logo-upload"
+                          id="cover-image-upload"
                         />
-                        <label htmlFor="salon-logo-upload" className="px-4 py-2 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium text-text-primary transition-colors cursor-pointer">
-                          Upload logo
+                        <label htmlFor="cover-image-upload" className={`${mediaButton} cursor-pointer shadow-sm hover:bg-panel-2`}>
+                          Change cover
                         </label>
-                        {salonLogoFile && (
+                        {isContextReady && providerId && <MediaPicker target="cover" entity={providerId} after={refreshUser} />}
+                        {coverImageFile && (
                           <>
                             <button
-                              onClick={handleSalonLogoUpload}
-                              className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                              type="button"
+                              disabled={!isContextReady}
+                              onClick={handleCoverImageUpload}
+                              className={`${mediaPrimary} cursor-pointer shadow-sm`}
                             >
-                              Save Logo
+                              Save cover
                             </button>
                             <button
+                              type="button"
                               onClick={() => {
-                                setSalonLogoFile(null);
-                                setSalonLogoPreview(null);
+                                setCoverImageFile(null);
+                                setCoverImagePreview(null);
                               }}
-                              className="px-4 py-2 text-text-secondary hover:text-red-400 text-sm font-medium transition-colors"
+                              className={`${mediaButton} cursor-pointer shadow-sm hover:bg-panel-2`}
                             >
                               Cancel
                             </button>
                           </>
                         )}
-                        <button
-                          onClick={handleSalonLogoRemove}
-                          className="px-4 py-2 text-text-secondary hover:text-red-400 text-sm font-medium transition-colors"
-                        >
-                          Remove
-                        </button>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Cover Image */}
-                  <div className="py-6 border-b border-white/[0.04]">
-                    <div className="text-sm font-medium text-text-primary mb-1">Cover Photo</div>
-                    <div className="text-xs text-text-secondary mb-3">The main image customers see when discovering your {terminology.business.toLowerCase()}</div>
-                    
-                    {coverImagePreview ? (
-                      <div className="mb-3 rounded-lg overflow-hidden bg-black/20">
-                        <img 
-                          src={coverImagePreview} 
-                          alt="Cover Preview" 
-                          className="w-full h-48 object-cover"
-                        />
-                      </div>
-                    ) : activeProvider?.provider?.cover_image_url ? (
-                      <div className="mb-3 rounded-lg overflow-hidden bg-black/20">
-                        <img 
-                          src={activeProvider.provider.cover_image_url} 
-                          alt="Cover Image" 
-                          className="w-full h-48 object-cover"
-                          onError={(e) => console.error('Cover image failed to load:', activeProvider.provider.cover_image_url)}
-                        />
-                      </div>
-                    ) : (
-                      <div className="mb-3 rounded-lg overflow-hidden bg-black/20 h-48 flex items-center justify-center text-text-secondary">
-                        No cover image
-                      </div>
-                    )}
-                    
-                    <div className="flex gap-3">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0] || null;
-                          setCoverImageFile(file);
-                          if (file) {
-                            const reader = new FileReader();
-                            reader.onloadend = () => {
-                              setCoverImagePreview(reader.result as string);
-                            };
-                            reader.readAsDataURL(file);
-                          }
-                        }}
-                        className="hidden"
-                        id="cover-image-upload"
-                      />
-                      <label htmlFor="cover-image-upload" className="px-4 py-2 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium text-text-primary transition-colors cursor-pointer">
-                        Change cover
-                      </label>
-                      {coverImageFile && (
-                        <>
-                          <button
-                            onClick={handleCoverImageUpload}
-                            className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
-                          >
-                            Save Cover
-                          </button>
-                          <button
-                            onClick={() => {
-                              setCoverImageFile(null);
-                              setCoverImagePreview(null);
-                            }}
-                            className="px-4 py-2 text-text-secondary hover:text-red-400 text-sm font-medium transition-colors"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Gallery */}
-                  <div className="py-6 border-b border-white/[0.04]">
-                    <div className="text-sm font-medium text-text-primary mb-1">Gallery</div>
-                    <div className="text-xs text-text-secondary mb-3">Showcase your work, space, team, or style</div>
-                    
-                    <div className="grid grid-cols-4 gap-3 mb-4">
-                      {gallery.slice(0, 8).map((image) => (
-                        <div key={image.id} className="relative group aspect-square rounded-lg overflow-hidden bg-black/20">
-                          <img 
-                            src={image.url} 
-                            alt={image.alt_text || 'Gallery image'} 
-                            className="w-full h-full object-cover"
-                          />
-                          <button
-                            onClick={() => handleGalleryDelete(image.id)}
-                            className="absolute top-2 right-2 w-6 h-6 bg-black/60 hover:bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                          </button>
+                    <div className="flex flex-wrap items-end gap-4 px-4 pb-4 sm:px-5">
+                      <div className="relative -mt-10 shrink-0 overflow-hidden rounded-2xl border-[3px] border-brand bg-panel shadow-[0_10px_30px_rgba(0,0,0,0.22)] ring-4 ring-panel sm:-mt-12">
+                        <div className="grid h-24 w-24 place-items-center overflow-hidden bg-gradient-to-br from-brand/15 to-brand-2/15 sm:h-28 sm:w-28">
+                          {salonLogoPreview ? (
+                            <img src={salonLogoPreview} alt="Logo preview" className="h-full w-full object-cover" />
+                          ) : activeProvider?.logo_url ? (
+                            <MediaImage src={activeProvider.logo_url} alt={`${businessName} logo`} className="h-full w-full object-cover" />
+                          ) : (
+                            <Building2 className="h-8 w-8 text-brand-ink" aria-hidden />
+                          )}
                         </div>
-                      ))}
-                      <div className="aspect-square rounded-lg border-2 border-dashed border-white/20 flex items-center justify-center hover:border-accent-gold/50 transition-colors">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => setGalleryFile(e.target.files?.[0] || null)}
-                          className="hidden"
-                          id="gallery-upload"
-                        />
-                        <label htmlFor="gallery-upload" className="cursor-pointer flex flex-col items-center gap-1">
-                          <svg className="w-6 h-6 text-text-secondary/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                          </svg>
-                          <span className="text-xs text-text-secondary/50">Add</span>
-                        </label>
+                      </div>
+
+                      <div className="min-w-0 flex-1 pb-1">
+                        <h3 className="font-display text-xl font-bold tracking-tight text-ink truncate">
+                          {businessName || 'Untitled business'}
+                        </h3>
+                        <p className="text-sm text-ink-soft">{businessCategory}</p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pb-1">
+                        {salonLogoFile ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={handleSalonLogoUpload}
+                              className={`${mediaPrimary} cursor-pointer`}
+                            >
+                              Save logo
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSalonLogoFile(null);
+                                setSalonLogoPreview(null);
+                              }}
+                              className={`${mediaButton} cursor-pointer hover:bg-panel-2`}
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  setSalonLogoFile(file);
+                                  const reader = new FileReader();
+                                  reader.onloadend = () => {
+                                    setSalonLogoPreview(reader.result as string);
+                                  };
+                                  reader.readAsDataURL(file);
+                                }
+                              }}
+                              className="hidden"
+                              id="salon-logo-upload"
+                            />
+                            <label htmlFor="salon-logo-upload" className={`${mediaButton} cursor-pointer hover:bg-panel-2`}>
+                              Change logo
+                            </label>
+                            {isContextReady && providerId && <MediaPicker target="logo" entity={providerId} after={refreshUser} />}
+                            <Link
+                              href={`/${businessSlug}`}
+                              className={`${mediaButton} cursor-pointer hover:bg-panel-2`}
+                            >
+                              View profile
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                            </Link>
+                            {(activeProvider?.logo_url || salonLogoPreview) && (
+                              <button
+                                type="button"
+                                onClick={handleSalonLogoRemove}
+                                className={`${mediaButton} cursor-pointer text-ink-soft hover:border-bad/40 hover:text-bad`}
+                              >
+                                Remove logo
+                              </button>
+                            )}
+                          </>
+                        )}
                       </div>
                     </div>
-                    
-                    {galleryFile && (
-                      <div className="flex gap-3">
-                        <button
-                          onClick={handleGalleryUpload}
-                          className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
-                        >
-                          Upload Image
-                        </button>
-                        <button
-                          onClick={() => setGalleryFile(null)}
-                          className="px-4 py-2 text-text-secondary hover:text-red-400 text-sm font-medium transition-colors"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    )}
-                  </div>
                   </div>
 
-                  {/* Basic Information */}
-                  <div className="mb-8">
-                    <h3 className="text-xs font-semibold text-text-secondary/60 tracking-widest uppercase mb-4">BASIC INFORMATION</h3>
-                    <div className="space-y-4">
-                    <div>
+                  <div className="space-y-5">
+
+                  {/* Business information */}
+                  <section className="rounded-2xl border border-edge bg-panel p-4 sm:p-5 shadow-sm">
+                    <div className="mb-4">
+                      <h3 className="font-semibold text-ink">Business information</h3>
+                      <p className="text-xs text-ink-soft">How your {terminology.business.toLowerCase()} is described across TYBUEL.</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
                       <label className="block text-sm font-medium text-text-secondary mb-2">{terminology.business} Name</label>
                       {isEditingSalon ? (
                         <input
@@ -864,10 +929,10 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
-                        <p className="text-text-primary">{activeProvider?.name || 'Not set'}</p>
+                        <p className="text-text-primary">{businessName || 'Not set'}</p>
                       )}
                     </div>
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="block text-sm font-medium text-text-secondary mb-2">Description</label>
                       {isEditingSalon ? (
                         <textarea
@@ -880,13 +945,16 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         <p className="text-text-primary">{activeProvider?.description || 'Add a description'}</p>
                       )}
                     </div>
-                  </div>
-                  </div>
+                    </div>
+                  </section>
 
-                  {/* Contact Information */}
-                  <div className="mb-8">
-                    <h3 className="text-xs font-semibold text-text-secondary/60 tracking-widest uppercase mb-4">CONTACT INFORMATION</h3>
-                    <div className="space-y-4">
+                  {/* Contact information */}
+                  <section className="rounded-2xl border border-edge bg-panel p-4 sm:p-5 shadow-sm">
+                    <div className="mb-4">
+                      <h3 className="font-semibold text-ink">Contact information</h3>
+                      <p className="text-xs text-ink-soft">How customers can reach you.</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="block text-sm font-medium text-text-secondary mb-2">Phone</label>
                       {isEditingSalon ? (
@@ -913,7 +981,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         <p className="text-text-primary">{activeProvider?.email || 'Not set'}</p>
                       )}
                     </div>
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="block text-sm font-medium text-text-secondary mb-2">Website</label>
                       {isEditingSalon ? (
                         <input
@@ -926,14 +994,17 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                         <p className="text-text-primary">{activeProvider?.website || 'Add website'}</p>
                       )}
                     </div>
-                  </div>
-                  </div>
+                    </div>
+                  </section>
 
-                  {/* Location */}
-                  <div className="mb-8">
-                    <h3 className="text-xs font-semibold text-text-secondary/60 tracking-widest uppercase mb-4">LOCATION</h3>
-                    <div className="space-y-4">
-                    <div>
+                  {/* Address and location */}
+                  <section className="rounded-2xl border border-edge bg-panel p-4 sm:p-5 shadow-sm">
+                    <div className="mb-4">
+                      <h3 className="font-semibold text-ink">Address and location</h3>
+                      <p className="text-xs text-ink-soft">Where customers find your {terminology.business.toLowerCase()}.</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
                       <label className="block text-sm font-medium text-text-secondary mb-2">Address</label>
                       {isEditingSalon ? (
                         <input
@@ -943,7 +1014,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
-                        <p className="text-text-primary">{activeProvider?.address || 'Add address'}</p>
+                        <p className="text-text-primary">{businessAddress || 'Add address'}</p>
                       )}
                     </div>
                     <div>
@@ -956,7 +1027,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
-                        <p className="text-text-primary">{activeProvider?.city || 'Not set'}</p>
+                        <p className="text-text-primary">{businessCity || 'Not set'}</p>
                       )}
                     </div>
                     <div>
@@ -969,20 +1040,118 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                           className="w-full bg-card border border-border-light text-text-primary rounded-xl px-4 py-3 focus:outline-none focus:border-accent-gold/50 transition-all text-sm"
                         />
                       ) : (
-                        <p className="text-text-primary">{activeProvider?.country || 'Not set'}</p>
+                        <p className="text-text-primary">{businessCountry || 'Not set'}</p>
                       )}
                     </div>
                     {isEditingSalon && (
                       <button
                         onClick={() => setShowLocationPicker(true)}
-                        className="w-full px-4 py-3 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-xl text-sm font-medium text-text-primary transition-colors flex items-center justify-center gap-2"
+                        className="sm:col-span-2 w-full px-4 py-3 border border-edge bg-panel-2 rounded-xl text-sm font-medium text-ink transition-colors flex items-center justify-center gap-2 hover:bg-brand/10"
                       >
                         <MapPin className="w-4 h-4" />
                         Pick location on map
                       </button>
                     )}
-                  </div>
-                  </div>
+                    </div>
+                  </section>
+
+                  {/* Business gallery */}
+                  <section className="rounded-2xl border border-edge bg-panel p-4 sm:p-5 shadow-sm">
+                    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-semibold text-ink">Business gallery</h3>
+                        <p className="text-xs text-ink-soft">Showcase your work, space, team, or style. Removing a photo here keeps it in your Media Library.</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <MediaPicker target="gallery" after={()=>void apiClient.getGallery().then(page=>setGallery(page.data||[]))}/>
+                        <Link
+                          href={`/${businessSlug}/media`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-edge bg-panel-2 px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-brand/10"
+                        >
+                          Manage gallery
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                        </Link>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                      {gallery.slice(0, 8).map((image) => (
+                        <div key={image.id} className="group relative aspect-square overflow-hidden rounded-lg bg-panel-2">
+                          <GalleryPreview id={image.id} url={image.url} alt={image.alt_text || 'Gallery image'} />
+                          <button
+                            type="button"
+                            className="absolute inset-x-1 bottom-1 rounded bg-panel/95 px-1 py-1 text-xs font-medium text-ink shadow-sm"
+                            onClick={() => setGalleryConfirm({ kind: image.url ? 'unpublish' : 'publish', id: image.id })}
+                          >
+                            {image.url ? 'Unpublish' : 'Publish'}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Remove from gallery"
+                            onClick={() => setGalleryConfirm({ kind: 'delete', id: image.id })}
+                            className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-panel/90 text-ink-soft opacity-0 transition-opacity hover:text-bad group-hover:opacity-100 focus:opacity-100"
+                          >
+                            <X className="h-3 w-3" aria-hidden />
+                          </button>
+                        </div>
+                      ))}
+                      <div className="flex aspect-square items-center justify-center rounded-lg border-2 border-dashed border-edge transition-colors hover:border-brand/50">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => setGalleryFile(e.target.files?.[0] || null)}
+                          className="hidden"
+                          id="gallery-upload"
+                        />
+                        <label htmlFor="gallery-upload" className="flex cursor-pointer flex-col items-center gap-1 text-xs text-ink-mute">
+                          <Plus className="h-5 w-5" aria-hidden />
+                          <span>Add</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {galleryFile && (
+                      <div className="mt-3 flex gap-3">
+                        <button
+                          onClick={handleGalleryUpload}
+                          className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                        >
+                          Upload photo
+                        </button>
+                        <button
+                          onClick={() => setGalleryFile(null)}
+                          className="px-4 py-2 border border-edge bg-panel-2 text-ink-soft rounded-lg text-sm font-medium transition-colors hover:text-ink"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+
+                    {galleryError && <p className="mt-3 text-sm text-bad">{galleryError}</p>}
+
+                    {galleryConfirm && (
+                      <ConfirmSheet
+                        title={
+                          galleryConfirm.kind === 'delete'
+                            ? 'Remove this photo from your gallery?'
+                            : galleryConfirm.kind === 'publish'
+                              ? 'Publish this business image?'
+                              : 'Unpublish this business image?'
+                        }
+                        description={
+                          galleryConfirm.kind === 'delete'
+                            ? 'Only this gallery placement is removed — the photo stays in your Media Library.'
+                            : galleryConfirm.kind === 'publish'
+                              ? 'This image becomes publicly visible. Do not publish customer photos here.'
+                              : 'This image stops being publicly visible. It stays in your Media Library.'
+                        }
+                        confirmLabel={galleryConfirm.kind === 'delete' ? 'Remove' : galleryConfirm.kind === 'publish' ? 'Publish' : 'Unpublish'}
+                        destructive={galleryConfirm.kind !== 'publish'}
+                        onConfirm={runGalleryAction}
+                        close={() => setGalleryConfirm(null)}
+                      />
+                    )}
+                  </section>
 
                   {showLocationPicker && (
                     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 md:p-8">
@@ -992,8 +1161,8 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                             address: salonForm.address,
                             city: salonForm.city,
                             country: salonForm.country,
-                            lat: activeProvider?.lat ? parseFloat(activeProvider.lat) : undefined,
-                            lng: activeProvider?.lng ? parseFloat(activeProvider.lng) : undefined,
+                            lat: salonForm.lat ? parseFloat(salonForm.lat) : undefined,
+                            lng: salonForm.lng ? parseFloat(salonForm.lng) : undefined,
                           }}
                           brandColors={{
                             primary: brandExperience?.primary_color,
@@ -1028,20 +1197,9 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                       <button
                         onClick={() => {
                           setIsEditingSalon(false);
-                          setSalonForm({
-                            name: activeProvider?.name || '',
-                            description: activeProvider?.description || '',
-                            phone: activeProvider?.phone || '',
-                            email: activeProvider?.email || '',
-                            website: activeProvider?.website || '',
-                            address: activeProvider?.address || '',
-                            city: activeProvider?.city || '',
-                            country: activeProvider?.country || '',
-                            lat: activeProvider?.lat || '',
-                            lng: activeProvider?.lng || '',
-                          });
+                          setSalonForm(salonFormFrom(activeProvider));
                         }}
-                        className="px-4 py-2 bg-card border border-border-light text-text-primary rounded-xl text-sm font-medium hover:bg-white/10 transition-colors"
+                        className="px-4 py-2 bg-card border border-border-light text-text-primary rounded-xl text-sm font-medium hover:bg-panel-2 transition-colors"
                       >
                         Cancel
                       </button>
@@ -1064,8 +1222,6 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                 animate={{ opacity: 1, x: 0 }}
                 className="space-y-6"
               >
-                <h2 className="text-xl font-semibold text-text-primary mb-6">Notification Settings</h2>
-                
                 {[
                   { label: 'Email notifications for new bookings', key: 'emailBookings' },
                   { label: 'SMS notifications for reminders', key: 'smsReminders' },
@@ -1081,6 +1237,30 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                     />
                   </div>
                 ))}
+              </motion.div>
+            )}
+
+            {activeTab === 'security' && (
+              <motion.div
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                className="space-y-5"
+              >
+                <div className="rounded-2xl border border-edge bg-panel p-5 shadow-sm">
+                  <div className="flex items-start gap-4">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-panel-2">
+                      <Lock className="h-5 w-5 text-ink-mute" aria-hidden />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-ink">No security settings yet</h3>
+                      <p className="mt-1 text-sm text-ink-soft">
+                        Password changes, active sessions and two-factor authentication are not available in
+                        this workspace yet. There is nothing to configure here, and your existing account
+                        access is unchanged.
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </motion.div>
             )}
 
@@ -1144,8 +1324,6 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                 animate={{ opacity: 1, x: 0 }}
                 className="space-y-6"
               >
-                <h2 className="text-xl font-semibold text-text-primary mb-6">Appearance Settings</h2>
-
                 <div>
                   <label className="block text-text-secondary font-medium mb-3">Theme Preset</label>
                   <ThemeSwitcher />
@@ -1176,92 +1354,114 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                 animate={{ opacity: 1, x: 0 }}
                 className="space-y-6"
               >
-                <h2 className="text-xl font-semibold text-text-primary mb-6">Business Branding</h2>
-
-                {/* Experience Background */}
-                <div className="bg-card border border-border-light rounded-xl p-6">
-                  <h3 className="text-text-primary font-semibold mb-2">Experience Background</h3>
-                  <p className="text-text-secondary text-sm mb-4">This image shapes the visual world of your {terminology.business.toLowerCase()}'s digital experience.</p>
-                  
-                  {brandExperience?.background_image && (
-                    <div className="mb-4 rounded-lg overflow-hidden bg-black/20">
-                      <img 
-                        src={brandExperience.background_image} 
-                        alt="Experience Background" 
-                        className="w-full h-48 object-cover"
-                      />
+                {/* Experience background — real preview of how it shapes the experience */}
+                <div className="rounded-2xl border border-edge bg-panel p-4 sm:p-5 shadow-sm">
+                  <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold text-ink">Experience background</h3>
+                      <p className="text-xs text-ink-soft">This image shapes the visual world of your {terminology.business.toLowerCase()}’s digital experience.</p>
                     </div>
-                  )}
-                  
-                  <div className="flex gap-3">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0] || null;
-                        setBackgroundImageFile(file);
-                        if (file) {
-                          const reader = new FileReader();
-                          reader.onloadend = () => {
-                            setBackgroundImagePreview(reader.result as string);
-                          };
-                          reader.readAsDataURL(file);
-                        }
-                      }}
-                      className="hidden"
-                      id="background-image-upload"
-                    />
-                    <label htmlFor="background-image-upload" className="px-4 py-2 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium text-text-primary transition-colors cursor-pointer">
-                      Change background
-                    </label>
-                    {backgroundImageFile && (
-                      <>
-                        <button
-                          onClick={handleBackgroundImageUpload}
-                          className="px-4 py-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
-                        >
-                          Save Background
-                        </button>
-                        <button
-                          onClick={() => {
-                            setBackgroundImageFile(null);
-                            setBackgroundImagePreview(null);
-                          }}
-                          className="px-4 py-2 text-text-secondary hover:text-red-400 text-sm font-medium transition-colors"
-                        >
-                          Cancel
-                        </button>
-                      </>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {brandExperience?.id && <MediaPicker target="background" entity={brandExperience.id} after={()=>void apiClient.get('/v1/brand-experience').then(data=>setBrandExperience(data.brand||data))}/>}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          setBackgroundImageFile(file);
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onloadend = () => {
+                              setBackgroundImagePreview(reader.result as string);
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                        className="hidden"
+                        id="background-image-upload"
+                      />
+                      <label htmlFor="background-image-upload" className="cursor-pointer rounded-lg border border-edge bg-panel-2 px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-brand/10">
+                        Change background
+                      </label>
+                      {backgroundImageFile && (
+                        <>
+                          <button
+                            onClick={handleBackgroundImageUpload}
+                            className="rounded-lg bg-gradient-to-r from-brand to-brand-2 px-3 py-1.5 text-sm font-semibold text-on-brand transition-opacity hover:opacity-90"
+                          >
+                            Save background
+                          </button>
+                          <button
+                            onClick={() => {
+                              setBackgroundImageFile(null);
+                              setBackgroundImagePreview(null);
+                            }}
+                            className="rounded-lg border border-edge bg-panel-2 px-3 py-1.5 text-sm font-medium text-ink-soft transition-colors hover:text-ink"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  
-                  {backgroundImagePreview && (
-                    <div className="mt-4 rounded-lg overflow-hidden bg-black/20">
-                      <img 
-                        src={backgroundImagePreview} 
-                        alt="Background Preview" 
-                        className="w-full h-48 object-cover"
-                      />
+
+                  <div className="relative overflow-hidden rounded-xl border border-edge">
+                    <div className="relative h-44 w-full sm:h-52">
+                      {backgroundImagePreview ? (
+                        <img src={backgroundImagePreview} alt="Background preview" className="h-full w-full object-cover" />
+                      ) : brandExperience?.background_image ? (
+                        <MediaImage src={brandExperience.background_image} alt="Experience background" className="h-full w-full object-cover" />
+                      ) : (
+                        <div
+                          className="h-full w-full"
+                          style={{
+                            background: `linear-gradient(135deg, ${brandExperience?.primary_color || '#1f2937'}, ${brandExperience?.secondary_color || '#111827'})`,
+                          }}
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/20" />
+
+                      {/* Theme colours reflected in the preview */}
+                      <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+                        {[brandExperience?.primary_color, brandExperience?.secondary_color, brandExperience?.accent_color].filter(Boolean).map((color) => (
+                          <span key={color} className="h-2.5 w-2.5 rounded-full border border-white/40" style={{ backgroundColor: color }} />
+                        ))}
+                        Theme preview
+                      </div>
+
+                      <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4">
+                        <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/30 bg-white/15">
+                          {activeProvider?.logo_url ? (
+                            <MediaImage src={activeProvider.logo_url} alt={`${businessName} logo`} className="h-full w-full object-cover" />
+                          ) : (
+                            <Building2 className="h-5 w-5 text-white" aria-hidden />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-display text-lg font-bold text-white drop-shadow-sm">{businessName || 'Your business'}</p>
+                          <p className="truncate text-xs text-white/80">{businessCategory}</p>
+                        </div>
+                      </div>
                     </div>
-                  )}
+                  </div>
+
+                  <p className="mt-3 text-xs text-ink-mute">Changes apply across your customer-facing {terminology.business.toLowerCase()} experience.</p>
                 </div>
 
-                <div className="bg-gradient-to-br from-warn/10 via-warn/5 to-transparent border border-warn/25 rounded-xl p-6">
+                <div className="rounded-2xl border border-edge bg-panel p-4 sm:p-5 shadow-sm">
                   <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-warn to-[#FF8C5A] flex items-center justify-center flex-shrink-0">
-                      <Globe className="w-6 h-6 text-white" />
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-warn/15">
+                      <Globe className="h-5 w-5 text-warn" />
                     </div>
                     <div className="flex-1">
-                      <h3 className="text-text-primary font-semibold mb-1">Advanced Branding</h3>
-                      <p className="text-text-secondary text-sm mb-4">Customize experience family, colors, fonts, and more.</p>
+                      <h3 className="font-semibold text-ink">Advanced branding</h3>
+                      <p className="text-sm text-ink-soft mb-3">Customize experience family, colors, fonts, and more.</p>
                       <Link
                         href={routes.settings + '/branding'}
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-warn to-[#FF8C5A] text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                        className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-brand to-brand-2 px-4 py-2 text-sm font-semibold text-on-brand hover:opacity-90 transition-opacity"
                       >
-                        Customize Branding
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                        </svg>
+                        Customize branding
+                        <ChevronRight className="h-4 w-4" aria-hidden />
                       </Link>
                     </div>
                   </div>
@@ -1276,7 +1476,6 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                 className="space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xl font-semibold text-text-primary">Locations</h2>
                   {adaptiveWorkspace.canAccessGovernanceInSettings && (
                     <Link
                       href={`${ORGANIZATION_CONSOLE_ROUTE}/locations`}
@@ -1314,7 +1513,7 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                             provider: activeProvider
                               ? {
                                   id: activeProvider.id,
-                                  display_name: activeProvider.display_name || activeProvider.name,
+                                  display_name: businessName,
                                   slug: activeProvider.slug,
                                 }
                               : null,
@@ -1339,8 +1538,6 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
                 animate={{ opacity: 1, x: 0 }}
                 className="space-y-6"
               >
-                <h2 className="text-xl font-semibold text-text-primary mb-6">Membership & Billing</h2>
-
                 <div className="bg-gradient-to-br from-accent-gold/10 via-accent-gold/5 to-transparent border border-accent-gold/25 rounded-xl p-6">
                   <div className="flex items-start gap-4">
                     <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent-gold to-accent-gold-2 flex items-center justify-center flex-shrink-0">
@@ -1453,4 +1650,24 @@ function ProviderSettingsForm({ slug, initialTab }: { slug: string; initialTab: 
       />
     </DashboardLayout>
   );
+}
+
+function GalleryPreview({ id, url, alt }: { id: string; url?: string; alt: string }) {
+  const [preview, setPreview] = useState<string>();
+  useEffect(() => {
+    if (url) return;
+    let current = true;
+    let objectUrl: string | undefined;
+    apiClient.galleryPreview(id).then(blob => {
+      if (current) {
+        objectUrl = URL.createObjectURL(blob);
+        setPreview(objectUrl);
+      }
+    }).catch(() => { if (current) setPreview(undefined); });
+    return () => {
+      current = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [id, url]);
+  return <MediaImage src={url || preview} alt={alt} className="size-full object-cover" />;
 }

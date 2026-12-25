@@ -91,19 +91,8 @@ class OnboardingController extends Controller
 
     public function submitVerification(Request $request)
     {
-        $validated = $request->validate([
-            // In a real app, this would validate uploaded documents/IDs
-            'verification_data' => 'nullable|array',
-        ]);
-
-        $specialist = $request->user()->specialist;
-        
-        // Move to UNDER_REVIEW
-        $specialist->update([
-            'verification_status' => \App\Domain\Specialist\VerificationStatus::UNDER_REVIEW
-        ]);
-
-        return response()->json(['success' => true]);
+        // MS-01: never accept sensitive files until protected delivery is available.
+        return response()->json(['message' => 'Secure uploads are temporarily unavailable.'], 503);
     }
 
     public function updateWorkPreferences(Request $request)
@@ -154,11 +143,17 @@ class OnboardingController extends Controller
 
         $specialist = $request->user()->specialist;
 
-        // Check if specialist already has an assignment (from invitation)
-        $assignment = $specialist->assignments()->where('is_primary', true)->first();
+        // Check if specialist already has an assignment (from invitation).
+        // Primary first, then ANY employment assignment at a real business —
+        // an employed professional must never be pushed into independent
+        // workspace provisioning by completing onboarding.
+        $assignment = $specialist->assignments()->where('is_primary', true)->first()
+            ?? $specialist->assignments()->whereHas('provider.providerType', function ($query) {
+                $query->where('key', '!=', \App\Models\Provider::TYPE_SPECIALIST);
+            })->first();
 
         if (!$assignment) {
-            // No assignment = independent specialist, provision their workspace
+            // No assignment at all = independent specialist, provision their workspace
             $this->onboardingService->getWorkspaceProvisioner()->ensureIndependentWorkspace($specialist);
             $assignment = $specialist->assignments()->where('is_primary', true)->first();
         }

@@ -21,6 +21,26 @@ class GalleryController extends Controller
     /**
      * Get gallery images for a provider
      */
+    public function published(Request $request, string $provider): JsonResponse
+    {
+        $location = $request->validate(['location_id'=>'nullable|uuid'])['location_id'] ?? null;
+        Provider::whereKey($provider)->where('active',true)->firstOrFail();
+        if ($location) {
+            \App\Models\Location::whereKey($location)->where('provider_id',$provider)->where('is_active',true)->firstOrFail();
+        }
+        $items = \Illuminate\Support\Facades\DB::table('published_gallery')
+            ->where('provider_id',$provider)
+            ->where(function ($q) use ($location) {
+                $q->whereNull('location_id');
+                if ($location) {
+                    $q->orWhere('location_id',$location);
+                }
+            })->orderByDesc('created_at')->orderBy('id')->get()
+            ->unique('id')->values()->map(fn($row)=>['id'=>$row->id,'url'=>Media::projectionUrl($row),
+                'alt'=>$row->alt_text,'caption'=>$row->caption]);
+        return response()->json($items)->header('Cache-Control','no-store');
+    }
+
     public function index(Request $request): JsonResponse
     {
         $providerId = $request->attributes->get('provider_id');
@@ -29,11 +49,10 @@ class GalleryController extends Controller
             return response()->json(['error' => 'Provider context not found'], 400);
         }
 
-        $media = Media::where('provider_id', $providerId)
-            ->where('mime_type', 'like', 'image/%')
-            ->where('path', 'like', 'gallery/%')
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
+        $location = app(\App\Services\MediaAuthorizationService::class)->scope($request->user())['location_id'];
+        $media = Media::whereIn('id',\Illuminate\Support\Facades\DB::table('media_gallery_items')
+            ->where('provider_id',$providerId)->where('location_id',$location)->select('media_id'))
+            ->orderByDesc('created_at')->orderBy('id')->paginate(20);
 
         return response()->json($media);
     }
@@ -44,7 +63,8 @@ class GalleryController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'file'     => 'required|image|max:10240', // Max 10MB
+            'file'     => 'required_without:media_id|prohibits:media_id|image|max:10240',
+            'media_id'=>'required_without:file|uuid',
             'alt_text' => 'nullable|string',
             'caption'  => 'nullable|string',
         ]);
@@ -60,20 +80,27 @@ class GalleryController extends Controller
             return response()->json(['error' => 'Provider not found'], 404);
         }
 
-        $media = $this->mediaService->upload($request->file('file'), [
-            'directory'   => 'gallery',
-            'provider_id' => $providerId,
-            'alt_text'    => $validated['alt_text'] ?? 'Gallery image',
-            'metadata'    => [
-                'caption' => $validated['caption'] ?? null,
-            ],
+        $scope = app(\App\Services\MediaAuthorizationService::class)->scope($request->user());
+        $location = $scope['location_id'];
+        if (isset($validated['media_id'])) {
+            $media = app(\App\Services\MediaPlacementService::class)
+                ->assignable($request->user(),$validated['media_id'],$scope,$location);
+        } else {
+            $media = $this->mediaService->upload($request->file('file'), [
+                'directory'=>'gallery','provider_id'=>$providerId,'location_id'=>$location,
+                'alt_text'=>$validated['alt_text'] ?? 'Gallery image',
+                'metadata'=>['caption'=>$validated['caption'] ?? null],
+            ]);
+        }
+        $placement = \Illuminate\Support\Facades\DB::table('media_gallery_items')->insertOrIgnore([
+            'provider_id'=>$providerId,'location_id'=>$location,'media_id'=>$media->id,
         ]);
-
+        abort_unless($placement,409,'This image is already in the gallery.');
         return response()->json($media, 201);
     }
 
     /**
-     * Delete a gallery image
+     * Unlink this gallery placement only
      */
     public function destroy(Request $request, string $id): JsonResponse
     {
@@ -83,11 +110,9 @@ class GalleryController extends Controller
             return response()->json(['error' => 'Provider context not found'], 400);
         }
 
-        $media = Media::where('id', $id)
-            ->where('provider_id', $providerId)
-            ->firstOrFail();
-
-        $this->mediaService->delete($media);
+        $location = app(\App\Services\MediaAuthorizationService::class)->scope($request->user())['location_id'];
+        abort_unless(\Illuminate\Support\Facades\DB::table('media_gallery_items')->where('provider_id',$providerId)
+            ->where('location_id',$location)->where('media_id',$id)->delete(),404);
 
         return response()->json(null, 204);
     }
@@ -108,10 +133,14 @@ class GalleryController extends Controller
             return response()->json(['error' => 'Provider context not found'], 400);
         }
 
-        $media = Media::where('id', $id)
+        $location = app(\App\Services\MediaAuthorizationService::class)->scope($request->user())['location_id'];
+        abort_unless(\Illuminate\Support\Facades\DB::table('media_gallery_items')->where('provider_id',$providerId)
+            ->where('location_id',$location)->where('media_id',$id)->exists(),404);
+        $media = Media::where('id', $id)->where('purpose','gallery')->where('owner_kind','organization')
             ->where('provider_id', $providerId)
             ->firstOrFail();
 
+        abort_unless(app(\App\Services\MediaAuthorizationService::class)->canManage($media,$request->user()),403);
         $media->update([
             'alt_text' => $validated['alt_text'] ?? $media->alt_text,
             'metadata' => array_merge($media->metadata ?? [], [

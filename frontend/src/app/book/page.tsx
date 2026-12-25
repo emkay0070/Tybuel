@@ -231,7 +231,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
           setSelectedProvider(provider);
           setSelectedServices([service]);
           setServices(provider.services);
-          setSpecialists(await apiClient.getAssignableSpecialists(provider.slug));
+          setSpecialists(await apiClient.getAssignableSpecialists(provider.slug, undefined, contextServiceId));
           setStep(provider.provider_type === 'independent_specialist' ? 'time' : 'staff');
         } catch (err) {
           console.error('Failed to load service:', err);
@@ -252,6 +252,18 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     
     loadData();
   }, [contextServiceId, contextSpecialistId, contextProviderSlug, contextProviderId, preloadedProvider, slugFromPath, loadProviderData, loadSpecialistData, loadAllProviders]);
+
+  // ── Service allocation filter ──────────────────────────────────────────────
+  // Only professionals allocated to the chosen service(s) may be offered as
+  // performers (the server enforces the same rule on submit).
+  useEffect(()=>{
+    if(step!=='staff'||!selectedProvider||selectedServices.length===0)return;
+    let cancelled=false;
+    apiClient.getAssignableSpecialists(selectedProvider.slug||selectedProvider.id,undefined,selectedServices[0].id)
+      .then(rows=>{if(!cancelled&&Array.isArray(rows))setSpecialists(rows);})
+      .catch(()=>{});
+    return ()=>{cancelled=true};
+  },[step,selectedProvider,selectedServices]);
 
   // Fetch availability when time step is active and date changes
   useEffect(() => {

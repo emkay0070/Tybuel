@@ -1,9 +1,11 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { useSpecialistAuth } from '@/contexts/SpecialistAuthContext';
 import { useRouter, usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { 
+  Images,
   LayoutDashboard, 
   Calendar, 
   CalendarClock, 
@@ -57,6 +59,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
     // CE-1: Intelligence nav hidden until its backend ships (foundation preserved).
     { name: 'Finance', href: `/${providerSlug}/specialist/finance`, icon: DollarSign },
     { name: 'Journey', href: `/${providerSlug}/specialist/journey`, icon: Calendar },
+    { name: 'Media Studio', href: '/specialist-portal/media', icon: Images },
     { name: 'Profile', href: `/${providerSlug}/specialist/profile`, icon: User },
     { name: 'Settings', href: `/${providerSlug}/specialist/settings`, icon: Settings },
   ] : [
@@ -69,6 +72,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
     // CE-1: Intelligence nav hidden until its backend ships (foundation preserved).
     { name: 'Finance', href: '/specialist-portal/finance', icon: DollarSign },
     { name: 'Journey', href: '/specialist-portal/journey', icon: Calendar },
+    { name: 'Media Studio', href: '/specialist-portal/media', icon: Images },
     { name: 'Profile', href: '/specialist-portal/profile', icon: User },
     { name: 'Settings', href: '/specialist-portal/settings', icon: Settings },
   ];
@@ -240,7 +244,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
               {providerSlug && currentWorkplace ? (
                 <>
                   {currentWorkplace.provider_logo ? (
-                    <img 
+                    <MediaImage
                       src={currentWorkplace.provider_logo} 
                       alt={currentWorkplace.provider_name} 
                       className="w-8 h-8 rounded-lg object-cover"
@@ -274,7 +278,7 @@ export default function SpecialistLayout({ children, providerSlug }: { children:
                   <p className="text-xs text-ink-soft">Specialist</p>
                 </div>
                 {specialist.photo_url ? (
-                  <img 
+                  <MediaImage
                     src={specialist.photo_url} 
                     alt={specialist.name} 
                     className="w-10 h-10 rounded-full object-cover border-2 border-brand"

@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import {
-  ArrowRight, ArrowLeft, Upload, CheckCircle, Sparkles, Check, FileText, Crown,
+  ArrowRight, ArrowLeft, Sparkles, Check, Crown,
 } from 'lucide-react';
 import { useSpecialistAuth } from '@/contexts/SpecialistAuthContext';
 import { apiClient } from '@/lib/api-client';
@@ -99,7 +99,6 @@ const backButtonClass =
 export default function SpecialistOnboardingPage() {
   const router = useRouter();
   const { logout } = useSpecialistAuth();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [currentStep, setCurrentStep] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -114,7 +113,6 @@ export default function SpecialistOnboardingPage() {
   const [selectedExpertiseIds, setSelectedExpertiseIds] = useState<string[]>([]);
   const [craftData, setCraftData] = useState({ bio: '', years_experience: 0 });
   const [identityData, setIdentityData] = useState({ name: '', handle: '', headline: '' });
-  const [verificationFileName, setVerificationFileName] = useState<string | null>(null);
   const [plansData, setPlansData] = useState<{
     capabilities?: {
       subscription?: {
@@ -271,18 +269,6 @@ export default function SpecialistOnboardingPage() {
     }
   };
 
-  const handleVerificationSubmit = async () => {
-    setIsSubmitting(true);
-    try {
-      await apiClient.post('/v1/specialist-portal/onboarding/verification', { verification_data: {} });
-      nextStep();
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to submit verification.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleAvailabilitySubmit = async () => {
     setIsSubmitting(true);
     try {
@@ -295,13 +281,28 @@ export default function SpecialistOnboardingPage() {
     }
   };
 
+  const [launchComplete, setLaunchComplete] = useState(false);
+  const [launchError, setLaunchError] = useState('');
+
   const handleComplete = async () => {
     setIsSubmitting(true);
+    setLaunchError('');
     try {
+      // Success is only declared after the backend confirms completion.
       await apiClient.post('/v1/specialist-portal/onboarding/complete');
-      router.push('/specialist-portal/workspace');
+      setLaunchComplete(true);
+      setTimeout(() => router.push('/specialist-portal/workspace'), 1400);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to complete onboarding.');
+      const body = (e as { response?: { data?: { message?: string; status?: { steps?: Record<string, unknown> } } } })
+        ?.response?.data;
+      const steps = body?.status?.steps;
+      const incomplete = steps && typeof steps === 'object'
+        ? Object.entries(steps).filter(([, ok]) => !ok).map(([k]) => k.replace(/_/g, ' ')).join(', ')
+        : '';
+      setLaunchError(
+        (body?.message || (e instanceof Error ? e.message : 'Failed to complete onboarding.'))
+        + (incomplete ? ` Still incomplete: ${incomplete}.` : '')
+      );
       setIsSubmitting(false);
     }
   };
@@ -602,52 +603,7 @@ export default function SpecialistOnboardingPage() {
 
               {error && <div className="p-4 rounded-xl bg-bad/10 text-bad border border-bad/25 text-sm">{error}</div>}
 
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                className="p-8 border-2 border-dashed border-field-border rounded-2xl bg-panel text-center hover:bg-panel-2 hover:border-brand transition-all cursor-pointer group shadow-sm"
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,.pdf"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setVerificationFileName(f.name);
-                  }}
-                />
-                <div className="w-16 h-16 bg-panel-2 border border-edge rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
-                  {verificationFileName ? (
-                    <FileText className="w-6 h-6 text-brand-ink" />
-                  ) : (
-                    <Upload className="w-6 h-6 text-brand-ink" />
-                  )}
-                </div>
-                <h3 className="font-semibold text-lg mb-1 text-ink">
-                  {verificationFileName || 'Upload ID or License'}
-                </h3>
-                <p className="text-sm text-ink-soft mb-4">
-                  {verificationFileName ? 'Selected — click to replace file' : 'PNG, JPG, or PDF up to 5MB'}
-                </p>
-                <span className="inline-block text-sm font-semibold text-brand-ink bg-brand/12 border border-brand/25 px-4 py-2 rounded-lg">
-                  {verificationFileName ? 'Change File' : 'Browse Files'}
-                </span>
-              </div>
-
-              <div className="bg-brand/10 border border-brand/25 rounded-xl p-4 flex gap-3">
-                <CheckCircle className="w-5 h-5 text-brand-ink shrink-0 mt-0.5" />
-                <p className="text-sm text-ink-soft">
-                  You can skip this step for now, but your profile won&apos;t be visible in the marketplace until our moderation team verifies you.
-                </p>
-              </div>
+              <p role="status" className="text-ink-soft">Secure document uploads are temporarily unavailable. You can continue without submitting documents.</p>
 
               <div className="flex gap-4">
                 <button type="button" onClick={prevStep} className={backButtonClass} aria-label="Back">
@@ -655,11 +611,11 @@ export default function SpecialistOnboardingPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleVerificationSubmit}
+                  onClick={nextStep}
                   disabled={isSubmitting}
                   className="flex-1 bg-brand-gradient hover:brightness-110 text-on-brand px-6 py-3.5 rounded-xl font-semibold transition-all disabled:opacity-50 cursor-pointer shadow-lg shadow-brand/20"
                 >
-                  {isSubmitting ? 'Submitting...' : 'Submit Verification'}
+                  Continue without submitting
                 </button>
               </div>
             </motion.div>
@@ -861,21 +817,35 @@ export default function SpecialistOnboardingPage() {
 
               <div className="space-y-4">
                 <h1 className="font-display text-5xl font-bold text-brand-gradient">
-                  You&apos;re in.
+                  {launchComplete ? 'You\u2019re in.' : 'Ready to launch'}
                 </h1>
                 <p className="text-xl text-ink-soft max-w-sm mx-auto leading-relaxed">
-                  Your {professionLabel} profile is ready on TYBUEL. It&apos;s time to make art.
+                  {launchComplete
+                    ? `Your ${professionLabel} profile is ready on TYBUEL. It\u2019s time to make art.`
+                    : 'One last step — confirm completion to enter your workspace.'}
                 </p>
               </div>
 
-              <button
-                onClick={handleComplete}
-                disabled={isSubmitting}
-                className="w-full max-w-xs bg-brand-gradient text-on-brand hover:brightness-110 px-8 py-4 rounded-xl font-bold flex items-center justify-center gap-3 transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-xl shadow-brand/25 cursor-pointer"
-              >
-                {isSubmitting ? 'Launching...' : 'Enter Workspace'}
-                <ArrowRight className="w-5 h-5" />
-              </button>
+              {launchError && (
+                <div role="alert" className="max-w-md w-full p-4 bg-bad/10 border border-bad/25 rounded-xl text-bad text-sm text-left">
+                  {launchError}
+                  <p className="mt-2 text-ink-soft text-xs">Your entered details are saved — fix the steps above and try again.</p>
+                </div>
+              )}
+
+              {!launchComplete && (
+                <button
+                  onClick={handleComplete}
+                  disabled={isSubmitting}
+                  className="w-full max-w-xs bg-brand-gradient text-on-brand hover:brightness-110 px-8 py-4 rounded-xl font-bold flex items-center justify-center gap-3 transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-xl shadow-brand/25 cursor-pointer"
+                >
+                  {isSubmitting ? 'Launching...' : 'Enter Workspace'}
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+              )}
+              {launchComplete && (
+                <p role="status" className="text-ok text-sm font-medium">Onboarding complete — opening your workspace…</p>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

@@ -25,22 +25,7 @@ class SpecialistProfileService
             $location = $activeAssignment->provider->address ?? $activeAssignment->provider->city ?? $activeAssignment->provider->display_name;
         }
 
-        // Get portfolio from Media attachable architecture with error handling
-        $portfolio = [];
-        try {
-            $portfolioMedia = $specialist->portfolioMedia()->get(['id', 'url', 'alt_text', 'metadata']);
-            $portfolio = $portfolioMedia->map(function ($media) {
-                return [
-                    'id' => $media->id,
-                    'url' => $media->url,
-                    'alt_text' => $media->alt_text,
-                    'metadata' => $media->metadata,
-                ];
-            })->toArray();
-        } catch (\Exception $e) {
-            // If portfolio media query fails, fall back to empty array
-            $portfolio = $specialist->portfolio ?? [];
-        }
+        $portfolio = $specialist->publicPortfolio();
 
         return [
             'id' => $specialist->id,
@@ -98,6 +83,16 @@ class SpecialistProfileService
         }
 
         $validated = $validator->validated();
+
+        if (!empty($validated['photo_media_id']) && $validated['photo_media_id'] !== $specialist->photo_media_id) {
+            app(\App\Services\MediaAuthorizationService::class)->requirePublishedAssignment($validated['photo_media_id'], 'portrait');
+        }
+        if (isset($validated['portfolio']) && $validated['portfolio'] !== $specialist->portfolio) {
+            foreach ($validated['portfolio'] as $id) {
+                abort_unless(is_string($id) && \Illuminate\Support\Str::isUuid($id),422);
+                app(\App\Services\MediaAuthorizationService::class)->requirePublishedAssignment($id,'portfolio');
+            }
+        }
 
         $updatableFields = [
             'headline', 'bio', 'languages', 'social_links', 'photo_media_id',

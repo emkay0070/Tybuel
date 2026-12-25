@@ -9,8 +9,8 @@ const field='min-h-12 w-full rounded-2xl bg-canvas px-4 text-base text-ink focus
 export function RoundedInput({label,...props}:ComponentProps<typeof Input>){
   const id=useId();
   return <div className="space-y-1.5">
-    <label className="block text-sm text-ink-soft" htmlFor={id}>{label}</label>
-    <Input {...props} id={id} className="!rounded-2xl !border-transparent !bg-canvas !shadow-none focus:!ring-brand/40"/>
+    <label className="block text-xs font-medium text-ink-soft" htmlFor={id}>{label}</label>
+    <Input {...props} id={id} className="spatial-recessed !rounded-2xl !shadow-none placeholder:text-ink-soft/70 focus-visible:!ring-2 focus-visible:!ring-brand/40"/>
   </div>;
 }
 
@@ -64,17 +64,17 @@ export function WorkspaceSheet({title,children,close,footer,full,anchor,extra}:S
   },[anchor]);
   return <dialog ref={ref} aria-labelledby={id} onCancel={e=>{e.preventDefault();close()}}
     onClick={e=>{if(e.target===e.currentTarget)close()}}
-    className={'fixed inset-x-0 bottom-auto m-0 w-full max-w-none max-h-none overflow-hidden border-0 bg-transparent p-0 text-ink open:flex open:justify-center md:open:items-center '+(full?'items-stretch ':'items-end ')+(anchor?'backdrop:bg-[var(--overlay)] md:backdrop:bg-transparent':'backdrop:bg-[var(--overlay)]')}>
-    <div ref={box} className={'fluid-foreground flex w-full min-h-0 flex-col overflow-hidden md:rounded-3xl '+(full?'fluid-solid h-full md:max-h-[90%] md:max-w-lg':'fluid-frost max-h-[92%] rounded-t-[28px] md:max-w-md')}>
-      {!full&&<span className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-ink-soft/20 md:hidden"/>}
-      <header className={'flex shrink-0 items-center gap-2 px-4 py-2 '+(full?'bg-brand pt-[max(.5rem,env(safe-area-inset-top))] text-on-brand':'')}>
-        {full&&<button type="button" aria-label="Back" onClick={close} className="grid size-11 place-items-center"><ArrowLeft size={19}/></button>}
-        <h2 id={id} className="flex-1 font-display text-lg font-semibold">{title}</h2>
+    className={'spatial-native-dialog fixed inset-x-0 bottom-auto m-0 w-full max-w-none max-h-none overflow-hidden border-0 bg-transparent p-0 text-ink open:flex open:justify-center md:open:items-center md:p-4 '+(full?'items-stretch ':'items-end ')+(anchor?'md:backdrop:bg-transparent md:backdrop:backdrop-blur-none':'')}>
+    <div ref={box} className={'spatial-dialog flex w-full min-h-0 flex-col overflow-hidden md:rounded-[26px] '+(full?'h-full md:h-auto md:max-h-[88dvh] md:max-w-lg':'max-h-[88dvh] rounded-t-[28px] md:max-w-md')}>
+      {!full&&<span className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-ink-soft/20 md:hidden"/>}
+      <header className={'flex shrink-0 items-center gap-2.5 px-5 py-3.5 '+(full?'pt-[max(.875rem,env(safe-area-inset-top))] border-b border-[var(--spatial-divider)]':'')}>
+        {full&&<button type="button" aria-label="Back" onClick={close} className="grid size-9 place-items-center rounded-full text-ink-soft transition-colors hover:bg-[var(--spatial-surface-hover)] hover:text-ink"><ArrowLeft size={18}/></button>}
+        <h2 id={id} className="flex-1 font-display text-lg font-semibold tracking-tight text-ink">{title}</h2>
         {extra}
-        {!full&&<button type="button" aria-label="Close" className="grid size-11 place-items-center" onClick={close}><X size={18}/></button>}
+        {!full&&<button type="button" aria-label="Close" className="grid size-9 place-items-center rounded-full text-ink-soft transition-colors hover:bg-[var(--spatial-surface-hover)] hover:text-ink" onClick={close}><X size={18}/></button>}
       </header>
-      <div className={'min-h-0 overflow-y-auto overscroll-contain px-4 '+(full?'flex-1 bg-canvas py-5':'fluid-solid pb-[max(1rem,env(safe-area-inset-bottom))]')}>{children}</div>
-      {footer&&<footer className="fluid-solid shrink-0 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{footer}</footer>}
+      <div className={'min-h-0 overflow-y-auto overscroll-contain px-5 '+(full?'flex-1 py-4':'pb-[max(1.25rem,env(safe-area-inset-bottom))]')}>{children}</div>
+      {footer&&<footer className="shrink-0 border-t border-[var(--spatial-divider)] px-5 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</footer>}
     </div>
   </dialog>;
 }
@@ -85,7 +85,7 @@ function Choices({title,value,options,change}:ChoiceProps){
   const group=useId();
   return <fieldset className="space-y-1">
     <legend className="mb-2 text-sm text-ink-soft">{title}</legend>
-    {options.map(o=><label key={o.value} className={'flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 text-sm focus-within:ring-2 focus-within:ring-brand '+(value===o.value?'bg-brand/10 font-semibold':'hover:bg-panel-2')}>
+    {options.map(o=><label key={o.value} className={'flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-brand '+(value===o.value?'spatial-option-selected font-semibold':'hover:bg-[var(--spatial-surface-hover)]')}>
       <input className="sr-only" type="radio" name={group} checked={value===o.value} onChange={()=>change(o.value)}/>
       <span className="min-w-0 flex-1 break-words">{o.label}</span>{o.count}
       {value===o.value?<CheckCircle2 size={17} className="text-brand-ink"/>:<Circle size={17} className="text-ink-soft/40"/>}

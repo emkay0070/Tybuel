@@ -37,7 +37,7 @@ class Media extends Model
         'alt_text',
         'metadata',
 
-        // Provider context (canonical business owner)
+        // Operational attribution. Ownership is set only by the server.
         'provider_id',
         
         // Optional location context (for physical-location scoped media)
@@ -59,6 +59,8 @@ class Media extends Model
         'visibility',
     ];
 
+    protected $hidden = ['path','disk','filename','uploader_id','uploader_type','uploaded_by','attachable_id','attachable_type'];
+
     protected $casts = [
         'metadata' => 'array',
         'size'     => 'integer',
@@ -70,9 +72,48 @@ class Media extends Model
 
     // --- Attribute accessors ---
 
-    public function getUrlAttribute(): string
+    public function getUrlAttribute(): ?string
     {
-        return Storage::disk($this->disk)->url($this->path);
+        if (!$this->isPublic() || $this->trashed() || !$this->published_at) {
+            return null;
+        }
+
+        return $this->disk === 'public' ? Storage::disk('public')->url($this->path)
+            : ($this->disk === 'local' ? url('/api/v1/public/media/'.$this->id) : null);
+    }
+
+    public static function publishedUrl(?string $id): ?string
+    {
+        if (!\Illuminate\Support\Str::isUuid($id)) {
+            return null;
+        }
+        $row = \Illuminate\Support\Facades\DB::table('published_images')->where('id',$id)->first(['id','legacy_path']);
+        return $row ? self::projectionUrl($row) : null;
+    }
+
+    public static function projectionUrl(object $row): string
+    {
+        return $row->legacy_path ? Storage::disk('public')->url($row->legacy_path) : url('/api/v1/public/media/'.$row->id);
+    }
+
+    /** Historical references may contain a media key, disk path or full URL. */
+    public static function legacyImageUrl(?string $value): ?string
+    {
+        $value = trim($value ?? '');
+        if ($value === '') {
+            return null;
+        }
+        if (\Illuminate\Support\Str::isUuid($value)) {
+            return static::publishedUrl($value);
+        }
+        if (preg_match('~^https?://~i', $value)) {
+            return filter_var($value, FILTER_VALIDATE_URL) ? $value : null;
+        }
+        if (str_contains($value, ':') || str_contains($value, '..') || str_starts_with($value, '//')) {
+            return null;
+        }
+        $path = preg_replace('~^storage/~', '', ltrim($value, '/'));
+        return Storage::disk('public')->url($path);
     }
 
     // --- Relations ---

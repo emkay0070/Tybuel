@@ -137,7 +137,27 @@ class PortalApiClient {
     return response.data;
   }
 
+  async privateImage(id: string) {
+    if (!UUID_REGEX.test(id)) throw new Error('Invalid media reference');
+    const response = await this.client.get<Blob>('/media/' + id + '/file', { responseType: 'blob' });
+    return response.data;
+  }
+
+  async uploadTimelinePhoto(id: string, type: 'before' | 'after', file: File) {
+    if (!UUID_REGEX.test(id)) throw new Error('Invalid timeline entry');
+    const data = new FormData();
+    data.append('photo', file);
+    data.append('type', type);
+    await this.client.post('/portal/timeline/' + id + '/photos', data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  }
+
   // Generic methods for flexibility
+  mediaRequest<T>(url: string, options: import('axios').AxiosRequestConfig) {
+    return this.client.request<T>({ ...options, url, headers: options.data instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : options.headers }).then(response => response.data);
+  }
+
   async get(url: string, params?: Record<string, any>) {
     const response = await this.client.get(url, { params: params || {} });
     return response.data;

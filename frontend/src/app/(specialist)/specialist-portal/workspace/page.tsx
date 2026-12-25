@@ -13,12 +13,24 @@ import {
   Sun,
   Moon,
   CheckCircle2,
-  XCircle
+  XCircle,
+  AlertCircle
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { apiClient } from '@/lib/api-client';
 import { specialistWorkspaceApi } from '@/services/specialist/api/workspace';
 import { BreakWidget, SpecialistStatusPill, type SpecialistFloorState } from '@/components/specialist/BreakWidget';
+import {
+  effectiveSessionStatus,
+  selectActiveSession,
+  selectNextScheduledLine,
+  sessionStartedAt,
+} from '@/lib/booking-sessions';
+
+const transitionError = (error: unknown, fallback: string): string => {
+  const e = error as { response?: { data?: { message?: string } }; message?: string } | null;
+  return e?.response?.data?.message || e?.message || fallback;
+};
 
 export default function WorkspacePage() {
   const { specialist, currentWorkplace } = useSpecialistAuth();
@@ -26,6 +38,7 @@ export default function WorkspacePage() {
   const [greeting, setGreeting] = useState('');
   const [currentTime, setCurrentTime] = useState(new Date());
   const [floorState, setFloorState] = useState<SpecialistFloorState>({ status: 'AVAILABLE', expected_end_at: null });
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -62,27 +75,31 @@ export default function WorkspacePage() {
       return data.bookings
         .filter((b: any) => b.date)
         .map((b: any) => {
-          // Get the first booking_service (single service bookings)
-          const bookingService = b.booking_services?.[0];
-          const sessionStatus = bookingService?.session_status || null;
-          const sessionStartedAt = bookingService?.session_started_at || null;
-          
+          const lines = b.booking_services ?? [];
+          const activeSession = selectActiveSession(lines);
+          const nextScheduled = selectNextScheduledLine(lines);
+          const sessionStatus = effectiveSessionStatus(lines);
+
           return {
             id: b.id,
-            bookingServiceId: bookingService?.id || null,
+            date: b.date,
             time: b.time,
             customer: b.customer?.name || 'Walk-in',
             service: b.service?.name || 'Service',
             bookingStatus: b.status,
+            // Explicit targets: start the next scheduled line, complete the running one
+            nextScheduledId: nextScheduled?.id || null,
+            activeSessionId: activeSession?.id || null,
+            bookingServiceId: nextScheduled?.id || activeSession?.id || null,
             sessionStatus: sessionStatus,
-            sessionStartedAt: sessionStartedAt,
+            sessionStartedAt: sessionStartedAt(lines),
             // Determine display status based on session state
             status: sessionStatus === 'in_progress' ? 'in-progress' :
                     sessionStatus === 'completed' ? 'completed' :
                     sessionStatus === 'cancelled' ? 'cancelled' :
                     b.status === 'cancelled' ? 'cancelled' :
                     b.status === 'pending_payment' ? 'upcoming' :
-                    (b.status === 'confirmed' ? 'upcoming' : b.status)
+                    (b.status === 'confirmed' || b.status === 'in_progress') ? 'upcoming' : b.status
           };
         });
     },
@@ -121,29 +138,32 @@ export default function WorkspacePage() {
   };
 
   const handleStartSession = async (bookingServiceId: string) => {
+    setActionError(null);
     try {
       await apiClient.post(`/v1/specialist-portal/sessions/${bookingServiceId}/start`);
       queryClient.invalidateQueries({ queryKey: ['specialist-today-bookings'] });
     } catch (error) {
-      console.error('Failed to start session:', error);
+      setActionError(transitionError(error, 'Failed to start session.'));
     }
   };
 
   const handleCompleteSession = async (bookingServiceId: string) => {
+    setActionError(null);
     try {
       await apiClient.post(`/v1/specialist-portal/sessions/${bookingServiceId}/complete`);
       queryClient.invalidateQueries({ queryKey: ['specialist-today-bookings'] });
     } catch (error) {
-      console.error('Failed to complete session:', error);
+      setActionError(transitionError(error, 'Failed to complete session.'));
     }
   };
 
   const handleCancelSession = async (bookingServiceId: string) => {
+    setActionError(null);
     try {
       await apiClient.post(`/v1/specialist-portal/sessions/${bookingServiceId}/cancel`);
       queryClient.invalidateQueries({ queryKey: ['specialist-today-bookings'] });
     } catch (error) {
-      console.error('Failed to cancel session:', error);
+      setActionError(transitionError(error, 'Failed to cancel session.'));
     }
   };
 
@@ -263,6 +283,25 @@ export default function WorkspacePage() {
       </div>
       )}
 
+      {/* Transition error — real message returned by SessionService */}
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-xl border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad"
+        >
+          <span className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{actionError}</span>
+          </span>
+          <button
+            onClick={() => setActionError(null)}
+            className="shrink-0 text-xs font-medium underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Today's Schedule */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -320,16 +359,16 @@ export default function WorkspacePage() {
                 {appointment.status === 'in-progress' && (
                   <>
                     <Clock className="w-5 h-5 text-blue-400 animate-pulse" />
-                    {appointment.bookingServiceId && (
+                    {appointment.activeSessionId && (
                       <>
                         <button
-                          onClick={() => handleCompleteSession(appointment.bookingServiceId)}
+                          onClick={() => handleCompleteSession(appointment.activeSessionId)}
                           className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer"
                         >
                           Complete
                         </button>
                         <button
-                          onClick={() => handleCancelSession(appointment.bookingServiceId)}
+                          onClick={() => handleCancelSession(appointment.activeSessionId)}
                           className="px-3 py-1.5 bg-bad/15 hover:bg-bad/25 text-bad text-xs font-medium rounded-lg transition-colors cursor-pointer"
                         >
                           Cancel
@@ -338,10 +377,10 @@ export default function WorkspacePage() {
                     )}
                   </>
                 )}
-                {appointment.status === 'upcoming' && appointment.bookingServiceId && (
+                {appointment.status === 'upcoming' && !appointment.activeSessionId && appointment.nextScheduledId && (
                   <>
                     <button
-                      onClick={() => handleStartSession(appointment.bookingServiceId)}
+                      onClick={() => handleStartSession(appointment.nextScheduledId)}
                       disabled={!isAppointmentTimeDue(appointment.date, appointment.time)}
                       className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
                         isAppointmentTimeDue(appointment.date, appointment.time)
@@ -352,7 +391,7 @@ export default function WorkspacePage() {
                       Start session
                     </button>
                     <button
-                      onClick={() => handleCancelSession(appointment.bookingServiceId)}
+                      onClick={() => handleCancelSession(appointment.nextScheduledId)}
                       className="px-3 py-1.5 bg-bad/15 hover:bg-bad/25 text-bad text-xs font-medium rounded-lg transition-colors cursor-pointer"
                     >
                       Cancel

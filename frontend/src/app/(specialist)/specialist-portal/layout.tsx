@@ -10,7 +10,11 @@ export default function SpecialistPortalLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const isAuthPage = pathname.includes('/login') || pathname.includes('/register') || pathname.includes('/onboarding');
+  const isAuthPage = pathname.includes('/login') || pathname.includes('/register') || pathname.includes('/onboarding')
+    // Legacy invitation links resolve to the unified public /invite/[token]
+    // experience — they must never pass through the protected portal shell
+    // (which would bounce a signed-out visitor to /specialist-portal/login).
+    || pathname.includes('/invite/');
 
   // Extract provider_slug from URL if present
   const urlParts = pathname.split('/');

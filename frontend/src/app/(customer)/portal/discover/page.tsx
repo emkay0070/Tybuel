@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion } from 'framer-motion';
 import { Search, Scissors, Clock, Star, ArrowRight, DollarSign, Heart, User, Map as MapIcon } from 'lucide-react';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
@@ -29,7 +30,7 @@ function ProfessionalCard({ item, onOpen }: { item: Professional; onOpen: (item:
     >
       <div className="aspect-[4/3] relative overflow-hidden bg-gradient-to-br from-brand/15 via-panel-2 to-brand-2/10 flex items-center justify-center">
         {item.photo ? (
-          <img
+          <MediaImage
             src={item.photo}
             alt={item.name}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -113,7 +114,7 @@ export default function DiscoverPage() {
     id: s.id,
     name: s.name || 'Specialist',
     sub: s.role || s.specialties?.[0] || 'Specialist',
-    photo: s.photo || s.photo_url,
+    photo: s.photo_url || s.photo,
     raw: s,
   });
 
@@ -125,7 +126,7 @@ export default function DiscoverPage() {
       p.city ||
       (typeof p.business_category === 'string' ? p.business_category : p.business_category?.name) ||
       'Business',
-    photo: p.logo || p.avatar,
+    photo: p.logo_url || p.logo || p.avatar,
     raw: p,
   });
 
@@ -323,7 +324,7 @@ export default function DiscoverPage() {
                                     'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                                 }}
                               >
-                                {provider.display_name?.charAt(0)}
+                                {provider.logo_url ? <MediaImage src={provider.logo_url} alt={provider.display_name} className="size-full rounded-[inherit] object-cover" /> : provider.display_name?.charAt(0)}
                               </div>
                               <div className="flex-1 min-w-0">
                                 <h3 className="font-semibold text-ink truncate">
@@ -372,7 +373,7 @@ export default function DiscoverPage() {
                                     'linear-gradient(to bottom right, var(--brand-primary, var(--brand)), var(--brand-secondary, var(--brand-2)))',
                                 }}
                               >
-                                {specialist.name?.charAt(0)}
+                                {specialist.photo_url ? <MediaImage src={specialist.photo_url} alt={specialist.name} className="size-full rounded-[inherit] object-cover" /> : specialist.name?.charAt(0)}
                               </div>
                               <div className="flex-1 min-w-0">
                                 <h3 className="font-semibold text-ink truncate">

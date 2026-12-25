@@ -402,10 +402,15 @@ class AvailabilityEngine
             ->orderByRaw('effective_date DESC NULLS LAST')->first();
 
         $locationSchedule = null;
+        $branchMode = 'INHERIT';
         if ($ctx->locationId) {
-            $locationSchedule = \App\Models\LocationSchedule::where('location_id', $ctx->locationId)
-                ->where('day_of_week', $dayName)
-                ->first();
+            $location = \App\Models\Location::find($ctx->locationId);
+            $branchMode = strtoupper((string) ($location?->schedule_mode ?? 'INHERIT'));
+            if ($branchMode === 'CUSTOM') {
+                $locationSchedule = \App\Models\LocationSchedule::where('location_id', $ctx->locationId)
+                    ->where('day_of_week', $dayName)
+                    ->first();
+            }
         }
 
         $assignmentSchedule = null;
@@ -430,9 +435,8 @@ class AvailabilityEngine
             }
         }
 
-        // For independent providers: always inherit from ProviderSchedule
-        // For branches: LocationSchedule is CUSTOM if present, else INHERIT from Provider
-        $branchMode = $locationSchedule ? 'CUSTOM' : 'INHERIT';
+        // Respect location schedule_mode (INHERIT by default; CUSTOM only when explicitly set)
+        $branchMode = $branchMode === 'CUSTOM' && $locationSchedule ? 'CUSTOM' : 'INHERIT';
 
         $resolver = new \App\Domain\Availability\Resolvers\ScheduleResolver();
 
@@ -456,35 +460,54 @@ class AvailabilityEngine
         // Query BookingService to get start_time and end_time for availability checking
         // BookingService has a relationship to Booking which contains provider_id, location_id, etc.
         try {
-            $bookingServices = \App\Models\BookingService::with(['booking', 'service'])
-                ->whereHas('booking', function ($q) use ($ctx, $date) {
-                    $q->where('provider_id', $ctx->providerId)
-                      ->where('date', $date)
-                      ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment','arrived','waiting','in_progress'])
-                      ->where(function ($query) {
-                          // Lifecycle-aware check for reserved status
-                          $query->where('status', '!=', 'reserved')
-                                ->orWhereNull('slot_locked_until')
-                                ->orWhere('slot_locked_until', '>', Carbon::now());
-                      });
+            $loadBookingServices = function () use ($ctx, $date, $specialistId) {
+                return \App\Models\BookingService::with(['booking', 'service'])
+                    ->whereHas('booking', function ($q) use ($ctx, $date) {
+                        $q->where('provider_id', $ctx->providerId)
+                          ->where('date', $date)
+                          ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment','arrived','waiting','in_progress'])
+                          ->where(function ($query) {
+                              // Lifecycle-aware check for reserved status
+                              $query->where('status', '!=', 'reserved')
+                                    ->orWhereNull('slot_locked_until')
+                                    ->orWhere('slot_locked_until', '>', Carbon::now());
+                          });
 
-                    if ($ctx->locationId) {
-                        $q->where('location_id', $ctx->locationId);
-                    }
-                })
-                ->when($specialistId, function ($q) use ($specialistId) {
-                    $q->whereHas('booking', function ($q) use ($specialistId) {
-                        $q->where('specialist_id', $specialistId);
-                    });
-                })
-                ->get();
+                        if ($ctx->locationId) {
+                            $q->where('location_id', $ctx->locationId);
+                        }
+                    })
+                    ->when($specialistId, function ($q) use ($specialistId) {
+                        $q->whereHas('booking', function ($q) use ($specialistId) {
+                            $q->where('specialist_id', $specialistId);
+                        });
+                    })
+                    ->get();
+            };
 
-            $result = $bookingServices->map(function ($bs) use ($location) {
+            $currentOrg = null;
+            try {
+                $currentOrg = \DB::selectOne("SELECT NULLIF(current_setting('app.current_organization_id', true), '') AS org_id")?->org_id;
+            } catch (\Throwable) {
+                $currentOrg = null;
+            }
+
+            $providerOrgId = $currentOrg ?: \App\Models\Provider::whereKey($ctx->providerId)->value('organization_id');
+            if (!$currentOrg && $providerOrgId) {
+                // Public availability requests have no org context; scope narrowly to this provider's org
+                // to read occupied time intervals only (no PII leaves this method).
+                $bookingServices = \App\Support\RlsContext::run($providerOrgId, $loadBookingServices);
+            } else {
+                $bookingServices = $loadBookingServices();
+            }
+
+            $result = $bookingServices->map(function ($bs) use ($location, $ctx) {
                 $startTime = $bs->start_time;
                 $endTime = $bs->end_time;
+                $providerBuffer = app(BookingConflictService::class)->resolveProviderBufferMinutes($ctx->providerId);
 
-                // If end_time is not stored, calculate it with the booking's own service buffers
-                if (!$endTime && $bs->service) {
+                // If end_time is missing or invalid (<= start_time), calculate it with the booking's own service buffers
+                if ((!$endTime || ($startTime && $endTime->lte($startTime))) && $bs->service) {
                     $bufferBefore = $bs->service->buffer_before ?? 0;
                     $bufferAfter = $bs->service->buffer_after ?? 0;
 
@@ -497,9 +520,18 @@ class AvailabilityEngine
                         $bufferBefore = $resolvedService?->pivot_buffer_before_override ?? $bufferBefore;
                         $bufferAfter = $resolvedService?->pivot_buffer_after_override ?? $bufferAfter;
                     }
+                    if ((int) $bufferAfter === 0 && $providerBuffer > 0) {
+                        $bufferAfter = $providerBuffer;
+                    }
 
                     $totalDuration = ($bs->service->duration ?? 60) + $bufferBefore + $bufferAfter;
                     $endTime = $startTime->copy()->addMinutes($totalDuration);
+                } elseif ($endTime && $providerBuffer > 0) {
+                    // Ensure Booking Rules buffer between consecutive appointments blocks adjacent windows
+                    $serviceBufferAfter = (int) ($bs->service?->buffer_after ?? 0);
+                    if ($serviceBufferAfter === 0) {
+                        $endTime = $endTime->copy()->addMinutes($providerBuffer);
+                    }
                 }
 
                 return [
@@ -632,7 +664,12 @@ class AvailabilityEngine
                 });
 
             if ($ctx->locationId) {
-                $query->where('specialist_assignments.location_id', $ctx->locationId);
+                // Provider-wide assignments (location_id = NULL) are
+                // branch-agnostic within THIS provider — same contract as
+                // BookingOrchestrator and assignable-specialists.
+                $query->where(fn ($q) => $q
+                    ->whereNull('specialist_assignments.location_id')
+                    ->orWhere('specialist_assignments.location_id', $ctx->locationId));
             }
 
             return $query->select(
@@ -704,6 +741,13 @@ class AvailabilityEngine
         } elseif ($service) {
             $bufferBefore = $service->buffer_before ?? 0;
             $bufferAfter = $service->buffer_after ?? 0;
+        }
+        // Apply Booking Rules "Time between appointments" when service buffer_after is unset (0)
+        if ($service && (int) $bufferAfter === 0) {
+            $providerBuffer = app(BookingConflictService::class)->resolveProviderBufferMinutes($service->provider_id);
+            if ($providerBuffer > 0) {
+                $bufferAfter = $providerBuffer;
+            }
         }
 
         $totalDuration = $serviceDuration + $bufferBefore + $bufferAfter;
@@ -850,21 +894,30 @@ class AvailabilityEngine
         ?string $locationId,
         string $date,
         ?string $serviceId,
-        ?string $specialistId
+        ?string $specialistId,
+        ?string $providerId = null
     ): void {
-        if (!$locationId) {
-            return;
+        // Resolve provider context: from location when available, or from the
+        // explicitly-passed providerId for location-less (independent) bookings.
+        // This prevents the early-return from skipping cache invalidation when
+        // a booking has no location, while preserving provider/specialist/location
+        // isolation and avoiding broad global cache flushing.
+        if ($locationId) {
+            $location = \App\Models\Location::find($locationId);
+            if ($location) {
+                $ctx = new ProviderLocationContext($location->provider_id, $location->id);
+                $this->clearAvailabilityCache($ctx, $date, $serviceId, $specialistId);
+                return;
+            }
         }
 
-        // Try to resolve as location first
-        $location = \App\Models\Location::find($locationId);
-        if ($location) {
-            $ctx = new ProviderLocationContext($location->provider_id, $location->id);
+        if ($providerId) {
+            $ctx = new ProviderLocationContext($providerId, null);
             $this->clearAvailabilityCache($ctx, $date, $serviceId, $specialistId);
             return;
         }
 
-        // No valid location found — nothing to clear
+        // No resolvable context — nothing to clear.
     }
 
     private function clearAvailabilityCache(

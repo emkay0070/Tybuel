@@ -78,6 +78,8 @@ class ExpirePendingPayments extends Command
                             $booking->update([
                                 'status' => 'cancelled',
                                 'payment_status' => 'expired',
+                                'cancelled_at' => now(),
+                                'cancelled_by_actor_type' => 'system',
                             ]);
                             $bookingCancelledCount++;
 

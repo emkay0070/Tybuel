@@ -31,6 +31,7 @@ class Invitation extends Model
         'location_ids',
         'email',
         'role',
+        'profession_id',
         'organization_role',
         'authority_scope',
         'target_id',

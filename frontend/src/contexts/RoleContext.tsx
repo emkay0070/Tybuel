@@ -276,12 +276,14 @@ export function RoleProvider({ children, initialSlug }: { children: ReactNode; i
       localStorage.removeItem('provider_id');
     }
 
-    // Role mapping for this provider
+    // Role mapping for this provider — FAIL CLOSED: unknown or missing pivot
+    // authority resolves to the least-privileged role ('employee'), never
+    // 'owner'. Business-admin exposure requires an explicit owner/admin grant.
     const pivotRole = selectedProvider.pivot?.role;
+    const knownRoles: UserRole[] = ['owner', 'manager', 'employee', 'receptionist', 'platform_admin'];
     const mappedRole: UserRole = pivotRole === 'staff' ? 'employee' :
                                   pivotRole === 'admin' ? 'owner' :
-                                  pivotRole === 'owner' ? 'owner' :
-                                  (pivotRole as UserRole) || 'owner';
+                                  (knownRoles.includes(pivotRole) ? (pivotRole as UserRole) : 'employee');
     setRole(mappedRole);
 
     // Capabilities for this provider

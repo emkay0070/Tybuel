@@ -16,6 +16,26 @@ return Application::configure(basePath: dirname(__DIR__))
         // Handle CORS headers for all requests (required for frontend on port 3000)
         $middleware->prepend(\Illuminate\Http\Middleware\HandleCors::class);
 
+        // ── RLS context BEFORE route-model binding ─────────────────────────────
+        // SubstituteBindings lives in the `api` group, so implicit binding
+        // (e.g. Staff $staff) ran BEFORE organization context existed:
+        // with app.current_organization_id unset, RLS hid every row and every
+        // bound detail route 404'd with "No query results for model".
+        // Register both in the middleware PRIORITY list (inserted immediately
+        // before SubstituteBindings) so binding resolution happens after the
+        // tenant context is established. Priority sorting only reorders
+        // middleware already present in a route's stack, so authentication,
+        // provider/location authorization and route order are untouched, and
+        // neither middleware is registered globally or run twice.
+        $middleware->prependToPriorityList(
+            \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\ResolveOrganizationContext::class,
+        );
+        $middleware->prependToPriorityList(
+            \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\SetOrganizationDatabaseContext::class,
+        );
+
         $middleware->alias([
             'auth.any' => \App\Http\Middleware\AuthenticateAnyActor::class,
             'organization.context' => \App\Http\Middleware\ResolveOrganizationContext::class,

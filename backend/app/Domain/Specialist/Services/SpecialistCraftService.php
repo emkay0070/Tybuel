@@ -98,7 +98,7 @@ class SpecialistCraftService
             // through the legacy providers.type compatibility column.
             ->join('provider_types', 'provider_types.id', '=', 'providers.provider_type_id')
             // Join media to get image URL
-            ->leftJoin('media', 'media.id', '=', 'services.image_media_id')
+            ->leftJoin('published_images as media', 'media.id', '=', 'services.image_media_id')
             // Join craft taxonomy to get category information
             ->leftJoin('craft_taxonomy', 'craft_taxonomy.id', '=', 'services.craft_taxonomy_id')
             // Join assignments to get the Specialist's role at each Provider
@@ -122,8 +122,8 @@ class SpecialistCraftService
                 'craft_taxonomy.name as craft_taxonomy_name',
                 'craft_taxonomy.slug as craft_taxonomy_slug',
                 // Media fields for image URL
-                'media.disk',
-                'media.path',
+                'media.id as published_id',
+                'media.legacy_path',
                 // Specialist's capability at this service
                 'specialist_service.skill_level',
                 'specialist_service.is_primary as is_primary_service',
@@ -178,7 +178,7 @@ class SpecialistCraftService
                 'skill_level'    => $row->skill_level,
                 'is_primary'     => (bool) $row->is_primary_service,
                 'image_media_id' => $row->image_media_id,
-                'image_url'      => $row->disk && $row->path ? \Illuminate\Support\Facades\Storage::disk($row->disk)->url($row->path) : null,
+                'image_url'      => $row->published_id ? \App\Models\Media::projectionUrl((object)['id'=>$row->published_id,'legacy_path'=>$row->legacy_path]) : null,
             ];
         }
 

@@ -82,6 +82,23 @@ class PublicBookingLocationIntegrityTest extends TestCase
             'status' => 'ACTIVE',
         ]);
 
+        // Canonical professional service allocation: specialist holds an active
+        // allocation for every service offered at this location. Required
+        // server-side by BookingOrchestrator; fixtures must create the pivot.
+        foreach (DB::table('location_service')
+                     ->where('location_id', $location->id)
+                     ->pluck('service_id') as $serviceId) {
+            DB::table('specialist_service')->insertOrIgnore([
+                'id'            => \Illuminate\Support\Str::uuid(),
+                'specialist_id' => $specialist->id,
+                'service_id'    => $serviceId,
+                'skill_level'   => 'intermediate',
+                'is_primary'    => true,
+                'created_at'    => now(),
+                'updated_at'    => now(),
+            ]);
+        }
+
         $this->insertSchedules($provider, $location, $assignment);
 
         return $specialist;
@@ -330,6 +347,17 @@ class PublicBookingLocationIntegrityTest extends TestCase
             'provider_id' => $provider->id,
             'specialist_id' => $specialist->id,
             'status' => 'ACTIVE',
+        ]);
+        // Allocate specialist to the service (at location A) so the rejection
+        // comes from location incompatibility, not missing service allocation.
+        DB::table('specialist_service')->insertOrIgnore([
+            'id'            => \Illuminate\Support\Str::uuid(),
+            'specialist_id' => $specialist->id,
+            'service_id'    => $service->id,
+            'skill_level'   => 'intermediate',
+            'is_primary'    => true,
+            'created_at'    => now(),
+            'updated_at'    => now(),
         ]);
         $this->insertSchedules($provider, $locationB, $assignment);
 

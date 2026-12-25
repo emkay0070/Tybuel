@@ -70,6 +70,16 @@ class BookingResource extends JsonResource
             'balance' => $this->when($workspace && $this->relationLoaded('transactions'),
                 fn () => app(\App\Services\Finance\BookingObligations::class)->classify($this->resource)),
             'service_sessions' => $this->when((bool)$sequence,$sequence),
+            // Every service line with its real session execution state/timestamps.
+            // Additive: lets consumers distinguish an actively running session from
+            // a between-service appointment without relying on booking status alone.
+            'sessions' => $this->when($occurrences->isNotEmpty(), fn () => $occurrences->map(fn ($row) => [
+                'id'            => $row->id,
+                'status'        => $row->session_status,
+                'started_at'    => $row->started_at?->toIso8601String(),
+                'actual_end_at' => $row->actual_end_at?->toIso8601String(),
+                'cancelled_at'  => $row->cancelled_at?->toIso8601String(),
+            ])->values()->all()),
             'booked_price' => $this->when($workspace, is_numeric($total) && $total >= 0 ? (float) $total : null),
             'booked_currency' => $this->when($workspace, $currency),
             'id' => $this->id,
@@ -163,6 +173,17 @@ class BookingResource extends JsonResource
             // Timestamps
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
+            // Persisted operational timestamps (real events, not derived from updated_at)
+            'arrived_at'    => $this->arrived_at
+                ? \Illuminate\Support\Carbon::parse($this->arrived_at)->toIso8601String()
+                : null,
+            'waiting_since' => $this->waiting_since
+                ? \Illuminate\Support\Carbon::parse($this->waiting_since)->toIso8601String()
+                : null,
+            // Genuine cancellation timestamp (never derived from updated_at)
+            'cancelled_at' => $this->cancelled_at
+                ? \Illuminate\Support\Carbon::parse($this->cancelled_at)->toIso8601String()
+                : null,
             
             // Grace period tracking
             'grace_period_started_at' => $this->grace_period_started_at?->toIso8601String(),

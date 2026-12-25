@@ -208,6 +208,8 @@ class ProviderController extends Controller
             'display_name' => $provider->display_name,
             'slug' => $provider->slug,
             'description' => $provider->description,
+            'logo_url' => $provider->logo_url,
+            'cover_image_url' => $provider->cover_image_url,
             'logo' => $provider->logo_url,
             'cover_image' => $provider->cover_image_url,
             'phone' => $provider->phone,
@@ -253,6 +255,9 @@ class ProviderController extends Controller
 
         // Get optional location_id from request
         $locationId = $request->query('location_id');
+        // Optional service allocation filter: only professionals allocated to
+        // the selected service (canonical specialist_service relationship).
+        $serviceId = $request->query('service_id');
 
         // Query specialists with active assignments for this provider
         // Use ONLY the assignments relationship (canonical domain model)
@@ -263,13 +268,20 @@ class ProviderController extends Controller
                 $assignmentQuery->where('provider_id', $providerRecord->id)
                                ->eligible();
 
-                // Canonical semantics:
-                // - If location_id is specified: only match exact location_id (exclude NULL)
-                // - If location_id is NULL (provider-wide): match both location-specific and NULL assignments
+                // Canonical location semantics (same contract as
+                // BookingOrchestrator): a location-scoped assignment only
+                // authorizes its own location, while a provider-wide
+                // assignment (location_id = NULL) authorizes every location
+                // OF THIS PROVIDER — never any other provider's locations.
                 if ($locationId) {
-                    $assignmentQuery->where('location_id', $locationId);
+                    $assignmentQuery->where(fn ($q) => $q
+                        ->whereNull('location_id')
+                        ->orWhere('location_id', $locationId));
                 }
             })
+            ->when($serviceId, fn ($q) => $q->whereIn('id', function ($sub) use ($serviceId) {
+                $sub->select('specialist_id')->from('specialist_service')->where('service_id', $serviceId);
+            }))
             ->get();
 
         return response()->json($specialists);
@@ -315,24 +327,8 @@ class ProviderController extends Controller
 
         $data = $validated;
 
-        // Handle logo upload
-        if ($request->hasFile('logo')) {
-            $media = $this->mediaService->upload($request->file('logo'), [
-                'directory' => 'providers/logos',
-                'alt_text' => $data['display_name'] . ' logo',
-            ]);
-            $data['logo'] = $media->id;
-        }
-
-        // Handle cover image upload
-        if ($request->hasFile('cover_image')) {
-            $media = $this->mediaService->upload($request->file('cover_image'), [
-                'directory' => 'providers/covers',
-                'alt_text' => $data['display_name'] . ' cover image',
-            ]);
-            $data['cover_image'] = $media->id;
-        }
-
+        // A provider must exist and have authorized membership before branding upload.
+        abort_if($request->hasFile('logo') || $request->hasFile('cover_image'),422,'Add branding after provider creation.');
         $provider = Provider::create($data);
         $provider->load('providerType');
         $provider->setAttribute('provider_type', $provider->providerTypeKey());
@@ -400,15 +396,8 @@ class ProviderController extends Controller
 
         // Handle logo upload
         if ($request->hasFile('logo')) {
-            // Delete old media if exists
-            if ($provider->logo && \Illuminate\Support\Str::isUuid($provider->logo)) {
-                $oldMedia = \App\Models\Media::find($provider->logo);
-                if ($oldMedia) {
-                    $this->mediaService->delete($oldMedia);
-                }
-            }
-            
             $media = $this->mediaService->upload($request->file('logo'), [
+                'provider_id' => $provider->id,
                 'directory' => 'providers/logos',
                 'alt_text' => $data['display_name'] ?? $provider->display_name . ' logo',
             ]);
@@ -418,15 +407,8 @@ class ProviderController extends Controller
         // Handle cover image upload
         if ($request->hasFile('cover_image')) {
             \Log::info('Processing cover image upload');
-            // Delete old media if exists
-            if ($provider->cover_image && \Illuminate\Support\Str::isUuid($provider->cover_image)) {
-                $oldMedia = \App\Models\Media::find($provider->cover_image);
-                if ($oldMedia) {
-                    $this->mediaService->delete($oldMedia);
-                }
-            }
-            
             $media = $this->mediaService->upload($request->file('cover_image'), [
+                'provider_id' => $provider->id,
                 'directory' => 'providers/covers',
                 'alt_text' => $data['display_name'] ?? $provider->display_name . ' cover image',
             ]);

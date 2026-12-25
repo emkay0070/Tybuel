@@ -45,7 +45,7 @@ class MediaPolicy
      */
     public function update(mixed $user, Media $media): bool
     {
-        return $this->authService->canDelete($media, $user);
+        return $this->authService->canManage($media, $user);
     }
 
     /**
@@ -64,38 +64,8 @@ class MediaPolicy
         return $this->authService->canUploadFor($user, $attachable);
     }
 
-    /**
-     * Scope: Only return media belonging to the user's provider.
-     * Used for provider-scoped queries.
-     */
-    public function scopeForProvider(mixed $user, $query)
-    {
-        if ($user instanceof User && method_exists($user, 'currentProvider')) {
-            $provider = $user->currentProvider();
-            if ($provider) {
-                return $query->where('provider_id', $provider->id);
-            }
-        }
-
-        // For specialists, scope to providers where they hold an ELIGIBLE
-        // assignment — specialists.provider_id is never an authorization
-        // substitute. Personal specialist media stays accessible through
-        // SpecialistAccount ownership (MediaAuthorizationService), which this
-        // provider-scoped query does not gate.
-        if ($user instanceof SpecialistAccount && $user->specialist) {
-            return $query->whereIn('provider_id', function ($sub) use ($user) {
-                $sub->select('provider_id')
-                    ->from('specialist_assignments')
-                    ->where('specialist_id', $user->specialist->id)
-                    ->whereRaw(\App\Models\SpecialistAssignment::ELIGIBLE_SQL);
-            });
-        }
-
-        // For portal customers, return only public media
-        if ($user instanceof PortalAccount) {
-            return $query->where('visibility', Media::VISIBILITY_PUBLIC);
-        }
-
-        return $query;
-    }
+    public function assign(mixed $actor, Media $media): bool { return $this->authService->canAssign($media,$actor); }
+    public function share(mixed $actor, Media $media): bool { return $this->authService->canShare($media,$actor); }
+    public function publish(mixed $actor, Media $media): bool { return $this->authService->canPublish($media,$actor); }
+    public function retrieve(mixed $actor, Media $media): bool { return $this->authService->canRead($media,$actor); }
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion } from 'framer-motion';
 import { Star, Calendar, Clock, Scissors, Award, MapPin, Phone, Mail, ChevronLeft, MessageCircle } from 'lucide-react';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
@@ -79,7 +80,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
               borderRadius: 'var(--brand-border-radius, 16px)'
             }}
           >
-            {specialist.name?.charAt(0)}
+            {specialist.photo_url ? <MediaImage src={specialist.photo_url} alt={specialist.name} className="size-full rounded-[inherit] object-cover" /> : specialist.name?.charAt(0)}
           </div>
           <div className="flex-1">
             <h2 className="text-2xl font-bold text-text-primary mb-2">{specialist.name}</h2>
@@ -232,7 +233,7 @@ export default function SpecialistProfilePage({ params }: { params: { id: string
                     className="aspect-square rounded-xl bg-surface border border-border-light overflow-hidden"
                     style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
                   >
-                    <img
+                    <MediaImage
                       src={image}
                       alt={`Portfolio ${index + 1}`}
                       className="w-full h-full object-cover"

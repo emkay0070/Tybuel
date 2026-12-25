@@ -235,6 +235,25 @@ class TransactionController extends Controller
                 abort_unless(\App\Models\ProviderUser::where('provider_id',$providerId)->where('user_id',auth()->id())
                     ->where('role','owner')->where('authority_scope','provider_wide')->exists(),403);
             }
+            // Walk-in performer eligibility: a selected professional must hold
+            // an active workplace assignment AND an active allocation for
+            // EVERY service line they are performing (same canonical
+            // relationship the Team/Service details interfaces manage).
+            foreach ($items as $line) {
+                if (empty($line['specialist_id'])) {
+                    continue;
+                }
+                $allocated = \Illuminate\Support\Facades\DB::table('specialist_service')
+                    ->where('specialist_id', $line['specialist_id'])
+                    ->where('service_id', $line['service_id'])
+                    ->exists();
+                $assigned = \App\Models\SpecialistAssignment::where('specialist_id', $line['specialist_id'])
+                    ->where('provider_id', $providerId)
+                    ->eligible()
+                    ->exists();
+                abort_unless($allocated && $assigned, 422,
+                    'The selected performer is not assigned to one or more selected services.');
+            }
             $lines = app(\App\Services\Finance\ServiceLines::class)->capture($providerId,$locationId,$currency,$items,true);
             abort_unless(array_sum(array_column($lines,'amount')) === FinanceAnalyticsService::cents($validated['amount']),
                 422, 'The service total has changed. Refresh the sale.');

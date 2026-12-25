@@ -149,4 +149,96 @@ class ProviderUserAuthorityService
     {
         return $providerUser->getPermittedLocations();
     }
+
+    /**
+     * The sole location authorized for the authenticated user at this provider,
+     * or null when the user is provider-wide / location-scoped with zero or
+     * multiple permitted locations. Never widens access.
+     */
+    public function solePermittedLocation(string $providerId): ?Location
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return null;
+        }
+        $providerUser = ProviderUser::where('user_id', $user->id)
+            ->where('provider_id', $providerId)
+            ->first();
+        if (!$providerUser || !$providerUser->isLocationScoped()) {
+            return null;
+        }
+        $locations = $providerUser->getPermittedLocations()->filter();
+        return $locations->count() === 1 ? $locations->first() : null;
+    }
+
+    /**
+     * Resolve the authority granted by ACCEPTING a provider invitation.
+     *
+     * Contract, in order:
+     *  1. An explicit invitation location (location_id / location_ids) wins —
+     *     location_scoped to exactly those locations.
+     *  2. provider_wide only when the invitation contract asks for it (or is
+     *     silent about location, i.e. provider-wide by omission) AND the
+     *     inviter actually holds provider-wide authority.
+     *  3. A single-location provider resolves to its sole location.
+     *  4. Otherwise fail closed: grant only the inviter's own permitted
+     *     locations — never more than the inviter holds.
+     *
+     * @return array{scope: 'provider_wide'|'location_scoped', location_ids: string[]}
+     *
+     * @throws \RuntimeException when no legitimate location can be resolved.
+     */
+    public function resolveInvitationAuthority(\App\Models\Invitation $invitation, string $providerId): array
+    {
+        $inviterPu = $invitation->created_by
+            ? ProviderUser::where('user_id', $invitation->created_by)
+                ->where('provider_id', $providerId)->first()
+            : null;
+        $inviterWide = (bool) ($inviterPu
+            && ($inviterPu->isProviderWide() || in_array($inviterPu->role, ['owner', 'admin'], true)));
+
+        $contract = $invitation->authority_scope; // 'provider_wide' | 'location_scoped' | null
+
+        // 1. Explicit invitation location(s), validated against this provider.
+        $named = array_values(array_unique(array_filter(array_merge(
+            $invitation->location_id ? [(string) $invitation->location_id] : [],
+            is_array($invitation->location_ids) ? array_map('strval', $invitation->location_ids) : []
+        ))));
+        if ($named) {
+            $named = Location::where('provider_id', $providerId)->whereIn('id', $named)
+                ->pluck('id')->map('strval')->all();
+        }
+        if ($named) {
+            return ['scope' => 'location_scoped', 'location_ids' => $named];
+        }
+
+        $providerLocations = Location::where('provider_id', $providerId)
+            ->pluck('id')->map('strval')->values();
+
+        // 2. Explicit provider-wide contract backed by inviter authority.
+        if ($contract === 'provider_wide' && $inviterWide) {
+            return ['scope' => 'provider_wide', 'location_ids' => []];
+        }
+
+        // 3. Single-location business: resolve its authorized location.
+        if ($providerLocations->count() === 1) {
+            return ['scope' => 'location_scoped', 'location_ids' => [$providerLocations->first()]];
+        }
+
+        // 4. Provider-wide by omission, but only with inviter authority.
+        if ($inviterWide && $contract !== 'location_scoped') {
+            return ['scope' => 'provider_wide', 'location_ids' => []];
+        }
+
+        // 5. Fail closed: only what the inviter themselves may access.
+        $inviterLocations = $inviterPu
+            ? $inviterPu->getPermittedLocations()->filter()->pluck('id')->map('strval')->values()->all()
+            : [];
+        if (!$inviterLocations) {
+            throw new \RuntimeException(
+                'Invitation authority could not be resolved: the invitation grants no location and the inviter holds no provider-wide authority.'
+            );
+        }
+        return ['scope' => 'location_scoped', 'location_ids' => $inviterLocations];
+    }
 }

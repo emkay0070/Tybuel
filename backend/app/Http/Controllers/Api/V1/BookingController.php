@@ -36,8 +36,58 @@ class BookingController extends Controller
     {
         $providerId = $this->currentProviderId($request);
 
-        return $providerId !== null && $booking->provider_id === $providerId
-            && (!$request->attributes->get('location_id') || $request->attributes->get('location_id') === $booking->location_id);
+        if ($providerId === null || $booking->provider_id !== $providerId) {
+            return false;
+        }
+
+        if ($request->attributes->get('location_id')
+            && $request->attributes->get('location_id') !== $booking->location_id) {
+            return false;
+        }
+
+        // Ordinary employees (any role outside owner/manager/receptionist,
+        // including unknown roles — fail closed) may only act on their OWN
+        // assigned work. Managers/receptionists keep their existing authority.
+        if ($this->isOrdinaryEmployee($request)) {
+            $own = $this->ownStaffId($request);
+            return $own !== null && (string) $booking->staff_id === $own;
+        }
+
+        return true;
+    }
+
+    /** True when the caller holds no workspace-wide operational role. */
+    private function isOrdinaryEmployee(Request $request): bool
+    {
+        $providerId = $this->currentProviderId($request);
+        $userId = auth()->id();
+
+        if (!$providerId || !$userId) {
+            return true;
+        }
+
+        $role = \App\Models\ProviderUser::where('user_id', $userId)
+            ->where('provider_id', $providerId)
+            ->value('role');
+
+        return !in_array($role, ['owner', 'manager', 'receptionist'], true);
+    }
+
+    /** The caller's canonical Staff row for this provider, if linked. */
+    private function ownStaffId(Request $request): ?string
+    {
+        $providerId = $this->currentProviderId($request);
+        $userId = auth()->id();
+
+        if (!$providerId || !$userId) {
+            return null;
+        }
+
+        $staffId = \App\Models\Staff::where('provider_id', $providerId)
+            ->where('user_id', $userId)
+            ->value('id');
+
+        return $staffId ? (string) $staffId : null;
     }
 
     public function index(Request $request): JsonResponse
@@ -70,6 +120,17 @@ class BookingController extends Controller
         // Filter by staff_id for Employee "my bookings" view
         if ($request->has('staff_id')) {
             $query->where('staff_id', $request->query('staff_id'));
+        }
+
+        // Ordinary employees only ever see their OWN assigned bookings —
+        // enforced server-side regardless of any client-supplied filter.
+        if ($this->isOrdinaryEmployee($request)) {
+            $ownStaffId = $this->ownStaffId($request);
+            if ($ownStaffId) {
+                $query->where('staff_id', $ownStaffId);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         if ($request->has('date')) {
@@ -127,6 +188,14 @@ class BookingController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Authorization BEFORE validation: booking creation (including
+        // walk-ins) is restricted to roles that already hold operational
+        // authority — owner, manager, receptionist. Ordinary employees are
+        // denied regardless of payload shape (fail closed, no info leak).
+        if ($this->isOrdinaryEmployee($request)) {
+            return response()->json(['message' => 'You do not have permission to create bookings.'], 403);
+        }
+
         $validated = $request->validate([
             'location_id'      => 'nullable|uuid|exists:locations,id',
             'provider_id'      => 'required|uuid|exists:providers,id',
@@ -350,6 +419,31 @@ class BookingController extends Controller
 
             if (!$specialistAssigned) {
                 return response()->json(['message' => 'Specialist is not assigned to this provider.'], 403);
+            }
+
+            // Rescheduling / professional reassignment: the incoming
+            // professional must be allocated to EVERY service on this booking
+            // (creation is guarded in BookingOrchestrator). Existing
+            // appointments are never rewritten — only new assignments fail.
+            $bookingServiceIds = $booking->bookingServices()->get()->pluck('service_id')
+                ->merge($booking->service_id ? [$booking->service_id] : [])
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($bookingServiceIds) {
+                $allocatedCount = \Illuminate\Support\Facades\DB::table('specialist_service')
+                    ->where('specialist_id', $validated['specialist_id'])
+                    ->whereIn('service_id', $bookingServiceIds)
+                    ->distinct()
+                    ->count('service_id');
+
+                if ($allocatedCount !== count($bookingServiceIds)) {
+                    return response()->json([
+                        'message' => 'The selected professional is not assigned to all services on this booking.',
+                    ], 403);
+                }
             }
         }
 

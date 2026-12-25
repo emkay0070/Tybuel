@@ -197,7 +197,7 @@ final class SequentialBooking
             'Only scheduled services can be moved.');
         $this->check(($changes['location_id'] ?? $locked->location_id) === $locked->location_id, 'Cannot transfer a priced appointment to another location.');
         foreach ($rows as $row) {
-            $this->availability->clearAvailabilityCacheForSession($locked->location_id,$locked->date->toDateString(),$row->service_id,$locked->specialist_id);
+            $this->availability->clearAvailabilityCacheForSession($locked->location_id,$locked->date->toDateString(),$row->service_id,$locked->specialist_id,$locked->provider_id);
         }
         $this->check(!array_key_exists('specialist_id',$changes) || $changes['specialist_id'] !== null || !$locked->specialist_id,
             'A scheduled professional cannot be silently removed.');
@@ -212,7 +212,7 @@ final class SequentialBooking
         $locked->update(array_intersect_key($changes,array_flip(['date','time','specialist_id'])));
         $booking->refresh();
         foreach ($rows as $row) {
-            $this->availability->clearAvailabilityCacheForSession($booking->location_id,$booking->date->toDateString(),$row->service_id,$booking->specialist_id);
+            $this->availability->clearAvailabilityCacheForSession($booking->location_id,$booking->date->toDateString(),$row->service_id,$booking->specialist_id,$booking->provider_id);
         }
     }
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion } from 'framer-motion';
 import { Star, MapPin, Scissors, Award, ArrowRight, Calendar, Briefcase } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -91,7 +92,7 @@ export default function SpecialistDetailsDrawer({ isOpen, onClose, specialist }:
           style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
         >
           {specialist.photo_url ? (
-            <img
+            <MediaImage
               src={specialist.photo_url}
               alt={specialist.name}
               className="w-full h-full object-cover"

@@ -1,22 +1,24 @@
 'use client';
 
+import { MediaPicker, PersonalPhotos } from '@/components/media/MediaLibrary';
 import { motion } from 'framer-motion';
 import { Calendar, Image, Star, Scissors, ChevronLeft, ChevronRight, Download, Share2, Filter } from 'lucide-react';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { usePortalBrand } from '@/contexts/PortalBrandContext';
 import { portalApiClient } from '@/lib/portal-api-client';
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { MediaImage } from '@/components/ui/MediaImage';
+import { useState, useEffect } from 'react';
 
 export default function TimelinePage() {
-  const { customer, salon } = usePortalAuth();
+  const { customer } = usePortalAuth();
   const { brand } = usePortalBrand();
   const [selectedMonth, setSelectedMonth] = useState(new Date());
   const [filter, setFilter] = useState<'all' | 'hair' | 'beard' | 'spa' | 'other'>('all');
 
   const { data: timelineResponse, isLoading } = useQuery({
-    queryKey: ['portal-timeline', filter, selectedMonth.getFullYear(), selectedMonth.getMonth() + 1],
-    queryFn: () => portalApiClient.get(`/portal/timeline?category=${filter}&year=${selectedMonth.getFullYear()}&month=${selectedMonth.getMonth() + 1}`),
+    queryKey: ['portal-timeline', customer?.id, filter, selectedMonth.getFullYear(), selectedMonth.getMonth() + 1],
+    queryFn: () => portalApiClient.get(`/portal/photo-timeline?category=${filter}&year=${selectedMonth.getFullYear()}&month=${selectedMonth.getMonth() + 1}`),
     enabled: !!customer,
   });
 
@@ -28,8 +30,8 @@ export default function TimelinePage() {
     );
   }
 
-  const entries = timelineResponse?.data?.entries?.data || [];
-  const stats = timelineResponse?.data?.stats || { total_visits: 0, total_spent: 0, avg_rating: 0, total_photos: 0 };
+  const entries = timelineResponse?.entries?.data || [];
+  const stats = timelineResponse?.stats || { total_visits: 0, total_spent: 0, avg_rating: 0, total_photos: 0 };
 
   const filteredTimeline = entries;
 
@@ -47,6 +49,7 @@ export default function TimelinePage() {
       >
         <h1 className="text-3xl font-bold text-text-primary mb-2">Grooming Timeline</h1>
         <p className="text-text-secondary">Your personal grooming journey over time</p>
+        <PersonalPhotos/>
       </motion.div>
 
       {/* Month Navigation */}
@@ -210,27 +213,14 @@ function TimelineEntry({ entry, delay }: { entry: any, delay: number }) {
         {/* Before/After Section */}
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div className="aspect-square bg-surface border border-border-light rounded-xl flex items-center justify-center overflow-hidden" style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}>
-            {entry.before_photo ? (
-              <img src={entry.before_photo} alt="Before" className="w-full h-full object-cover" />
-            ) : (
-              <div className="text-center">
-                <Image className="w-8 h-8 text-text-secondary mx-auto mb-2" />
-                <p className="text-xs text-text-secondary">Before</p>
-              </div>
-            )}
+            <TimelinePhoto entryId={entry.id} type="before" mediaId={entry.before_photo} />
           </div>
           <div className="aspect-square bg-surface border border-border-light rounded-xl flex items-center justify-center overflow-hidden" style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}>
-            {entry.after_photo ? (
-              <img src={entry.after_photo} alt="After" className="w-full h-full object-cover" />
-            ) : (
-              <div className="text-center">
-                <Image className="w-8 h-8 text-text-secondary mx-auto mb-2" />
-                <p className="text-xs text-text-secondary">After</p>
-              </div>
-            )}
+            <TimelinePhoto entryId={entry.id} type="after" mediaId={entry.after_photo} />
           </div>
         </div>
 
+        <div className="mb-4 flex flex-wrap gap-2"><MediaPicker actor="customer" target="timeline" entity={entry.id} slot="before" label="Choose before"/><MediaPicker actor="customer" target="timeline" entity={entry.id} slot="after" label="Choose after"/></div>
         {/* Actions */}
         <div className="flex gap-2">
           <button className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-surface border border-border-light hover:border-gold/30 transition-colors" style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}>
@@ -256,5 +246,50 @@ function TimelineStat({ label, value, icon: Icon }: { label: string, value: stri
       </div>
       <p className="text-xl font-bold text-text-primary">{value}</p>
     </div>
+  );
+}
+
+function TimelinePhoto({ entryId, type, mediaId }: {
+  entryId: string; type: 'before' | 'after'; mediaId?: string;
+}) {
+  const { customer } = usePortalAuth();
+  const cache = useQueryClient();
+  const [preview, setPreview] = useState<{ source: Blob; url: string }>();
+  const { data } = useQuery({
+    queryKey: ['timeline-photo', customer?.id, mediaId],
+    queryFn: () => portalApiClient.privateImage(mediaId!),
+    enabled: !!customer && !!mediaId,
+    gcTime: 0,
+    retry: false,
+  });
+  useEffect(() => {
+    if (!data) return;
+    const url = URL.createObjectURL(data);
+    let current = true;
+    queueMicrotask(() => { if (current) setPreview({ source: data, url }); });
+    return () => {
+      current = false;
+      URL.revokeObjectURL(url);
+    };
+  }, [data]);
+  const upload = useMutation({
+    mutationFn: (file: File) => portalApiClient.uploadTimelinePhoto(entryId, type, file),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['portal-timeline', customer?.id] }),
+  });
+  return (
+    <label className="relative grid size-full place-items-center cursor-pointer">
+      {preview && preview.source === data
+        ? <MediaImage src={preview.url} alt={type} className="size-full object-cover" />
+        : <Image className="size-8 text-text-secondary" />}
+      <span className="absolute bottom-2 rounded bg-panel px-2 text-xs text-ink">
+        {upload.isError ? 'Upload failed. Retry' : upload.isPending ? 'Uploading…' : 'Choose ' + type + ' photo'}
+      </span>
+      <input type="file" className="sr-only" accept="image/png,image/jpeg,image/gif,image/webp"
+        disabled={upload.isPending} onChange={event => {
+          const file = event.target.files?.[0];
+          if (file) upload.mutate(file);
+          event.target.value = '';
+        }} />
+    </label>
   );
 }

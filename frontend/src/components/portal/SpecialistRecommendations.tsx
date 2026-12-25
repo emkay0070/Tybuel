@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion } from 'framer-motion';
 import { Scissors, Star, Award, TrendingUp, CheckCircle, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -87,7 +88,7 @@ export default function SpecialistRecommendations() {
               {/* Avatar */}
               <div className="w-16 h-16 rounded-full bg-gradient-to-br from-gold to-amber-600 flex items-center justify-center text-white font-bold text-xl flex-shrink-0">
                 {recommendation.specialist.photo_url ? (
-                  <img
+                  <MediaImage
                     src={recommendation.specialist.photo_url}
                     alt={recommendation.specialist.name}
                     className="w-full h-full rounded-full object-cover"

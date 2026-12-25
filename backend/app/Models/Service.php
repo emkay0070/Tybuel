@@ -38,10 +38,11 @@ class Service extends Model
     public function getImageUrlAttribute(): ?string
     {
         if ($this->image_media_id) {
-            return $this->imageMedia?->url;
+            return $this->relationLoaded('imageMedia') && $this->imageMedia
+            ? $this->imageMedia->url : Media::publishedUrl($this->image_media_id);
         }
         if ($this->image_path) {
-            return asset('storage/' . $this->image_path);
+            return Media::legacyImageUrl($this->image_path);
         }
         return null;
     }

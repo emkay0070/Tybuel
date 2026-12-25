@@ -29,6 +29,7 @@ interface InvitationData {
   provider_name?: string | null;
   salon_name?: string | null;
   provider_id?: string | null;
+  provider_slug?: string | null;
   role: string;
   authority_scope?: string | null;
   location?: string | null;
@@ -105,6 +106,23 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
 
   const handleDecline = () => router.push('/');
 
+  // Never silently adopt whatever session happens to be open: switching
+  // accounts clears the ambient session so acceptance runs as the invited
+  // identity (or a fresh account) instead.
+  const handleSwitchAccount = async () => {
+    try {
+      await apiClient.logout();
+    } catch {
+      // Clearing locally is enough even if the server call fails.
+    }
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('provider_id');
+    localStorage.removeItem('organization_id');
+    localStorage.removeItem('location_id');
+    setSignedInEmail(null);
+    window.location.reload();
+  };
+
   const handleAuthenticatedAccept = async () => {
     setError('');
     setSubmitting(true);
@@ -142,6 +160,19 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
   };
 
   const handleContinue = async () => {
+    // Business workforce invitation: land in the inviting business workspace.
+    const workspaceSlug = invitation?.provider_slug || null;
+    if (!isOrgInvitation && workspaceSlug) {
+      const target = `/${workspaceSlug}/dashboard`;
+      if (isAuthenticated) {
+        router.push(target);
+        return;
+      }
+      // Fresh acceptance has no session yet — continue through login and
+      // return straight into the inviting workspace afterwards.
+      router.push(`/login?returnTo=${encodeURIComponent(target)}`);
+      return;
+    }
     if (isAuthenticated && isOrgInvitation) {
       try {
         const me = await apiClient.getCurrentUser();
@@ -543,12 +574,24 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
             )}
 
             {authenticatedEmailMatches && (
-              <div className="border-t border-edge-soft pt-4 text-xs text-ink-soft flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>
-                  Signed in as <span className="font-medium text-ink">{signedInEmail}</span> — no
-                  password needed to accept.
-                </span>
+              <div className="border-t border-edge-soft pt-4 text-xs text-ink-soft space-y-3">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>
+                    Signed in as <span className="font-medium text-ink">{signedInEmail}</span> —
+                    accepting will join THIS account
+                    {normalizedInviteEmail.length === 0
+                      ? ' (this link is not addressed to a specific email).'
+                      : ' (this invitation was sent to this address).'}
+                  </span>
+                </div>
+                <button
+                  onClick={handleSwitchAccount}
+                  disabled={submitting}
+                  className="underline text-brand-ink hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Use a different account
+                </button>
               </div>
             )}
           </div>
@@ -559,7 +602,11 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
               disabled={submitting || authenticatedEmailMismatch}
               className="flex-1 bg-brand-gradient text-on-brand font-semibold rounded-2xl px-6 py-4 hover:brightness-110 transition-all shadow-lg shadow-brand/25 flex justify-center items-center gap-2.5 text-base cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {submitting ? 'Accepting...' : 'Accept invitation'}
+              {submitting
+                ? 'Accepting...'
+                : isAuthenticated
+                  ? `Accept as ${signedInEmail}`
+                  : 'Accept invitation'}
               {!submitting && <ArrowRight className="w-5 h-5" />}
             </button>
             <button

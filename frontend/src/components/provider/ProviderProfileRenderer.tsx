@@ -1,3 +1,4 @@
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion } from 'framer-motion';
 import { MapPin, Phone, Clock, Star, Users, Check } from 'lucide-react';
 
@@ -41,7 +42,7 @@ export default function ProviderProfileRenderer({ mode, providerData, services, 
         <div className="absolute -bottom-10 left-6">
           <div className="w-24 h-24 rounded-2xl bg-[#1C1C22] border border-white/10 flex items-center justify-center overflow-hidden shadow-2xl">
             {providerData.logo_url ? (
-              <img src={providerData.logo_url} alt="Logo" className="w-full h-full object-cover" />
+              <MediaImage src={providerData.logo_url} alt="Logo" className="w-full h-full object-cover" />
             ) : (
               <span className="text-3xl font-light text-white/30">
                 {displayName.charAt(0).toUpperCase()}
@@ -153,7 +154,7 @@ export default function ProviderProfileRenderer({ mode, providerData, services, 
                 <div key={member.id} className="flex flex-col items-center gap-2 min-w-[80px] snap-start">
                   <div className="w-16 h-16 rounded-full bg-[#1C1C22] border border-white/10 flex items-center justify-center overflow-hidden">
                     {member.photo ? (
-                      <img src={member.photo} alt={member.name} className="w-full h-full object-cover" />
+                      <MediaImage src={member.photo} alt={member.name} className="w-full h-full object-cover" />
                     ) : (
                       <span className="text-lg font-medium text-white/30">{member.name.charAt(0).toUpperCase()}</span>
                     )}

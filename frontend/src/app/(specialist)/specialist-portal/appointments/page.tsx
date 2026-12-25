@@ -16,8 +16,20 @@ import {
 import { useState, useEffect } from 'react';
 import { apiClient } from '@/lib/api-client';
 import { specialistWorkspaceApi } from '@/services/specialist/api/workspace';
+import {
+  effectiveSessionStatus,
+  selectActiveSession,
+  selectNextScheduledLine,
+  sessionStartedAt,
+} from '@/lib/booking-sessions';
 
 type AppointmentTab = 'upcoming' | 'completed' | 'cancelled' | 'no-show';
+
+/** Surface the backend's real transition message (SessionService returns 422 {message}). */
+const transitionError = (error: unknown, fallback: string): string => {
+  const e = error as { response?: { data?: { message?: string } }; message?: string } | null;
+  return e?.response?.data?.message || e?.message || fallback;
+};
 
 export default function AppointmentsPage() {
   const { specialist } = useSpecialistAuth();
@@ -54,42 +66,51 @@ export default function AppointmentsPage() {
     startedAt: null,
   });
   const [sessionDuration, setSessionDuration] = useState(0);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const updateStatus = useMutation({
     mutationFn: async ({ bookingId, status }: { bookingId: string, status: string }) => {
-      return await apiClient.put(`/v1/specialist-portal/bookings/${bookingId}/status`, { status });
+      return await apiClient.patch(`/v1/specialist-portal/bookings/${bookingId}/status`, { status });
     },
+    onMutate: () => setActionError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['specialist-appointments'] });
-    }
+    },
+    onError: (error) => setActionError(transitionError(error, 'Failed to update the appointment.')),
   });
 
   const startSession = useMutation({
     mutationFn: async (bookingServiceId: string) => {
       return await apiClient.post(`/v1/specialist-portal/sessions/${bookingServiceId}/start`);
     },
+    onMutate: () => setActionError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['specialist-appointments'] });
-    }
+    },
+    onError: (error) => setActionError(transitionError(error, 'Failed to start the session.')),
   });
 
   const completeSession = useMutation({
     mutationFn: async (bookingServiceId: string) => {
       return await apiClient.post(`/v1/specialist-portal/sessions/${bookingServiceId}/complete`);
     },
+    onMutate: () => setActionError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['specialist-appointments'] });
       setSessionModal({ isOpen: false, bookingServiceId: null, customerName: '', serviceName: '', startedAt: null });
-    }
+    },
+    onError: (error) => setActionError(transitionError(error, 'Failed to complete the session.')),
   });
 
   const cancelSession = useMutation({
     mutationFn: async (bookingServiceId: string) => {
       return await apiClient.post(`/v1/specialist-portal/sessions/${bookingServiceId}/cancel`);
     },
+    onMutate: () => setActionError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['specialist-appointments'] });
-    }
+    },
+    onError: (error) => setActionError(transitionError(error, 'Failed to cancel the session.')),
   });
 
   // Update session duration timer when modal is open
@@ -108,19 +129,20 @@ export default function AppointmentsPage() {
   }, [sessionModal.isOpen, sessionModal.startedAt]);
 
   const handleStartSessionClick = (booking: any) => {
-    const bookingService = booking.booking_services?.[0];
-    if (!bookingService?.id) return;
+    // Start the *next scheduled* service line, not blindly the first one.
+    const bookingServiceId = booking.nextScheduledId;
+    if (!bookingServiceId) return;
 
     setSessionModal({
       isOpen: true,
-      bookingServiceId: bookingService.id,
+      bookingServiceId,
       customerName: booking.customer?.name || 'Walk-in',
       serviceName: booking.service?.name || booking.services?.[0]?.name || 'Service',
       startedAt: null,
     });
 
     // Start the session
-    startSession.mutate(bookingService.id);
+    startSession.mutate(bookingServiceId);
   };
 
   const handleCompleteSessionClick = () => {
@@ -152,8 +174,8 @@ export default function AppointmentsPage() {
       // Map bookings to include session data and filter appropriately
       return (json.bookings as any[])
         .filter((b: any) => {
-          const bookingService = b.booking_services?.[0];
-          const sessionStatus = bookingService?.session_status || null;
+          const lines = b.booking_services ?? [];
+          const sessionStatus = effectiveSessionStatus(lines);
 
           // Filter out completed or cancelled sessions from upcoming tab
           if (activeTab === 'upcoming' && (sessionStatus === 'completed' || sessionStatus === 'cancelled')) {
@@ -173,15 +195,20 @@ export default function AppointmentsPage() {
           return true;
         })
         .map((b: any) => {
-        const bookingService = b.booking_services?.[0];
-        const sessionStatus = bookingService?.session_status || null;
-        const sessionStartedAt = bookingService?.session_started_at || null;
+        const lines = b.booking_services ?? [];
+        const sessionStatus = effectiveSessionStatus(lines);
+        const activeSession = selectActiveSession(lines);
+        const nextScheduled = selectNextScheduledLine(lines);
+        const startedAt = sessionStartedAt(lines);
 
         return {
           ...b,
-          bookingServiceId: bookingService?.id || null,
+          // Explicit targets: never assume booking_services[0]
+          bookingServiceId: nextScheduled?.id || activeSession?.id || null,
+          nextScheduledId: nextScheduled?.id || null,
+          activeSessionId: activeSession?.id || null,
           sessionStatus: sessionStatus,
-          sessionStartedAt: sessionStartedAt,
+          sessionStartedAt: startedAt,
           // Determine display status based on session state
           displayStatus: sessionStatus === 'in_progress' ? 'in-progress' :
                          sessionStatus === 'completed' ? 'completed' :
@@ -273,6 +300,25 @@ export default function AppointmentsPage() {
         })}
       </div>
 
+      {/* Transition error — real message returned by SessionService */}
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-xl border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad"
+        >
+          <span className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{actionError}</span>
+          </span>
+          <button
+            onClick={() => setActionError(null)}
+            className="shrink-0 text-xs font-medium underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Appointments List */}
       <div className="bg-panel border border-edge-soft rounded-2xl p-6">
         <div className="flex items-center justify-between mb-6">
@@ -351,14 +397,14 @@ export default function AppointmentsPage() {
                       <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${getStatusColor(booking.displayStatus || booking.status)}`}>
                         {getStatusLabel(booking.displayStatus || booking.status)}
                       </span>
-                      {activeTab === 'upcoming' && booking.displayStatus === 'in-progress' && booking.bookingServiceId && (
+                      {activeTab === 'upcoming' && booking.activeSessionId && (
                         <div className="flex gap-2">
                           <button 
                             onClick={(e) => {
                               e.stopPropagation();
                               setSessionModal({
                                 isOpen: true,
-                                bookingServiceId: booking.bookingServiceId,
+                                bookingServiceId: booking.activeSessionId,
                                 customerName: booking.customer?.name || 'Walk-in',
                                 serviceName: booking.service?.name || booking.services?.[0]?.name || 'Service',
                                 startedAt: booking.sessionStartedAt,
@@ -370,7 +416,7 @@ export default function AppointmentsPage() {
                           <button 
                             onClick={(e) => {
                               e.stopPropagation();
-                              cancelSession.mutate(booking.bookingServiceId);
+                              cancelSession.mutate(booking.activeSessionId);
                             }}
                             disabled={cancelSession.isPending}
                             className="px-3 py-1 rounded-lg bg-bad/15 hover:bg-bad/25 text-bad text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer">
@@ -378,7 +424,7 @@ export default function AppointmentsPage() {
                           </button>
                         </div>
                       )}
-                      {activeTab === 'upcoming' && (booking.displayStatus === 'upcoming' || booking.status === 'confirmed' || booking.status === 'pending') && booking.bookingServiceId && (
+                      {activeTab === 'upcoming' && !booking.activeSessionId && booking.nextScheduledId && !['completed', 'cancelled', 'no_show'].includes(booking.status) && (
                         <div className="flex gap-2">
                           <button 
                             onClick={(e) => {
@@ -395,7 +441,7 @@ export default function AppointmentsPage() {
                           </button>
                         </div>
                       )}
-                      {activeTab === 'upcoming' && (booking.status === 'confirmed' || booking.status === 'pending') && !booking.bookingServiceId && (
+                      {activeTab === 'upcoming' && (booking.status === 'confirmed' || booking.status === 'pending') && !booking.nextScheduledId && !booking.activeSessionId && (
                         <button 
                           onClick={(e) => {
                             e.stopPropagation();

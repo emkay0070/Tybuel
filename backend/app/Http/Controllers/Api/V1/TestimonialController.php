@@ -53,6 +53,7 @@ class TestimonialController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'media_id' => 'prohibited',
             'customer_name' => 'required|string|max:255',
             'customer_email' => 'nullable|email',
             'rating' => 'required|integer|min:1|max:5',
@@ -108,6 +109,7 @@ class TestimonialController extends Controller
     public function update(Request $request, string $id): JsonResponse
     {
         $validated = $request->validate([
+            'media_id' => 'prohibited',
             'customer_name' => 'sometimes|string|max:255',
             'customer_email' => 'nullable|email',
             'rating' => 'sometimes|integer|min:1|max:5',
@@ -139,6 +141,10 @@ class TestimonialController extends Controller
             $validated['consent_date'] = now();
         }
 
+        if (array_key_exists('consent_given',$validated) && !$validated['consent_given']) {
+            $validated['media_id'] = null;
+            $validated['visible'] = false;
+        }
         $testimonial->update($validated);
 
         return response()->json($testimonial);

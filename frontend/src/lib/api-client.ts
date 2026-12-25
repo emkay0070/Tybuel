@@ -18,6 +18,7 @@ import type {
 
 // Extend Axios config to include custom location context option
 interface CustomAxiosRequestConfig extends InternalAxiosRequestConfig {
+  mediaActor?: 'business'|'specialist'|'platform';
   includeLocationContext?: boolean;
 }
 
@@ -73,7 +74,10 @@ class ApiClient {
           typeof window !== 'undefined' && window.location.pathname.startsWith('/platform');
 
         // If the request explicitly targets the specialist portal, use the specialist token instead
-        if (config.url?.includes('/specialist-portal/')) {
+        if (config.mediaActor) {
+          token = config.mediaActor === 'specialist' ? specialistToken : token;
+          if (!token) throw new Error('Sign in again to access media.');
+        } else if (config.url?.includes('/specialist-portal/')) {
           token = specialistToken || token;
         } else if (!token && specialistToken && !isPlatformAdminRequest && !isOnPlatformRoute) {
           // Fallback to specialist token if no main auth token exists (e.g., for media uploads during onboarding)
@@ -89,7 +93,7 @@ class ApiClient {
         // Specialist portal and Platform Administration requests are completely isolated and untouched
         const isSpecialistPortalRequest = config.url?.includes('/specialist-portal/');
 
-        if (!isSpecialistPortalRequest && !isPlatformAdminRequest) {
+        if (!isSpecialistPortalRequest && !isPlatformAdminRequest && (!config.mediaActor || config.mediaActor === 'business')) {
           // 1. Organization Context (governance layer)
           const organizationId = localStorage.getItem('organization_id');
           if (organizationId && isValidIdSegment(organizationId)) {
@@ -152,7 +156,7 @@ class ApiClient {
         if (error.response?.status === 401) {
           if (typeof window !== 'undefined') {
             // Only redirect if the failed request was explicitly for the specialist portal
-            if (error.config?.url?.includes('/specialist-portal/')) {
+            if ((error.config as CustomAxiosRequestConfig)?.mediaActor === 'specialist' || error.config?.url?.includes('/specialist-portal/')) {
               localStorage.removeItem('specialist_auth_token');
               if (!window.location.pathname.startsWith('/specialist-portal/login')) {
                 window.location.href = '/specialist-portal/login';
@@ -227,6 +231,13 @@ class ApiClient {
   async login(email: string, password: string) {
     const response = await this.client.post('/v1/auth/login', { email, password });
     const { token } = response.data;
+    // A new principal must never inherit the previous account's workspace
+    // context — stale provider/organization/location ids would be sent as
+    // X-Provider-Id / X-Organization-Id headers and get denied (403) until
+    // RoleContext repopulates them for THIS account.
+    localStorage.removeItem('provider_id');
+    localStorage.removeItem('organization_id');
+    localStorage.removeItem('location_id');
     localStorage.setItem('auth_token', token);
     // Return full payload so callers can use next_route, status, etc.
     return response.data;
@@ -256,6 +267,11 @@ class ApiClient {
   }) {
     const response = await this.client.post('/v1/auth/register', data);
     const { token } = response.data;
+
+    // Same rule as login: never inherit a previous account's workspace context.
+    localStorage.removeItem('provider_id');
+    localStorage.removeItem('organization_id');
+    localStorage.removeItem('location_id');
 
     if (data.journey === 'specialist') {
       localStorage.setItem('specialist_auth_token', token);
@@ -793,14 +809,16 @@ class ApiClient {
     return response.data;
   }
 
+  mediaRequest<T>(actor: 'business'|'specialist'|'platform', url: string, options: import('axios').AxiosRequestConfig) {
+    const config = { ...options, url: '/v1'+url, mediaActor: actor, includeLocationContext: actor === 'business' };
+    return this.client.request<T>(config).then(response => response.data);
+  }
+
   async uploadProviderLogo(providerId: string, file: File) {
     const formData = new FormData();
-    formData.append('file', file);
-    const response = await this.client.post(`/v1/providers/${providerId}/logo`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    formData.append('_method', 'PUT');
+    formData.append('logo', file);
+    const response = await this.client.post(`/v1/providers/${providerId}`, formData);
     return response.data;
   }
 
@@ -811,8 +829,9 @@ class ApiClient {
 
   async uploadProviderCoverImage(providerId: string, file: File) {
     const formData = new FormData();
+    formData.append('_method', 'PUT');
     formData.append('cover_image', file);
-    const response = await this.client.put(`/v1/providers/${providerId}`, formData);
+    const response = await this.client.post(`/v1/providers/${providerId}`, formData);
     return response.data;
   }
 
@@ -824,6 +843,11 @@ class ApiClient {
         'Content-Type': 'multipart/form-data',
       },
     });
+    return response.data;
+  }
+
+  async galleryPreview(id: string) {
+    const response = await this.client.get<Blob>('/v1/media/' + encodeURIComponent(id) + '/file', { responseType: 'blob' });
     return response.data;
   }
 
@@ -1355,12 +1379,18 @@ class ApiClient {
     return response.data?.specialists || response.data || [];
   }
 
-  async getAssignableSpecialists(providerIdOrSlug: string, locationId?: string): Promise<any> {
+  async getAssignableSpecialists(providerIdOrSlug: string, locationId?: string, serviceId?: string): Promise<any> {
     // Get operationally assignable specialists (requires active SpecialistAssignment)
-    // This endpoint filters out dangling specialists without active assignments
+    // This endpoint filters out dangling specialists without active assignments.
+    // serviceId narrows the list to professionals allocated to that service
+    // (canonical specialist_service relationship) — the booking eligibility
+    // endpoint, not a general workforce directory.
     const params: any = {};
     if (locationId) {
       params.location_id = locationId;
+    }
+    if (serviceId) {
+      params.service_id = serviceId;
     }
     const response = await this.client.get(`/v1/providers/${providerIdOrSlug}/assignable-specialists`, { params });
     return response.data || [];
@@ -1403,7 +1433,7 @@ class ApiClient {
   }
 
   // Invitation endpoints
-  async createInvitation(data: { role: 'customer' | 'staff' | 'specialist' | 'manager' | 'receptionist', email?: string, target_id?: string }) {
+  async createInvitation(data: { role: 'customer' | 'staff' | 'specialist' | 'manager' | 'receptionist', email?: string, target_id?: string, location_id?: string, profession_id?: string }) {
     const response = await this.client.post('/v1/invitations', data);
     return response.data;
   }
@@ -1910,6 +1940,28 @@ class ApiClient {
     return response.data;
   }
 
+  /** POST /floor/recovery/{id}/assign — safely move waiting customer into released slot */
+  async assignFloorRecovery(recommendationId: string) {
+    const config: CustomAxiosRequestConfig = { includeLocationContext: true } as any;
+    const response = await this.client.post(
+      `/v1/floor/recovery/${recommendationId}/assign`,
+      {},
+      config
+    );
+    return response.data;
+  }
+
+  /** POST /floor/recovery/{id}/dismiss — leave released slot available normally */
+  async dismissFloorRecovery(recommendationId: string) {
+    const config: CustomAxiosRequestConfig = { includeLocationContext: true } as any;
+    const response = await this.client.post(
+      `/v1/floor/recovery/${recommendationId}/dismiss`,
+      {},
+      config
+    );
+    return response.data;
+  }
+
   // Provider availability
   async getProviderAvailability(providerId: string, params?: Record<string, any>) {
     const response = await this.client.get(`/providers/${providerId}/availability`, { params });
@@ -1948,6 +2000,11 @@ class ApiClient {
 
   async put(url: string, data?: any, params?: Record<string, any>) {
     const response = await this.client.put(url, data, { params });
+    return response.data;
+  }
+
+  async patch(url: string, data?: any, params?: Record<string, any>) {
+    const response = await this.client.patch(url, data, { params });
     return response.data;
   }
 

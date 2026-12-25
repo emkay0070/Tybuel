@@ -107,6 +107,119 @@ class ServiceController extends Controller
         return response()->json($service->load('provider'), 201);
     }
 
+    /**
+     * Service details — Assigned professionals section.
+     *
+     * Writes the SAME canonical specialist_service allocation relationship the
+     * Team member details Services section writes, so both interfaces always
+     * reflect one persisted state. Replace semantics for THIS service only —
+     * existing appointments and financial history are never touched.
+     */
+    public function updateProfessionals(Request $request, Service $service): JsonResponse
+    {
+        if (!$this->serviceBelongsToCurrentProvider($service)) {
+            return response()->json(['message' => 'Service not found'], 404);
+        }
+
+        $providerId = $this->currentProviderId();
+        $actor = \App\Models\ProviderUser::where('user_id', auth()->id())
+            ->where('provider_id', $providerId)
+            ->first();
+
+        if (!$actor || !in_array($actor->role, ['owner', 'manager'], true)) {
+            return response()->json(['message' => 'Only owners and managers can manage professional allocations.'], 403);
+        }
+
+        $validated = $request->validate([
+            'staff_ids'   => 'required|array',
+            'staff_ids.*' => 'uuid',
+        ]);
+
+        $staffIds = array_values(array_unique($validated['staff_ids']));
+        $staffRows = \App\Models\Staff::where('provider_id', $providerId)
+            ->whereIn('id', $staffIds)
+            ->get();
+
+        if ($staffRows->count() !== count($staffIds)) {
+            return response()->json(['message' => 'One or more team members were not found in this business.'], 422);
+        }
+
+        // Every selected professional must hold an eligible assignment here.
+        $assignments = \App\Models\SpecialistAssignment::where('provider_id', $providerId)
+            ->whereIn('staff_id', $staffIds)
+            ->eligible()
+            ->get()
+            ->keyBy('staff_id');
+
+        if ($assignments->count() !== count($staffIds)) {
+            $missing = $staffRows
+                ->filter(fn ($s) => !$assignments->has($s->id))
+                ->pluck('name')
+                ->implode(', ');
+
+            return response()->json([
+                'message' => "Enable professional responsibilities before allocating services: {$missing}",
+                'code'    => 'NO_PROFESSIONAL_ASSIGNMENT',
+            ], 422);
+        }
+
+        $specialistIds = $assignments->pluck('specialist_id')->unique()->values()->all();
+
+        \DB::transaction(function () use ($service, $specialistIds) {
+            // Remove allocations for THIS service only (other services and
+            // other businesses keep their allocations).
+            \DB::table('specialist_service')
+                ->where('service_id', $service->id)
+                ->whereNotIn('specialist_id', $specialistIds)
+                ->delete();
+
+            $existing = \DB::table('specialist_service')
+                ->where('service_id', $service->id)
+                ->pluck('specialist_id')
+                ->all();
+
+            foreach (array_diff($specialistIds, $existing) as $specialistId) {
+                \DB::table('specialist_service')->insert([
+                    'id'             => (string) \Illuminate\Support\Str::uuid(),
+                    'specialist_id'  => $specialistId,
+                    'service_id'     => $service->id,
+                    'skill_level'    => 'intermediate',
+                    'is_primary'     => false,
+                    'price_override' => null,
+                    'created_at'     => now(),
+                    'updated_at'     => now(),
+                ]);
+            }
+        });
+
+        return response()->json([
+            'message'     => 'Assigned professionals updated.',
+            'professionals' => $this->allocatedProfessionals($service),
+        ]);
+    }
+
+    /** Allocated + eligible professionals for a service (canonical read). */
+    private function allocatedProfessionals(Service $service): array
+    {
+        return \App\Models\Specialist::with('photoMedia')
+            ->join('specialist_service', 'specialists.id', '=', 'specialist_service.specialist_id')
+            ->where('specialist_service.service_id', $service->id)
+            ->where('specialists.active', true)
+            ->whereIn('specialists.id', \App\Models\Specialist::query()
+                ->select('id')
+                ->whereHas('assignments', fn ($query) => $query
+                    ->where('provider_id', $service->provider_id)->eligible()))
+            ->select('specialists.id', 'specialists.name', 'specialists.photo')
+            ->get()
+            ->map(fn ($specialist) => [
+                'id'        => $specialist->id,
+                'name'      => $specialist->name,
+                'photo'     => $specialist->photo_url,
+                'photo_url' => $specialist->photo_url,
+            ])
+            ->all();
+    }
+
     public function publicShow(Service $service): JsonResponse
     {
         abort_unless($service->active && $service->provider?->active, 404);
@@ -118,7 +231,7 @@ class ServiceController extends Controller
         $service->loadMissing(['provider']);
 
         // Get available specialists for this service
-        $availableSpecialists = \DB::table('specialists')
+        $availableSpecialists = \App\Models\Specialist::with('photoMedia')
             ->join('specialist_service', 'specialists.id', '=', 'specialist_service.specialist_id')
             ->where('specialist_service.service_id', $service->id)
             ->where('specialists.active', true)
@@ -131,12 +244,19 @@ class ServiceController extends Controller
                 'specialists.name',
                 'specialists.specialties',
                 'specialists.photo',
+                'specialists.photo_media_id',
+                'specialists.profile_image',
                 'specialists.rating',
                 'specialists.review_count',
                 'specialist_service.skill_level',
                 'specialist_service.price_override'
             )
-            ->get();
+            ->get()->map(function ($specialist) {
+                $data = $specialist->getAttributes();
+                unset($data['profile_image'], $data['photo_media_id']);
+                $data['photo'] = $data['photo_url'] = $specialist->photo_url;
+                return $data;
+            });
 
         // Get locations that offer this service (via provider)
         $locations = Location::where('provider_id', $service->provider_id)
@@ -147,7 +267,7 @@ class ServiceController extends Controller
                     'id'      => $location->id,
                     'name'    => $location->name,
                     'slug'    => $location->slug,
-                    'logo'    => $location->provider?->logo,
+                    'logo'    => $location->provider?->logo_url,
                     'address' => $location->address,
                     'phone'   => $location->phone,
                 ];
@@ -206,7 +326,7 @@ class ServiceController extends Controller
                 'id'           => $service->provider->id,
                 'display_name' => $service->provider->display_name,
                 'slug'         => $service->provider->slug,
-                'logo'         => $service->provider->logo,
+                'logo'         => $service->provider->logo_url,
                 'description'  => $service->provider->description,
             ] : null,
             'available_specialists'     => $availableSpecialists,
@@ -240,14 +360,6 @@ class ServiceController extends Controller
         $data = $validated;
 
         if ($request->hasFile('image')) {
-            // Delete old media if exists
-            if ($service->image_media_id) {
-                $oldMedia = \App\Models\Media::find($service->image_media_id);
-                if ($oldMedia) {
-                    $this->mediaService->delete($oldMedia);
-                }
-            }
-
             $media                  = $this->mediaService->upload($request->file('image'), [
                 'directory'   => 'services',
                 'provider_id' => $service->provider_id,
@@ -266,17 +378,7 @@ class ServiceController extends Controller
             return response()->json(['message' => 'Service not found'], 404);
         }
 
-        // Delete media if exists
-        if ($service->image_media_id) {
-            $media = \App\Models\Media::find($service->image_media_id);
-            if ($media) {
-                $this->mediaService->delete($media);
-            }
-        }
-        // Also delete old image_path if exists (for backward compatibility)
-        if ($service->image_path) {
-            Storage::disk('public')->delete($service->image_path);
-        }
+        // Unassign only. Referenced files may be shared or held for reconciliation.
         $service->delete();
         return response()->json(null, 204);
     }

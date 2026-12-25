@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { appearance, type Method } from './channels';
 import { money } from './records';
 import { X, Plus } from 'lucide-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRole } from '@/contexts/RoleContext';
 import { apiClient } from '@/lib/api-client';
 
@@ -78,7 +78,33 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
     ...specialists.map(p=>({...p,kind:'specialist' as const})),
     ...staff.filter((p:SalePerson & {active?:boolean})=>p.active!==false).map((p:SalePerson)=>({...p,kind:'staff' as const})),
   ];
-  const performers=people.map(p=>({value:p.kind+':'+p.id,label:p.name+' ('+p.kind+')'}));
+  // ── Service allocation (canonical specialist_service) ─────────────────────
+  // A specialist may only perform a line whose service is allocated to them
+  // (the server enforces the same rule on submit). Staff performers are not
+  // affected by service allocation.
+  const serviceLineIds=[...new Set(items.filter(i=>i.type==='service').map(i=>i.id))];
+  const allocResults=useQueries({queries:serviceLineIds.map(sid=>({
+    queryKey:['assignable-specialists',providerId,locationId,sid] as const,
+    queryFn:()=>apiClient.getAssignableSpecialists(providerId,locationId||undefined,sid),
+    enabled:isOpen&&!!locationId,
+  }))});
+  const allocById=new Map(serviceLineIds.map((sid,idx)=>[sid,(allocResults[idx].data??[]).map((s:SalePerson)=>s.id)]));
+  const linePerformers=(sid?:string)=>{
+    if(!sid||!allocById.has(sid))return people;
+    const allowed=new Set(allocById.get(sid)!);
+    return people.filter(p=>p.kind==='staff'||allowed.has(p.id));
+  };
+  // Sale-level performer must be allocated to EVERY service line in the sale.
+  const saleAllowed=new Set<string>(
+    serviceLineIds.length
+      ? serviceLineIds.reduce<string[]>((acc,sid,idx)=>{
+          const cur=allocById.get(sid)??[];
+          return idx===0?[...cur]:acc.filter(id=>cur.includes(id));
+        },[])
+      : people.filter(p=>p.kind==='specialist').map(p=>p.id)
+  );
+  const salePeople=people.filter(p=>p.kind==='staff'||saleAllowed.has(p.id));
+  const performerOptions=(rows:Performer[])=>rows.map(p=>({value:p.kind+':'+p.id,label:p.name+' ('+p.kind+')'}));
   const selected=options.find(m=>String(m.id)===paymentMethod);
   const formatCurrency=(amount:number)=>money(amount,selected?.currency);
   function updateLine(index:number,changes:Partial<SaleItem>){
@@ -220,12 +246,12 @@ export default function WalkInSale({ isOpen, onClose, providerId, methods, regis
       {step==='specialist' && <section className={group}>
         <h3 className="font-semibold">Performed by</h3>
         <ResponsiveChoice title="All services" value={selectedSpecialist?selectedSpecialist.kind+':'+selectedSpecialist.id:''}
-          options={[{value:'',label:'Unassigned'},...performers]}
+          options={[{value:'',label:'Unassigned'},...performerOptions(salePeople)]}
           change={v=>setSelectedSpecialist(people.find(p=>p.kind+':'+p.id===v)??null)}/>
         {items.map((item,i)=><details key={item.id} className="space-y-3">
           <summary className="cursor-pointer py-2">{item.name} / {item.performer?.name ?? selectedSpecialist?.name ?? 'Unassigned'}</summary>
           {items.length>1 && <ResponsiveChoice title="Performer" value={item.performer?item.performer.kind+':'+item.performer.id:''}
-            options={[{value:'',label:'Use sale selection'},...performers]}
+            options={[{value:'',label:'Use sale selection'},...performerOptions(linePerformers(item.type==='service'?item.id:undefined))]}
             change={v=>updateLine(i,{performer:people.find(p=>p.kind+':'+p.id===v)})}/>}
           {selected?.can_manage && <div className="grid grid-cols-2 gap-2">
             <RoundedInput label="Line discount" type="number" step="0.01" min="0" value={item.discount??''} onChange={e=>updateLine(i,{discount:e.target.value})}/>

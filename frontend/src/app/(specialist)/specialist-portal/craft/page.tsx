@@ -1,5 +1,7 @@
 'use client';
 
+import { MediaPicker } from '@/components/media/MediaLibrary';
+import { MediaAssetImage } from '@/components/ui/MediaImage';
 import { useSpecialistAuth, Workplace } from '@/contexts/SpecialistAuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -496,6 +498,7 @@ function AddServiceModal({
   const [providerServices, setProviderServices] = useState<any[]>([]);
   const [loadingServices, setLoadingServices] = useState(false);
   const [newService, setNewService] = useState({ name: '', price: '', duration: '', category: '', description: '', craft_taxonomy_id: '' });
+  const [chosenMedia,chooseMedia]=useState<string>();
   const [serviceImage, setServiceImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -557,6 +560,7 @@ function AddServiceModal({
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      chooseMedia(undefined);
       setServiceImage(file);
       const preview = URL.createObjectURL(file);
       setImagePreview(preview);
@@ -566,7 +570,7 @@ function AddServiceModal({
   const handleCreateService = async () => {
     if (!selectedWorkplace) return;
     try {
-      let imageMediaId = null;
+      let imageMediaId = chosenMedia ?? null;
       
       if (serviceImage) {
         setUploadingImage(true);
@@ -941,6 +945,7 @@ function AddServiceModal({
                           <ChevronLeft className="w-5 h-5 text-white" />
                         </button>
                         <h3 className="text-white font-semibold text-lg">Service Image</h3>
+                        <MediaPicker actor="specialist" target="craft" label={chosenMedia?"Photo selected · change":"Choose from studio"} pick={ids=>{setServiceImage(null);setImagePreview(null);chooseMedia(ids[0])}}/>
                       </div>
                       <div className="w-full max-w-md space-y-6">
                         {imagePreview ? (
@@ -1197,15 +1202,15 @@ export default function CraftPage() {
                         }}
                       >
                         <div className="flex h-32">
-                          {svc.image_url ? (
+                          {(svc.image_url || svc.image_media_id) ? (
                             <div className="w-32 h-full bg-surface shrink-0">
-                              <img 
-                                src={svc.image_url} 
+                              <MediaAssetImage
+                                src={svc.image_url}
+                                mediaId={svc.image_media_id}
+                                actor="specialist"
                                 alt={svc.name}
                                 className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  (e.target as HTMLImageElement).style.display = 'none';
-                                }}
+                                placeholder={<ImageIcon className="w-8 h-8 text-text-muted" />}
                               />
                             </div>
                           ) : (

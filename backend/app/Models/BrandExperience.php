@@ -55,7 +55,7 @@ class BrandExperience extends Model
     public function getBackgroundImageUrlAttribute(): ?string
     {
         if ($this->background_image && \Illuminate\Support\Str::isUuid($this->background_image)) {
-            return $this->backgroundImageMedia?->url;
+            return Media::publishedUrl($this->background_image);
         }
         if ($this->background_image) {
             return asset('storage/' . $this->background_image);

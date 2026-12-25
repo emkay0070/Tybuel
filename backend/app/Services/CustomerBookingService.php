@@ -56,7 +56,8 @@ class CustomerBookingService
             $locationId,
             $date,
             $serviceId,
-            $specialistId
+            $specialistId,
+            $providerId
         );
     }
 

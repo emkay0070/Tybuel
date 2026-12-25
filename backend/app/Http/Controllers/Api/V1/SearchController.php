@@ -61,8 +61,10 @@ class SearchController extends Controller
                     'location' => $provider->location,
                     'rating' => $provider->rating ?? 0,
                     'review_count' => $provider->review_count ?? 0,
-                    'logo' => $provider->logo,
-                    'cover_image' => $provider->cover_image,
+                    'logo_url' => $provider->logo_url,
+                    'logo' => $provider->logo_url,
+                    'cover_image_url' => $provider->cover_image_url,
+                    'cover_image' => $provider->cover_image_url,
                 ];
             })->toArray();
         }
@@ -91,8 +93,9 @@ class SearchController extends Controller
                     'years_experience' => $specialist->years_experience,
                     'rating' => $specialist->rating ?? 0,
                     'review_count' => $specialist->review_count ?? 0,
-                    'photo' => $specialist->photo,
-                    'profile_image' => $specialist->profile_image,
+                    'photo_url' => $specialist->photo_url,
+                    'photo' => $specialist->photo_url,
+                    'profile_image' => $specialist->photo_url,
                     'provider' => $specialist->provider ? [
                         'id' => $specialist->provider->id,
                         'display_name' => $specialist->provider->display_name,
@@ -119,6 +122,7 @@ class SearchController extends Controller
                     'id'          => $service->id,
                     'type'        => 'service',
                     'name'        => $service->name,
+                    'image_url'   => $service->image_url,
                     'description' => $service->description,
                     'category'    => $service->category,
                     'duration'    => $service->duration,

@@ -207,12 +207,14 @@ class Provider extends Model
 
     public function getLogoUrlAttribute(): ?string
     {
-        return $this->logoMedia?->url;
+        return $this->relationLoaded('logoMedia') && $this->logoMedia
+            ? $this->logoMedia->url : Media::publishedUrl($this->logo);
     }
 
     public function getCoverImageUrlAttribute(): ?string
     {
-        return $this->coverImageMedia?->url;
+        return $this->relationLoaded('coverImageMedia') && $this->coverImageMedia
+            ? $this->coverImageMedia->url : Media::publishedUrl($this->cover_image);
     }
 
     // Relationships

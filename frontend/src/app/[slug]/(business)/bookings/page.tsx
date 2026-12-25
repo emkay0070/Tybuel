@@ -36,6 +36,10 @@ function Workspace({slug}: {slug:string}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const {role,capabilities,providerId,locationId,user,activeProvider,activeLocation,providerAccessError,isLoading:loadingRole} = useRole();
+  // Ordinary employees (any role outside owner/manager/receptionist, unknown
+  // roles fail closed) view their OWN schedule and cannot create bookings —
+  // the backend enforces the same rules independently.
+  const isOrdinaryEmployee = !['owner','manager','receptionist'].includes(role ?? '');
   const [selectedBooking,setSelectedBooking] = useState<Appointment|null>(null);
   const [isDrawerOpen,setIsDrawerOpen] = useState(false);
   const [isWalkInModalOpen,setIsWalkInModalOpen] = useState(false);
@@ -78,7 +82,7 @@ function Workspace({slug}: {slug:string}) {
   });
   const specialists = useQuery<Person[]>({
     queryKey:['specialists',providerId,slug,locationId],
-    queryFn:()=>apiClient.getAssignableSpecialists(slug,locationId || undefined),enabled:ready,
+    queryFn:()=>apiClient.getAssignableSpecialists(slug,locationId || undefined),enabled:ready&&!isOrdinaryEmployee,
   });
   const open = (b: Appointment) => { setSheet(null); setSelectedBooking(b); setIsDrawerOpen(true); };
   const create = (key: string) => router.push('/'+slug+'/booking?date='+key);
@@ -187,7 +191,11 @@ function Workspace({slug}: {slug:string}) {
   people.set('unassigned',{id:'unassigned',name:'Unassigned'});
   const rows = all.filter(b=>matches(b,staff,status,search));
   const selected = forDay(rows,day);
-  const team = [...people.values()].filter(p=>staff==='everyone' ? (p.id!=='unassigned' && !!p.specialist_id) || selected.some(b=>b.staffId===p.id) : p.id===staff);
+  // Ordinary employees see ONLY rows derived from their own bookings (the
+  // backend already restricts the booking set to their own staff row).
+  const team = [...people.values()].filter(p=>isOrdinaryEmployee
+    ? p.id!=='unassigned' && all.some(b=>b.staffId===p.id)
+    : staff==='everyone' ? (p.id!=='unassigned' && !!p.specialist_id) || selected.some(b=>b.staffId===p.id) : p.id===staff);
   const ordered = [...rows].sort((a,b)=>a.instant-b.instant || a.originalDate.localeCompare(b.originalDate) || a.start-b.start);
   const next = ordered.filter(b=>b.upcoming);
   const overdue = ordered.filter(b=>b.attention).reverse();
@@ -257,7 +265,7 @@ function Workspace({slug}: {slug:string}) {
           <Clock size={14}/>{overdue.length}
         </button>}
       </div>
-      <button aria-haspopup="dialog" onClick={()=>setSheet('create')} className="fluid-polished fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex min-h-12 items-center gap-2 rounded-[18px] bg-brand px-4 font-semibold text-on-brand"><Plus size={18}/>New</button>
+      {!isOrdinaryEmployee&&<button aria-haspopup="dialog" onClick={()=>setSheet('create')} className="fluid-polished fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex min-h-12 items-center gap-2 rounded-[18px] bg-brand px-4 font-semibold text-on-brand"><Plus size={18}/>New</button>}
       {sheet&&<dialog ref={panel} aria-labelledby="sheet-title" onCancel={()=>setSheet(null)} onClick={e=>{if(e.target===e.currentTarget)setSheet(null)}}
         className="fluid-foreground fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[28px] bg-panel p-0 text-ink backdrop:bg-black/30">
         <div className="px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
@@ -286,8 +294,10 @@ function Workspace({slug}: {slug:string}) {
       <h1 className="font-display text-xl font-bold tracking-tight md:text-2xl">Appointments</h1>
       <span className="min-w-0 truncate text-xs text-ink-soft">{activeLocation?.name || 'All locations'} · {timezone}</span>
       <div className="hidden gap-2 md:ml-auto md:flex">
-        <Button variant="secondary" onClick={()=>setIsWalkInModalOpen(true)} disabled={!locationId}>Walk-in</Button>
-        <Button onClick={()=>create(day)}><Plus size={16}/>New Booking</Button>
+        {!isOrdinaryEmployee&&<>
+          <Button variant="secondary" onClick={()=>setIsWalkInModalOpen(true)} disabled={!locationId}>Walk-in</Button>
+          <Button onClick={()=>create(day)}><Plus size={16}/>New Booking</Button>
+        </>}
       </div>
     </header>
     <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-1 rounded-xl border border-edge-soft bg-panel p-1 shadow-sm">
@@ -301,7 +311,7 @@ function Workspace({slug}: {slug:string}) {
         <button className="optical-clear min-h-11 rounded-lg px-2 text-xs font-semibold" onClick={()=>setChosen(undefined)}>Today</button>
       </div>
       <div className="ml-auto flex min-w-0 items-center gap-1.5">
-        {staffSelect}
+        {!isOrdinaryEmployee&&staffSelect}
         {overdue.length>0&&<button className="optical-clear flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-brand-ink" aria-label={`${overdue.length} ${overdue.length===1?'appointment needs':'appointments need'} attention`} onClick={()=>setSheet('attention')}>
           <Clock size={14}/>{overdue.length}
         </button>}

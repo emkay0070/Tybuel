@@ -84,7 +84,12 @@ class SpecialistOnboardingService
         // Therefore, their assignment schedule_mode must be set to CUSTOM so that
         // the ScheduleResolver uses it instead of inheriting an empty provider/salon schedule.
 
-        $assignment = $specialist->assignments()->where('is_primary', true)->first();
+        $assignment = $specialist->assignments()->where('is_primary', true)->first()
+            // Employment assignment: an employed professional sets availability
+            // on their business assignment — never an independent workspace.
+            ?? $specialist->assignments()->whereHas('provider.providerType', function ($query) {
+                $query->where('key', '!=', \App\Models\Provider::TYPE_SPECIALIST);
+            })->first();
 
         // If the assignment doesn't exist yet, create it now (before step 6/complete)
         if (!$assignment) {

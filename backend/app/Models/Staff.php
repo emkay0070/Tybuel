@@ -60,11 +60,12 @@ class Staff extends Model
     {
         // If photo is a UUID, get from media relationship
         if ($this->photo && \Illuminate\Support\Str::isUuid($this->photo)) {
-            return $this->media?->url;
+            return $this->relationLoaded('media') && $this->media
+            ? $this->media->url : Media::publishedUrl($this->photo);
         }
         // If photo is a path (backward compatibility), use asset
         if ($this->photo) {
-            return asset('storage/' . $this->photo);
+            return Media::legacyImageUrl($this->photo);
         }
         return null;
     }

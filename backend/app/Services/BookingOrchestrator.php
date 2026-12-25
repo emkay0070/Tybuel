@@ -116,6 +116,32 @@ class BookingOrchestrator
             }
         }
 
+        // ── Professional service allocation (business-scoped) ───────────────────
+        // A professional is eligible for this booking only when they hold an
+        // active allocation for EVERY selected service (canonical
+        // specialist_service rows, whose services belong to this provider).
+        // Enforced server-side so direct API submissions cannot bypass the
+        // Team member / Service details allocations. Unassigned bookings
+        // (no performer selected) are unaffected.
+        if ($specialistId) {
+            $selectedServiceIds = array_values(array_unique(array_filter(array_map(
+                'strval',
+                (array) ($validatedData['service_id'] ?? [])
+            ))));
+
+            if ($selectedServiceIds) {
+                $allocatedCount = \Illuminate\Support\Facades\DB::table('specialist_service')
+                    ->where('specialist_id', $specialistId)
+                    ->whereIn('service_id', $selectedServiceIds)
+                    ->distinct()
+                    ->count('service_id');
+
+                if ($allocatedCount !== count($selectedServiceIds)) {
+                    throw new \Exception('The selected professional is not assigned to all selected services.');
+                }
+            }
+        }
+
         // 2. Validate Bookability & Availability
         $catalogQuery = new BranchCatalogQuery();
         $resolvedService = $catalogQuery->queryAllServices($providerId, $locationId)->where('services.id', $serviceId)->first();

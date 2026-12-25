@@ -125,7 +125,8 @@ class SessionService
             $booking->location_id,
             \Carbon\Carbon::parse($booking->date)->format('Y-m-d'),
             $booking->service_id,
-            $booking->specialist_id
+            $booking->specialist_id,
+            $booking->provider_id
         );
 
         return $bookingService->fresh();
@@ -210,7 +211,8 @@ class SessionService
             $booking->location_id,
             \Carbon\Carbon::parse($booking->date)->format('Y-m-d'),
             $booking->service_id,
-            $booking->specialist_id
+            $booking->specialist_id,
+            $booking->provider_id
         );
 
         return $bookingService->fresh();
@@ -261,16 +263,47 @@ class SessionService
         // Cancel the session
         $bookingService->update([
             'session_status' => 'cancelled',
+            'cancelled_at'   => now(),
+            'cancelled_by_actor_type' => is_object($actor) ? get_class($actor) : 'system',
+            'cancelled_by_actor_id'   => is_object($actor) && method_exists($actor, 'getKey') ? $actor->getKey() : null,
         ]);
 
         $booking->refresh();
+
+        // If this cancellation removed the last undelivered service on the
+        // appointment, the parent booking must not remain in_progress/active.
+        // Completed lines are never touched, and a partially delivered
+        // appointment is left to the existing partial-cancellation blocker.
+        $remainingActive = $booking->bookingServices()
+            ->whereIn('session_status', ['scheduled', 'in_progress'])
+            ->exists();
+        $hasDelivered = $booking->bookingServices()
+            ->where('session_status', 'completed')
+            ->exists();
+
+        if (!$remainingActive && !$hasDelivered && !in_array($booking->status, ['cancelled', 'completed', 'no_show'], true)) {
+            $actorType = $actor instanceof \App\Models\User
+                ? 'staff'
+                : ($actor instanceof \App\Models\SpecialistAccount ? 'specialist' : 'system');
+            $actorId = is_object($actor) && method_exists($actor, 'getKey') ? $actor->getKey() : null;
+
+            app(\App\Services\BookingService::class)->transitionStatus(
+                $booking,
+                'cancelled',
+                $actorType,
+                $actorId,
+                'All service sessions cancelled'
+            );
+            $booking->refresh();
+        }
 
         // Invalidate availability cache for this booking's context
         app(\App\Services\AvailabilityEngine::class)->clearAvailabilityCacheForSession(
             $booking->location_id,
             \Carbon\Carbon::parse($booking->date)->format('Y-m-d'),
             $booking->service_id,
-            $booking->specialist_id
+            $booking->specialist_id,
+            $booking->provider_id
         );
 
         return $bookingService->fresh();

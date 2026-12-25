@@ -167,7 +167,7 @@ class SpecialistPortalController extends Controller
                         'provider_name'   => $provider?->display_name,
                         'provider_type'   => $providerTypeKey,
                         'provider_slug'   => $provider?->slug,
-                        'provider_logo'   => $provider?->logo,
+                        'provider_logo'   => $provider?->logo_url,
                         'location_id'     => $assignment->location_id,
                         'location_name'   => $assignment->location?->name,
                         'location_slug'   => $assignment->location?->slug,
@@ -1044,6 +1044,9 @@ class SpecialistPortalController extends Controller
             'description' => 'nullable|string',
             'image_media_id' => 'nullable|uuid|exists:media,id',
         ]);
+        if (!empty($validated['image_media_id'])) {
+            app(\App\Services\MediaAuthorizationService::class)->requirePublishedAssignment($validated['image_media_id'],'service');
+        }
 
         // Guard: Specialist must be OWNER or MANAGER of this Provider, or it must be their independent practice.
         $assignment = $specialist->assignments()
@@ -1060,7 +1063,7 @@ class SpecialistPortalController extends Controller
         // For independent specialists, check the canonical Provider Type.
         $isIndependentSpecialist = $definition && $definition->isIndependent;
 
-        if (!$isIndependentSpecialist) {
+        if (!$assignment || !$isIndependentSpecialist) {
             return response()->json(['message' => 'Only independent specialists can create services for their Provider.'], 403);
         }
 
@@ -1131,7 +1134,7 @@ class SpecialistPortalController extends Controller
         // For independent specialists, check the canonical Provider Type.
         $isIndependentSpecialist = $definition && $definition->isIndependent;
 
-        if (!$isIndependentSpecialist) {
+        if (!$assignment || !$isIndependentSpecialist) {
             return response()->json(['message' => 'Only independent specialists can edit services for their Provider.'], 403);
         }
 
@@ -1145,6 +1148,9 @@ class SpecialistPortalController extends Controller
             'image_media_id' => 'nullable|uuid|exists:media,id',
             'active' => 'sometimes|boolean',
         ]);
+        if (!empty($validated['image_media_id'])) {
+            app(\App\Services\MediaAuthorizationService::class)->requirePublishedAssignment($validated['image_media_id'],'service');
+        }
 
         $service->update($validated);
 

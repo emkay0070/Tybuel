@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\PortalAccount;
 use App\Models\BookingService as BookingServiceModel;
 use App\Models\ResourceAllocation;
+use App\Models\Service;
 use App\Services\Payments\BookingPaymentService;
 use App\Services\BookingConflictService;
 use App\Support\IdentityLock;
@@ -84,7 +85,8 @@ class BookingService
             $locationId,
             $date,
             $serviceId,
-            $specialistId
+            $specialistId,
+            $providerId
         );
     }
 
@@ -165,24 +167,42 @@ class BookingService
         if (!$requestedSlot) {
             throw new \InvalidArgumentException("The requested time slot {$time} is not available.");
         }
-        
-        // Final safety check: verify no existing booking at this specialist/date/time
-        // This handles race conditions and ensures data integrity
-        $existingBooking = Booking::where('provider_id', $providerId)
-            ->when($specialistId, fn($q) => $q->where('specialist_id', $specialistId))
-            ->where('date', $date)
-            ->where('time', $time)
-            ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment'])
-            ->where(function ($q) {
-                // Lifecycle-aware check for reserved status
-                $q->where('status', '!=', 'reserved')
-                  ->orWhereNull('slot_locked_until')
-                  ->orWhere('slot_locked_until', '>', now());
-            })
-            ->first();
 
-        if ($existingBooking) {
-            throw new \InvalidArgumentException("This time slot is already booked.");
+        if (empty($requestedSlot['available'])) {
+            throw new \InvalidArgumentException(
+                "This time slot ({$normalizedTime}) is unavailable or overlaps an existing booking."
+            );
+        }
+
+        // Final interval overlap safety check (covers duration + buffers + all active statuses)
+        $service = $serviceId ? Service::find($serviceId) : null;
+        if ($specialistId && $service) {
+            $serviceStart = Carbon::parse("{$date} {$time}");
+            $serviceEnd = $serviceStart->copy()->addMinutes($service->duration ?? 60);
+            $occupied = $this->conflictService->calculateOccupiedInterval($serviceStart, $serviceEnd, $service);
+
+            if ($this->conflictService->hasIntervalConflict($specialistId, $locationId, $occupied['start'], $occupied['end'])) {
+                throw new \InvalidArgumentException(
+                    "This specialist is already booked or unavailable during {$normalizedTime}."
+                );
+            }
+        } else {
+            $existingBooking = Booking::where('provider_id', $providerId)
+                ->when($specialistId, fn($q) => $q->where('specialist_id', $specialistId))
+                ->where('date', $date)
+                ->where('time', $time)
+                ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment', 'arrived', 'waiting', 'in_progress'])
+                ->where(function ($q) {
+                    // Lifecycle-aware check for reserved status
+                    $q->where('status', '!=', 'reserved')
+                      ->orWhereNull('slot_locked_until')
+                      ->orWhere('slot_locked_until', '>', now());
+                })
+                ->first();
+
+            if ($existingBooking) {
+                throw new \InvalidArgumentException("This time slot is already booked.");
+            }
         }
     }
 
@@ -504,7 +524,11 @@ class BookingService
                 }
             } else {
                 $start = Carbon::parse("$date $time", $booking->location?->timezone ?? $provider->timezone);
-                $end = $start->copy()->addMinutes($resolvedService->duration);
+                $duration = (int) ($resolvedService?->pivot_duration_override ?? $resolvedService?->duration ?? Service::find($serviceId)?->duration ?? 60);
+                if ($duration <= 0) {
+                    $duration = 60;
+                }
+                $end = $start->copy()->addMinutes($duration);
                 $line = BookingServiceModel::create(['booking_id'=>$booking->id,'service_id'=>$serviceId,
                     'start_time'=>$start,'end_time'=>$end]);
                 foreach ($data['resource_allocations'] ?? [] as $resource) {
@@ -714,7 +738,7 @@ class BookingService
         //   confirmed  → arrived | cancelled | no_show
         //   arrived    → waiting | in_progress | cancelled | no_show
         //   waiting    → in_progress | cancelled | no_show
-        //   in_progress → completed
+        //   in_progress → completed | cancelled (full, undelivered cancellation only)
         //
         // Terminal states:
         //   completed | cancelled | no_show → (no further transitions)
@@ -726,7 +750,7 @@ class BookingService
             'confirmed'       => ['arrived', 'in_progress', 'cancelled', 'no_show', 'rescheduled'],
             'arrived'         => ['waiting', 'in_progress', 'cancelled', 'no_show'],
             'waiting'         => ['in_progress', 'cancelled', 'no_show'],
-            'in_progress'     => ['completed'],
+            'in_progress'     => ['completed', 'cancelled'],
             'completed'       => [],
             'cancelled'       => [],
             'no_show'         => [],
@@ -741,6 +765,23 @@ class BookingService
             ]);
         }
 
+        // An in-progress appointment may only be cancelled when every service
+        // line has been cancelled and nothing was delivered. This keeps
+        // completed work/financial attribution intact for partial delivery.
+        if ($currentStatus === 'in_progress' && $newStatus === 'cancelled') {
+            $lines = $booking->bookingServices()->get();
+            if ($lines->contains(fn ($line) => $line->session_status === 'completed')) {
+                throw ValidationException::withMessages([
+                    'status' => 'Cannot cancel an appointment after a service has been completed.',
+                ]);
+            }
+            if ($lines->contains(fn ($line) => $line->session_status !== 'cancelled')) {
+                throw ValidationException::withMessages([
+                    'status' => 'Cancel the active service sessions before cancelling the appointment.',
+                ]);
+            }
+        }
+
         // For operational floor states, record the timestamp atomically with the status change
         $updatePayload = ['status' => $newStatus];
 
@@ -748,6 +789,12 @@ class BookingService
             $updatePayload['arrived_at'] = now();
         } elseif ($newStatus === 'waiting') {
             $updatePayload['waiting_since'] = now();
+        } elseif ($newStatus === 'cancelled') {
+            $updatePayload['cancelled_at'] = now();
+            $updatePayload['cancelled_by_actor_type'] = $actorType ?? 'system';
+            if ($actorId) {
+                $updatePayload['cancelled_by_actor_id'] = $actorId;
+            }
         }
 
         // Special case: completion - increment customer visit count

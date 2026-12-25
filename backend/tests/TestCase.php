@@ -29,11 +29,45 @@ abstract class TestCase extends BaseTestCase
     {
         $app = parent::createApplication();
 
+        $this->guardAgainstProductionDb();
+
         if (isset($this->traitsUsedByTest[RefreshDatabase::class])) {
             $this->migrateTestDatabaseOnce($app);
         }
 
         return $app;
+    }
+
+    /**
+     * Fail safely if any destructive test operation would target the real
+     * development or production database instead of the authorized test DB.
+     *
+     * The two-role PostgreSQL architecture is preserved: app (tybuel_app) for
+     * runtime traffic, admin (tybuel_admin) for migrations/maintenance. Both
+     * must resolve to yo_salon_test during automated tests.
+     */
+    private function guardAgainstProductionDb(): void
+    {
+        $database = config('database.connections.pgsql.database') ?? env('DB_DATABASE');
+        $runtimeDatabase = config('database.connections.pgsql_tybuel.database')
+            ?? env('TYBUEL_DB_DATABASE');
+        $adminDatabase = config('database.connections.pgsql_tybuel_admin.database')
+            ?? env('TYBUEL_ADMIN_DB_DATABASE');
+
+        $isTesting = app()->environment('testing');
+        $isProdDb = $database === 'tybuel';
+        $isProdRuntimeDb = $runtimeDatabase === 'tybuel';
+        $isProdAdminDb = $adminDatabase === 'tybuel';
+
+        if ($isTesting && ($isProdDb || $isProdRuntimeDb || $isProdAdminDb)) {
+            throw new \RuntimeException(
+                'REFUSING TO RUN TESTS: database connection targets live dev/production DB. '
+                . 'pgsql.database=' . $database
+                . ', pgsql_tybuel.database=' . $runtimeDatabase
+                . ', pgsql_tybuel_admin.database=' . $adminDatabase
+                . '. Set DB_DATABASE=yo_salon_test, TYBUEL_DB_DATABASE=yo_salon_test and TYBUEL_ADMIN_DB_DATABASE=yo_salon_test.'
+            );
+        }
     }
 
     /**

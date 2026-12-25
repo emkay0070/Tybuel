@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion } from 'framer-motion';
 import { Clock, DollarSign, Star, Scissors, MapPin, ArrowRight, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -80,7 +81,7 @@ export default function ServiceDetailsDrawer({ isOpen, onClose, service }: Servi
             className="relative h-48 rounded-xl overflow-hidden"
             style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
           >
-            <img
+            <MediaImage
               src={service.image_url}
               alt={service.name}
               className="w-full h-full object-cover"
@@ -193,7 +194,7 @@ export default function ServiceDetailsDrawer({ isOpen, onClose, service }: Servi
                   style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
                 >
                   {specialist.photo_url ? (
-                    <img
+                    <MediaImage
                       src={specialist.photo_url}
                       alt={specialist.name}
                       className="w-full h-full object-cover"

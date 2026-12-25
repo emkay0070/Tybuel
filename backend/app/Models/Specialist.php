@@ -78,10 +78,17 @@ class Specialist extends Model
 
     public function getPhotoUrlAttribute()
     {
-        if ($this->photoMedia) {
-            return $this->photoMedia->url;
+        if ($this->photo_media_id) {
+            return $this->relationLoaded('photoMedia') && $this->photoMedia
+            ? $this->photoMedia->url : Media::publishedUrl($this->photo_media_id);
         }
-        return $this->photo ? asset('storage/' . $this->photo) : null;
+        return Media::legacyImageUrl($this->photo ?: $this->profile_image);
+    }
+
+    public function publicPortfolio(): array
+    {
+        return collect($this->portfolio ?? [])->filter(fn($item)=>is_string($item))
+            ->map(fn($item)=>Media::legacyImageUrl($item))->filter()->values()->all();
     }
 
     public function photoMedia(): BelongsTo

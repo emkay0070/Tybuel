@@ -70,6 +70,10 @@ class InvitationController extends Controller
             'email' => 'nullable|email',
             'target_id' => 'nullable|uuid', // e.g. Customer ID or Staff ID
             'location_id' => 'nullable|uuid', // Location-scoped invitation
+            // Position/profession (identity) stays separate from access
+            // authority (`role`): only an explicit profession marks the invitee
+            // as a service professional for acceptance.
+            'profession_id' => 'nullable|uuid|exists:professions,id',
         ]);
 
         if (!empty($validated['location_id'])) {
@@ -98,6 +102,7 @@ class InvitationController extends Controller
             'provider_id' => $providerId,
             'location_id' => $validated['location_id'] ?? null,
             'role' => $validated['role'],
+            'profession_id' => $validated['profession_id'] ?? null,
             'email' => !empty($validated['email']) ? IdentityLock::normalize($validated['email']) : null,
             'target_id' => $validated['target_id'] ?? null,
             'status' => 'pending',
@@ -145,6 +150,7 @@ class InvitationController extends Controller
                 'organization_role'          => $invitation->organization_role,
                 'provider_name'              => $invitation->provider?->display_name,
                 'provider_id'                => $invitation->provider_id,
+                'provider_slug'              => $invitation->provider?->slug,
                 'role'                       => $invitation->role,
                 'authority_scope'            => $invitation->authority_scope,
                 'email'                      => $invitation->email,
@@ -401,44 +407,56 @@ class InvitationController extends Controller
             $specialist->setConnection(null);
         }
 
-        // 3. All protected writes in one transaction under the inviting org context.
+        // 3. Brand-new global identity: register BEFORE the org transaction.
+        //    The Specialist + SpecialistAccount are created by the approved
+        //    SECURITY DEFINER procedure with its own atomic transaction. The
+        //    privileged bootstrap read must happen pre-context: the bootstrap
+        //    connection cannot see rows still uncommitted inside the outer
+        //    transaction. If the outer transaction later fails, a retry of the
+        //    same invitation safely resumes through the existing-account branch.
+        $preAccount = null;
+        if (!$specialist) {
+            if (empty($validated['password'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'password' => ['A password is required to create a specialist profile.'],
+                ]);
+            }
+
+            $registration = app(\App\Services\SpecialistRegistrationService::class)->register(
+                $validated['name'],
+                $email,
+                $validated['password']
+            );
+
+            $specialist = \App\Models\Specialist::on(TenantBootstrap::connectionName())
+                ->find($registration['specialist_id']);
+
+            if (!$specialist) {
+                throw new \RuntimeException('Specialist identity could not be created; acceptance aborted.');
+            }
+
+            $specialist->setConnection(null);
+
+            $preAccount = \App\Models\SpecialistAccount::on(TenantBootstrap::connectionName())
+                ->find($registration['account_id']);
+
+            if (!$preAccount) {
+                throw new \RuntimeException('Specialist account could not be created; acceptance aborted.');
+            }
+
+            $preAccount->setConnection(null);
+        }
+
+        // 4. All protected writes in one transaction under the inviting org context.
         return DB::transaction(function () use (
-            $invitation, $validated, $orgId, $providerId, $locationId, $existingAccount, $specialist, $email
+            $invitation, $validated, $orgId, $providerId, $locationId, $existingAccount, $preAccount, $specialist, $email, $authActor
         ) {
             $this->establishOrganizationContext($orgId);
 
-            $account = $existingAccount;
+            $account = $existingAccount ?? $preAccount;
 
-            if (!$specialist) {
-                // Case B: brand-new global identity. The Specialist and its
-                // SpecialistAccount are created ATOMICALLY by the approved
-                // SECURITY DEFINER registration procedure — the application role
-                // holds no INSERT on specialist_accounts. The identity is created
-                // identity-scoped (no tenant); the assignment below binds it to
-                // the inviting provider under this transaction's org context.
-                $registration = app(\App\Services\SpecialistRegistrationService::class)->register(
-                    $validated['name'],
-                    $email,
-                    $validated['password']
-                );
-
-                $specialist = \App\Models\Specialist::on(TenantBootstrap::connectionName())
-                    ->find($registration['specialist_id']);
-
-                if (!$specialist) {
-                    throw new \RuntimeException('Specialist identity could not be created; acceptance aborted.');
-                }
-
-                $specialist->setConnection(null);
-
-                $account = \App\Models\SpecialistAccount::on(TenantBootstrap::connectionName())
-                    ->find($registration['account_id']);
-
-                if (!$account) {
-                    throw new \RuntimeException('Specialist account could not be created; acceptance aborted.');
-                }
-
-                $account->setConnection(null);
+            if (!$account) {
+                throw new \RuntimeException('Specialist account could not be created; acceptance aborted.');
             }
 
             // Assignment to the inviting provider (location-scoped when invited so).
@@ -492,6 +510,95 @@ class InvitationController extends Controller
                 || (string) $verifiedAccount->specialist_id !== (string) $specialist->id
             ) {
                 throw new \RuntimeException('Specialist account link could not be verified; acceptance aborted.');
+            }
+
+            // --- Workforce relationship (B): Staff row linked to the assignment.
+            // Reuse any existing Staff row for this professional at this provider
+            // (email first, then name with no email) — never duplicate a person.
+            $staff = \App\Models\Staff::where('provider_id', $providerId)
+                ->where('email', $email)
+                ->first()
+                ?? \App\Models\Staff::where('provider_id', $providerId)
+                    ->where('name', $specialist->name)
+                    ->whereNull('email')
+                    ->first();
+
+            if (!$staff) {
+                $staff = \App\Models\Staff::create([
+                    'provider_id' => $providerId,
+                    'location_id' => $locationId,
+                    'user_id'     => $authActor instanceof User ? $authActor->id : null,
+                    'name'        => $specialist->name,
+                    'email'       => $email,
+                    'active'      => true,
+                ]);
+            } elseif (!$staff->active) {
+                $staff->update(['active' => true]);
+            }
+
+            \App\Models\SpecialistAssignment::whereKey($assignment->id)
+                ->update(['staff_id' => $staff->id]);
+
+            $verifiedAssignment->refresh();
+            if ((string) $verifiedAssignment->staff_id !== (string) $staff->id) {
+                throw new \RuntimeException('Specialist assignment staff link could not be verified; acceptance aborted.');
+            }
+
+            // Profession (canonical registry) travels with the invitation —
+            // attach it to the reused/created Specialist identity. Idempotent;
+            // never creates independent membership or trial state.
+            if (!empty($invitation->profession_id)) {
+                app(\App\Services\WorkforceProfessionalService::class)
+                    ->ensureProfessional($staff, $invitation->profession_id);
+            }
+
+            // --- Organization membership (B): MEMBER role only — accepting a
+            // business invitation must never create workspace ownership.
+            $org = \App\Models\Organization::find($orgId);
+            if ($org) {
+                $orgService = app(\App\Services\OrganizationService::class);
+                if (!$org->hasMember($account)) {
+                    $orgService->addMember($org, $account, \App\Models\OrganizationMembership::ROLE_MEMBER);
+                }
+                if ($authActor instanceof User && !$org->hasMember($authActor)) {
+                    $orgService->addMember($org, $authActor, \App\Models\OrganizationMembership::ROLE_MEMBER);
+                }
+            }
+
+            // --- Provider access (B): only when a standard User principal is
+            // accepting. SpecialistAccount-only specialists are authorized
+            // through specialist_assignments by the specialist portal.
+            if ($authActor instanceof User && $org) {
+                $provider = \App\Models\Provider::find($providerId);
+                if ($provider) {
+                    try {
+                        $authority = app(\App\Services\ProviderUserAuthorityService::class)
+                            ->resolveInvitationAuthority($invitation, $providerId);
+                        $accessService = app(\App\Services\ProviderUserAccessService::class);
+                        $existingPu = \App\Models\ProviderUser::where('provider_id', $providerId)
+                            ->where('user_id', $authActor->id)->first();
+                        if ($existingPu) {
+                            $accessService->updateAccess(
+                                $provider,
+                                $existingPu,
+                                'staff',
+                                $authority['scope'],
+                                $authority['scope'] === 'location_scoped' ? $authority['location_ids'] : null
+                            );
+                        } else {
+                            $accessService->grantAccess(
+                                $org,
+                                $provider,
+                                $authActor->id,
+                                'staff',
+                                $authority['scope'],
+                                $authority['scope'] === 'location_scoped' ? $authority['location_ids'] : []
+                            );
+                        }
+                    } catch (\InvalidArgumentException|\RuntimeException $e) {
+                        // Fail closed: no provider access rather than a broken acceptance.
+                    }
+                }
             }
 
             // Mark invitation accepted and verify the row state.
@@ -597,25 +704,45 @@ class InvitationController extends Controller
                 ]);
             }
 
-            // Attach User to Provider with the specified role (idempotent).
-            // Explicitly set authority_scope to location_scoped — do NOT infer
-            // provider-wide authority from NULL location_id.
-            $exists = $user->providers()->where('providers.id', $providerId)->exists();
+            // Attach User to Provider with the authority the invitation
+            // contract + the inviter's own authority legitimately grant
+            // (explicit location first; provider_wide only when both support
+            // it — see ProviderUserAuthorityService::resolveInvitationAuthority).
+            $authority = app(\App\Services\ProviderUserAuthorityService::class)
+                ->resolveInvitationAuthority($invitation, $providerId);
+            $scope = $authority['scope'];
+            $grantLocations = $authority['location_ids'];
+            $staffLocationId = $locationId
+                ?? ($scope === 'location_scoped' && count($grantLocations) === 1 ? $grantLocations[0] : null);
+
+            $exists = $user->providers()->where('providers.id', $providerId)->first();
             if (!$exists) {
                 $user->providers()->attach($providerId, [
                     'id' => (string) Str::uuid(),
                     'role' => $role,
-                    'authority_scope' => 'location_scoped',
+                    'authority_scope' => $scope,
                 ]);
             } else {
+                // Never downgrade existing authority: an owner/manager (or a
+                // provider-wide grant) accepting a lower invitation keeps the
+                // role and scope they already hold in this workspace.
+                // NOTE: role/authority_scope live on the PIVOT, not the Provider
+                // model — reading them off $exists directly would yield null and
+                // silently downgrade the grant.
+                $pivotRole = $exists->pivot->role ?? null;
+                $pivotScope = $exists->pivot->authority_scope ?? null;
+                $effectiveScope = $pivotScope === 'provider_wide' ? 'provider_wide' : $scope;
+                $effectiveRole = in_array($pivotRole, ['owner', 'manager'], true) ? $pivotRole : $role;
                 $affected = $user->providers()->updateExistingPivot($providerId, [
-                    'role' => $role,
-                    'authority_scope' => 'location_scoped',
+                    'role' => $effectiveRole,
+                    'authority_scope' => $effectiveScope,
                 ]);
 
                 if ($affected !== 1) {
                     throw new \RuntimeException('Staff provider membership could not be updated; acceptance aborted.');
                 }
+                $scope = $effectiveScope;
+                $role = $effectiveRole;
             }
 
             // Verify the pivot row's resulting state (affected rows + state).
@@ -627,8 +754,22 @@ class InvitationController extends Controller
                 throw new \RuntimeException('Staff provider membership could not be verified; acceptance aborted.');
             }
 
+            // Authorized location grants: the invitation location, the
+            // provider's sole location, or the inviter's permitted locations.
+            if ($scope === 'location_scoped') {
+                foreach ($grantLocations as $grantedLocationId) {
+                    \App\Models\ProviderUserLocation::firstOrCreate([
+                        'provider_user_id' => $providerUser->id,
+                        'location_id' => $grantedLocationId,
+                    ]);
+                }
+                if (\App\Models\ProviderUserLocation::where('provider_user_id', $providerUser->id)->count() < 1) {
+                    throw new \RuntimeException('Location authority could not be granted; acceptance aborted.');
+                }
+            }
+
             // If invitation is location-scoped, create ProviderUserLocation record.
-            if ($locationId) {
+            if ($locationId && $scope !== 'location_scoped') {
                 \App\Models\ProviderUserLocation::firstOrCreate([
                     'provider_user_id' => $providerUser->id,
                     'location_id' => $locationId,
@@ -652,37 +793,69 @@ class InvitationController extends Controller
                     throw new \RuntimeException('Staff record state could not be verified; acceptance aborted.');
                 }
             } else {
-                // Case D: Create or find Staff record for this provider/location/user.
-                $staffData = [
-                    'provider_id' => $providerId,
-                    'user_id'     => $user->id,
-                ];
+                // Case D: canonical Staff relationship for this provider.
+                // Reuse FIRST — by linked user, then by verified e-mail — so a
+                // re-invitation (or a location mismatch) can never create a
+                // duplicate workforce record. Linking is only ever done on
+                // verified identity (user id / e-mail), never on display name.
+                $staff = \App\Models\Staff::where('provider_id', $providerId)
+                    ->where('user_id', $user->id)
+                    ->first()
+                    ?? \App\Models\Staff::where('provider_id', $providerId)
+                        ->whereRaw('lower(email) = ?', [$email])
+                        ->first();
 
-                if ($locationId) {
-                    $staffData['location_id'] = $locationId;
+                if ($staff) {
+                    $update = [
+                        'user_id' => $user->id,
+                        'email'   => $email,
+                        'name'    => $validated['name'],
+                        'active'  => true,
+                    ];
+                    // Fill in the authorized location when the canonical row
+                    // does not have one yet (never move an existing link).
+                    if ($staffLocationId && !$staff->location_id) {
+                        $update['location_id'] = $staffLocationId;
+                    }
+                    $affected = \App\Models\Staff::whereKey($staff->id)->update($update);
+                    if ($affected !== 1) {
+                        throw new \RuntimeException('Staff record link could not be verified; acceptance aborted.');
+                    }
+                    $staff->refresh();
+                } else {
+                    $staff = \App\Models\Staff::create([
+                        'provider_id' => $providerId,
+                        'user_id'     => $user->id,
+                        'location_id' => $staffLocationId,
+                        'name'        => $validated['name'],
+                        'email'       => $email,
+                        'active'      => true,
+                    ]);
                 }
-
-                $staff = \App\Models\Staff::firstOrCreate(
-                    $staffData,
-                    [
-                        'name'   => $validated['name'],
-                        'email'  => $email,
-                        'active' => true,
-                        'role'   => ucfirst($role),
-                    ]
-                );
 
                 $verifiedStaff = \App\Models\Staff::where('provider_id', $providerId)
                     ->where('user_id', $user->id)
-                    ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
                     ->first();
 
                 if (!$verifiedStaff
+                    || (string) $verifiedStaff->id !== (string) $staff->id
                     || $verifiedStaff->name !== $validated['name']
                     || $verifiedStaff->email !== $email
                 ) {
                     throw new \RuntimeException('Staff record could not be verified; acceptance aborted.');
                 }
+            }
+
+            // Professional responsibilities (explicitly configured on the
+            // invitation): create/reuse the Specialist identity + active
+            // SpecialistAssignment linked to this Staff row — the exact
+            // structure direct team-member creation builds (shared service).
+            // Invitations WITHOUT a profession (ordinary employees,
+            // managers, receptionists) never create Specialist records, and
+            // no independent membership/trial is ever activated here.
+            if (!empty($invitation->profession_id)) {
+                app(\App\Services\WorkforceProfessionalService::class)
+                    ->ensureProfessional($staff, $invitation->profession_id);
             }
 
             // Ensure User holds an active OrganizationMembership (org_member if not already a member)

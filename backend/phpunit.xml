@@ -36,5 +36,19 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+
+        <!-- Runtime application connection MUST also target the test DB. -->
+        <env name="TYBUEL_DB_HOST" value="127.0.0.1"/>
+        <env name="TYBUEL_DB_PORT" value="5433"/>
+        <env name="TYBUEL_DB_DATABASE" value="yo_salon_test"/>
+        <env name="TYBUEL_DB_USERNAME" value="postgres"/>
+        <env name="TYBUEL_DB_PASSWORD" value="0000"/>
+
+        <!-- Admin/migration connection MUST target the test DB during automated tests. -->
+        <env name="TYBUEL_ADMIN_DB_HOST" value="127.0.0.1"/>
+        <env name="TYBUEL_ADMIN_DB_PORT" value="5433"/>
+        <env name="TYBUEL_ADMIN_DB_DATABASE" value="yo_salon_test"/>
+        <env name="TYBUEL_ADMIN_DB_USERNAME" value="postgres"/>
+        <env name="TYBUEL_ADMIN_DB_PASSWORD" value="0000"/>
     </php>
 </phpunit>

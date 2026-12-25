@@ -30,6 +30,9 @@ class BookingService extends Pivot
         'completed_by_actor_type',
         'completed_by_actor_id',
         'session_status',
+        'cancelled_at',
+        'cancelled_by_actor_type',
+        'cancelled_by_actor_id',
     ];
 
     protected $casts = [
@@ -37,6 +40,9 @@ class BookingService extends Pivot
         'end_time' => 'datetime',
         'started_at' => 'datetime',
         'actual_end_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'cancelled_by_actor_type' => 'string',
+        'cancelled_by_actor_id' => 'string',
     ];
 
     protected static function booted(): void

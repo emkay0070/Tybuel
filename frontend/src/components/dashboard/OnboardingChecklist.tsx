@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, CheckCircle2, Circle, ArrowRight, Scissors, Users, Calendar, CreditCard, Wallet, AlertCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { X, CheckCircle2, ChevronRight, Scissors, Users, Calendar, CreditCard, Wallet, AlertCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
@@ -26,7 +26,7 @@ const iconMap: Record<string, any> = {
 };
 
 interface OnboardingChecklistProps {
-  variant?: 'full' | 'banner';
+  variant?: 'full' | 'banner' | 'center';
 }
 
 export default function OnboardingChecklist({ variant = 'full' }: OnboardingChecklistProps) {
@@ -159,6 +159,73 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
 
   if (isLoading || !isVisible || progress === 100) {
     return null;
+  }
+
+  if (variant === 'center') {
+    // Compact form for the notification centre: progress + the steps still owed.
+    const remaining = checklist.filter((item) => !item.completed);
+    return (
+      <div className="border-b border-edge-soft bg-warn/[0.06] p-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-warn/15">
+              <AlertCircle className="size-3.5 text-warn" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">Getting started</p>
+              <p className="mt-0.5 text-xs text-ink-soft">
+                {remaining.length} of {checklist.length} steps left · {Math.round(progress)}% complete
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Dismiss getting started"
+            className="rounded-lg p-1 text-ink-soft transition-colors hover:bg-panel-2 hover:text-ink cursor-pointer"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-panel-2">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="h-full bg-gradient-to-r from-gold to-amber-400"
+          />
+        </div>
+
+        {remaining.length > 0 ? (
+          <ul className="mt-2.5 space-y-1">
+            {remaining.map((item) => {
+              const Icon = iconMap[item.icon] || Scissors;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleItemClick(item)}
+                    className="group flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-panel-2"
+                  >
+                    <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-warn/10 text-warn">
+                      <Icon className="size-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-medium text-ink">{item.label}</span>
+                      <span className="block truncate text-[11px] text-ink-soft">{item.description}</span>
+                    </span>
+                    <ChevronRight className="size-3.5 shrink-0 text-ink-mute transition-colors group-hover:text-ink" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-2.5 text-xs text-ink-soft">All steps complete — nothing left to set up.</p>
+        )}
+      </div>
+    );
   }
 
   if (variant === 'banner') {

@@ -81,6 +81,7 @@ class BrandExperienceController extends Controller
                     'logo_url' => $provider->logo_url,
                 ],
                 'brand' => [
+                    'id' => $brand->id,
                     'logo' => $brand->logo,
                     'primary_color' => $brand->primary_color ?? '#FF622B',
                     'secondary_color' => $brand->secondary_color ?? '#FF8C5A',
@@ -214,14 +215,6 @@ class BrandExperienceController extends Controller
         // Handle background image upload
         if ($request->hasFile('background_image')) {
             $brand = $provider->brandExperience ?? $this->createDefaultBrandExperience($provider);
-            
-            // Delete old media if exists
-            if ($brand->background_image && \Illuminate\Support\Str::isUuid($brand->background_image)) {
-                $oldMedia = \App\Models\Media::find($brand->background_image);
-                if ($oldMedia) {
-                    $this->mediaService->delete($oldMedia);
-                }
-            }
             
             $media = $this->mediaService->upload($request->file('background_image'), [
                 'directory' => 'brand/backgrounds',

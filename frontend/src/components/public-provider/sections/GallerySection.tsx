@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Image as ImageIcon } from 'lucide-react';
-import { Provider, Theme, Brand, Colors } from '@/services/PublicProviderExperienceResolver';
+import { MediaImage } from '@/components/ui/MediaImage';
+import { Theme, Brand, Colors } from '@/services/PublicProviderExperienceResolver';
 import { apiClient } from '@/lib/api-client';
 
 interface GalleryImage {
@@ -14,35 +14,21 @@ interface GalleryImage {
 }
 
 interface GallerySectionProps {
-  provider: any;
+  provider: { id: string; location_id?: string };
   theme: Theme;
   brand: Brand;
   colors: Colors;
 }
 
-export default function GallerySection({ provider, theme, brand, colors }: GallerySectionProps) {
-  const [images, setImages] = useState<GalleryImage[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function loadGallery() {
-      try {
-        // TODO: Create gallery API endpoint
-        // const data = await apiClient.getSalonGallery(provider.id);
-        // setImages(data);
-        
-        // For now, return empty to hide section if no gallery
-        setImages([]);
-      } catch (error) {
-        console.error('Failed to load gallery:', error);
-        setImages([]);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadGallery();
-  }, [provider.id]);
+export default function GallerySection({ provider, brand, colors }: GallerySectionProps) {
+  const { data: images = [], isLoading: loading } = useQuery<GalleryImage[]>({
+    queryKey: ['public-gallery', provider.id, provider.location_id],
+    queryFn: () => apiClient.get('/v1/public/providers/' + provider.id + '/gallery',
+      { location_id: provider.location_id }),
+    enabled: !!provider.id,
+    gcTime: 0,
+    retry: false,
+  });
 
   if (loading) {
     return (
@@ -111,14 +97,8 @@ export default function GallerySection({ provider, theme, brand, colors }: Galle
                 border: `1px solid ${colors.primary}20`,
               }}
             >
-              {/* Placeholder for image */}
-              <div 
-                className="w-full h-full flex items-center justify-center"
-                style={{ background: `${colors.primary}10` }}
-              >
-                <ImageIcon className="w-12 h-12" style={{ color: colors.primary }} />
-              </div>
-              
+              <MediaImage src={image.url} alt={image.alt || image.caption || ''} className="size-full object-cover" />
+
               {/* Hover overlay */}
               <div 
                 className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center"
@@ -128,7 +108,7 @@ export default function GallerySection({ provider, theme, brand, colors }: Galle
                   className="text-sm font-medium"
                   style={{ color: colors.background || '#0A0A0A' }}
                 >
-                  {image.alt}
+                  {image.caption || image.alt}
                 </span>
               </div>
             </motion.div>

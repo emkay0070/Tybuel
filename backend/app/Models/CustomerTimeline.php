@@ -54,26 +54,20 @@ class CustomerTimeline extends Model
         return $this->belongsTo(Media::class, 'after_photo');
     }
 
+    private function protectedPhoto(?string $id): ?string
+    {
+        return \Illuminate\Support\Str::isUuid($id) && auth('portal')->user()?->customer_id === $this->customer_id
+            ? '/media/'.$id.'/file' : null;
+    }
+
     public function getBeforePhotoUrlAttribute(): ?string
     {
-        if ($this->before_photo && \Illuminate\Support\Str::isUuid($this->before_photo)) {
-            return $this->beforePhotoMedia?->url;
-        }
-        if ($this->before_photo) {
-            return asset('storage/' . $this->before_photo);
-        }
-        return null;
+        return $this->protectedPhoto($this->before_photo);
     }
 
     public function getAfterPhotoUrlAttribute(): ?string
     {
-        if ($this->after_photo && \Illuminate\Support\Str::isUuid($this->after_photo)) {
-            return $this->afterPhotoMedia?->url;
-        }
-        if ($this->after_photo) {
-            return asset('storage/' . $this->after_photo);
-        }
-        return null;
+        return $this->protectedPhoto($this->after_photo);
     }
 
     public function provider()

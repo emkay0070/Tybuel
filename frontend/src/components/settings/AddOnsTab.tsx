@@ -273,7 +273,7 @@ export default function AddOnsTab() {
           <div className="bg-card/50 backdrop-blur-sm border border-border-light rounded-xl p-5">
             <div className="flex items-center gap-2 mb-1">
               <Users className="w-4 h-4 text-accent-gold" />
-              <p className="text-text-secondary text-sm">Staff</p>
+              <p className="text-text-secondary text-sm">Team</p>
             </div>
             <p className="text-3xl font-bold text-accent-gold">
               {staffMetric

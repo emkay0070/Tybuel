@@ -4,9 +4,14 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\BookingActivity;
 use App\Models\BookingService as BookingServiceModel;
+use App\Services\BookingConflictService;
 use App\Services\BookingService;
+use App\Services\ProviderUserAuthorityService;
+use App\Services\SequentialBooking;
 use App\Services\SessionService;
+use App\Services\SlotRecoveryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +32,8 @@ class FloorController extends Controller
     public function __construct(
         private BookingService $bookingService,
         private SessionService $sessionService,
-        private \App\Services\SpecialistBreakService $specialistBreakService
+        private \App\Services\SpecialistBreakService $specialistBreakService,
+        private SlotRecoveryService $slotRecoveryService
     ) {}
 
     /**
@@ -38,8 +44,35 @@ class FloorController extends Controller
     {
         $providerId = $request->attributes->get('provider_id');
 
-        return $providerId !== null && $booking->provider_id === $providerId
-            && (!$request->attributes->get('location_id') || $request->attributes->get('location_id') === $booking->location_id);
+        if ($providerId === null || $booking->provider_id !== $providerId) {
+            return false;
+        }
+
+        if ($request->attributes->get('location_id')
+            && $request->attributes->get('location_id') !== $booking->location_id) {
+            return false;
+        }
+
+        // Ordinary employees (any role outside owner/manager/receptionist,
+        // fail closed) may only run floor actions on their OWN assigned work.
+        $userId = auth()->id();
+        $role = $userId
+            ? \App\Models\ProviderUser::where('user_id', $userId)
+                ->where('provider_id', $providerId)
+                ->value('role')
+            : null;
+
+        if (!in_array($role, ['owner', 'manager', 'receptionist'], true)) {
+            $ownStaffId = $userId
+                ? \App\Models\Staff::where('provider_id', $providerId)
+                    ->where('user_id', $userId)
+                    ->value('id')
+                : null;
+
+            return $ownStaffId !== null && (string) $booking->staff_id === (string) $ownStaffId;
+        }
+
+        return true;
     }
 
     /**
@@ -273,7 +306,7 @@ class FloorController extends Controller
         $locationId = $request->attributes->get('location_id');
         $providerId = $request->attributes->get('provider_id');
 
-        $query = Booking::with(['customer', 'specialist', 'service', 'bookingServices'])
+        $query = Booking::with(['customer', 'specialist', 'service', 'bookingServices.service'])
             ->whereIn('status', ['arrived', 'waiting'])
             ->whereDate('date', now()->toDateString());
 
@@ -309,7 +342,7 @@ class FloorController extends Controller
         $locationId = $request->attributes->get('location_id');
         $providerId = $request->attributes->get('provider_id');
 
-        $query = Booking::with(['customer', 'specialist', 'service', 'bookingServices'])
+        $query = Booking::with(['customer', 'specialist', 'service', 'bookingServices.service'])
             ->where('status', 'in_progress')
             ->whereDate('date', now()->toDateString());
 
@@ -341,7 +374,7 @@ class FloorController extends Controller
         $locationId = $request->attributes->get('location_id');
         $providerId = $request->attributes->get('provider_id');
 
-        $baseQuery = fn() => Booking::with(['customer', 'specialist', 'service', 'bookingServices'])
+        $baseQuery = fn() => Booking::with(['customer', 'specialist', 'service', 'bookingServices.service'])
             ->whereDate('date', now()->toDateString())
             ->when($locationId, fn($q) => $q->where('location_id', $locationId))
             ->when(!$locationId && $providerId, fn($q) => $q->where('provider_id', $providerId));
@@ -350,6 +383,27 @@ class FloorController extends Controller
         $arrived    = (clone $baseQuery())->where('status', 'arrived')->orderBy('arrived_at')->get();
         $waiting    = (clone $baseQuery())->where('status', 'waiting')->orderBy('waiting_since')->get();
         $inProgress = (clone $baseQuery())->where('status', 'in_progress')->get();
+
+        // Professional floor state for every specialist visible in this snapshot,
+        // including specialists that have no row of their own (available / on break).
+        $specialistIds = $confirmed->concat($arrived)->concat($waiting)->concat($inProgress)
+            ->pluck('specialist.id')->filter()->unique()->values();
+
+        if ($providerId) {
+            $specialistIds = $specialistIds->merge(
+                \App\Models\SpecialistAssignment::eligible()
+                    ->where('provider_id', $providerId)
+                    ->when($locationId, fn($q) => $q->where(
+                        fn($b) => $b->whereNull('location_id')->orWhere('location_id', $locationId)
+                    ))
+                    ->pluck('specialist_id')
+            )->unique()->values();
+        }
+
+        $specialists = $specialistIds->map(fn($id) => [
+            'id'          => $id,
+            'floor_state' => $this->getSpecialistFloorState($id),
+        ])->values();
 
         return response()->json([
             'date' => now()->toDateString(),
@@ -365,7 +419,164 @@ class FloorController extends Controller
                 'waiting'     => $waiting->count(),
                 'in_progress' => $inProgress->count(),
             ],
+            // Additive: specialist floor state (BUSY / ON_BREAK / AVAILABLE).
+            'specialists' => $specialists,
+            // Assisted slot recovery recommendations derived from released
+            // capacity + current waiting queue (read-only; no auto offers).
+            'recovery' => $providerId
+                ? $this->slotRecoveryService->recommendations($providerId, $locationId)
+                : [],
         ]);
+    }
+
+    /**
+     * POST /floor/recovery/{recommendation}/assign
+     *
+     * Assign the recommended waiting customer to the released slot using the
+     * existing sequential-booking move pipeline (no duplicate booking).
+     */
+    public function assignRecovery(Request $request, string $recommendation): JsonResponse
+    {
+        $providerId = $request->attributes->get('provider_id');
+        $locationId = $request->attributes->get('location_id');
+
+        if (!$this->canOperateRecovery($request)) {
+            return response()->json(['message' => 'You do not have permission to operate the floor.'], 403);
+        }
+
+        try {
+            $booking = DB::transaction(function () use ($recommendation, $providerId, $locationId) {
+                $current = $this->slotRecoveryService->findRecommendation($recommendation, $providerId, $locationId);
+                if (!$current) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'recovery' => 'This recovery recommendation is no longer available.',
+                    ]);
+                }
+
+                app(BookingConflictService::class)->acquireSpecialistLock($current['specialist']['id'], $providerId);
+
+                $candidate = Booking::where('provider_id', $providerId)
+                    ->lockForUpdate()
+                    ->findOrFail($current['candidate_booking_id']);
+
+                // Revalidate after acquiring the lock (availability, queue
+                // eligibility, conflicts, source cancellation state).
+                $fresh = $this->slotRecoveryService->findRecommendation($recommendation, $providerId, $locationId);
+                if (!$fresh) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'recovery' => 'This recovery recommendation is no longer available. Refresh Pulse and try again.',
+                    ]);
+                }
+
+                if (!in_array($candidate->status, ['arrived', 'waiting'], true)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'recovery' => 'The waiting appointment has changed. Refresh Pulse and try again.',
+                    ]);
+                }
+
+                app(SequentialBooking::class)->move($candidate, [
+                    'date' => $fresh['date'],
+                    'time' => $fresh['start_time'],
+                    'specialist_id' => $fresh['specialist']['id'],
+                ], false);
+
+                // The waiting customer is now a confirmed appointment in the
+                // released slot, so they leave the queue and can never be
+                // recommended or assigned twice. Existing completed work and
+                // other confirmed appointments are untouched.
+                $candidate->update([
+                    'status'        => 'confirmed',
+                    'waiting_since' => null,
+                    'queue_position'=> null,
+                ]);
+
+                return $candidate->fresh([
+                    'location', 'customer', 'specialist', 'service', 'bookingServices.service',
+                ]);
+            });
+
+            return response()->json([
+                'booking' => new \App\Http\Resources\BookingResource($booking),
+                'message' => 'Waiting customer assigned to the released slot.',
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+            return response()->json([
+                'message' => 'This booking cannot be moved in your current scope.',
+                'errors' => ['recovery' => $e->getMessage()],
+            ], 422);
+        }
+    }
+
+    /**
+     * POST /floor/recovery/{recommendation}/dismiss
+     *
+     * Dismisses this released-slot recommendation; the slot stays available
+     * through the normal booking engine.
+     */
+    public function dismissRecovery(Request $request, string $recommendation): JsonResponse
+    {
+        $providerId = $request->attributes->get('provider_id');
+        $locationId = $request->attributes->get('location_id');
+
+        if (!$this->canOperateRecovery($request)) {
+            return response()->json(['message' => 'You do not have permission to operate the floor.'], 403);
+        }
+
+        $current = $this->slotRecoveryService->findRecommendation($recommendation, $providerId, $locationId);
+        if (!$current) {
+            return response()->json([
+                'message' => 'This recovery recommendation is no longer available.',
+                'errors' => ['recovery' => 'This recovery recommendation is no longer available.'],
+            ], 422);
+        }
+
+        BookingActivity::create([
+            'booking_id' => $current['cancelled_booking_id'],
+            'type' => 'recovery_dismissed',
+            'title' => 'Recovery recommendation dismissed',
+            'description' => $current['message'],
+            'data' => [
+                'source_line_id' => $current['cancelled_booking_service_id'],
+                'candidate_booking_id' => $current['candidate_booking_id'],
+                'recommendation_id' => $recommendation,
+            ],
+            'actor_id' => $request->user()?->id,
+            'actor_type' => 'staff',
+        ]);
+
+        return response()->json(['message' => 'Recovery recommendation dismissed.']);
+    }
+
+    private function canOperateRecovery(Request $request): bool
+    {
+        $providerId = $request->attributes->get('provider_id');
+        $locationId = $request->attributes->get('location_id');
+        $user = $request->user();
+        if (!$providerId || !$user) {
+            return false;
+        }
+
+        $providerUser = \App\Models\ProviderUser::where('user_id', $user->id)
+            ->where('provider_id', $providerId)
+            ->first();
+        if (!$providerUser) {
+            return false;
+        }
+
+        $authority = app(ProviderUserAuthorityService::class);
+        if (!$authority->canPerformAction($providerUser, 'operate_floor')) {
+            return false;
+        }
+        if ($locationId && !$authority->canAccessLocation($providerUser, $locationId)) {
+            return false;
+        }
+
+        return true;
     }
 
     // ── Private formatters ─────────────────────────────────────────────────────
@@ -390,9 +601,13 @@ class FloorController extends Controller
             'queue_position'      => $booking->queue_position,
             // The BookingService.id the floor operator should call start/complete on
             'booking_service_id'  => $scheduledService?->id,
+            // Session state of the actionable line (scheduled | in_progress | ...)
+            'session_status'      => $current?->session_status,
+            'session_started_at'  => $current?->started_at,
             // Waiting duration in minutes (null if not yet waiting)
+            // Carbon 3 diffInMinutes() is a signed float → abs() + int cast.
             'wait_minutes'        => $booking->waiting_since
-                ? now()->diffInMinutes($booking->waiting_since)
+                ? (int) abs(now()->diffInMinutes($booking->waiting_since))
                 : null,
             'customer'       => [
                 'id'       => $booking->customer?->id,
@@ -452,11 +667,16 @@ class FloorController extends Controller
             ->first();
 
         return array_merge($this->formatQueueItem($booking), [
+            // null when the appointment is between services (no line running)
             'session' => $activeSession ? [
                 'id'           => $activeSession->id,
+                'status'       => $activeSession->session_status,
                 'started_at'   => $activeSession->started_at,
+                'actual_end_at'=> $activeSession->actual_end_at,
+                'service_name' => $activeSession->service?->name,
                 'elapsed_min'  => $activeSession->started_at
-                    ? now()->diffInMinutes($activeSession->started_at)
+                    // Carbon 3 diffInMinutes() is a signed float → abs() + int cast.
+                    ? (int) abs(now()->diffInMinutes($activeSession->started_at))
                     : null,
                 'expected_end' => $activeSession->end_time,
             ] : null,

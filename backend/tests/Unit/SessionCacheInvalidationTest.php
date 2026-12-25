@@ -169,6 +169,60 @@ class SessionCacheInvalidationTest extends TestCase
         $this->assertNull(Cache::get($key4), 'General cache should be cleared');
     }
 
+    public function test_cached_availability_is_invalidated_for_location_less_booking()
+    {
+        $testDate = Carbon::now()->addDays(5)->format('Y-m-d');
+        Carbon::setTestNow($testDate . ' 09:00:00');
+
+        $provider = Provider::factory()->create();
+        $specialist = Specialist::factory()->create();
+        SpecialistAssignment::factory()->create([
+            'specialist_id' => $specialist->id,
+            'provider_id' => $provider->id,
+            'location_id' => null,
+            'status' => 'ACTIVE',
+        ]);
+        $account = SpecialistAccount::create([
+            'specialist_id' => $specialist->id,
+            'email' => "specialist-{$specialist->id}@example.com",
+            'password' => bcrypt('password'),
+            'is_active' => true,
+        ]);
+        $customer = Customer::factory()->create();
+        $service = Service::factory()->create(['provider_id' => $provider->id, 'duration' => 60]);
+
+        $booking = Booking::create([
+            'location_id' => null,
+            'provider_id' => $provider->id,
+            'customer_id' => $customer->id,
+            'specialist_id' => $specialist->id,
+            'service_id' => $service->id,
+            'date' => $testDate,
+            'time' => '10:00:00',
+            'status' => 'confirmed',
+        ]);
+
+        $bookingService = BookingService::create([
+            'booking_id' => $booking->id,
+            'service_id' => $service->id,
+            'start_time' => Carbon::parse($testDate . ' 10:00:00'),
+            'end_time' => Carbon::parse($testDate . ' 11:00:00'),
+            'session_status' => 'scheduled',
+        ]);
+
+        Carbon::setTestNow();
+
+        // Populate availability cache for the provider-level (location-less) context
+        $this->availabilityEngine->getAvailableSlots($provider->id, null, $testDate, $booking->service_id, $booking->specialist_id);
+
+        $cacheKey = "availability:{$provider->id}:null:{$testDate}:{$booking->service_id}:{$booking->specialist_id}";
+        $this->assertNotNull(Cache::get($cacheKey), 'Provider-level cache should be populated');
+
+        $this->sessionService->startSession($bookingService, $account);
+
+        $this->assertNull(Cache::get($cacheKey), 'Location-less cache should be invalidated after session start');
+    }
+
     public function test_cache_is_not_invalidated_on_session_start_failure()
     {
         ['booking' => $booking, 'bookingService' => $bookingService, 'provider' => $provider, 'location' => $location, 'specialist' => $specialist, 'account' => $account, 'testDate' => $testDate] = $this->createConfirmedBookingWithSpecialist();

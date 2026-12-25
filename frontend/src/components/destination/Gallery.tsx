@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight, Heart, Share2 } from 'lucide-react';
@@ -52,7 +53,7 @@ export function Gallery({ images, variant = 'service' }: GalleryProps) {
                 <span className="text-text-secondary text-sm">Video</span>
               </div>
             ) : (
-              <img
+              <MediaImage
                 src={image.url}
                 alt={image.alt || `Gallery image ${index + 1}`}
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
@@ -94,7 +95,7 @@ export function Gallery({ images, variant = 'service' }: GalleryProps) {
               </button>
 
               {/* Image */}
-              <img
+              <MediaImage
                 src={images[selectedIndex].url}
                 alt={images[selectedIndex].alt}
                 className="max-w-full max-h-[80vh] object-contain rounded-lg"

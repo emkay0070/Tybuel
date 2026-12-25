@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImage } from '@/components/ui/MediaImage';
 import { motion } from 'framer-motion';
 import { Star, MapPin, Clock, Scissors, Users, ArrowRight, Calendar, Building2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -17,6 +18,8 @@ interface ProviderDetailsDrawerProps {
     rating?: number;
     review_count?: number;
     image_url?: string | null;
+    logo_url?: string | null;
+    cover_image_url?: string | null;
     is_open?: boolean;
     opening_hours?: string;
     provider?: {
@@ -68,7 +71,7 @@ export default function ProviderDetailsDrawer({ isOpen, onClose, provider }: Pro
     <SideDrawer isOpen={isOpen} onClose={onClose} title="Provider Details" position="right" width="wide">
       <div className="space-y-6 p-6">
         {/* Provider Cover Image */}
-        {(provider.provider?.cover_image_url || provider.image_url) && (
+        {(provider.cover_image_url || provider.provider?.cover_image_url || provider.image_url || provider.logo_url) && (
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -76,8 +79,8 @@ export default function ProviderDetailsDrawer({ isOpen, onClose, provider }: Pro
             className="relative h-48 rounded-xl overflow-hidden"
             style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
           >
-            <img
-              src={provider.provider?.cover_image_url || provider.image_url || undefined}
+            <MediaImage
+              src={provider.cover_image_url || provider.provider?.cover_image_url || provider.image_url || provider.logo_url || undefined}
               alt={provider.name}
               className="w-full h-full object-cover"
             />
@@ -184,7 +187,7 @@ export default function ProviderDetailsDrawer({ isOpen, onClose, provider }: Pro
                       style={{ borderRadius: 'var(--brand-border-radius, 16px)' }}
                     >
                       {specialist.photo_url ? (
-                        <img
+                        <MediaImage
                           src={specialist.photo_url}
                           alt={specialist.name}
                           className="w-full h-full object-cover"

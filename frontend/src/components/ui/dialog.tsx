@@ -18,7 +18,7 @@ function DialogOverlay({ className, ...props }: React.ComponentPropsWithoutRef<t
   return (
     <DialogOverlayBase
       className={cn(
-        'fixed inset-0 z-50 bg-[var(--overlay)] fluid-overlay',
+        'fixed inset-0 z-50 spatial-overlay',
         'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         className,
       )}
@@ -38,8 +38,8 @@ function DialogContent({
       <DialogOverlay />
       <DialogContentBase
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 w-[calc(100%-1.5rem)] sm:w-full max-w-lg max-h-[90dvh] overflow-y-auto -translate-x-1/2 -translate-y-1/2',
-          'rounded-2xl fluid-solid fluid-overlay border border-edge p-0 shadow-md',
+          'fixed left-1/2 top-1/2 z-50 w-[calc(100%-1.5rem)] sm:w-full max-w-lg max-h-[88dvh] overflow-y-auto -translate-x-1/2 -translate-y-1/2',
+          'spatial-dialog rounded-[26px] p-0',
           'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
           className,
@@ -49,7 +49,7 @@ function DialogContent({
         {children}
         {showClose && (
           <DialogClose
-            className="absolute right-4 top-4 rounded-full p-1 text-ink-soft transition-colors hover:bg-panel-2 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+            className="absolute right-4 top-4 rounded-full p-1.5 text-ink-soft transition-colors hover:bg-[var(--spatial-surface-hover)] hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
@@ -61,7 +61,7 @@ function DialogContent({
 }
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('space-y-1.5 border-b border-edge-soft p-5 text-left', className)} {...props} />;
+  return <div className={cn('space-y-1 border-b border-[var(--spatial-divider)] p-5 text-left', className)} {...props} />;
 }
 
 function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -71,14 +71,14 @@ function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('flex flex-col-reverse gap-2 border-t border-edge-soft p-5 sm:flex-row sm:justify-end', className)}
+      className={cn('flex flex-col-reverse gap-2 border-t border-[var(--spatial-divider)] p-5 sm:flex-row sm:justify-end', className)}
       {...props}
     />
   );
 }
 
 function DialogTitle({ className, ...props }: React.ComponentPropsWithoutRef<typeof DialogTitleBase>) {
-  return <DialogTitleBase className={cn('text-lg font-bold text-ink', className)} {...props} />;
+  return <DialogTitleBase className={cn('text-lg font-semibold tracking-tight text-ink', className)} {...props} />;
 }
 
 function DialogDescription({
@@ -130,6 +130,7 @@ export function ConfirmDialog({
           <Button
             variant={destructive ? 'danger' : 'primary'}
             size="sm"
+            className={destructive ? '' : 'spatial-cta'}
             onClick={() => void onConfirm()}
             disabled={loading}
           >
