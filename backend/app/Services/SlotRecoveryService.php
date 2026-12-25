@@ -308,12 +308,10 @@ class SlotRecoveryService
             if (!$line->booking) {
                 continue;
             }
-            // A partially delivered appointment is never treated as free
-            // capacity until its lifecycle/financial semantics are resolved.
-            if ($line->booking->bookingServices
-                ->contains(fn ($sibling) => $sibling->session_status === 'completed')) {
-                continue;
-            }
+            // PSI-04: partial-delivery semantics are resolved — a cancelled
+            // line's window is genuinely released capacity even when a
+            // sibling line was delivered. The completed sibling keeps its own
+            // window and its financial attribution untouched.
             $sources[$line->id] = ['line' => $line, 'booking' => $line->booking];
         }
 
@@ -339,6 +337,44 @@ class SlotRecoveryService
                     'service_id'     => $booking->service_id,
                     'session_status' => 'cancelled',
                     'cancelled_at'   => $booking->cancelled_at,
+                ]);
+                $synthetic->id = $booking->id;
+                $synthetic->setRelation('service', $booking->service);
+                $sources[$synthetic->id] = ['line' => $synthetic, 'booking' => $booking];
+                continue;
+            }
+            foreach ($booking->bookingServices as $line) {
+                if (in_array($line->session_status, ['completed', 'cancelled'], true)) {
+                    continue;
+                }
+                if (!isset($sources[$line->id])) {
+                    $sources[$line->id] = ['line' => $line, 'booking' => $booking];
+                }
+            }
+        }
+
+        // No-show bookings release their scheduled service lines as recovery capacity.
+        // No-shows are system-marked (not customer-initiated cancellations) but the
+        // released time slot is equally available for assisted slot recovery.
+        $noShowBookings = Booking::with(['bookingServices.service', 'specialist', 'customer', 'service'])
+            ->where('provider_id', $providerId)
+            ->whereDate('date', $today)
+            ->where('status', 'no_show')
+            ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
+            ->get();
+
+        foreach ($noShowBookings as $booking) {
+            // Never derive recovery capacity from a partially delivered visit.
+            if ($booking->bookingServices->contains(fn ($line) => $line->session_status === 'completed')) {
+                continue;
+            }
+            if ($booking->bookingServices->isEmpty()) {
+                // Legacy/single-service no-show without BookingService rows.
+                $synthetic = new BookingServiceModel([
+                    'booking_id'     => $booking->id,
+                    'service_id'     => $booking->service_id,
+                    'session_status' => 'cancelled',
+                    'cancelled_at'   => $booking->cancelled_at ?? now(),
                 ]);
                 $synthetic->id = $booking->id;
                 $synthetic->setRelation('service', $booking->service);

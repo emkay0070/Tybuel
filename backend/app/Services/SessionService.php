@@ -189,18 +189,20 @@ class SessionService
             'completed_by_actor_id' => $actor->id,
         ]);
 
-        // Are all sessions for this booking completed?
-        $allCompleted = !BookingService::where('booking_id', $booking->id)
-            ->where('session_status','!=','completed')
-            ->exists();
-            
-        if ($allCompleted && $booking->status !== 'completed') {
+        // PSI-04: Parent transitions to completed when all service lines are
+        // terminal (completed or cancelled). This supports partial delivery
+        // where some services were delivered and others cancelled.
+        $allLines = BookingService::where('booking_id', $booking->id)->get();
+        $allTerminal = $allLines->every(fn ($l) => in_array($l->session_status, ['completed', 'cancelled'], true));
+        $hasDelivered = $allLines->contains(fn ($l) => $l->session_status === 'completed');
+
+        if ($allTerminal && $hasDelivered && $booking->status !== 'completed') {
             app(\App\Services\BookingService::class)->transitionStatus(
                 $booking,
                 'completed',
                 'staff',
                 $actor->id,
-                'All service sessions completed'
+                'All service sessions terminal (completed or cancelled)'
             );
         }
 
@@ -216,6 +218,24 @@ class SessionService
         );
 
         return $bookingService->fresh();
+    }
+
+    /**
+     * End a session early (before its scheduled completion).
+     *
+     * Sets actual_end_at to now(), marks the session as completed, and records
+     * the reason and actor attribution. The parent booking transitions to
+     * completed when all lines are terminal.
+     *
+     * @param BookingService $bookingService
+     * @param mixed $actor
+     * @param string $reason Reason for early termination
+     * @return BookingService
+     * @throws ValidationException
+     */
+    public function endSessionEarly(BookingService $bookingService, $actor, string $reason): BookingService
+    {
+        return $this->locked($bookingService, $actor, 'end_early', $reason);
     }
 
     /**
@@ -270,18 +290,17 @@ class SessionService
 
         $booking->refresh();
 
-        // If this cancellation removed the last undelivered service on the
-        // appointment, the parent booking must not remain in_progress/active.
-        // Completed lines are never touched, and a partially delivered
-        // appointment is left to the existing partial-cancellation blocker.
-        $remainingActive = $booking->bookingServices()
-            ->whereIn('session_status', ['scheduled', 'in_progress'])
-            ->exists();
-        $hasDelivered = $booking->bookingServices()
-            ->where('session_status', 'completed')
-            ->exists();
+        // PSI-04: After line cancellation, determine the parent booking's
+        // terminal state for partial delivery.
+        //   - All lines cancelled, none delivered  -> parent -> cancelled
+        //   - Some lines delivered, rest cancelled -> parent -> completed
+        //   - Lines still scheduled/in_progress    -> no parent transition
+        $allLines = $booking->bookingServices()->get();
+        $allTerminal = $allLines->every(fn ($l) => in_array($l->session_status, ['completed', 'cancelled'], true));
+        $hasDelivered = $allLines->contains(fn ($l) => $l->session_status === 'completed');
 
-        if (!$remainingActive && !$hasDelivered && !in_array($booking->status, ['cancelled', 'completed', 'no_show'], true)) {
+        if ($allTerminal && !$hasDelivered && !in_array($booking->status, ['cancelled', 'completed', 'no_show'], true)) {
+            // All lines cancelled, nothing delivered -> parent -> cancelled
             $actorType = $actor instanceof \App\Models\User
                 ? 'staff'
                 : ($actor instanceof \App\Models\SpecialistAccount ? 'specialist' : 'system');
@@ -293,6 +312,22 @@ class SessionService
                 $actorType,
                 $actorId,
                 'All service sessions cancelled'
+            );
+            $booking->refresh();
+        } elseif ($allTerminal && $hasDelivered && !in_array($booking->status, ['completed', 'cancelled', 'no_show'], true)) {
+            // Some lines delivered, rest cancelled -> parent -> completed
+            // (preserves delivered-service revenue attribution).
+            $actorType = $actor instanceof \App\Models\User
+                ? 'staff'
+                : ($actor instanceof \App\Models\SpecialistAccount ? 'specialist' : 'system');
+            $actorId = is_object($actor) && method_exists($actor, 'getKey') ? $actor->getKey() : null;
+
+            app(\App\Services\BookingService::class)->transitionStatus(
+                $booking,
+                'completed',
+                $actorType,
+                $actorId,
+                'Partial delivery: some services completed, others cancelled'
             );
             $booking->refresh();
         }
@@ -310,16 +345,100 @@ class SessionService
     }
 
     /**
+     * End a session early (before scheduled completion).
+     *
+     * Records the actual end time, marks the session completed, and captures
+     * the reason and actor attribution for the early termination.
+     *
+     * @param BookingService $bookingService
+     * @param mixed $actor
+     * @param Booking $booking
+     * @param string $reason Reason for early termination
+     * @return BookingService
+     */
+    private function endEarlyLocked(BookingService $bookingService, $actor, Booking $booking, string $reason): BookingService
+    {
+        // Validate specialist owns this booking
+        if ($booking->specialist_id === null) {
+            throw ValidationException::withMessages([
+                'specialist' => 'Booking has no assigned specialist.'
+            ]);
+        }
+
+        $specialist = Specialist::findOrFail($booking->specialist_id);
+
+        // Authorize actor — only the assigned specialist may end their own session early
+        $this->authorizeActorForSession($actor, $booking, $specialist);
+
+        // End the session early
+        $bookingService->update([
+            'actual_end_at' => now(),
+            'session_status' => 'completed',
+            'completed_by_actor_type' => get_class($actor),
+            'completed_by_actor_id' => $actor->id,
+        ]);
+
+        // Record early termination reason and actor in the activity log
+        $actorType = $actor instanceof \App\Models\User
+            ? 'staff'
+            : ($actor instanceof \App\Models\SpecialistAccount ? 'specialist' : 'system');
+        $actorId = is_object($actor) && method_exists($actor, 'getKey') ? $actor->getKey() : null;
+
+        \App\Models\BookingActivity::create([
+            'booking_id' => $booking->id,
+            'type' => 'session_ended_early',
+            'title' => 'Session ended early',
+            'description' => $reason,
+            'data' => [
+                'booking_service_id' => $bookingService->id,
+                'reason' => $reason,
+                'actual_end_at' => now()->toIso8601String(),
+                'actor_type' => $actorType,
+                'actor_id' => $actorId,
+            ],
+            'actor_type' => $actorType,
+            'actor_id' => $actorId,
+        ]);
+
+        $booking->refresh();
+
+        // PSI-04: Check if all lines are now terminal (completed or cancelled)
+        // to transition the parent booking.
+        $allLines = $booking->bookingServices()->get();
+        $allTerminal = $allLines->every(fn ($l) => in_array($l->session_status, ['completed', 'cancelled'], true));
+        $hasDelivered = $allLines->contains(fn ($l) => $l->session_status === 'completed');
+
+        if ($allTerminal && $hasDelivered && !in_array($booking->status, ['completed', 'cancelled', 'no_show'], true)) {
+            app(\App\Services\BookingService::class)->transitionStatus(
+                $booking,
+                'completed',
+                $actorType,
+                $actorId,
+                'All service sessions terminal (early end + completed/cancelled)'
+            );
+            $booking->refresh();
+        }
+
+        // Invalidate availability cache — released capacity becomes bookable
+        app(\App\Services\AvailabilityEngine::class)->clearAvailabilityCacheForSession(
+            $booking->location_id,
+            \Carbon\Carbon::parse($booking->date)->format('Y-m-d'),
+            $booking->service_id,
+            $booking->specialist_id,
+            $booking->provider_id
+        );
+
+        return $bookingService->fresh();
+    }
+
+    /**
      * Authorize the actor (Specialist or Staff User) for this session operation.
      */
-    private function locked(BookingService $line, $actor, string $action): BookingService
+    private function locked(BookingService $line, $actor, string $action, mixed $context = null): BookingService
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($line,$actor,$action) {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($line,$actor,$action,$context) {
             $booking = Booking::lockForUpdate()->findOrFail($line->booking_id);
             $current = $booking->bookingServices()->lockForUpdate()->findOrFail($line->id);
-            if ($action === 'cancel' && $booking->bookingServices()->count() > 1) {
-                throw ValidationException::withMessages(['session'=>'A priced service cannot be removed independently. Cancel the appointment before service begins.']);
-            }
             if ($booking->specialist_id) {
                 app(BookingConflictService::class)->acquireSpecialistLock($booking->specialist_id,$booking->provider_id);
                 $eligible = SpecialistAssignment::eligible()->where('provider_id',$booking->provider_id)
@@ -332,10 +451,31 @@ class SessionService
                 ->orderBy('start_time')->orderBy('id')->value('id') !== $current->id) {
                 throw ValidationException::withMessages(['session'=>'Start the next scheduled service in order.']);
             }
-            if ($action === 'complete' && $booking->status !== 'in_progress') {
+            if (in_array($action, ['complete', 'end_early'], true) && $booking->status !== 'in_progress') {
                 throw ValidationException::withMessages(['session'=>'Session is not in progress.']);
             }
-            $result = $this->{$action.'Locked'}($current,$actor,$booking);
+            if ($action === 'end_early' && $current->session_status !== 'in_progress') {
+                throw ValidationException::withMessages(['session'=>'Only an in-progress session can be ended early.']);
+            }
+            if ($action === 'end_early' && $current->started_at === null) {
+                throw ValidationException::withMessages(['session'=>'Session must be started before ending early.']);
+            }
+            if ($action === 'end_early' && $current->actual_end_at !== null) {
+                throw ValidationException::withMessages(['session'=>'Session has already been ended.']);
+            }
+            // The action key uses snake_case ('end_early') while the handler is
+            // camelCase ('endEarlyLocked'); map explicitly rather than
+            // interpolating the raw action into the method name.
+            $handler = match ($action) {
+                'start'     => 'startLocked',
+                'complete'  => 'completeLocked',
+                'cancel'    => 'cancelLocked',
+                'end_early' => 'endEarlyLocked',
+                default     => throw ValidationException::withMessages([
+                    'session' => "Unsupported session action: {$action}",
+                ]),
+            };
+            $result = $this->{$handler}($current,$actor,$booking,$context);
             $line->setRawAttributes($result->getAttributes(),true);
             return $result;
         });
@@ -375,6 +515,47 @@ class SessionService
                     'authorization' => 'You do not have permission to access this location.'
                 ]);
             }
+
+            // Manager-class roles (owner/manager/receptionist) may intervene on
+            // any session within their provider/location scope — manager
+            // intervention is intentional and is not derived from a
+            // Specialist Assignment.
+            if (in_array($providerUser->role, ['owner', 'manager', 'receptionist'], true)) {
+                return;
+            }
+
+            // Every other role (fail closed) may only operate the session they
+            // are actually assigned to. Ownership is established through the
+            // canonical, currently-active SpecialistAssignment for this
+            // provider, location and specialist — not through the staff role or
+            // `operate_floor` alone.
+            $staff = \App\Models\Staff::where('provider_id', $booking->provider_id)
+                ->where('user_id', $actor->id)
+                ->first();
+
+            if (!$staff) {
+                throw ValidationException::withMessages([
+                    'authorization' => 'You are not assigned to this booking.'
+                ]);
+            }
+
+            $ownsSession = SpecialistAssignment::eligible()
+                ->where('specialist_id', $specialist->id)
+                ->where('provider_id', $booking->provider_id)
+                ->where('staff_id', $staff->id)
+                ->when($booking->location_id, function ($query) use ($booking) {
+                    $query->where(function ($inner) use ($booking) {
+                        $inner->whereNull('location_id')->orWhere('location_id', $booking->location_id);
+                    });
+                })
+                ->exists();
+
+            if (!$ownsSession) {
+                throw ValidationException::withMessages([
+                    'authorization' => 'You are not the assigned specialist for this session.'
+                ]);
+            }
+
             return;
         }
 

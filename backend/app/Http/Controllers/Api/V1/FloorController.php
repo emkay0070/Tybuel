@@ -239,6 +239,44 @@ class FloorController extends Controller
     }
 
     /**
+     * POST /bookings/{booking}/services/{bookingServiceId}/end-early
+     *
+     * End an in-progress service session early (employee self-execution or
+     * manager intervention). A reason is mandatory; authorization is delegated
+     * to SessionService, which validates the active Specialist Assignment,
+     * provider, location and ownership of the assigned session.
+     */
+    public function endSessionEarly(Request $request, Booking $booking, string $bookingServiceId): JsonResponse
+    {
+        if (!$this->bookingBelongsToProvider($request, $booking)) {
+            return response()->json(['message' => 'Booking not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        $bookingService = BookingServiceModel::with(['booking', 'booking.location', 'service'])
+            ->where('booking_id', $booking->id)
+            ->findOrFail($bookingServiceId);
+
+        try {
+            $actor = $request->user();
+            $updatedBookingService = $this->sessionService->endSessionEarly($bookingService, $actor, $validated['reason']);
+
+            return response()->json([
+                'booking_service' => new \App\Http\Resources\BookingServiceResource($updatedBookingService->load(['booking', 'booking.location', 'service'])),
+                'message'         => 'Service session ended early.',
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors'  => $e->errors(),
+            ], 422);
+        }
+    }
+
+    /**
      * POST /specialists/{specialist}/breaks
      */
     public function startBreak(Request $request, \App\Models\Specialist $specialist): JsonResponse

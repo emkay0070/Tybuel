@@ -52,6 +52,10 @@ Schedule::call(function () {
 // Runs every minute for precise time-state tracking.
 Schedule::command('bookings:process-time-states')->everyMinute()->name('booking.time-states')->withoutOverlapping();
 
+// Mark bookings as no-show when grace period has elapsed without a session started.
+// Server-side replacement for frontend-poll-dependent detection. Runs every minute.
+Schedule::command('bookings:mark-no-shows')->everyMinute()->name('booking.mark-no-shows')->withoutOverlapping();
+
 // Expire pending payment requests that have passed their expiry time.
 // Runs every minute to promptly release booking holds when payments expire.
 Schedule::command('payments:expire-pending')->everyMinute()->name('payments.expire-pending')->withoutOverlapping();

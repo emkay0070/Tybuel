@@ -712,8 +712,15 @@ class BookingService
             return DB::transaction(function () use ($booking, $newStatus, $actorType, $actorId, $reason) {
                 $locked = Booking::where('provider_id',$booking->provider_id)->lockForUpdate()->findOrFail($booking->id);
                 $sessions = $locked->bookingServices()->pluck('session_status');
-                if ($sessions->count() > 1 && $sessions->contains(fn($status)=>$status !== 'completed')) {
-                    throw ValidationException::withMessages(['status'=>'Complete the remaining services first.']);
+                // PSI-04: Parent may complete when all lines are terminal
+                // (completed or cancelled). Cancelled lines represent
+                // undelivered services that never generate revenue.
+                if ($sessions->count() > 1 && $sessions->contains(fn($status)=>!in_array($status, ['completed', 'cancelled'], true))) {
+                    throw ValidationException::withMessages(['status'=>'Complete or cancel the remaining services first.']);
+                }
+                $hasDelivered = $sessions->contains(fn($status)=>$status === 'completed');
+                if (!$hasDelivered) {
+                    throw ValidationException::withMessages(['status'=>'Cannot complete an appointment with no delivered services.']);
                 }
                 $result = $this->applyStatus($locked,$newStatus,$actorType,$actorId,$reason);
                 app(\App\Services\Finance\ServiceLines::class)->delivered($result);

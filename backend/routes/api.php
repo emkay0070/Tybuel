@@ -240,6 +240,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/sessions/{bookingServiceId}/start', [\App\Http\Controllers\SessionController::class, 'start']);
                 Route::post('/sessions/{bookingServiceId}/complete', [\App\Http\Controllers\SessionController::class, 'complete']);
                 Route::post('/sessions/{bookingServiceId}/cancel', [\App\Http\Controllers\SessionController::class, 'cancel']);
+                Route::post('/sessions/{bookingServiceId}/end-early', [\App\Http\Controllers\SessionController::class, 'endEarly']);
             });
 
             // Starter + Pro: Basic client directory & invitations
@@ -756,6 +757,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/bookings/{booking}/wait', [\App\Http\Controllers\Api\V1\FloorController::class, 'wait']);
         Route::post('/bookings/{booking}/services/{bookingServiceId}/start', [\App\Http\Controllers\Api\V1\FloorController::class, 'startSession']);
         Route::post('/bookings/{booking}/services/{bookingServiceId}/complete', [\App\Http\Controllers\Api\V1\FloorController::class, 'completeSession']);
+        Route::post('/bookings/{booking}/services/{bookingServiceId}/end-early', [\App\Http\Controllers\Api\V1\FloorController::class, 'endSessionEarly']);
         
         Route::post('/specialists/{specialist}/breaks', [\App\Http\Controllers\Api\V1\FloorController::class, 'startBreak']);
         Route::post('/specialists/{specialist}/breaks/end', [\App\Http\Controllers\Api\V1\FloorController::class, 'endBreak']);

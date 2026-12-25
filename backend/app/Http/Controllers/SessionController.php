@@ -80,4 +80,29 @@ class SessionController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
     }
+
+    /**
+     * End a session early (before scheduled completion).
+     *
+     * @param Request $request
+     * @param string $bookingServiceId
+     * @return JsonResponse
+     */
+    public function endEarly(Request $request, string $bookingServiceId): JsonResponse
+    {
+        $actor = $request->user();
+
+        $request->validate([
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $bookingService = BookingService::with(['booking', 'booking.location', 'service'])->findOrFail($bookingServiceId);
+
+        try {
+            $updatedBookingService = $this->sessionService->endSessionEarly($bookingService, $actor, $request->input('reason'));
+            return response()->json(new BookingServiceResource($updatedBookingService->load(['booking', 'booking.location', 'service'])));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
 }

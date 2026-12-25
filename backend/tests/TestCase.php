@@ -39,35 +39,69 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Fail safely if any destructive test operation would target the real
-     * development or production database instead of the authorized test DB.
+     * Fail safely if any destructive test operation would target a database
+     * that is not an explicitly authorized test connection.
+     *
+     * This is an allowlist, not a denylist: every connection used during tests
+     * (app, runtime, admin/migration) must resolve to a database name that is
+     * explicitly authorized for destructive test use. Unknown names are refused
+     * even if they are not the known live database, so a typo or misconfigured
+     * connection can never drop or migrate real data.
      *
      * The two-role PostgreSQL architecture is preserved: app (tybuel_app) for
-     * runtime traffic, admin (tybuel_admin) for migrations/maintenance. Both
-     * must resolve to yo_salon_test during automated tests.
+     * runtime traffic, admin (tybuel_admin) for migrations/maintenance.
+     *
+     * Override the allowlist with AUTHORIZED_TEST_DATABASES (comma-separated).
      */
     private function guardAgainstProductionDb(): void
     {
-        $database = config('database.connections.pgsql.database') ?? env('DB_DATABASE');
-        $runtimeDatabase = config('database.connections.pgsql_tybuel.database')
-            ?? env('TYBUEL_DB_DATABASE');
-        $adminDatabase = config('database.connections.pgsql_tybuel_admin.database')
-            ?? env('TYBUEL_ADMIN_DB_DATABASE');
-
         $isTesting = app()->environment('testing');
-        $isProdDb = $database === 'tybuel';
-        $isProdRuntimeDb = $runtimeDatabase === 'tybuel';
-        $isProdAdminDb = $adminDatabase === 'tybuel';
-
-        if ($isTesting && ($isProdDb || $isProdRuntimeDb || $isProdAdminDb)) {
-            throw new \RuntimeException(
-                'REFUSING TO RUN TESTS: database connection targets live dev/production DB. '
-                . 'pgsql.database=' . $database
-                . ', pgsql_tybuel.database=' . $runtimeDatabase
-                . ', pgsql_tybuel_admin.database=' . $adminDatabase
-                . '. Set DB_DATABASE=yo_salon_test, TYBUEL_DB_DATABASE=yo_salon_test and TYBUEL_ADMIN_DB_DATABASE=yo_salon_test.'
-            );
+        if (!$isTesting) {
+            return;
         }
+
+        $connections = [
+            'pgsql' => config('database.connections.pgsql.database') ?? env('DB_DATABASE'),
+            'pgsql_tybuel' => config('database.connections.pgsql_tybuel.database')
+                ?? env('TYBUEL_DB_DATABASE'),
+            'pgsql_tybuel_admin' => config('database.connections.pgsql_tybuel_admin.database')
+                ?? env('TYBUEL_ADMIN_DB_DATABASE'),
+        ];
+
+        $authorized = $this->authorizedTestDatabases();
+
+        foreach ($connections as $connection => $database) {
+            if (!in_array($database, $authorized, true)) {
+                throw new \RuntimeException(
+                    'REFUSING TO RUN TESTS: connection "' . $connection . '" targets "'
+                    . $database . '", which is not an explicitly authorized test database. '
+                    . 'Authorized test databases: ' . implode(', ', $authorized) . '. '
+                    . 'Set DB_DATABASE, TYBUEL_DB_DATABASE and TYBUEL_ADMIN_DB_DATABASE '
+                    . 'to an authorized test database (override via AUTHORIZED_TEST_DATABASES).'
+                );
+            }
+        }
+    }
+
+    /**
+     * Explicitly authorized test database names. Destructive test operations
+     * (RefreshDatabase migrations/transactions) are only permitted against
+     * these databases.
+     *
+     * @return list<string>
+     */
+    private function authorizedTestDatabases(): array
+    {
+        $configured = env('AUTHORIZED_TEST_DATABASES');
+        $names = $configured
+            ? array_values(array_filter(array_map('trim', explode(',', $configured))))
+            : [];
+
+        if (empty($names)) {
+            $names = ['yo_salon_test'];
+        }
+
+        return array_values(array_unique($names));
     }
 
     /**

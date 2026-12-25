@@ -66,6 +66,25 @@ class BookingResource extends JsonResource
         $total = $this->payment_snapshot['totalAmount'] ?? null;
         $currency = $this->payment_snapshot['currency'] ?? null;
 
+        // PSI-04: partial delivery must stay distinguishable from full delivery
+        // even though the parent booking status becomes `completed` once every
+        // line is terminal. Delivered lines keep their revenue attribution;
+        // cancelled (undelivered) lines are never recognised as revenue.
+        $totalLines = $occurrences->count();
+        $completedLines = $occurrences->where('session_status', 'completed')->count();
+        $cancelledLines = $occurrences->where('session_status', 'cancelled')->count();
+        $deliveryState = 'pending';
+        if ($totalLines > 0) {
+            $terminalLines = $completedLines + $cancelledLines;
+            if ($completedLines === $totalLines) {
+                $deliveryState = 'full';
+            } elseif ($terminalLines === $totalLines && $completedLines > 0) {
+                $deliveryState = 'partial';
+            } elseif ($cancelledLines === $totalLines) {
+                $deliveryState = 'none';
+            }
+        }
+
         return [
             'balance' => $this->when($workspace && $this->relationLoaded('transactions'),
                 fn () => app(\App\Services\Finance\BookingObligations::class)->classify($this->resource)),
@@ -80,6 +99,13 @@ class BookingResource extends JsonResource
                 'actual_end_at' => $row->actual_end_at?->toIso8601String(),
                 'cancelled_at'  => $row->cancelled_at?->toIso8601String(),
             ])->values()->all()),
+            // PSI-04: explicit terminal delivery outcome. `partial` means at
+            // least one service was delivered and at least one was cancelled;
+            // the parent booking may still read `completed`.
+            'delivery_state' => $this->when($totalLines > 0, $deliveryState),
+            'partial_delivery' => $this->when($totalLines > 0, $deliveryState === 'partial'),
+            'delivered_service_count' => $this->when($totalLines > 0, $completedLines),
+            'cancelled_service_count' => $this->when($totalLines > 0, $cancelledLines),
             'booked_price' => $this->when($workspace, is_numeric($total) && $total >= 0 ? (float) $total : null),
             'booked_currency' => $this->when($workspace, $currency),
             'id' => $this->id,

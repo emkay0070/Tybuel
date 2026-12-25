@@ -666,6 +666,27 @@ class ApiClient {
     return response.data;
   }
 
+  // Operational floor session lifecycle — employee self-execution (start /
+  // complete / end-early) plus manager intervention. Authorization is enforced
+  // server-side by SessionService against the active Specialist Assignment.
+  async startBookingServiceSession(bookingId: string, bookingServiceId: string) {
+    const response = await this.client.post(`/v1/bookings/${bookingId}/services/${bookingServiceId}/start`);
+    return response.data;
+  }
+
+  async completeBookingServiceSession(bookingId: string, bookingServiceId: string) {
+    const response = await this.client.post(`/v1/bookings/${bookingId}/services/${bookingServiceId}/complete`);
+    return response.data;
+  }
+
+  async endBookingServiceSessionEarly(bookingId: string, bookingServiceId: string, reason: string) {
+    const response = await this.client.post(
+      `/v1/bookings/${bookingId}/services/${bookingServiceId}/end-early`,
+      { reason },
+    );
+    return response.data;
+  }
+
   async getBookingsNeedingResolution(params?: Record<string, any>) {
     const response = await this.client.get('/v1/bookings/needs-resolution', { params });
     return response.data;

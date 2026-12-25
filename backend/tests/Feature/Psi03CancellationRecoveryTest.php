@@ -21,7 +21,6 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class Psi03CancellationRecoveryTest extends TestCase
@@ -252,8 +251,11 @@ class Psi03CancellationRecoveryTest extends TestCase
         $this->assertNotNull($this->slotFor($this->service), 'Cancelled slot must be available again');
     }
 
-    public function test_partial_delivery_cancellation_blocker_preserves_delivered_line(): void
+    public function test_partial_delivery_line_cancellation_completes_parent_and_preserves_delivered_line(): void
     {
+        // PSI-04 resolves the documented partial-delivery blocker: an
+        // undelivered line may now be cancelled independently, delivered
+        // work is preserved, and the parent reaches a terminal state.
         $customer = Customer::factory()->create();
         [$booking, $firstLine] = $this->createBooking($customer, $this->service);
         $firstLine->update([
@@ -271,19 +273,13 @@ class Psi03CancellationRecoveryTest extends TestCase
             'session_status' => 'scheduled',
         ]);
 
-        try {
-            app(SessionService::class)->cancelSession($secondLine, $this->account);
-            $this->fail('Independent multi-service line cancellation should remain blocked');
-        } catch (ValidationException $e) {
-            $this->assertStringContainsString(
-                'Cancel the appointment before service begins',
-                $e->getMessage()
-            );
-        }
+        app(SessionService::class)->cancelSession($secondLine, $this->account);
 
+        // Delivered line untouched; cancelled line terminal; parent completed.
         $this->assertSame('completed', $firstLine->fresh()->session_status);
-        $this->assertSame('scheduled', $secondLine->fresh()->session_status);
-        $this->assertSame('in_progress', $booking->fresh()->status);
+        $this->assertSame('cancelled', $secondLine->fresh()->session_status);
+        $this->assertNotNull($secondLine->fresh()->cancelled_at);
+        $this->assertSame('completed', $booking->fresh()->status);
         $this->assertNotNull($firstLine->fresh()->actual_end_at);
     }
 

@@ -113,6 +113,18 @@ export default function AppointmentsPage() {
     onError: (error) => setActionError(transitionError(error, 'Failed to cancel the session.')),
   });
 
+  const endEarlySession = useMutation({
+    mutationFn: async ({ bookingServiceId, reason }: { bookingServiceId: string, reason: string }) => {
+      return await apiClient.post(`/v1/specialist-portal/sessions/${bookingServiceId}/end-early`, { reason });
+    },
+    onMutate: () => setActionError(null),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['specialist-appointments'] });
+      setSessionModal({ isOpen: false, bookingServiceId: null, customerName: '', serviceName: '', startedAt: null });
+    },
+    onError: (error) => setActionError(transitionError(error, 'Failed to end session early.')),
+  });
+
   // Update session duration timer when modal is open
   useEffect(() => {
     if (sessionModal.isOpen && sessionModal.startedAt) {
@@ -148,6 +160,14 @@ export default function AppointmentsPage() {
   const handleCompleteSessionClick = () => {
     if (sessionModal.bookingServiceId) {
       completeSession.mutate(sessionModal.bookingServiceId);
+    }
+  };
+
+  const handleEndEarlySessionClick = () => {
+    if (sessionModal.bookingServiceId) {
+      const reason = window.prompt('Reason for ending session early:');
+      if (!reason) return;
+      endEarlySession.mutate({ bookingServiceId: sessionModal.bookingServiceId, reason });
     }
   };
 
@@ -504,6 +524,13 @@ export default function AppointmentsPage() {
                 className="flex-1 px-4 py-3 bg-panel-2 border border-edge-soft rounded-xl text-ink font-medium hover:bg-panel-2/80 transition-colors cursor-pointer"
               >
                 Close
+              </button>
+              <button
+                onClick={handleEndEarlySessionClick}
+                disabled={endEarlySession.isPending}
+                className="flex-1 px-4 py-3 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {endEarlySession.isPending ? 'Ending Early...' : 'End Early'}
               </button>
               <button
                 onClick={handleCompleteSessionClick}

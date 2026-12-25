@@ -67,8 +67,32 @@ final class RevenueAttribution
             $snapshot = $booking->payment_snapshot;
             if (($snapshot['currency'] ?? $currency) !== $currency) continue;
             $pivots = $booking->bookingServices;
-            $ids = $pivots->pluck('service_id')->push($booking->service_id)->filter()->unique();
+            $deliveredPivots = $pivots;
+            $partialDelivery = false;
+
+            // PSI-04: Partial-delivery awareness only applies when the booking
+            // actually has service-session rows. Legacy bookings without rows
+            // keep the original attribution behavior unchanged.
+            if ($pivots->isNotEmpty()) {
+                // Never recognize undelivered services as revenue: skip only
+                // when every line is cancelled (nothing was delivered).
+                if ($pivots->every(fn ($p) => in_array($p->session_status,['cancelled','canceled','void'],true))) continue;
+                $deliveredPivots = $pivots->reject(fn ($p) => in_array($p->session_status,['cancelled','canceled','void'],true));
+                $partialDelivery = $deliveredPivots->count() < $pivots->count();
+            }
+
+            $ids = $deliveredPivots->pluck('service_id')->push($booking->service_id)->filter()->unique();
             $lines = $snapshot['service_lines'] ?? [];
+
+            // Restrict snapshot lines to delivered services so cancelled
+            // lines never receive revenue attribution (partial delivery only).
+            if ($partialDelivery) {
+                if (!$lines) continue;
+                $deliveredServiceIds = $deliveredPivots->pluck('service_id')->filter()->unique()->all();
+                $lines = array_values(array_filter($lines, fn($line) => in_array($line['service_id'] ?? null, $deliveredServiceIds)));
+                if (empty($lines)) continue;
+            }
+
             $performer = array_key_exists('delivered_by', $snapshot ?? []) ? $snapshot['delivered_by'] :
                 app(ServiceLines::class)->performer($provider,$booking->location_id,$booking->staff_id,$booking->specialist_id);
             if (!$lines && $ids->count() === 1 && $historicalIds->has($booking->service_id)) {
@@ -76,10 +100,18 @@ final class RevenueAttribution
                 $lines = [['service_id'=>$booking->service_id,'name'=>'Service '.substr($booking->service_id,-8),
                     'amount'=>1,'currency'=>$currency,'provider_id'=>$provider,'location_id'=>$booking->location_id]];
             }
-            if ($pivots->contains(fn ($p) => in_array($p->session_status,['cancelled','canceled','void'],true))) continue;
-            if ($lines && (array_diff(array_column($lines,'service_id'),$ids->all())
-                || array_diff($ids->all(),array_column($lines,'service_id')))) continue;
-            $value = $amounts[$booking->id];
+            if ($lines && array_diff(array_column($lines,'service_id'),$ids->all())) continue;
+            if (!$partialDelivery && $lines && array_diff($ids->all(),array_column($lines,'service_id'))) continue;
+            $value = $amounts[$booking->id] ?? 0;
+            // Proportionally reduce attributed value for undelivered services
+            // so a cancelled line never contributes revenue.
+            if ($partialDelivery) {
+                $totalAmount = array_sum(array_column($snapshot['service_lines'], 'amount'));
+                $deliveredAmount = array_sum(array_column($lines, 'amount'));
+                if ($totalAmount > 0 && $deliveredAmount < $totalAmount) {
+                    $value = (int) round($value * ($deliveredAmount / $totalAmount));
+                }
+            }
             if (!$lines) {
                 if ($performer) $this->add($groups['performers'],$performer,$value);
                 continue;

@@ -157,6 +157,18 @@ export default function WorkspacePage() {
     }
   };
 
+  const handleEndEarlySession = async (bookingServiceId: string) => {
+    setActionError(null);
+    const reason = window.prompt('Reason for ending session early:');
+    if (!reason) return;
+    try {
+      await apiClient.post(`/v1/specialist-portal/sessions/${bookingServiceId}/end-early`, { reason });
+      queryClient.invalidateQueries({ queryKey: ['specialist-today-bookings'] });
+    } catch (error) {
+      setActionError(transitionError(error, 'Failed to end session early.'));
+    }
+  };
+
   const handleCancelSession = async (bookingServiceId: string) => {
     setActionError(null);
     try {
@@ -366,6 +378,12 @@ export default function WorkspacePage() {
                           className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer"
                         >
                           Complete
+                        </button>
+                        <button
+                          onClick={() => handleEndEarlySession(appointment.activeSessionId)}
+                          className="px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer"
+                        >
+                          End Early
                         </button>
                         <button
                           onClick={() => handleCancelSession(appointment.activeSessionId)}
