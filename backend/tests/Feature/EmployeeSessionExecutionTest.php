@@ -7,6 +7,7 @@ use App\Models\BookingActivity;
 use App\Models\BookingService as BookingServiceModel;
 use App\Models\Customer;
 use App\Models\Location;
+use App\Models\OrganizationMembership;
 use App\Models\Provider;
 use App\Models\ProviderUser;
 use App\Models\Service;
@@ -180,6 +181,81 @@ class EmployeeSessionExecutionTest extends TestCase
             'type' => 'session_ended_early',
             'description' => 'Client requested to stop early',
         ]);
+    }
+
+    public function test_manager_sees_early_termination_within_their_scope_only(): void
+    {
+        $ctx = $this->buildContext();
+
+        // The employee ends their own session early, producing the
+        // `session_ended_early` audit event.
+        $employeeToken = $ctx['user']->createToken('employee')->plainTextToken;
+        $this->withToken($employeeToken)
+            ->withHeaders($this->headers($ctx['provider'], $ctx['location']))
+            ->postJson("/api/v1/bookings/{$ctx['booking']->id}/services/{$ctx['line']->id}/start")
+            ->assertOk();
+        $this->withToken($employeeToken)
+            ->withHeaders($this->headers($ctx['provider'], $ctx['location']))
+            ->postJson("/api/v1/bookings/{$ctx['booking']->id}/services/{$ctx['line']->id}/end-early", [
+                'reason' => 'Client asked to stop early',
+            ])
+            ->assertOk();
+
+        // An authorized manager of the owning provider sees the termination.
+        $manager = User::factory()->create(['status' => 'active']);
+        OrganizationMembership::create([
+            'organization_id' => $ctx['provider']->organization_id,
+            'user_id'         => $manager->id,
+            'role'            => OrganizationMembership::ROLE_OWNER,
+            'status'          => 'active',
+        ]);
+        ProviderUser::factory()->create([
+            'user_id' => $manager->id,
+            'provider_id' => $ctx['provider']->id,
+            'role' => 'manager',
+            'authority_scope' => 'provider_wide',
+        ]);
+        $managerToken = $manager->createToken('manager')->plainTextToken;
+
+        $visible = $this->withToken($managerToken)
+            ->withHeaders($this->headers($ctx['provider'], $ctx['location']))
+            ->getJson("/api/v1/bookings/{$ctx['booking']->id}/activities");
+        $visible->assertOk();
+        $this->assertContains(
+            'session_ended_early',
+            collect($visible->json('activities'))->pluck('type')->all()
+        );
+
+        // A manager from a different provider cannot read it.
+        $otherProvider = Provider::factory()->create();
+        $otherManager = User::factory()->create(['status' => 'active']);
+        // Canonical organization context: without an active membership the
+        // manager's own provider_users row is invisible under RLS, so the
+        // request fails provider resolution before reaching booking scope.
+        OrganizationMembership::create([
+            'organization_id' => $otherProvider->organization_id,
+            'user_id'         => $otherManager->id,
+            'role'            => OrganizationMembership::ROLE_OWNER,
+            'status'          => 'active',
+        ]);
+        ProviderUser::factory()->create([
+            'user_id' => $otherManager->id,
+            'provider_id' => $otherProvider->id,
+            'role' => 'manager',
+            'authority_scope' => 'provider_wide',
+        ]);
+        $otherToken = $otherManager->createToken('other-manager')->plainTextToken;
+
+        // The manager resolves into their OWN provider, then is denied the
+        // booking because it belongs to a different provider. Both denial
+        // paths are existing permission controls: provider-context (403) or
+        // booking scope (404). Either way the activities are never exposed.
+        $denied = $this->withToken($otherToken)
+            ->withHeaders(['X-Provider-Id' => $otherProvider->id])
+            ->getJson("/api/v1/bookings/{$ctx['booking']->id}/activities");
+
+        $this->assertContains($denied->status(), [403, 404]);
+        $this->assertNull($denied->json('activities'));
     }
 
     public function test_employee_cannot_operate_a_session_they_are_not_assigned_to(): void

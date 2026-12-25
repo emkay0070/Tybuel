@@ -22,6 +22,7 @@ export interface ProviderRoutes {
   analytics: string;
   pulse: string;
   financeTeam: string;
+  records: string;
 }
 
 /**
@@ -45,6 +46,7 @@ export function providerRoutes(slug: string | null | undefined): ProviderRoutes 
     analytics: `${prefix}/analytics`,
     pulse: `${prefix}/pulse`,
     financeTeam: `${prefix}/finance/team`,
+    records: `${prefix}/records`,
   };
 }
 

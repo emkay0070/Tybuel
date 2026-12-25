@@ -113,6 +113,23 @@ class SessionServiceTest extends TestCase
         $this->assertNull($result->actual_end_at);
     }
 
+    public function test_in_progress_booking_without_started_service_can_start_session()
+    {
+        ['booking' => $booking, 'bookingService' => $bookingService, 'account' => $account] = $this->createConfirmedBookingWithSpecialist();
+
+        // The floor advanced the appointment to in_progress without starting a
+        // session (e.g. via the booking drawer status control), so the single
+        // service line is still scheduled. The specialist must still be able to
+        // begin the service.
+        $booking->update(['status' => 'in_progress']);
+
+        $result = $this->sessionService->startSession($bookingService, $account);
+
+        $this->assertEquals('in_progress', $result->session_status);
+        $this->assertNotNull($result->started_at);
+        $this->assertEquals('in_progress', $booking->fresh()->status);
+    }
+
     public function test_pending_booking_cannot_start_session()
     {
         ['booking' => $booking, 'bookingService' => $bookingService, 'account' => $account] = $this->createConfirmedBookingWithSpecialist();

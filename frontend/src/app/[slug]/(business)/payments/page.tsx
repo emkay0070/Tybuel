@@ -21,6 +21,9 @@ import { useRole } from '@/contexts/RoleContext';
 import { WorkspaceSheet, ResponsiveChoice, RoundedInput } from '@/components/ui/WorkspaceSheets';
 import { Button } from '@/components/ui/button';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
+import { RecordExplorer } from '@/components/records/RecordExplorer';
+import { RecordDetailDrawer, type DetailKind } from '@/components/records/RecordDetailDrawer';
+import type { RecordKind } from '@/components/records/types';
 
 export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -46,6 +49,10 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
   const [isWalkInSaleOpen, setIsWalkInSaleOpen] = useState(false);
 
   const [isWizardOpen, setIsWizardOpen] = useState(false);
+  // Financial Records view lives inside Payments (BRX §3) so historical
+  // payments, advances, refunds and adjustments stay permanently accessible.
+  const [showRecords, setShowRecords] = useState(false);
+  const [recordDetail, setRecordDetail] = useState<{kind:DetailKind;id:string}|null>(null);
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [depositFormData, setDepositFormData] = useState({
     booking_deposit_enabled: false,
@@ -187,7 +194,13 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
 
   return <DashboardLayout>
     <div className="mx-auto min-w-0 max-w-7xl space-y-5 pb-24 text-ink tabular-nums">
-      {!ready ? <LoadingSkeleton className="h-56 w-full rounded-3xl"/> : <>
+      <div className="optical-segment w-fit rounded-xl p-1" role="tablist" aria-label="Payments view">
+        <button role="tab" aria-selected={!showRecords} onClick={()=>setShowRecords(false)} className={'min-h-9 rounded-lg px-3 text-sm font-semibold '+(showRecords?'text-ink-soft hover:text-ink':'')}>Overview</button>
+        <button role="tab" aria-selected={showRecords} onClick={()=>setShowRecords(true)} className={'min-h-9 rounded-lg px-3 text-sm font-semibold '+(showRecords?'':'text-ink-soft hover:text-ink')}>Records</button>
+      </div>
+      {showRecords ? <section className="min-w-0">
+        <RecordExplorer kind="financial" enabled={isContextReady} onOpen={(kind:RecordKind,id:string)=>setRecordDetail({kind:kind as DetailKind,id})}/>
+      </section> : !ready ? <LoadingSkeleton className="h-56 w-full rounded-3xl"/> : <>
         <header className="hidden items-center justify-between md:flex">
           <h1 className="text-3xl font-semibold tracking-tight">Payments</h1>
           {hasMethods && <Button onClick={walkIn}><Plus size={17}/>Walk-in sale</Button>}
@@ -290,6 +303,12 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
           </form>
         </WorkspaceSheet>}
       </>}
+      <RecordDetailDrawer
+        kind={recordDetail?.kind ?? null}
+        id={recordDetail?.id ?? null}
+        onClose={()=>setRecordDetail(null)}
+        onOpenRelated={(kind,id)=>setRecordDetail({kind,id})}
+      />
     </div>
   </DashboardLayout>;
 }

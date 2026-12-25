@@ -1160,6 +1160,13 @@
   --spatial-selected-edge: color-mix(in srgb, var(--brand) 48%, transparent);
 }
 
+/* Light mode: the "solid" material surfaces (fluid sheets, dock, sidebar) must be
+   genuinely opaque. Because --material-solid aliases the translucent --panel wash,
+   page content was bleeding through these floating surfaces in light mode. */
+[data-theme="light"] {
+  --material-solid: var(--spatial-surface-solid);
+}
+
 .spatial-overlay {
   background-color: var(--spatial-backdrop);
   -webkit-backdrop-filter: blur(6px);

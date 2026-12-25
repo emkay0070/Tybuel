@@ -1,19 +1,34 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { Play, CheckCircle, MessageSquare, DollarSign, Users, Star, Clock, Coffee, AlertCircle, Square } from 'lucide-react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  Activity,
+  AlertCircle,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  FileClock,
+  Play,
+  Square,
+  User2,
+} from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { useRole } from '@/contexts/RoleContext';
-import {
-  selectActiveSession,
-  selectNextScheduledLine,
-} from '@/lib/booking-sessions';
+import { providerRoutes } from '@/lib/routes';
+import { ExpressiveSurface } from '@/components/ui/expressive';
+import { parseShift } from '@/components/pulse/usePulseSnapshot';
+import { normalize, clock, civil, shift, type Appointment } from '@/components/booking/schedule';
+import { selectActiveSession, selectNextScheduledLine } from '@/lib/booking-sessions';
 
 interface EmployeeDashboardProps {
   userName: string;
 }
+
+/** Terminal booking states — never startable, never counted as remaining work. */
+const CLOSED = ['completed', 'cancelled', 'canceled', 'no_show', 'rejected', 'expired'];
+const NOT_COUNTED = ['cancelled', 'canceled', 'no_show', 'rejected', 'expired'];
 
 /** Surface the backend's real transition message (SessionService returns 422 {message}). */
 const transitionError = (error: unknown, fallback: string): string => {
@@ -21,47 +36,161 @@ const transitionError = (error: unknown, fallback: string): string => {
   return e?.response?.data?.message || e?.message || fallback;
 };
 
+const elapsed = (startedAt: string | null, seconds: number): string => {
+  if (!startedAt) return '';
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+};
+
+/**
+ * Persisted working state derived only from real assignment, session and shift
+ * data. upcoming · arrived · waiting · in progress · between services · quiet
+ * day · completed day · outside working hours · no schedule (plus a genuine
+ * "needs attention" fallback).
+ */
+type WorkState =
+  | 'in_progress'
+  | 'arrived'
+  | 'waiting'
+  | 'between'
+  | 'upcoming'
+  | 'attention'
+  | 'completed'
+  | 'off_hours'
+  | 'no_schedule'
+  | 'quiet';
+
+const STATE: Record<WorkState, { label: string; chip: string }> = {
+  in_progress: { label: 'In service', chip: 'bg-ok/15 text-ok' },
+  arrived: { label: 'Customer arrived', chip: 'bg-brand/15 text-brand-ink' },
+  waiting: { label: 'Customer waiting', chip: 'bg-warn/15 text-warn' },
+  between: { label: 'Between services', chip: 'bg-panel-2 text-ink-soft' },
+  upcoming: { label: 'Next up', chip: 'bg-brand/10 text-brand-ink' },
+  attention: { label: 'Needs attention', chip: 'bg-bad/15 text-bad' },
+  completed: { label: 'Day complete', chip: 'bg-ok/10 text-ok' },
+  off_hours: { label: 'Outside working hours', chip: 'bg-panel-2 text-ink-soft' },
+  no_schedule: { label: 'No schedule set', chip: 'bg-panel-2 text-ink-soft' },
+  quiet: { label: 'Quiet day', chip: 'bg-panel-2 text-ink-soft' },
+};
+
+/** The employee's own Staff row, incl. the authoritative per-day shift map. */
+interface StaffRow {
+  id?: string;
+  user_id?: string;
+  name?: string;
+  specialist_id?: string | null;
+  hours?: Record<string, string> | null;
+}
+
+/** Which contextual day surface replaces the current/next-customer card. */
+type DaySurface = 'quiet' | 'off_hours' | 'completed' | 'missing_schedule' | 'idle';
+
+/**
+ * Intentional presentations for the days that carry no open customer work.
+ * Each variant is derived from real schedule data only — an empty appointment
+ * list never implies availability and a closed shift never implies completion.
+ */
+const DAY_SURFACE: Record<DaySurface, { headline: string; detail: string; pill: string; dot: string }> = {
+  quiet: {
+    headline: 'A little breathing room.',
+    detail: 'No appointments assigned to you today.',
+    pill: 'Quiet day',
+    dot: 'bg-brand',
+  },
+  off_hours: {
+    headline: 'Outside working hours.',
+    detail: 'Your schedule shows no shift at this time of day.',
+    pill: 'Off the clock',
+    dot: 'bg-ink-mute',
+  },
+  completed: {
+    headline: 'All done for today.',
+    detail: 'Every service on today’s schedule is complete.',
+    pill: 'Day complete',
+    dot: 'bg-ok',
+  },
+  missing_schedule: {
+    headline: 'No schedule set.',
+    detail: 'No working hours are set for this day.',
+    pill: 'No schedule',
+    dot: 'bg-warn',
+  },
+  idle: {
+    headline: 'Nothing open right now.',
+    detail: 'Today’s remaining assignments are closed.',
+    pill: 'No open work',
+    dot: 'bg-ink-mute',
+  },
+};
+
+type Row = {
+  raw: {
+    id: string;
+    notes?: string | null;
+    customer?: { name?: string; phone?: string } | null;
+    sessions?: { id: string; status?: string | null; session_status?: string | null; started_at?: string | null }[] | null;
+  };
+  a: Appointment;
+  activeLine: { id: string; started_at?: string | null } | null;
+  nextLine: { id: string } | null;
+};
+
 export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) {
-  const { providerId, user } = useRole();
+  const { providerId, providerSlug, user, activeLocation } = useRole();
   const queryClient = useQueryClient();
-  const today = new Date();
-  const formattedDate = today.toLocaleDateString('en-US', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long'
-  });
+  const routes = providerRoutes(providerSlug);
+  const timezone = activeLocation?.timezone || 'Africa/Kampala';
 
-  const greeting = today.getHours() < 12 ? 'Good Morning' : today.getHours() < 18 ? 'Good Afternoon' : 'Good Evening';
-
+  const [now, setNow] = useState(() => new Date());
   const [actionError, setActionError] = useState<string | null>(null);
   const [endEarlyTarget, setEndEarlyTarget] = useState<{ bookingId: string; bookingServiceId: string; customerName: string } | null>(null);
   const [endEarlyReason, setEndEarlyReason] = useState('');
-  const [elapsedMinutes, setElapsedMinutes] = useState(0);
+  const [showAll, setShowAll] = useState(false);
 
-  // Get current staff member by matching user_id
-  // This must be computed before the early return to maintain hooks order
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // The authenticated employee's canonical Staff identity, resolved from the
+  // provider-scoped staff list the workspace already authorizes (this projection
+  // is the only one that carries the user ↔ staff linkage).
   const { data: staff = [], isLoading: staffLoading, isError: staffError, refetch: refetchStaff } = useQuery({
-    queryKey: ['staff', providerId],
+    queryKey: ['staff', providerId, 'my-work'],
     queryFn: () => apiClient.getStaff({ provider_id: providerId }),
     enabled: !!providerId,
   });
 
-  const currentStaff = staff.find((member: any) => member.user_id === user?.id);
+  const currentStaff = (staff as StaffRow[]).find((member) => member.user_id === user?.id);
 
-  // Fetch real data from API - server-side filters by staff_id
-  // This hook must be called before the early return to maintain hooks order
-  const { data: bookings = [] } = useQuery({
-    queryKey: ['bookings', providerId, 'today', currentStaff?.id],
-    queryFn: () => apiClient.getBookings({ staff_id: currentStaff?.id }),
-    enabled: !!providerId && !!currentStaff,
+  // The authoritative per-day shift map is only resolved by the directory
+  // projection (business → location → specialist-assignment schedule chain).
+  // It carries no user linkage, so it is matched to the identity above by id.
+  const { data: directory = [], isFetched: directoryFetched } = useQuery({
+    queryKey: ['staff', providerId, 'my-work-directory'],
+    queryFn: () => apiClient.getStaff({ provider_id: providerId, directory: 1 }),
+    enabled: !!providerId && !!currentStaff?.id,
   });
 
-  const invalidateBookings = () => {
-    queryClient.invalidateQueries({ queryKey: ['bookings'] });
-  };
+  const shiftHours = useMemo(
+    () => (directory as StaffRow[]).find((member) => member.id === currentStaff?.id)?.hours ?? null,
+    [directory, currentStaff?.id],
+  );
 
-  // Employee self-execution is delegated to the canonical SessionService via the
-  // operational floor endpoints. The backend validates the active Specialist
+  // Server-side already filters to this employee's own staff row.
+  const { data: bookings = [] } = useQuery({
+    queryKey: ['bookings', providerId, 'my-work', currentStaff?.id],
+    queryFn: () => apiClient.getBookings({ staff_id: currentStaff?.id }),
+    enabled: !!providerId && !!currentStaff,
+    refetchInterval: 20000,
+  });
+
+  const invalidateBookings = () => queryClient.invalidateQueries({ queryKey: ['bookings'] });
+
+  // Canonical PSI-04 execution — the backend validates the active Specialist
   // Assignment, provider, location and ownership of the assigned session.
   const startSession = useMutation({
     mutationFn: ({ bookingId, bookingServiceId }: { bookingId: string; bookingServiceId: string }) =>
@@ -91,112 +220,164 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
     onError: (error) => setActionError(transitionError(error, 'Failed to end the session early.')),
   });
 
-  // Derive assigned session state from the canonical service-line records.
-  const appointments = (bookings as any[]).map((b: any) => {
-    const lines = b.sessions ?? [];
-    return {
-      ...b,
-      activeLine: selectActiveSession(lines),
-      nextLine: selectNextScheduledLine(lines),
-    };
-  });
+  const { date: today, minute: minuteOfDay } = clock(now, timezone);
+  const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: timezone }).format(now);
 
-  const activeEntry = appointments.find((a: any) => a.activeLine) ?? null;
-  const activeStartedAt: string | null = activeEntry?.activeLine?.started_at ?? null;
-
-  // Live elapsed duration for the running session (real execution start).
-  useEffect(() => {
-    if (!activeStartedAt) {
-      setElapsedMinutes(0);
-      return;
+  // The employee's assigned work, enriched with the canonical session selectors.
+  // BookingResource.sessions exposes session state under `status`; the selectors
+  // read `session_status`, so we adapt that single field rather than forking the
+  // selector logic (a second service engine is deliberately avoided).
+  const normalized = useMemo<Row[]>(() => {
+    const list: Row[] = [];
+    for (const raw of bookings as Row['raw'][]) {
+      const a = normalize(raw as never, timezone, now);
+      if (!a) continue;
+      const lines = (raw.sessions ?? []).map((line) => ({ ...line, session_status: line.session_status ?? line.status ?? null }));
+      list.push({ raw, a, activeLine: selectActiveSession(lines), nextLine: selectNextScheduledLine(lines) });
     }
+    return list.sort((x, y) => x.a.start - y.a.start);
+  }, [bookings, timezone, now]);
+
+  /** Just today's assigned work. */
+  const rows = useMemo(() => normalized.filter((r) => r.a.originalDate === today), [normalized, today]);
+
+  /** Mon–Sun civil keys for the compact weekly date strip. */
+  const weekDays = useMemo(() => {
+    const monday = shift(today, -((civil(today).getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => shift(monday, i));
+  }, [today]);
+
+  /** True only when the employee genuinely has work on that civil day. */
+  const dayHasWork = (key: string) => normalized.some((r) => r.a.originalDate === key);
+
+  const active = rows.find((r) => r.activeLine) ?? null;
+  const activeStartedAt = active?.activeLine?.started_at ?? null;
+
+  // Live elapsed time for the running session, sampled from the real execution
+  // start instant. State is only ever written from timer callbacks, never
+  // synchronously during an effect or render.
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  useEffect(() => {
+    if (!activeStartedAt) return;
     const tick = () => {
-      const diffMs = Date.now() - new Date(activeStartedAt).getTime();
-      setElapsedMinutes(Math.max(0, Math.floor(diffMs / 60000)));
+      const ms = Date.now() - new Date(activeStartedAt).getTime();
+      setElapsedSeconds(Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0);
     };
-    tick();
-    const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
+    const kick = setTimeout(tick, 0);
+    const timer = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(kick);
+      clearInterval(timer);
+    };
   }, [activeStartedAt]);
 
-  // Loading, authorization/loading failure and a genuinely missing workforce
-  // relationship are three different states — never present one as another.
-  if (staffLoading) {
+  // Loading, authorization failure and a genuinely missing workforce link are
+  // three different states — never present one as another. The shift map is
+  // awaited once the employee is known, so an unresolved schedule is never
+  // briefly misreported as "no schedule set".
+  if (staffLoading || (!!currentStaff && !directoryFetched)) {
     return (
-      <div className="flex items-center justify-center h-full" role="status">
-        <p className="text-ink-soft">Loading your workspace…</p>
+      <div className="flex items-center justify-center py-16" role="status">
+        <p className="text-sm text-ink-soft">Loading your workspace…</p>
       </div>
     );
   }
 
   if (staffError) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-3" role="alert">
-        <p className="text-ink-soft">Your team directory could not be loaded right now.</p>
-        <button className="underline text-brand-ink text-sm" onClick={() => refetchStaff()}>Retry</button>
+      <div className="flex flex-col items-center justify-center gap-2 py-16" role="alert">
+        <p className="text-sm text-ink-soft">Your team directory could not be loaded right now.</p>
+        <button className="text-sm text-brand-ink underline" onClick={() => refetchStaff()}>Retry</button>
       </div>
     );
   }
 
-  // If no matching staff found, show empty state
   if (!currentStaff) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <p className="text-ink-soft">No staff profile found for your account.</p>
+      <div className="flex items-center justify-center py-16">
+        <p className="text-sm text-ink-soft">No staff profile found for your account.</p>
       </div>
     );
   }
 
-  // Bookings are already filtered by staff_id on the server
-  const staffBookings = bookings;
+  const startable = rows.find((r) => r.nextLine && !CLOSED.includes(r.a.status)) ?? null;
+  const arrived = rows.find((r) => !CLOSED.includes(r.a.status) && r.a.status === 'arrived') ?? null;
+  const waiting = rows.find((r) => !CLOSED.includes(r.a.status) && ['waiting', 'checked_in'].includes(r.a.status)) ?? null;
+  const scheduled = rows.find((r) => !CLOSED.includes(r.a.status) && r.a.upcoming) ?? null;
 
-  // Get next client
-  const nextBooking = staffBookings.find((b: any) => ['pending', 'confirmed'].includes(b.status));
-  const nextClient = nextBooking ? {
-    name: nextBooking.customer?.name || 'Unknown',
-    time: nextBooking.date ? new Date(nextBooking.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '00:00',
-    service: nextBooking.service?.name || 'Service',
-    duration: `${nextBooking.service?.duration || 30} min`,
-    paid: nextBooking.payment_status === 'paid',
-  } : null;
+  const actionable = rows.filter((r) => !NOT_COUNTED.includes(r.a.status));
+  const total = actionable.length;
+  const done = actionable.filter((r) => r.a.status === 'completed').length;
+  const allDone = total > 0 && done >= total;
+  // Never fall back to a completed row: with no open work the day surface below
+  // (quiet / off-hours / completed) is shown instead of a stale customer card.
+  const focused = active ?? arrived ?? waiting ?? startable ?? scheduled ?? null;
 
-  // Transform bookings to timeline format
-  const todayTimeline = staffBookings
-    .map((b: any) => ({
-      time: b.date ? new Date(b.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '00:00',
-      service: b.service?.name || 'Service',
-      status: b.status === 'completed' ? 'completed' : ['pending', 'confirmed'].includes(b.status) ? 'upcoming' : 'break',
-    }))
-    .sort((a: any, b: any) => a.time.localeCompare(b.time));
+  // Shift data comes from the employee's OWN persisted schedule. An empty
+  // appointment list never implies availability, and a missing schedule is
+  // reported as such rather than presented as a quiet day.
+  const hoursMap = shiftHours ?? {};
+  const hasSchedule = Object.keys(hoursMap).length > 0;
+  const todayShiftRaw = hoursMap[weekday] ?? null;
+  const todayShift = parseShift(todayShiftRaw);
+  // A weekday that is absent or explicitly reported as "Not set" carries no
+  // shift information at all — that is a missing schedule, never a quiet day.
+  const shiftUnset = todayShiftRaw === null || /^not\s*set$/i.test(todayShiftRaw.trim());
+  const offHours =
+    todayShift === 'closed' ||
+    (todayShift !== null && (minuteOfDay < todayShift.start || minuteOfDay >= todayShift.end));
 
-  const customerNotes: any[] = []; // Would need customer notes API
+  const daySurface: DaySurface = allDone
+    ? 'completed'
+    : rows.length > 0
+      ? 'idle'
+      : !hasSchedule || shiftUnset
+        ? 'missing_schedule'
+        : offHours
+          ? 'off_hours'
+          : 'quiet';
 
-  // Calculate performance from real data
-  const performance = {
-    earnings: staffBookings.reduce((sum: number, b: any) => sum + (b.service?.price || 0), 0),
-    customers: staffBookings.length,
-    rating: currentStaff?.rating || 4.5,
-  };
+  const state: WorkState = active
+    ? 'in_progress'
+    : arrived
+      ? 'arrived'
+      : waiting
+        ? 'waiting'
+        : startable
+          ? done > 0
+            ? 'between'
+            : 'upcoming'
+          : actionable.some((r) => r.a.attention)
+            ? 'attention'
+            : daySurface === 'completed'
+              ? 'completed'
+              : daySurface === 'off_hours'
+                ? 'off_hours'
+                : daySurface === 'missing_schedule'
+                  ? 'no_schedule'
+                  : daySurface === 'idle'
+                    ? 'between'
+                    : 'quiet';
 
-  const activeSession = activeEntry ? {
-    bookingId: activeEntry.id,
-    bookingServiceId: activeEntry.activeLine.id,
-    customerName: activeEntry.customer?.name || 'Walk-in',
-    serviceName: activeEntry.service?.name || 'Service',
-  } : null;
+  const progress = total > 0 ? Math.round((done / total) * 100) : 0;
+  const visible = showAll ? actionable : actionable.slice(0, 4);
+  const notes = focused?.raw.notes?.trim();
 
-  const firstStartable = appointments.find((a: any) => a.nextLine);
+  const surface = DAY_SURFACE[daySurface];
+  // Wide-screen span of the current/next-work surface: it widens to the full
+  // row when there is no daily progress to sit beside it.
+  const primarySpan = total > 0 ? 'lg:col-span-2' : 'lg:col-span-3';
+  // Only meaningful, non-zero counters — an empty day has no progress to report.
+  const counters = [
+    { label: 'in service', value: rows.filter((r) => r.activeLine).length },
+    { label: 'upcoming', value: rows.filter((r) => r.a.upcoming && !CLOSED.includes(r.a.status)).length },
+    { label: 'needing attention', value: rows.filter((r) => r.a.attention).length },
+  ].filter((counter) => counter.value > 0);
 
-  const handleStart = (bookingId: string, bookingServiceId: string) => {
-    startSession.mutate({ bookingId, bookingServiceId });
-  };
-
+  const handleStart = (bookingId: string, bookingServiceId: string) => startSession.mutate({ bookingId, bookingServiceId });
   const handleComplete = () => {
-    if (activeSession) {
-      completeSession.mutate({ bookingId: activeSession.bookingId, bookingServiceId: activeSession.bookingServiceId });
-    }
+    if (active) completeSession.mutate({ bookingId: active.raw.id, bookingServiceId: active.activeLine!.id });
   };
-
   const submitEndEarly = () => {
     if (!endEarlyTarget) return;
     const reason = endEarlyReason.trim();
@@ -207,422 +388,339 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
     endEarlySession.mutate({ ...endEarlyTarget, reason });
   };
 
-  const quickActions = [
-    {
-      icon: Play,
-      label: 'Start Service',
-      color: 'from-ok to-ok/80',
-      onClick: () => firstStartable && handleStart(firstStartable.id, firstStartable.nextLine.id),
-      disabled: !firstStartable || startSession.isPending,
-    },
-    {
-      icon: CheckCircle,
-      label: 'Finish Service',
-      color: 'from-brand to-brand-2',
-      onClick: handleComplete,
-      disabled: !activeSession || completeSession.isPending,
-    },
-    { icon: MessageSquare, label: 'Add Note', color: 'from-brand-2 to-brand', onClick: undefined, disabled: false },
-    { icon: DollarSign, label: 'Sell Product', color: 'from-accent-gold to-accent-gold-2', onClick: undefined, disabled: false },
-  ];
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'completed': return 'bg-ok';
-      case 'upcoming': return 'bg-brand';
-      case 'break': return 'bg-warn';
-      default: return 'bg-ink-mute';
-    }
-  };
-
   return (
-    <div className="space-y-6">
-      {/* Greeting */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-r from-brand/15 to-brand-2/5 border border-brand/25 rounded-2xl p-6"
-      >
-        <h1 className="font-display text-2xl font-bold text-ink">
-          {greeting}, {userName}
-        </h1>
-        <p className="text-ink-soft mt-1">You have {performance.customers} appointments today.</p>
-      </motion.div>
+    /* Uses the available desktop content area (≈1280px cap; horizontal padding
+       is supplied by the workspace shell) while mobile stays naturally compact. */
+    <div className="mx-auto w-full max-w-[80rem] space-y-3 text-ink sm:space-y-4">
+      {/* Compact greeting + actual working status */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0">
+          <h1 className="font-display text-xl font-bold tracking-tight sm:text-2xl">
+            {greeting(now)}, {userName}
+          </h1>
+          <p className="text-xs text-ink-soft sm:text-sm">
+            {now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
+        </div>
+        <span className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${STATE[state].chip}`}>
+          <Activity size={13} aria-hidden />
+          {STATE[state].label}
+        </span>
+      </header>
 
-      {/* Transition error — real message returned by SessionService */}
       {actionError && (
-        <div
-          role="alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad"
-        >
+        <div role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-bad/30 bg-bad/10 px-3 py-2 text-sm text-bad">
           <span className="flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden />
             <span>{actionError}</span>
           </span>
-          <button
-            onClick={() => setActionError(null)}
-            className="shrink-0 text-xs font-medium underline cursor-pointer"
-          >
-            Dismiss
-          </button>
+          <button onClick={() => setActionError(null)} className="shrink-0 cursor-pointer text-xs font-medium underline">Dismiss</button>
         </div>
       )}
 
-      {/* Current Session — live elapsed duration and execution controls */}
-      {activeSession && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-gradient-to-br from-ok/15 to-brand/5 border-2 border-ok/30 rounded-2xl p-6"
-        >
-          <div className="flex items-center gap-2 mb-4">
-            <Play className="w-5 h-5 text-ok" />
-            <h2 className="font-display text-lg font-semibold text-ink">Current Session</h2>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center gap-6">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-ok to-brand flex items-center justify-center flex-shrink-0 shadow-lg shadow-ok/20">
-              <span className="font-display text-2xl font-bold text-on-brand">{activeSession.customerName[0]}</span>
-            </div>
-
-            <div className="flex-1">
-              <h3 className="font-display text-xl font-bold text-ink">{activeSession.customerName}</h3>
-              <p className="text-ink-soft mt-1">{activeSession.serviceName}</p>
-              <div className="flex items-center gap-2 mt-2">
-                <Clock className="w-4 h-4 text-ok" />
-                <span className="font-mono text-lg font-bold text-ok">{elapsedMinutes}</span>
-                <span className="text-ink-soft text-sm">minutes elapsed</span>
+      {/* Wide-screen composition: current/next work and My schedule occupy the
+          ~2/3 primary column while daily progress and work history take the
+          ~1/3 side column. Every part collapses into one stack on smaller
+          screens, and the primary surface widens when there is no progress. */}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-3 lg:items-start">
+        <div className={primarySpan}>
+          {/* Current / next customer — one restrained expressive material + subtle geometry */}
+          {focused ? (
+            <ExpressiveSurface material="soft-atmosphere" pattern="rings" className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                  {active ? 'Current customer' : 'Next customer'}
+                </span>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                  active ? 'bg-ok/20 text-ok' : 'bg-panel-2 text-ink-soft'
+                }`}>
+                  {active ? `In service · ${elapsed(activeStartedAt, elapsedSeconds)}` : `${focused.a.time}${focused.a.endTime ? ` – ${focused.a.endTime}` : ''}`}
+                </span>
+                {!active && focused.a.status === 'arrived' && <span className="rounded-full bg-brand/20 px-2 py-0.5 text-xs font-semibold text-brand-ink">Arrived</span>}
+                {!active && ['waiting', 'checked_in'].includes(focused.a.status) && <span className="rounded-full bg-warn/20 px-2 py-0.5 text-xs font-semibold text-warn">Waiting</span>}
               </div>
-            </div>
 
-            <div className="flex sm:flex-col gap-2 flex-shrink-0">
-              <button
-                onClick={handleComplete}
-                disabled={completeSession.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-ok text-on-brand font-medium text-sm hover:brightness-110 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                <CheckCircle className="w-4 h-4" />
-                {completeSession.isPending ? 'Completing…' : 'Complete Session'}
-              </button>
-              <button
-                onClick={() => {
-                  setActionError(null);
-                  setEndEarlyTarget({
-                    bookingId: activeSession.bookingId,
-                    bookingServiceId: activeSession.bookingServiceId,
-                    customerName: activeSession.customerName,
-                  });
-                }}
-                disabled={endEarlySession.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-warn/15 text-warn font-medium text-sm hover:bg-warn/25 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                <Square className="w-4 h-4" />
-                End Early
-              </button>
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* Next Client - Big Card */}
-      {nextClient ? (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-gradient-to-br from-brand/15 to-brand-2/5 border-2 border-brand/30 rounded-2xl p-6"
-        >
-          <div className="flex items-center gap-2 mb-4">
-            <Clock className="w-5 h-5 text-brand-ink" />
-            <h2 className="font-display text-lg font-semibold text-ink">Next Client</h2>
-          </div>
-          
-          <div className="flex items-start gap-6">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center flex-shrink-0 shadow-lg shadow-brand/20">
-              <span className="font-display text-3xl font-bold text-on-brand">{nextClient.name[0]}</span>
-            </div>
-            
-            <div className="flex-1">
-              <h3 className="font-display text-2xl font-bold text-ink">{nextClient.name}</h3>
-              <div className="flex items-center gap-4 mt-2">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-ink-soft" />
-                  <span className="text-ink-soft">{nextClient.time}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-ink-soft">{nextClient.duration}</span>
-                </div>
-                {nextClient.paid && (
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="w-4 h-4 text-ok" />
-                    <span className="text-ok text-sm">Paid</span>
-                  </div>
-                )}
-              </div>
-              <p className="text-ink font-medium mt-2">{nextClient.service}</p>
-            </div>
-          </div>
-        </motion.div>
-      ) : (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden border-2 border-brand/15 rounded-2xl p-8 flex flex-col items-center justify-center text-center min-h-[220px]"
-        >
-          <div className="absolute inset-0 z-0">
-            <img src="/images/salon_empty_chair.png" alt="Empty Chair" className="w-full h-full object-cover opacity-20" />
-            <div className="absolute inset-0 bg-gradient-to-t from-panel via-panel/80 to-transparent"></div>
-          </div>
-          <div className="relative z-10">
-            <div className="w-16 h-16 mx-auto rounded-full bg-panel border border-edge-soft flex items-center justify-center mb-4">
-              <Clock className="w-8 h-8 text-brand-ink" />
-            </div>
-            <h2 className="font-display text-xl font-semibold text-ink mb-2">No upcoming appointments</h2>
-            <p className="text-ink-soft">Time to rest, organize, or catch up on training.</p>
-          </div>
-        </motion.div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Today's Timeline */}
-        <motion.div
-          initial={{ opacity: 0, x: -10 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
-        >
-          <h2 className="font-display text-lg font-semibold text-ink mb-4">Today's Timeline</h2>
-          
-          <div className="space-y-4">
-            {todayTimeline.map((item: any, index: number) => (
-              <div key={index} className="flex items-start gap-4">
-                <div className="flex flex-col items-center">
-                  <div className={`w-3 h-3 rounded-full ${getStatusColor(item.status)}`} />
-                  {index < todayTimeline.length - 1 && (
-                    <div className="w-0.5 h-12 bg-edge mt-2" />
-                  )}
-                </div>
-                <div className="flex-1 pb-4">
-                  <p className="text-ink font-medium">{item.time}</p>
-                  <p className="text-ink-soft text-sm mt-1">{item.service}</p>
-                  {item.status === 'break' && (
-                    <div className="flex items-center gap-2 mt-2">
-                      <Coffee className="w-3 h-3 text-warn" />
-                      <span className="text-warn text-xs">Break Time</span>
-                    </div>
-                  )}
+              <div className="mt-4 flex items-center gap-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-panel-2 text-brand-ink">
+                  <User2 size={19} aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-display text-lg font-bold">{focused.a.customerName}</p>
+                  <p className="truncate text-sm text-ink-soft">
+                    {focused.a.service}
+                    {focused.a.duration ? ` · ${focused.a.duration} min` : ''}
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
-        </motion.div>
 
-        {/* Customer Notes */}
-        <motion.div
-          initial={{ opacity: 0, x: 10 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
-        >
-          <h2 className="font-display text-lg font-semibold text-ink mb-4 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-brand-ink" />
-            Customer Notes
-          </h2>
-          
-          <div className="space-y-3">
-            {customerNotes.map((note, index) => (
-              <div key={index} className="p-4 rounded-xl bg-panel-2 border border-edge">
-                <p className="text-ink font-medium mb-2">{note.customer}</p>
-                <p className="text-ink-soft text-sm">{note.notes}</p>
-              </div>
-            ))}
-          </div>
-          
-          <div className="mt-4 p-4 rounded-xl bg-brand/10 border border-brand/25">
-            <p className="text-brand-ink text-sm">
-              Adding notes helps clients feel remembered and elevates their experience.
-            </p>
-          </div>
-        </motion.div>
-      </div>
-
-      {/* Assigned Appointments — employee self-execution */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
-      >
-        <h2 className="font-display text-lg font-semibold text-ink mb-4">Assigned Appointments</h2>
-
-        <div className="space-y-3">
-          {appointments.map((appointment: any) => {
-            const customerName = appointment.customer?.name ?? 'Walk-in';
-            const serviceName = appointment.service?.name ?? 'Service';
-            const inSession = !!appointment.activeLine;
-
-            return (
-              <div
-                key={appointment.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-panel-2 border border-edge-soft"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand to-brand-2 flex items-center justify-center text-on-brand font-bold flex-shrink-0">
-                    {customerName.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-medium text-ink truncate">{customerName}</p>
-                    <p className="text-ink-soft text-sm truncate">
-                      {serviceName} · {appointment.time?.slice(0, 5) ?? ''}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  {appointment.partial_delivery && (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-warn/15 text-warn">
-                      Partial delivery
-                    </span>
-                  )}
-
-                  {inSession ? (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-ok/10 text-ok">
-                      In Session
-                    </span>
-                  ) : appointment.nextLine && !['completed', 'cancelled', 'no_show'].includes(appointment.status) ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {active ? (
+                  <>
                     <button
-                      onClick={() => handleStart(appointment.id, appointment.nextLine.id)}
-                      disabled={startSession.isPending}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-brand text-on-brand text-xs font-medium hover:brightness-110 transition-all disabled:opacity-50 cursor-pointer"
+                      onClick={handleComplete}
+                      disabled={completeSession.isPending}
+                      className="x-solid-teal inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl px-3.5 text-sm font-semibold disabled:opacity-50"
                     >
-                      <Play className="w-3.5 h-3.5" />
-                      Start Service
+                      <CheckCircle2 size={16} aria-hidden />
+                      {completeSession.isPending ? 'Completing…' : 'Complete service'}
                     </button>
-                  ) : (
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      appointment.status === 'completed' ? 'bg-ok/10 text-ok'
-                      : appointment.status === 'cancelled' ? 'bg-bad/10 text-bad'
-                      : 'bg-panel text-ink-soft'
-                    }`}>
-                      {appointment.status}
-                    </span>
-                  )}
-                </div>
+                    <button
+                      onClick={() => {
+                        setActionError(null);
+                        setEndEarlyTarget({
+                          bookingId: active.raw.id,
+                          bookingServiceId: active.activeLine!.id,
+                          customerName: active.a.customerName,
+                        });
+                      }}
+                      disabled={endEarlySession.isPending}
+                      className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-3.5 text-sm font-semibold text-warn disabled:opacity-50"
+                    >
+                      <Square size={16} aria-hidden />
+                      End early
+                    </button>
+                  </>
+                ) : focused.nextLine ? (
+                  <button
+                    onClick={() => handleStart(focused.raw.id, focused.nextLine!.id)}
+                    disabled={startSession.isPending}
+                    className="x-solid-indigo inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl px-3.5 text-sm font-semibold disabled:opacity-50"
+                  >
+                    <Play size={16} aria-hidden />
+                    {startSession.isPending ? 'Starting…' : 'Start service'}
+                  </button>
+                ) : (
+                  <span className="text-xs text-ink-soft">No session available to start for this appointment.</span>
+                )}
+                <Link
+                  href={routes.bookings}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-edge px-3.5 text-sm font-medium text-ink hover:bg-panel-2"
+                >
+                  Schedule <ChevronRight size={15} aria-hidden />
+                </Link>
               </div>
-            );
-          })}
 
-          {appointments.length === 0 && (
-            <div className="text-center py-10">
-              <Clock className="w-10 h-10 text-ink-soft mx-auto mb-3" />
-              <p className="text-ink-soft">No appointments assigned to you today.</p>
-            </div>
+              {/* Expandable real customer context — only when the booking carries notes */}
+              {notes && (
+                <details className="mt-4 rounded-xl border border-edge-soft bg-panel/70 px-3 py-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-ink-soft">Customer notes</summary>
+                  <p className="mt-2 whitespace-pre-line text-sm text-ink">{notes}</p>
+                </details>
+              )}
+            </ExpressiveSurface>
+          ) : (
+            /* No open customer work — a contextual, expressive day surface built
+               from real schedule data (never from the empty appointment list). */
+            <ExpressiveSurface
+              material="soft-atmosphere"
+              pattern="rings"
+              className="px-6 py-7 sm:px-9 sm:py-10"
+              contentClassName="flex flex-col items-start gap-3"
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-soft">Your day</p>
+              <p className="max-w-[24ch] font-display text-[1.6rem] font-bold leading-tight tracking-tight sm:text-[2rem]">
+                {surface.headline}
+              </p>
+              <p className="text-sm text-ink-soft sm:text-base">{surface.detail}</p>
+              <span className="mt-1 inline-flex items-center gap-2 rounded-full bg-panel/60 px-3 py-1 text-xs font-semibold text-ink-soft">
+                <span className={`size-1.5 rounded-full ${surface.dot}`} aria-hidden />
+                {surface.pill}
+              </span>
+            </ExpressiveSurface>
           )}
         </div>
-      </motion.div>
 
-      {/* Performance */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
-      >
-        <h2 className="font-display text-lg font-semibold text-ink mb-4">Today's Performance</h2>
-        
-        <div className="grid grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-panel-2 border border-edge">
-            <div className="flex items-center gap-2 mb-2">
-              <DollarSign className="w-4 h-4 text-brand-ink" />
-              <p className="text-ink-soft text-sm">Earnings</p>
+        {/* Compact daily progress — only when there is real scheduled work */}
+        {total > 0 && (
+          <div className="rounded-xl border border-edge-soft bg-panel p-4 lg:col-span-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-ink">Today’s progress</span>
+              <span className="text-ink-soft">{done} of {total} services completed</span>
             </div>
-            <p className="font-display text-2xl font-bold text-ink">UGX {performance.earnings.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
-          </div>
-          
-          <div className="p-4 rounded-xl bg-panel-2 border border-edge">
-            <div className="flex items-center gap-2 mb-2">
-              <Users className="w-4 h-4 text-brand-ink" />
-              <p className="text-ink-soft text-sm">Customers</p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-panel-2">
+              <div className="h-full rounded-full bg-ok transition-[width] duration-300" style={{ width: `${progress}%` }} />
             </div>
-            <p className="font-display text-2xl font-bold text-ink">{performance.customers}</p>
-          </div>
-          
-          <div className="p-4 rounded-xl bg-panel-2 border border-edge">
-            <div className="flex items-center gap-2 mb-2">
-              <Star className="w-4 h-4 text-accent-gold" />
-              <p className="text-ink-soft text-sm">Rating</p>
-            </div>
-            <p className="font-display text-2xl font-bold text-ink">{performance.rating}</p>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Quick Actions */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-panel border border-edge-soft rounded-2xl p-6 backdrop-blur-2xl"
-      >
-        <h2 className="font-display text-lg font-semibold text-ink mb-4">Quick Actions</h2>
-        
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {quickActions.map((action) => (
-            <button
-              key={action.label}
-              onClick={action.onClick}
-              disabled={action.disabled}
-              className="flex flex-col items-center gap-3 p-4 rounded-xl bg-panel-2 border border-edge-soft hover:border-brand/45 transition-all group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <div className={`p-3 rounded-xl bg-gradient-to-br ${action.color}`}>
-                <action.icon className="w-5 h-5 text-on-brand" />
+            {counters.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-soft">
+                {counters.map((counter) => (
+                  <span key={counter.label}>{counter.value} {counter.label}</span>
+                ))}
               </div>
-              <span className="text-ink font-medium text-sm">{action.label}</span>
-            </button>
-          ))}
-        </div>
-      </motion.div>
+            )}
+          </div>
+        )}
 
-      {/* End-early reason modal */}
+        {/* Personal schedule — compact weekly date strip (real dates) over today's
+            assigned work. Date selection reuses the authorized bookings schedule. */}
+        <section className="rounded-xl border border-edge-soft bg-panel p-4 sm:p-5 lg:col-span-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-display text-base font-semibold">
+              <CalendarDays size={16} className="text-brand-ink" aria-hidden />
+              My schedule
+            </h2>
+            <Link href={routes.bookings} className="text-xs font-medium text-brand-ink hover:underline">View schedule ↗</Link>
+          </div>
+
+          <ul className="mt-4 grid grid-cols-7 gap-1 sm:gap-1.5">
+            {weekDays.map((key) => {
+              const isToday = key === today;
+              const hasWork = dayHasWork(key);
+              return (
+                <li key={key}>
+                  <Link
+                    href={`${routes.bookings}?date=${key}`}
+                    aria-current={isToday ? 'date' : undefined}
+                    aria-label={civil(key).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+                    className={`flex flex-col items-center gap-1 rounded-[var(--material-radius)] py-2 text-center transition-colors ${
+                      isToday
+                        ? 'bg-brand/12 text-brand-ink ring-1 ring-inset ring-brand/30'
+                        : 'text-ink-soft hover:bg-panel-2'
+                    }`}
+                  >
+                    <span className="text-[10px] font-semibold uppercase tracking-wide">
+                      {civil(key).toLocaleDateString('en-GB', { weekday: 'narrow' })}
+                    </span>
+                    <span className={`text-sm font-semibold tabular-nums sm:text-base ${isToday ? '' : 'text-ink'}`}>
+                      {civil(key).getDate()}
+                    </span>
+                    <span
+                      aria-hidden
+                      className={`size-1 rounded-full ${hasWork ? 'bg-brand' : 'bg-transparent'}`}
+                    />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="mt-4 border-t border-edge-soft pt-4">
+            {actionable.length === 0 ? (
+              <div className="flex items-center gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-panel-2 text-brand-ink">
+                  <CalendarDays size={16} aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Nothing scheduled today</p>
+                  <p className="text-xs text-ink-soft">New assignments will appear here.</p>
+                </div>
+              </div>
+            ) : (
+              <ul className="divide-y divide-edge-soft">
+                {visible.map((r) => (
+                  <li key={r.raw.id} className="flex items-center gap-3 py-2.5">
+                    <span className="w-12 shrink-0 text-xs font-semibold tabular-nums text-ink-soft">{r.a.time}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{r.a.customerName}</span>
+                      <span className="block truncate text-xs text-ink-soft">
+                        {r.a.service}
+                        {r.a.duration ? ` · ${r.a.duration} min` : ''}
+                      </span>
+                    </span>
+                    {r.activeLine ? (
+                      <span className="shrink-0 rounded-full bg-ok/15 px-2 py-0.5 text-xs font-semibold text-ok">In service</span>
+                    ) : r.a.status === 'completed' ? (
+                      <span className="shrink-0 rounded-full bg-ok/10 px-2 py-0.5 text-xs font-semibold text-ok">Completed</span>
+                    ) : r.nextLine && !CLOSED.includes(r.a.status) ? (
+                      <button
+                        onClick={() => handleStart(r.raw.id, r.nextLine!.id)}
+                        disabled={startSession.isPending}
+                        className="shrink-0 cursor-pointer rounded-xl border border-edge px-2.5 py-1 text-xs font-semibold text-brand-ink hover:bg-panel-2 disabled:opacity-50"
+                      >
+                        Start
+                      </button>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-panel-2 px-2 py-0.5 text-xs capitalize text-ink-soft">
+                        {r.a.status.replaceAll('_', ' ')}
+                      </span>
+                    )}
+                  </li>
+                ))}
+                {actionable.length > 4 && (
+                  <li>
+                    <button
+                      onClick={() => setShowAll((v) => !v)}
+                      className="w-full cursor-pointer py-2 text-left text-xs font-medium text-brand-ink hover:bg-panel-2"
+                    >
+                      {showAll ? 'Show less' : `Show ${actionable.length - 4} more`}
+                    </button>
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        {/* Personal record access — one restrained solid expressive material.
+            Settings stays in the sidebar; it is not repeated here. */}
+        <aside className="lg:col-span-1">
+          <Link href={routes.records} className="x-material x-solid-teal flex flex-col gap-4 p-4 sm:p-5">
+            <span className="grid size-10 place-items-center rounded-xl bg-white/15">
+              <FileClock size={18} aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-display text-base font-bold">Your work history</span>
+              <span className="mt-1 block text-sm opacity-85">Revisit your previous services and appointments.</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold opacity-90">
+              View records <ChevronRight size={14} aria-hidden />
+            </span>
+          </Link>
+        </aside>
+      </div>
+
+      {/* End-early reason modal — the reason is preserved against the session */}
       {endEarlyTarget && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm flex items-center justify-center z-50 p-4"
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay)] p-4 backdrop-blur-sm"
           onClick={() => { setEndEarlyTarget(null); setEndEarlyReason(''); }}
+          role="presentation"
         >
-          <motion.div
-            initial={{ scale: 0.95, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="bg-panel border border-edge-soft rounded-2xl p-6 max-w-md w-full"
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="end-early-title"
+            className="spatial-dialog w-full max-w-md rounded-2xl p-5 text-ink"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="font-display text-lg font-bold text-ink mb-1">End session early</h2>
-            <p className="text-ink-soft text-sm mb-4">
+            <h2 id="end-early-title" className="font-display text-base font-bold">End session early</h2>
+            <p className="mt-1 text-sm text-ink-soft">
               {endEarlyTarget.customerName} · the reason is recorded against the session.
             </p>
-
+            <label className="mt-3 block text-xs font-semibold uppercase tracking-wide text-ink-mute" htmlFor="end-early-reason">
+              Reason
+            </label>
             <textarea
+              id="end-early-reason"
               value={endEarlyReason}
               onChange={(e) => setEndEarlyReason(e.target.value)}
               rows={3}
               maxLength={500}
               placeholder="Reason for ending this session early…"
-              className="w-full rounded-xl bg-panel-2 border border-edge-soft p-3 text-ink text-sm focus:outline-none focus:border-brand/45"
+              className="mt-1 w-full rounded-xl border border-edge-soft bg-panel-2 p-3 text-sm text-ink focus:border-brand/45 focus:outline-none"
             />
-
-            <div className="flex gap-3 mt-4">
+            <div className="mt-3 flex gap-2">
               <button
                 onClick={() => { setEndEarlyTarget(null); setEndEarlyReason(''); }}
-                className="flex-1 px-4 py-2.5 bg-panel-2 border border-edge-soft rounded-xl text-ink font-medium hover:bg-panel-2/80 transition-colors cursor-pointer"
+                className="flex-1 cursor-pointer rounded-xl border border-edge-soft bg-panel-2 px-4 py-2.5 text-sm font-medium text-ink"
               >
                 Cancel
               </button>
               <button
                 onClick={submitEndEarly}
                 disabled={endEarlySession.isPending}
-                className="flex-1 px-4 py-2.5 bg-warn text-on-brand font-medium rounded-xl hover:brightness-110 transition-all disabled:opacity-50 cursor-pointer"
+                className="flex-1 cursor-pointer rounded-xl bg-warn px-4 py-2.5 text-sm font-semibold text-on-brand disabled:opacity-50"
               >
-                {endEarlySession.isPending ? 'Ending…' : 'End Session Early'}
+                {endEarlySession.isPending ? 'Ending…' : 'End session early'}
               </button>
             </div>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
     </div>
   );
+}
+
+function greeting(now: Date): string {
+  const hour = now.getHours();
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 }

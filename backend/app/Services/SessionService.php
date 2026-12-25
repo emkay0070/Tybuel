@@ -26,9 +26,22 @@ class SessionService
     private function startLocked(BookingService $bookingService, $actor, Booking $booking): BookingService
     {
 
-        // Validate booking is in a valid state
-        if (!in_array($booking->status, ['confirmed', 'arrived', 'waiting']) &&
-            !($booking->status === 'in_progress' && $booking->bookingServices()->count() > 1)) {
+        // Validate booking is in a valid state.
+        //
+        // A session may begin while the appointment is confirmed/arrived/waiting.
+        // It may also begin on an appointment already marked in_progress when
+        // either (a) it carries multiple services — starting the next service of
+        // an in-flight visit — or (b) no service line has started yet, which
+        // happens when the floor advances the appointment status without a
+        // session (confirmed/arrived → in_progress). Without (b) a single-service
+        // appointment could be marked in_progress but never started.
+        $servicesCount = $booking->bookingServices()->count();
+        $hasStartedService = $booking->bookingServices()->whereNotNull('started_at')->exists();
+
+        $startable = in_array($booking->status, ['confirmed', 'arrived', 'waiting'], true)
+            || ($booking->status === 'in_progress' && ($servicesCount > 1 || !$hasStartedService));
+
+        if (!$startable) {
             throw ValidationException::withMessages([
                 'booking' => "Booking must be confirmed, arrived, or waiting before starting a session. Current status: {$booking->status}"
             ]);

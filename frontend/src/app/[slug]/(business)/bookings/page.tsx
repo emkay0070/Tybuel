@@ -14,6 +14,9 @@ import ResolutionModal from '@/components/booking/ResolutionModal';
 import AssignStaffModal from '@/components/booking/AssignStaffModal';
 import RescheduleModal from '@/components/booking/RescheduleModal';
 import ScheduleGrid, { tone } from '@/components/booking/ScheduleGrid';
+import { RecordExplorer } from '@/components/records/RecordExplorer';
+import { RecordDetailDrawer, type DetailKind } from '@/components/records/RecordDetailDrawer';
+import type { RecordKind } from '@/components/records/types';
 import { advance, civil, clock, dates, forDay, matches, normalize, type Appointment, type Mode, type Person, type RawBooking } from '@/components/booking/schedule';
 
 const modes: [Mode,string][] = [['agenda','Agenda'],['day','Day'],['work-week','5-Day'],['week','Week'],['month','Month']];
@@ -35,7 +38,7 @@ export default function ProviderBookingsPage({params}: {params: Promise<{slug:st
 function Workspace({slug}: {slug:string}) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const {role,capabilities,providerId,locationId,user,activeProvider,activeLocation,providerAccessError,isLoading:loadingRole} = useRole();
+  const {role,capabilities,providerId,locationId,user,userName,activeProvider,activeLocation,providerAccessError,isLoading:loadingRole} = useRole();
   // Ordinary employees (any role outside owner/manager/receptionist, unknown
   // roles fail closed) view their OWN schedule and cannot create bookings —
   // the backend enforces the same rules independently.
@@ -53,6 +56,10 @@ function Workspace({slug}: {slug:string}) {
   const panel=useRef<HTMLDialogElement>(null);
   const [chosen,setChosen] = useState<string>();
   const [view,setView] = useState<Mode>();
+  // Records view lives inside Bookings so historical bookings are permanently
+  // accessible without leaving the workspace (BRX §2). Read-only.
+  const [showRecords,setShowRecords] = useState(false);
+  const [recordDetail,setRecordDetail] = useState<{kind:DetailKind;id:string}|null>(null);
   const [now,setNow] = useState(()=>new Date());
   const mobile = useSyncExternalStore(subscribe,compact,()=>false);
   useEffect(()=>{
@@ -179,6 +186,20 @@ function Workspace({slug}: {slug:string}) {
     }
   }, [ready, bookings.data, bookings.isFetchedAfterMount, timezone, now]);
 
+  // Deep link from the dashboard's weekly date strip → select that civil day in
+  // this same authorized schedule (reuses the existing day selection).
+  useEffect(() => {
+    const key = new URLSearchParams(window.location.search).get('date');
+    if (!ready || !key || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+    const frame = requestAnimationFrame(() => {
+      setChosen(key);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('date');
+      window.history.replaceState(window.history.state, '', url);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
+
   if (loadingRole || !user) return <p role="status">Loading workspace…</p>;
   if (!ready || !providerId) return <p role="alert">This business schedule is unavailable. <button className="underline" onClick={()=>router.push('/'+slug+'/dashboard')}>Dashboard</button></p>;
   const all = (bookings.data || []).map(b=>normalize(b,timezone,now)).filter((b): b is Appointment => !!b);
@@ -196,6 +217,20 @@ function Workspace({slug}: {slug:string}) {
   const team = [...people.values()].filter(p=>isOrdinaryEmployee
     ? p.id!=='unassigned' && all.some(b=>b.staffId===p.id)
     : staff==='everyone' ? (p.id!=='unassigned' && !!p.specialist_id) || selected.some(b=>b.staffId===p.id) : p.id===staff);
+  // Calendar columns. An ordinary employee only ever sees their OWN schedule:
+  // their bookings are already backend-scoped to their staff row, so an empty
+  // team simply means "no assigned work yet". Never fall back to the shared
+  // "Unassigned" pool column, which they cannot read and which misrepresents
+  // their personal calendar — use their own identity instead.
+  const columns: Person[] = team.length
+    ? team
+    : isOrdinaryEmployee
+      ? [{
+          id: all[0]?.staffId ?? 'self',
+          name: (all[0] && all[0].staffId!=='unassigned' ? all[0].staffName : '') || userName || 'My schedule',
+          specialist_id: all[0]?.specialist?.id,
+        }]
+      : [{id:'unassigned',name:'Unassigned'}];
   const ordered = [...rows].sort((a,b)=>a.instant-b.instant || a.originalDate.localeCompare(b.originalDate) || a.start-b.start);
   const next = ordered.filter(b=>b.upcoming);
   const overdue = ordered.filter(b=>b.attention).reverse();
@@ -227,7 +262,15 @@ function Workspace({slug}: {slug:string}) {
   </>;
   const month=civil(day).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   return <div className="schedule-workspace min-w-0 space-y-3 pb-[calc(6rem+env(safe-area-inset-bottom))] text-ink md:pb-4">
-    {mobile ? <>
+    <div className="flex items-center gap-2">
+      <div className="optical-segment rounded-xl p-1" role="tablist" aria-label="Appointments view">
+        <button role="tab" aria-selected={!showRecords} onClick={()=>setShowRecords(false)} className={'min-h-9 rounded-lg px-3 text-xs font-semibold '+(showRecords?'text-ink-soft hover:text-ink':'')}>Schedule</button>
+        <button role="tab" aria-selected={showRecords} onClick={()=>setShowRecords(true)} className={'min-h-9 rounded-lg px-3 text-xs font-semibold '+(showRecords?'':'text-ink-soft hover:text-ink')}>Records</button>
+      </div>
+    </div>
+    {showRecords ? <section className="min-w-0">
+      <RecordExplorer kind="booking" enabled={ready} onOpen={(kind:RecordKind,id:string)=>setRecordDetail({kind:kind as DetailKind,id})}/>
+    </section> : mobile ? <>
       <header className="flex items-center gap-2">
         <h1 className="mr-auto font-display text-[clamp(1.375rem,6.9vw,1.875rem)] font-bold tracking-tight">Appointments</h1>
         <label className={icon+' fluid-lens relative text-brand-ink focus-within:ring-2'}>
@@ -257,10 +300,10 @@ function Workspace({slug}: {slug:string}) {
             {modes.map(([id,name])=><option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <label className="fluid-lens relative flex min-h-10 min-w-0 max-w-[9.5rem] items-center gap-1.5 px-3 text-xs font-medium focus-within:ring-2">
+        {!isOrdinaryEmployee&&<label className="fluid-lens relative flex min-h-10 min-w-0 max-w-[9.5rem] items-center gap-1.5 px-3 text-xs font-medium focus-within:ring-2">
           <Users size={14} className="shrink-0 text-brand-ink"/><span className="flex-1 truncate">{staff==='everyone'?'Everyone':people.get(staff)?.name||'Staff'}</span><ChevronDown size={14} className="shrink-0"/>
           {staffSelect}
-        </label>
+        </label>}
         {overdue.length>0&&<button className="fluid-lens flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-brand-ink" aria-label={`${overdue.length} ${overdue.length===1?'appointment needs':'appointments need'} attention`} onClick={()=>setSheet('attention')}>
           <Clock size={14}/>{overdue.length}
         </button>}
@@ -331,7 +374,7 @@ function Workspace({slug}: {slug:string}) {
           <strong className="font-semibold">{filtered?'No matching appointments':'No appointments'}</strong>
           <p className="mt-2 text-sm text-ink-soft">{filtered?'Try changing your filters.':'You’re all caught up for this day.'}</p>
         </div>:<ScheduleGrid mode={mode} day={day} today={business.date} now={business.minute} rows={rows} provider={providerId} location={locationId} staff={staff}
-          team={team.length?team:[{id:'unassigned',name:'Unassigned'}]} select={setChosen} open={open} create={create}
+          team={columns} select={setChosen} open={open} create={create}
           move={(b,date,time)=>updateBookingMutation.mutate({id:b.id,data:{date,time}})}/>}
       </section>
       <aside className="hidden space-y-3 max-xl:row-start-1 md:block">
@@ -362,6 +405,7 @@ function Workspace({slug}: {slug:string}) {
             onReschedule={handleReschedule}
             onAssignStaff={handleAssignStaff}
             onResolve={handleResolve}
+            onViewRecord={selectedBooking.id ? ()=>{ setIsDrawerOpen(false); setRecordDetail({kind:'booking',id:selectedBooking.id!}); } : undefined}
             currentUserRole={role}
           />
         )}
@@ -397,6 +441,14 @@ function Workspace({slug}: {slug:string}) {
             onSuccess={() => setIsResolutionModalOpen(false)}
           />
         )}
+
+        <RecordDetailDrawer
+          kind={recordDetail?.kind ?? null}
+          id={recordDetail?.id ?? null}
+          onClose={()=>setRecordDetail(null)}
+          onOpenRelated={(kind,id)=>setRecordDetail({kind,id})}
+          restricted={isOrdinaryEmployee}
+        />
 
   </div>;
 }

@@ -112,7 +112,7 @@ export default function WorkplaceSwitcher() {
       </button>
 
       {isOpen && (
-        <div className="absolute top-full right-0 mt-2 w-72 bg-panel border border-edge-soft rounded-xl shadow-2xl z-50 overflow-hidden">
+        <div className="spatial-dialog absolute top-full right-0 mt-2 z-50 w-72 rounded-xl overflow-hidden">
           <div className="p-2 space-y-1">
             {/* Personal Option */}
             <button

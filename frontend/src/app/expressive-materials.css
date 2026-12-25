@@ -1,0 +1,221 @@
+/* ============================================================================
+   TYBUEL EXPRESSIVE MATERIALS — additive design primitives
+   ----------------------------------------------------------------------------
+   Reusable surface materials + lightweight geometric expressions.
+
+   These are DESIGN PRIMITIVES, not application themes. They are layered on a
+   small number of deliberately-chosen surfaces (a current/next customer card,
+   a single compact accent) and never recolour the workspace. All existing
+   themes (noir, light, apple-store, vision-pro, modern-glass) keep their own
+   tokens and dialog materials: nothing here overrides `--panel`, `--ink`,
+   `.spatial-dialog`, `.fluid-*` or `.optical-*`.
+
+   Every material resolves light vs dark through `light-dark()` — the same
+   mechanism the KPI tokens already rely on — so text contrast holds in both
+   schemes without a second set of theme rules.
+
+   Patterns are decorative only: clipped by the surface, pointer-events:none,
+   `aria-hidden`, low-opacity and hidden entirely under forced-colors.
+   ========================================================================== */
+
+:root,
+[data-theme] {
+  /* Ink guaranteed legible on the rich (saturated) fills below. */
+  --x-rich-ink: #ffffff;
+  /* Default pattern ink/opacity — overridable per material. */
+  --x-pattern-ink: color-mix(in srgb, var(--ink) 55%, transparent);
+  --x-pattern-opacity: 0.5;
+}
+
+/* ── Surface shell ───────────────────────────────────────────────────────── */
+.x-material {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--material-radius);
+  color: var(--ink);
+}
+
+/* ── 1. Soft Atmosphere — lavender-to-warm-peach atmosphere + faint aura ─── */
+.x-soft-atmosphere {
+  --x-pattern-ink: color-mix(in srgb, var(--brand) 46%, transparent);
+  --x-pattern-opacity: 0.3;
+  background-color: light-dark(#e7ddfa, #251f31);
+  background-image:
+    radial-gradient(ellipse 68% 86% at 6% -16%, light-dark(rgba(168, 104, 249, 0.26), rgba(168, 104, 249, 0.19)), transparent 72%),
+    linear-gradient(
+      116deg,
+      light-dark(#e4d8f9, #262130) 0%,
+      light-dark(#ebe1f8, #2a2436) 38%,
+      light-dark(#f5e7de, #312937) 74%,
+      light-dark(#fbece0, #3a2c2c) 100%
+    );
+  color: var(--ink);
+}
+
+/* ── 2. Luminous Iris — expressive violet gradient ───────────────────────── */
+.x-luminous-iris {
+  --x-pattern-ink: rgba(255, 255, 255, 0.85);
+  --x-pattern-opacity: 0.34;
+  background-color: light-dark(#6d28d9, #4c1d95);
+  background-image: linear-gradient(
+    135deg,
+    light-dark(#7c3aed, #5b21b6) 0%,
+    light-dark(#6d28d9, #3b0764) 58%,
+    light-dark(#4c1d95, #2e1065) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--x-rich-ink) 16%, transparent);
+  color: var(--x-rich-ink);
+}
+
+/* ── 3. Ocean Silk — deep, calm blue gradient ────────────────────────────── */
+.x-ocean-silk {
+  --x-pattern-ink: rgba(255, 255, 255, 0.8);
+  --x-pattern-opacity: 0.3;
+  background-color: light-dark(#0369a1, #0c4a6e);
+  background-image: linear-gradient(
+    140deg,
+    light-dark(#0369a1, #075985) 0%,
+    light-dark(#0c4a6e, #082f49) 62%,
+    light-dark(#0c4a6e, #041e30) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--x-rich-ink) 15%, transparent);
+  color: var(--x-rich-ink);
+}
+
+/* ── 4. Frosted Light — cool translucent frost (light-forward) ───────────── */
+.x-frosted-light {
+  --x-pattern-ink: color-mix(in srgb, var(--brand) 45%, transparent);
+  --x-pattern-opacity: 0.38;
+  background-color: light-dark(rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.075));
+  background-image: linear-gradient(
+    158deg,
+    light-dark(rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.13)) 0%,
+    light-dark(rgba(242, 235, 253, 0.5), rgba(255, 255, 255, 0.02)) 100%
+  );
+  border: 1px solid var(--edge-soft);
+  color: var(--ink);
+}
+
+/* ── 5. Titanium — muted metallic neutral with a soft sheen ──────────────── */
+.x-titanium {
+  --x-pattern-ink: color-mix(in srgb, var(--ink) 42%, transparent);
+  --x-pattern-opacity: 0.4;
+  background-color: light-dark(#eef1f6, #232833);
+  background-image: linear-gradient(
+    155deg,
+    light-dark(#ffffff, #2e3442) 0%,
+    light-dark(#e2e8f0, #1c2029) 46%,
+    light-dark(#c7d0db, #141821) 100%
+  );
+  border: 1px solid var(--edge-soft);
+  color: var(--ink);
+}
+
+/* ── 6. Satin Bloom — soft blush/rose gradient ───────────────────────────── */
+.x-satin-bloom {
+  --x-pattern-ink: rgba(255, 255, 255, 0.82);
+  --x-pattern-opacity: 0.32;
+  background-color: light-dark(#db2777, #9d174d);
+  background-image: linear-gradient(
+    140deg,
+    light-dark(#db2777, #be185d) 0%,
+    light-dark(#be185d, #9d174d) 55%,
+    light-dark(#9d174d, #831843) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--x-rich-ink) 16%, transparent);
+  color: var(--x-rich-ink);
+}
+
+/* ── 7. Solid Indigo — rich solid accent ────────────────────────────────── */
+.x-solid-indigo {
+  --x-pattern-ink: rgba(255, 255, 255, 0.78);
+  --x-pattern-opacity: 0.34;
+  background-color: light-dark(#4338ca, #312e81);
+  color: var(--x-rich-ink);
+}
+
+/* ── 8. Solid Teal — rich solid accent ──────────────────────────────────── */
+.x-solid-teal {
+  --x-pattern-ink: rgba(255, 255, 255, 0.78);
+  --x-pattern-opacity: 0.34;
+  background-color: light-dark(#0f766e, #115e59);
+  color: var(--x-rich-ink);
+}
+
+/* The two rich solids keep their own hairline so they never look pasted on. */
+.x-solid-indigo,
+.x-solid-teal {
+  border: 1px solid color-mix(in srgb, var(--x-rich-ink) 14%, transparent);
+}
+
+/* ── Geometric expressions ───────────────────────────────────────────────── */
+.x-pattern {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  user-select: none;
+  opacity: var(--x-pattern-opacity, 0.5);
+  color: var(--x-pattern-ink, color-mix(in srgb, var(--ink) 55%, transparent));
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.x-pattern-none {
+  display: none;
+}
+
+/* Widely-spaced concentric rings: ~6–9 across a desktop surface, anchored in
+   the upper-right so the expression stays clear of the leading text edge. */
+.x-pattern-rings {
+  background-image: repeating-radial-gradient(
+    circle at 88% 8%,
+    currentColor 0 1px,
+    transparent 1px 110px
+  );
+}
+
+/* Layered elliptical orbits with a focused centre point. */
+.x-pattern-orbits {
+  background-image:
+    radial-gradient(ellipse 62% 42% at 78% 22%, transparent 67%, currentColor 67.6% 68.4%, transparent 69%),
+    radial-gradient(ellipse 46% 31% at 78% 22%, transparent 67%, currentColor 67.6% 68.4%, transparent 69%),
+    radial-gradient(circle at 78% 22%, currentColor 0 2.2px, transparent 2.8px);
+  transform: rotate(-16deg);
+}
+
+/* Long flowing curves sweeping across the surface. */
+.x-pattern-curves {
+  background-image:
+    radial-gradient(125% 64% at 6% 122%, transparent 63%, currentColor 63.4% 64.2%, transparent 64.8%),
+    radial-gradient(125% 64% at 6% 122%, transparent 71%, currentColor 71.4% 72.2%, transparent 72.8%);
+}
+
+/* Fine topographic contour lines. */
+.x-pattern-contours {
+  background-image: repeating-radial-gradient(
+    circle at 24% 118%,
+    currentColor 0 1px,
+    transparent 1px 11px
+  );
+}
+
+/* Forced colors / reduced transparency: drop decoration, keep the surface. */
+@media (forced-colors: active) {
+  .x-pattern {
+    display: none;
+  }
+  .x-material {
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .x-frosted-light {
+    background-color: var(--panel);
+    background-image: none;
+  }
+}

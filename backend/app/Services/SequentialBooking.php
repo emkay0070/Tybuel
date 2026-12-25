@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Domain\Availability\DTOs\ProviderLocationContext;
 use App\Domain\Availability\Engines\AvailabilityEngine as SpecialistAvailability;
 use App\Domain\Catalog\Engines\BookabilityEngine;
-use App\Models\{Booking, Location, ResourceAllocation, SpecialistAssignment};
+use App\Models\{Booking, BookingActivity, Location, ResourceAllocation, SpecialistAssignment};
 use App\Services\Finance\{ServiceLines, FinanceAnalyticsService};
 use Carbon\{Carbon, CarbonImmutable};
 use Illuminate\Support\Facades\DB;
@@ -209,7 +209,22 @@ final class SequentialBooking
             'date'=>$changes['date'] ?? $locked->date,'time'=>$changes['time'] ?? $locked->time,
         ],$locked);
         $this->persist($locked,$plan,$rows);
+        $before = [
+            'date' => $locked->date?->toDateString(),
+            'time' => $locked->time,
+            'specialist_id' => $locked->specialist_id,
+            'location_id' => $locked->location_id,
+        ];
         $locked->update(array_intersect_key($changes,array_flip(['date','time','specialist_id'])));
+        // Multi-service reschedules / reassignments are captured here so every
+        // caller (staff edit, customer reschedule, floor move) lands the same
+        // original -> revised record in the canonical activity store.
+        BookingActivity::recordLifecycleChange(
+            $locked,
+            $before,
+            $customer ? 'customer' : 'staff',
+            $customer ? $locked->customer_id : null,
+        );
         $booking->refresh();
         foreach ($rows as $row) {
             $this->availability->clearAvailabilityCacheForSession($booking->location_id,$booking->date->toDateString(),$row->service_id,$booking->specialist_id,$booking->provider_id);

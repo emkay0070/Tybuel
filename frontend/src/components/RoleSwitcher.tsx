@@ -70,7 +70,7 @@ export default function RoleSwitcher() {
             className="fixed inset-0 z-10"
             onClick={() => setIsOpen(false)}
           />
-          <div className="absolute left-0 top-full mt-2 w-[min(18rem,calc(100vw-2rem))] bg-panel border border-edge rounded-xl shadow-2xl z-20 overflow-hidden max-h-[80dvh] overflow-y-auto">
+          <div className="spatial-dialog absolute left-0 top-full mt-2 z-20 w-[min(18rem,calc(100vw-2rem))] rounded-xl overflow-hidden max-h-[80dvh] overflow-y-auto">
             {/* Organization Section — shown only when multi-provider org admin or multi-org */}
             {adaptiveWorkspace.showOrganizationSwitcher && activeOrganization && (
               <div className="p-3 border-b border-edge-soft bg-panel-2/40">

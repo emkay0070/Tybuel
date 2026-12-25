@@ -21,6 +21,7 @@ import {
   DollarSign,
   ShieldCheck,
   Building2,
+  FileClock,
 } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
@@ -81,6 +82,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         { icon: Brain, label: 'Intelligence', href: '/analytics/intelligence' },
         { icon: CreditCard, label: 'Payments', routeKey: 'payments', href: '/payments' },
         { icon: DollarSign, label: 'Team Finance', routeKey: 'financeTeam', href: '/finance/team' },
+        { icon: FileClock, label: 'Records', routeKey: 'records', href: '/records' },
         { icon: Activity, label: 'Pulse', routeKey: 'pulse', href: '/pulse' },
         { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
       ];
@@ -93,15 +95,18 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
         { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
         { icon: UserCheck, label: terminology.specialistPlural, routeKey: 'staff', href: '/staff' },
+        { icon: FileClock, label: 'Records', routeKey: 'records', href: '/records' },
         { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
       ];
     }
 
-    // Employee: Very limited access
+    // Employee: personal workspace only — My Work, Schedule, My Records and
+    // Settings. No team-wide operational or business-record surfaces.
     if (role === 'employee') {
       return [
-        ...baseItems,
-        { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
+        { icon: LayoutDashboard, label: 'My Work', routeKey: 'dashboard', href: '/dashboard' },
+        { icon: Calendar, label: 'Schedule', routeKey: 'bookings', href: '/bookings' },
+        { icon: FileClock, label: 'My Records', routeKey: 'records', href: '/records' },
         { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
       ];
     }
@@ -109,8 +114,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     // Fail closed: unknown or missing roles get the least-privileged set
     // (identical to employee) — never full access.
     return [
-      ...baseItems,
-      { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
+      { icon: LayoutDashboard, label: 'My Work', routeKey: 'dashboard', href: '/dashboard' },
+      { icon: Calendar, label: 'Schedule', routeKey: 'bookings', href: '/bookings' },
+      { icon: FileClock, label: 'My Records', routeKey: 'records', href: '/records' },
       { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
     ];
   };
@@ -140,8 +146,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     { icon: TrendingUp, label: 'Stats', routeKey: 'analytics', href: '/analytics' },
   ];
   const mobileNavItems: NavItem[] = [
-    { icon: LayoutDashboard, label: 'Home', routeKey: 'dashboard', href: '/dashboard' },
-    ...mobileCandidates.filter((i) => !!i.routeKey && hasNav(i.routeKey)),
+    {
+      icon: LayoutDashboard,
+      // Mirror the role-aware desktop label (employee sees "My Work").
+      label: navItems.find((i) => i.routeKey === 'dashboard')?.label ?? 'Home',
+      routeKey: 'dashboard',
+      href: '/dashboard',
+    },
+    ...mobileCandidates
+      .filter((i) => !!i.routeKey && hasNav(i.routeKey))
+      .map((i) => ({ ...i, label: navItems.find((n) => n.routeKey === i.routeKey)?.label ?? i.label })),
   ];
 
   // Convert navItems to use salonRoutes helper

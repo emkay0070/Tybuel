@@ -232,7 +232,7 @@ export default function LocationPicker({
           ) : null}
 
           {searchResults.length > 0 && (
-            <div className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-panel border border-edge rounded-xl shadow-xl overflow-hidden max-h-60 overflow-y-auto">
+            <div className="spatial-dialog absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl overflow-hidden max-h-60 overflow-y-auto">
               {searchResults.map((place, index) => (
                 <button
                   key={place.id || place.place_name}

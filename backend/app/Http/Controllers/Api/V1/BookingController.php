@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
 use App\Models\Booking;
+use App\Models\BookingActivity;
 use App\Models\Location;
 use App\Models\Service;
 use App\Models\SpecialistAssignment;
@@ -49,8 +50,7 @@ class BookingController extends Controller
         // including unknown roles — fail closed) may only act on their OWN
         // assigned work. Managers/receptionists keep their existing authority.
         if ($this->isOrdinaryEmployee($request)) {
-            $own = $this->ownStaffId($request);
-            return $own !== null && (string) $booking->staff_id === $own;
+            return $this->employeeOwnsBooking($request, $booking);
         }
 
         return true;
@@ -90,6 +90,76 @@ class BookingController extends Controller
         return $staffId ? (string) $staffId : null;
     }
 
+    /**
+     * The Specialist rows the caller's Staff membership is actively assigned to.
+     *
+     * A booking in this workspace is attributed by `specialist_id`; the
+     * assignment flow does not populate the `staff_id` column. An employee's
+     * own work is therefore resolved through the same staff ↔ specialist link
+     * the team directory uses, rather than through `bookings.staff_id` alone.
+     *
+     * @return array<int, string>
+     */
+    private function ownSpecialistIds(Request $request): array
+    {
+        $providerId = $this->currentProviderId($request);
+        $staffId = $this->ownStaffId($request);
+
+        if (!$providerId || !$staffId) {
+            return [];
+        }
+
+        return SpecialistAssignment::where('provider_id', $providerId)
+            ->where('staff_id', $staffId)
+            ->whereIn('status', ['active', 'ACTIVE'])
+            ->pluck('specialist_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** True when the booking is part of the caller's own assigned work. */
+    private function employeeOwnsBooking(Request $request, Booking $booking): bool
+    {
+        $ownStaffId = $this->ownStaffId($request);
+
+        if ($ownStaffId === null) {
+            return false;
+        }
+
+        if ((string) $booking->staff_id === $ownStaffId) {
+            return true;
+        }
+
+        return $booking->specialist_id !== null
+            && in_array((string) $booking->specialist_id, $this->ownSpecialistIds($request), true);
+    }
+
+    /**
+     * Restrict a bookings query to the caller's own assigned work (fail closed).
+     * Matches the employee's Staff row directly, or any specialist their active
+     * assignment covers.
+     */
+    private function scopeToOwnWork($query, Request $request): void
+    {
+        $ownStaffId = $this->ownStaffId($request);
+
+        if ($ownStaffId === null) {
+            $query->whereRaw('1 = 0');
+            return;
+        }
+
+        $specialistIds = $this->ownSpecialistIds($request);
+
+        $query->where(function ($q) use ($ownStaffId, $specialistIds) {
+            $q->where('staff_id', $ownStaffId);
+            if ($specialistIds !== []) {
+                $q->orWhereIn('specialist_id', $specialistIds);
+            }
+        });
+    }
+
     public function index(Request $request): JsonResponse
     {
         
@@ -117,20 +187,20 @@ class BookingController extends Controller
             $query->where('location_id', $locationId);
         }
 
-        // Filter by staff_id for Employee "my bookings" view
-        if ($request->has('staff_id')) {
+        $ownOnly = $this->isOrdinaryEmployee($request);
+
+        // An explicit staff filter is a workspace-wide (owner/manager/
+        // receptionist) affordance. For an ordinary employee the server-side
+        // own-work scope below is authoritative, so a client-supplied staff_id
+        // can neither narrow nor broaden their view.
+        if (!$ownOnly && $request->has('staff_id')) {
             $query->where('staff_id', $request->query('staff_id'));
         }
 
         // Ordinary employees only ever see their OWN assigned bookings —
         // enforced server-side regardless of any client-supplied filter.
-        if ($this->isOrdinaryEmployee($request)) {
-            $ownStaffId = $this->ownStaffId($request);
-            if ($ownStaffId) {
-                $query->where('staff_id', $ownStaffId);
-            } else {
-                $query->whereRaw('1 = 0');
-            }
+        if ($ownOnly) {
+            $this->scopeToOwnWork($query, $request);
         }
 
         if ($request->has('date')) {
@@ -457,6 +527,15 @@ class BookingController extends Controller
             }
         }
 
+        // Snapshot the significant lifecycle fields before any mutation so a
+        // reschedule / reassignment can be recorded against the booking.
+        $originalLifecycle = [
+            'date' => $booking->date?->toDateString(),
+            'time' => $booking->time,
+            'specialist_id' => $booking->specialist_id,
+            'location_id' => $booking->location_id,
+        ];
+
         // Check if scheduling fields are changing (date, time, specialist_id, location_id)
         $schedulingFieldsChanging = isset($validated['date']) || isset($validated['time']) ||
                                      isset($validated['specialist_id']) || isset($validated['location_id']);
@@ -479,7 +558,8 @@ class BookingController extends Controller
                 $newTime,
                 $newSpecialistId,
                 $newLocationId,
-                $providerId
+                $providerId,
+                $originalLifecycle
             ) {
                 if ($booking->bookingServices()->count() > 1) {
                     app(\App\Services\SequentialBooking::class)->move($booking,$validated);
@@ -582,6 +662,12 @@ class BookingController extends Controller
                     $booking->update($nonStatusFields);
                 }
 
+                // Multi-service moves are recorded by SequentialBooking::move();
+                // single-service edits are applied here, so record them here.
+                if ($booking->bookingServices()->count() <= 1) {
+                    BookingActivity::recordLifecycleChange($booking, $originalLifecycle, 'staff', $request->user()?->id);
+                }
+
                 return response()->json(new BookingResource($booking->load(['location', 'customer', 'specialist', 'service', 'staff', 'resolution'])));
             });
         }
@@ -637,6 +723,11 @@ class BookingController extends Controller
         if (!empty($nonStatusFields)) {
             $booking->update($nonStatusFields);
         }
+
+        // Record significant field changes (reschedule / reassignment) for the
+        // single-service path; when nothing of substance changed no entry is
+        // written. Multi-service moves always take the scheduling branch above.
+        BookingActivity::recordLifecycleChange($booking, $originalLifecycle, 'staff', $request->user()?->id);
 
         return response()->json(new BookingResource($booking->load(['location', 'customer', 'specialist', 'service', 'staff', 'resolution'])));
     }

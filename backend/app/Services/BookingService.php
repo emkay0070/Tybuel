@@ -729,7 +729,54 @@ class BookingService
                 return $result;
             });
         }
+        if ($newStatus === 'no_show') {
+            return DB::transaction(function () use ($booking, $newStatus, $actorType, $actorId, $reason) {
+                $locked = Booking::where('provider_id', $booking->provider_id)->lockForUpdate()->findOrFail($booking->id);
+                $result = $this->applyStatus($locked, $newStatus, $actorType, $actorId, $reason);
+                // Releasing undelivered service lines is canonical lifecycle
+                // behaviour: both the automated scheduler (MarkNoShows) and the
+                // manual specialist-portal no-show path go through this single
+                // transition, so reserved capacity is freed identically.
+                $this->releaseUndeliveredServiceLines($result, $actorType, $actorId);
+                $booking->setRawAttributes($result->getAttributes(), true);
+                return $result;
+            });
+        }
         return $this->applyStatus($booking,$newStatus,$actorType,$actorId,$reason);
+    }
+
+    /**
+     * Release the undelivered (never-delivered) service lines of a terminal
+     * booking lifecycle event.
+     *
+     * A no-show releases every line that was never delivered (scheduled or
+     * in_progress) so reserved capacity becomes bookable again. Cancelled lines
+     * (with cancelled_at set) become recovery sources for SlotRecoveryService.
+     * Centralising this here keeps the automated and manual no-show paths in
+     * lock-step instead of each mutating lines independently.
+     */
+    private function releaseUndeliveredServiceLines(Booking $booking, ?string $actorType, ?string $actorId): void
+    {
+        foreach ($booking->bookingServices()->get() as $line) {
+            if (!in_array($line->session_status, ['scheduled', 'in_progress'], true)) {
+                continue;
+            }
+
+            $line->update([
+                'session_status'          => 'cancelled',
+                'cancelled_at'            => now(),
+                'cancelled_by_actor_type' => $actorType ?? 'system',
+                'cancelled_by_actor_id'   => $actorId,
+            ]);
+
+            $this->invalidateAvailabilityCache(
+                $booking->provider_id,
+                $booking->location_id,
+                $booking->date->toDateString(),
+                $line->service_id,
+                $booking->specialist_id
+            );
+        }
     }
 
     private function applyStatus(Booking $booking, string $newStatus, ?string $actorType, ?string $actorId, ?string $reason): Booking
@@ -802,6 +849,15 @@ class BookingService
             if ($actorId) {
                 $updatePayload['cancelled_by_actor_id'] = $actorId;
             }
+        }
+
+        // REG-01: terminal statuses resolve the booking operationally. Keeping
+        // operational_state in lock-step with the canonical state machine means
+        // a no-show (or completed/cancelled) booking is never left sitting in
+        // upcoming/due_soon/grace_period, where time-state processing and
+        // no-show detection would keep re-evaluating a finished appointment.
+        if (in_array($newStatus, ['completed', 'cancelled', 'no_show'], true)) {
+            $updatePayload['operational_state'] = 'resolved';
         }
 
         // Special case: completion - increment customer visit count

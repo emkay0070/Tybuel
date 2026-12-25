@@ -39,7 +39,7 @@ export default function ThemeSwitcher() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.95 }}
               transition={{ duration: 0.2 }}
-              className="absolute top-full right-0 mt-2 z-50 w-64 rounded-2xl bg-panel border border-edge shadow-2xl overflow-hidden"
+              className="spatial-dialog absolute top-full right-0 mt-2 z-50 w-64 rounded-2xl overflow-hidden"
             >
               <div className="p-2">
                 {(Object.keys(allPresets) as ThemePreset[]).map((preset) => {

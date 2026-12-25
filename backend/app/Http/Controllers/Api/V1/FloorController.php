@@ -55,6 +55,9 @@ class FloorController extends Controller
 
         // Ordinary employees (any role outside owner/manager/receptionist,
         // fail closed) may only run floor actions on their OWN assigned work.
+        // A booking here is attributed by `specialist_id` (the assignment flow
+        // does not populate `staff_id`), so ownership is resolved through the
+        // staff ↔ specialist assignment link rather than `staff_id` alone.
         $userId = auth()->id();
         $role = $userId
             ? \App\Models\ProviderUser::where('user_id', $userId)
@@ -62,17 +65,30 @@ class FloorController extends Controller
                 ->value('role')
             : null;
 
-        if (!in_array($role, ['owner', 'manager', 'receptionist'], true)) {
-            $ownStaffId = $userId
-                ? \App\Models\Staff::where('provider_id', $providerId)
-                    ->where('user_id', $userId)
-                    ->value('id')
-                : null;
-
-            return $ownStaffId !== null && (string) $booking->staff_id === (string) $ownStaffId;
+        if (in_array($role, ['owner', 'manager', 'receptionist'], true)) {
+            return true;
         }
 
-        return true;
+        $ownStaffId = $userId
+            ? \App\Models\Staff::where('provider_id', $providerId)
+                ->where('user_id', $userId)
+                ->value('id')
+            : null;
+
+        if ($ownStaffId === null) {
+            return false;
+        }
+
+        if ($booking->staff_id !== null && (string) $booking->staff_id === (string) $ownStaffId) {
+            return true;
+        }
+
+        return $booking->specialist_id !== null
+            && \App\Models\SpecialistAssignment::where('provider_id', $providerId)
+                ->where('staff_id', $ownStaffId)
+                ->whereIn('status', ['active', 'ACTIVE'])
+                ->where('specialist_id', $booking->specialist_id)
+                ->exists();
     }
 
     /**

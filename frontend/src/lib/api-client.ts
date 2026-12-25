@@ -960,6 +960,56 @@ class ApiClient {
     return response.data;
   }
 
+  // BRX — Business Records Experience (read-only aggregation).
+  // These endpoints never introduce new authoritative data; they expose the
+  // same bookings, service sessions, transactions, ledger entries and
+  // documents already reachable from their own workspaces, assembled into one
+  // shared record experience. Server-side authorization is identical.
+  private recordsConfig(params?: Record<string, any>) {
+    const config: CustomAxiosRequestConfig = { includeLocationContext: true, params } as any;
+    return config;
+  }
+
+  async getRecords(params?: Record<string, any>) {
+    const response = await this.client.get('/v1/records', this.recordsConfig(params));
+    return response.data;
+  }
+
+  async getRecordBookings(params?: Record<string, any>) {
+    const response = await this.client.get('/v1/records/bookings', this.recordsConfig(params));
+    return response.data;
+  }
+
+  async getBookingRecord(id: string) {
+    const response = await this.client.get(`/v1/records/bookings/${id}`, this.recordsConfig());
+    return response.data;
+  }
+
+  async getFinancialRecords(params?: Record<string, any>) {
+    const response = await this.client.get('/v1/records/financial', this.recordsConfig(params));
+    return response.data;
+  }
+
+  async getFinancialRecord(id: string) {
+    const response = await this.client.get(`/v1/records/financial/${id}`, this.recordsConfig());
+    return response.data;
+  }
+
+  async getServiceRecords(params?: Record<string, any>) {
+    const response = await this.client.get('/v1/records/services', this.recordsConfig(params));
+    return response.data;
+  }
+
+  async getServiceRecord(id: string) {
+    const response = await this.client.get(`/v1/records/services/${id}`, this.recordsConfig());
+    return response.data;
+  }
+
+  async getRecordDocuments(params?: Record<string, any>) {
+    const response = await this.client.get('/v1/records/documents', this.recordsConfig(params));
+    return response.data;
+  }
+
   async getSettlements(params?: Record<string, any>) {
     const response = await this.client.get('/v1/settlements', { params, headers:params?.provider_id?{'X-Provider-Id':params.provider_id}:{} });
     return response.data;

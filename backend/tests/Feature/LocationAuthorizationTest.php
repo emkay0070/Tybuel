@@ -7,8 +7,12 @@ use App\Models\Provider;
 use App\Models\Location;
 use App\Models\Booking;
 use App\Models\Organization;
+use App\Models\OrganizationMembership;
 use App\Models\Plan;
 use App\Models\PlanEntitlement;
+use App\Models\ProviderUser;
+use App\Models\Specialist;
+use App\Models\SpecialistAssignment;
 use App\Models\Subscription;
 use App\Models\Staff;
 use App\Models\Service;
@@ -259,6 +263,64 @@ class LocationAuthorizationTest extends TestCase
         $this->assertEquals($staff->id, $response->json()[0]['staff_id']);
     }
 
+    public function test_employee_my_bookings_resolves_work_attributed_by_specialist_link()
+    {
+        // An ordinary employee whose Staff row is linked to a Specialist through
+        // an ACTIVE assignment. Bookings in this workspace are attributed by
+        // `specialist_id` (the assignment flow does not populate `staff_id`), so
+        // the employee's own schedule must still resolve via the staff ↔
+        // specialist link rather than an always-null staff_id column.
+        $employee = User::factory()->create(['status' => 'active']);
+        $staff = Staff::factory()->create([
+            'provider_id' => $this->provider1->id,
+            'location_id' => $this->location1A->id,
+            'user_id' => $employee->id,
+            'active' => true,
+        ]);
+        ProviderUser::factory()->create([
+            'user_id' => $employee->id,
+            'provider_id' => $this->provider1->id,
+            'role' => 'staff',
+            'authority_scope' => 'provider_wide',
+        ]);
+
+        $specialist = Specialist::factory()->create(['active' => true]);
+        SpecialistAssignment::factory()->create([
+            'specialist_id' => $specialist->id,
+            'provider_id' => $this->provider1->id,
+            'location_id' => $this->location1A->id,
+            'staff_id' => $staff->id,
+            'status' => 'ACTIVE',
+        ]);
+
+        $mine = Booking::factory()->create([
+            'provider_id' => $this->provider1->id,
+            'location_id' => $this->location1A->id,
+            'specialist_id' => $specialist->id,
+            'staff_id' => null,
+        ]);
+
+        // A colleague's booking for a different specialist must stay hidden.
+        $otherSpecialist = Specialist::factory()->create(['active' => true]);
+        Booking::factory()->create([
+            'provider_id' => $this->provider1->id,
+            'location_id' => $this->location1A->id,
+            'specialist_id' => $otherSpecialist->id,
+            'staff_id' => null,
+        ]);
+
+        $token = $employee->createToken('employee')->plainTextToken;
+
+        $response = $this->withToken($token)
+            ->withHeaders(['X-Provider-Id' => $this->provider1->id, 'X-Location-Id' => $this->location1A->id])
+            ->getJson('/api/v1/bookings');
+
+        $response->assertOk();
+        $ids = collect($response->json())->pluck('id')->all();
+        $this->assertContains($mine->id, $ids, 'Own work attributed by specialist_id must be visible');
+        $this->assertCount(1, $ids, 'Only the employee\'s own assigned work may be returned');
+    }
+
     public function test_staff_respects_location_scope()
     {
         // Create staff in both locations
@@ -307,6 +369,15 @@ class LocationAuthorizationTest extends TestCase
             'billing_cycle'   => 'monthly',
             'status'          => 'active',
             'starts_at'       => now(),
+        ]);
+        // The analytics endpoint requires organization context: the caller must
+        // hold an active membership in the provider's organization (strict
+        // location/tenant authorization is enforced downstream, not weakened).
+        OrganizationMembership::create([
+            'organization_id' => $org->id,
+            'user_id'         => $this->user->id,
+            'role'            => OrganizationMembership::ROLE_OWNER,
+            'status'          => 'active',
         ]);
 
         // This test verifies the location_id is passed to analytics service

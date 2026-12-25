@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, Plus_Jakarta_Sans, Outfit, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import "./expressive-materials.css";
 import Providers from "@/components/Providers";
 
 const fontSpaceGrotesk = Space_Grotesk({

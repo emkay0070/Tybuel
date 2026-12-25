@@ -148,12 +148,12 @@ class MarkNoShows extends Command
         }
 
         $timezone = $timezoneResolver->resolveBusinessTimezone($booking);
-        $scheduledDate = Carbon::parse($booking->date, $timezone)->startOfDay();
-        $scheduledAt = $scheduledDate->setTimeFromTimeString($booking->time);
-        $graceEndsAt = $scheduledAt->copy()->addMinutes($graceMinutes);
 
-        // Still within grace period — skip (re-checked again under the lock).
-        if (Carbon::now($timezone)->lt($graceEndsAt)) {
+        // REG-01: the appointment must already have started AND its grace window
+        // must have fully elapsed on the AUTHORITATIVE business clock. Resolving
+        // both sides of the comparison in the business timezone guarantees a
+        // future appointment can never be eligible (now < scheduled <= scheduled+grace).
+        if (!$this->isBeyondGrace($booking, $timezone, $graceMinutes)) {
             return false;
         }
 
@@ -164,7 +164,7 @@ class MarkNoShows extends Command
         }
 
         try {
-            return $this->markNoShow($bookingId, $graceEndsAt, $timezoneResolver, $graceMinutes);
+            return $this->markNoShow($bookingId, $timezoneResolver, $graceMinutes);
         } catch (ValidationException $e) {
             // e.g. `pending` cannot transition to no_show in the canonical state
             // machine. The legacy endpoint also failed on these, so the outcome
@@ -188,9 +188,9 @@ class MarkNoShows extends Command
      * @return bool True when the booking was marked, false when it was already
      *              resolved or is no longer eligible.
      */
-    private function markNoShow(string $bookingId, Carbon $graceEndsAt, TimezoneResolverService $timezoneResolver, int $graceMinutes): bool
+    private function markNoShow(string $bookingId, TimezoneResolverService $timezoneResolver, int $graceMinutes): bool
     {
-        return DB::transaction(function () use ($bookingId, $graceEndsAt, $timezoneResolver, $graceMinutes) {
+        return DB::transaction(function () use ($bookingId, $timezoneResolver, $graceMinutes) {
             // Lock the row and re-validate: a concurrent scheduler run or the
             // legacy specialist-portal endpoint may have resolved it already.
             $locked = Booking::lockForUpdate()->find($bookingId);
@@ -206,18 +206,23 @@ class MarkNoShows extends Command
                 return false;
             }
 
-            // Re-check the grace period under the lock, in the business timezone.
+            // Re-check eligibility under the lock, in the authoritative business
+            // timezone. A reschedule performed between discovery and this lock
+            // (the observed failure mode) is therefore re-evaluated here, so a
+            // booking moved into the future is never marked as a no-show.
             $timezone = $timezoneResolver->resolveBusinessTimezone($locked);
-            $scheduledDate = Carbon::parse($locked->date, $timezone)->startOfDay();
-            $scheduledAt = $scheduledDate->setTimeFromTimeString($locked->time);
-            if (Carbon::now($timezone)->lt($scheduledAt->copy()->addMinutes($graceMinutes))) {
+            if (!$this->isBeyondGrace($locked, $timezone, $graceMinutes)) {
                 return false;
             }
 
-            $lines = $locked->bookingServices()->get();
+            $graceEndsAt = $this->graceEndsAt($locked, $timezone, $graceMinutes);
 
             // Transition booking to no_show via the authoritative method
-            // (canonical state machine + audit-trail activity).
+            // (canonical state machine + audit-trail activity). Releasing the
+            // undelivered service lines (cancel + availability cache
+            // invalidation) is canonical lifecycle behaviour performed inside
+            // transitionStatus, so the manual specialist-portal path releases
+            // capacity identically.
             app(\App\Services\BookingService::class)->transitionStatus(
                 $locked,
                 'no_show',
@@ -225,32 +230,6 @@ class MarkNoShows extends Command
                 null,
                 'No-show: grace period elapsed without session start'
             );
-
-            // Cancel any remaining scheduled/in_progress service lines to
-            // release capacity. Cancelled lines (with cancelled_at set) become
-            // recovery sources via SlotRecoveryService.
-            foreach ($lines as $line) {
-                if (in_array($line->session_status, ['scheduled', 'in_progress'], true)) {
-                    $line->update([
-                        'session_status' => 'cancelled',
-                        'cancelled_at' => now(),
-                        'cancelled_by_actor_type' => 'system',
-                        'cancelled_by_actor_id' => null,
-                    ]);
-                }
-            }
-
-            // Invalidate availability cache so released capacity is visible
-            // to the normal booking engine.
-            foreach ($lines as $line) {
-                app(\App\Services\AvailabilityEngine::class)->clearAvailabilityCacheForSession(
-                    $locked->location_id,
-                    $locked->date->toDateString(),
-                    $line->service_id,
-                    $locked->specialist_id,
-                    $locked->provider_id
-                );
-            }
 
             // Record activity for audit trail.
             BookingActivity::create([
@@ -269,6 +248,47 @@ class MarkNoShows extends Command
 
             return true;
         });
+    }
+
+    /**
+     * Resolve the scheduled appointment instant in the authoritative business
+     * timezone.
+     *
+     * `Bookings.date` is cast to a Carbon instance, which must NOT be handed to
+     * `Carbon::parse()` together with a timezone argument: for DateTimeInterface
+     * input the argument is ignored and the date is interpreted in the model's
+     * own timezone. The raw stored date string is therefore combined with the
+     * stored time and parsed explicitly in $timezone, so the comparison below is
+     * always made against the business clock the appointment was booked in.
+     */
+    private function resolveScheduledAt(Booking $booking, string $timezone): Carbon
+    {
+        $rawDate = $booking->getRawOriginal('date');
+        $date = $rawDate instanceof \DateTimeInterface
+            ? $rawDate->format('Y-m-d')
+            : substr((string) $rawDate, 0, 10);
+
+        return Carbon::parse("{$date} {$booking->time}", $timezone);
+    }
+
+    /**
+     * The instant the grace window closes, in the business timezone.
+     */
+    private function graceEndsAt(Booking $booking, string $timezone, int $graceMinutes): Carbon
+    {
+        return $this->resolveScheduledAt($booking, $timezone)->addMinutes($graceMinutes);
+    }
+
+    /**
+     * True only when the current business time is at or past the end of the
+     * grace window. Future appointments (and appointments still inside their
+     * grace window) are never eligible.
+     */
+    private function isBeyondGrace(Booking $booking, string $timezone, int $graceMinutes): bool
+    {
+        return Carbon::now($timezone)->greaterThanOrEqualTo(
+            $this->graceEndsAt($booking, $timezone, $graceMinutes)
+        );
     }
 
     /**

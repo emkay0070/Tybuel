@@ -72,6 +72,7 @@ use App\Http\Controllers\Admin\PlatformSystemOperationController;
 use App\Http\Controllers\Api\V1\PlatformAdministratorInvitationController;
 use App\Http\Controllers\Api\V1\BookingContextController;
 use App\Http\Controllers\Api\V1\TransactionController;
+use App\Http\Controllers\Api\V1\RecordsController;
 // use App\Http\Controllers\Api\V1\SalonScheduleController; // Replaced with ProviderScheduleController
 use App\Http\Controllers\Api\V1\ProviderScheduleController;
 use App\Http\Controllers\Api\V1\ProviderCapabilityController;
@@ -851,6 +852,20 @@ Route::prefix('v1')->group(function () {
         
         // Booking activities
         Route::get('/bookings/{id}/activities', [BookingActivityController::class, 'show']);
+
+        // BRX — Business Records Experience. Read-only aggregation over existing
+        // bookings, service sessions, transactions and documents. Same tenant
+        // context and authorization predicates as their source endpoints.
+        Route::prefix('records')->group(function () {
+            Route::get('/', [RecordsController::class, 'index']);
+            Route::get('/bookings', [RecordsController::class, 'bookings']);
+            Route::get('/bookings/{booking}', [RecordsController::class, 'booking']);
+            Route::get('/financial', [RecordsController::class, 'financial']);
+            Route::get('/financial/{transaction}', [RecordsController::class, 'financialRecord']);
+            Route::get('/services', [RecordsController::class, 'services']);
+            Route::get('/services/{bookingService}', [RecordsController::class, 'service']);
+            Route::get('/documents', [RecordsController::class, 'documents']);
+        });
         
         // Dashboard
         Route::get('/dashboard/live-stats', [DashboardController::class, 'liveStats']);

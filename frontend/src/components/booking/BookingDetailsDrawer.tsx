@@ -28,6 +28,8 @@ interface Props {
   onAssignStaff?: () => void;
   onResolve?: () => void;
   onNoShow?: () => void;
+  /** Opens the permanent, authorized booking record (Records experience). */
+  onViewRecord?: () => void;
   profileBase?: string;
   paymentsBase?: string;
   currentUserRole?: string;
@@ -163,6 +165,7 @@ export default function BookingDetailsDrawer(props: Props) {
         {b.notes && <section className={surface}><h3 className="mb-2 font-semibold">Notes</h3><p className="whitespace-pre-wrap text-ink-soft">{b.notes}</p></section>}
         {b.resolution?.outcome && <section className={surface}><h3 className="mb-2 font-semibold">Resolution</h3><p>{b.resolution.outcome.replaceAll('_',' ')} · {b.resolution.reason_code?.replaceAll('_',' ')}</p>
           <p className="whitespace-pre-wrap text-ink-soft">{b.resolution.notes}</p>{b.resolution.follow_up_required && <p>Follow-up · {b.resolution.follow_up_status || 'Required'}</p>}</section>}
+        {props.onViewRecord && <button type="button" onClick={props.onViewRecord} className="min-h-12 w-full rounded-[22px] bg-panel px-4 text-sm font-semibold text-brand-ink hover:bg-panel-2">View full record</button>}
         {actions.length>0&&<footer className="rounded-[22px] bg-panel p-3">
         <div className="flex flex-wrap gap-2">
           {primaryActions.map((a,i)=><button key={a.label} onClick={a.run} className={'min-h-12 flex-1 basis-[42%] rounded-2xl px-2 py-2 text-sm font-semibold transition hover:brightness-95 '+(i===0?'bg-brand text-on-brand':'bg-brand/10 text-ink')}>{a.label}</button>)}

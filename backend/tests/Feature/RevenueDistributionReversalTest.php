@@ -102,13 +102,49 @@ class RevenueDistributionReversalTest extends TestCase
             'status' => Earning::STATUS_EARNED,
         ]);
 
-        // Manually create a revenue distribution financial transaction
+        // Manually create a revenue distribution financial transaction.
+        // A journal must reference ledger accounts of a single matching
+        // currency, so the fixture posts the canonical balanced entry:
+        //   DR Revenue Allocation / CR Payable (party)  — both UGX.
+        $revenueAllocation = \App\Domain\Finance\Ledger\LedgerAccount::getOrCreateFor(
+            Provider::class,
+            $this->provider->id,
+            'revenue_allocation',
+            'UGX'
+        );
+        $payableAccount = \App\Domain\Finance\Ledger\LedgerAccount::getOrCreateFor(
+            \App\Models\Specialist::class,
+            $specialist->id,
+            'payable',
+            'UGX'
+        );
+
         $distributionFT = FinancialTransaction::createWithJournals(
             type: 'revenue_distribution',
             description: "Revenue distribution for booking #{$this->booking->id}",
-            journalData: [],
+            journalData: [
+                [
+                    'type' => 'revenue_distribution',
+                    'description' => "Revenue distribution for booking #{$this->booking->id}",
+                    'movements' => [
+                        [
+                            'ledger_account_id' => $revenueAllocation->id,
+                            'type' => 'debit',
+                            'amount' => 30000,
+                            'description' => "Revenue allocation for booking #{$this->booking->id}",
+                        ],
+                        [
+                            'ledger_account_id' => $payableAccount->id,
+                            'type' => 'credit',
+                            'amount' => 30000,
+                            'description' => "Revenue share from booking #{$this->booking->id}",
+                        ],
+                    ],
+                ],
+            ],
             referenceType: Booking::class,
-            referenceId: $this->booking->id
+            referenceId: $this->booking->id,
+            currency: 'UGX'
         );
 
         // Verify earning was created

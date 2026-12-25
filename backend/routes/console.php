@@ -53,7 +53,12 @@ Schedule::call(function () {
 Schedule::command('bookings:process-time-states')->everyMinute()->name('booking.time-states')->withoutOverlapping();
 
 // Mark bookings as no-show when grace period has elapsed without a session started.
-// Server-side replacement for frontend-poll-dependent detection. Runs every minute.
+// Server-side replacement for frontend-poll-dependent detection.
+//
+// REG-01: re-enabled after the business-timezone / future-appointment
+// corrections landed in MarkNoShows. Eligibility is now resolved on the
+// authoritative business clock (a future appointment can never qualify), so
+// the automated run is safe to resume.
 Schedule::command('bookings:mark-no-shows')->everyMinute()->name('booking.mark-no-shows')->withoutOverlapping();
 
 // Expire pending payment requests that have passed their expiry time.
