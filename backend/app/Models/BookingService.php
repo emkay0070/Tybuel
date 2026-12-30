@@ -30,6 +30,8 @@ class BookingService extends Pivot
         'completed_by_actor_type',
         'completed_by_actor_id',
         'session_status',
+        'expected_finish_at',
+        'expected_finish_revised_at',
         'cancelled_at',
         'cancelled_by_actor_type',
         'cancelled_by_actor_id',
@@ -40,6 +42,9 @@ class BookingService extends Pivot
         'end_time' => 'datetime',
         'started_at' => 'datetime',
         'actual_end_at' => 'datetime',
+        // FLOW-01: explicitly revised expected finish only (null when never revised).
+        'expected_finish_at' => 'datetime',
+        'expected_finish_revised_at' => 'datetime',
         'cancelled_at' => 'datetime',
         'cancelled_by_actor_type' => 'string',
         'cancelled_by_actor_id' => 'string',

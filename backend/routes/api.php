@@ -235,6 +235,10 @@ Route::prefix('v1')->group(function () {
 
             // Starter + Pro: Appointments & live sessions
             Route::middleware('specialist.capability:SPECIALIST_APPOINTMENTS')->group(function () {
+                Route::get('/delays', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'specialistIndex']);
+                Route::get('/notifications', [NotificationController::class, 'index']);
+                Route::put('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+                Route::put('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
                 Route::get('/bookings', [SpecialistPortalController::class, 'getBookings']);
                 Route::patch('/bookings/{bookingId}/status', [SpecialistPortalController::class, 'updateBookingStatus']);
                 Route::get('/appointments/attention', [SpecialistPortalController::class, 'appointmentsNeedingAttention']);
@@ -242,6 +246,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('/sessions/{bookingServiceId}/complete', [\App\Http\Controllers\SessionController::class, 'complete']);
                 Route::post('/sessions/{bookingServiceId}/cancel', [\App\Http\Controllers\SessionController::class, 'cancel']);
                 Route::post('/sessions/{bookingServiceId}/end-early', [\App\Http\Controllers\SessionController::class, 'endEarly']);
+                // FLOW-01: revise the expected finish of an active session
+                Route::post('/sessions/{bookingServiceId}/expected-finish', [\App\Http\Controllers\SessionController::class, 'reviseExpectedFinish']);
             });
 
             // Starter + Pro: Basic client directory & invitations
@@ -430,6 +436,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/portal/availability/staff', [CustomerBookingController::class, 'availableStaff']);
             Route::post('/portal/bookings', [CustomerBookingController::class, 'store']);
             Route::get('/portal/bookings', [CustomerBookingController::class, 'index']);
+            Route::get('/portal/bookings/delays', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'customerIndex']);
+            Route::get('/portal/bookings/{bookingId}/delay-options', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'options']);
+            Route::post('/portal/bookings/{bookingId}/delay-resolution/wait', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'wait']);
             Route::post('/portal/bookings/{id}/cancel', [CustomerBookingController::class, 'cancel']);
             Route::post('/portal/bookings/{id}/reschedule', [CustomerBookingController::class, 'reschedule']);
 
@@ -466,6 +475,9 @@ Route::prefix('v1')->group(function () {
             // Portal booking activities
             Route::get('/portal/bookings/{id}/activities', [BookingActivityController::class, 'show']);
             Route::get('/portal/bookings', [CustomerBookingController::class, 'index']);
+            Route::get('/portal/bookings/delays', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'customerIndex']);
+            Route::get('/portal/bookings/{bookingId}/delay-options', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'options']);
+            Route::post('/portal/bookings/{bookingId}/delay-resolution/wait', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'wait']);
             Route::post('/portal/bookings', [CustomerBookingController::class, 'store']);
             Route::post('/portal/bookings/rebook/{id}', [CustomerBookingController::class, 'rebook']);
             Route::patch('/portal/bookings/{id}/cancel', [CustomerBookingController::class, 'cancel']);
@@ -745,6 +757,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/invitations', [InvitationController::class, 'index'])->name('invitations.index');
         
         // Bookings
+        Route::get('/bookings/delays', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'businessIndex']);
+        Route::get('/bookings/{bookingId}/delay-options', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'options']);
+        Route::post('/bookings/{bookingId}/delay-resolution', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'resolve']);
+        Route::post('/bookings/{bookingId}/delay-resolution/wait', [\App\Http\Controllers\Api\V1\DelayIntelligenceController::class, 'wait']);
         Route::get('/bookings/needs-resolution', [BookingController::class, 'needsResolution']);
         Route::get('/bookings/schedule-hours', [AvailabilityController::class, 'scheduleHours']);
         Route::get('/bookings/available-slots', [AvailabilityController::class, 'workspaceSlots']);
@@ -759,6 +775,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/bookings/{booking}/services/{bookingServiceId}/start', [\App\Http\Controllers\Api\V1\FloorController::class, 'startSession']);
         Route::post('/bookings/{booking}/services/{bookingServiceId}/complete', [\App\Http\Controllers\Api\V1\FloorController::class, 'completeSession']);
         Route::post('/bookings/{booking}/services/{bookingServiceId}/end-early', [\App\Http\Controllers\Api\V1\FloorController::class, 'endSessionEarly']);
+        // FLOW-01: revise the expected finish of an active session
+        Route::post('/bookings/{booking}/services/{bookingServiceId}/expected-finish', [\App\Http\Controllers\Api\V1\FloorController::class, 'reviseExpectedFinish']);
         
         Route::post('/specialists/{specialist}/breaks', [\App\Http\Controllers\Api\V1\FloorController::class, 'startBreak']);
         Route::post('/specialists/{specialist}/breaks/end', [\App\Http\Controllers\Api\V1\FloorController::class, 'endBreak']);

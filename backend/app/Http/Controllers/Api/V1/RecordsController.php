@@ -5,9 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingService;
-use App\Models\ProviderUser;
-use App\Models\Staff;
 use App\Models\Transaction;
+use App\Services\EmployeeWorkScope;
 use App\Services\Records\RecordsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,11 +34,13 @@ class RecordsController extends Controller
      * Resolve the caller's authorized record scope from the middleware-
      * injected request attributes, plus the caller's workspace role.
      *
-     * Mirrors BookingController's role model exactly:
+     * Ownership is resolved through the shared {@see EmployeeWorkScope} — the
+     * same mechanism BookingController and the floor use — so records can never
+     * drift from the booking list/detail:
      *   - owner / manager / receptionist  → workspace-wide within provider
      *   - any other (or unknown) role     → own assigned work only (fail closed)
      *
-     * @return array{provider_id:string,location_id:?string,location_scope:string,own_only:bool,own_staff_id:?string}
+     * @return array{provider_id:string,location_id:?string,location_scope:string,own_only:bool,own_staff_id:?string,own_specialist_ids:array<int,string>}
      */
     private function scope(Request $request): array
     {
@@ -48,45 +49,13 @@ class RecordsController extends Controller
 
         abort_if($providerId === null, 403, 'Provider context not found.');
 
-        $ownOnly = $this->isOrdinaryEmployee($providerId);
+        $employee = EmployeeWorkScope::forProvider($providerId, auth()->id());
 
-        return [
+        return array_merge($employee->toScopeArray(), [
             'provider_id' => $providerId,
             'location_id' => $request->attributes->get('location_id'),
             'location_scope' => $request->attributes->get('location_scope', 'all'),
-            'own_only' => $ownOnly,
-            'own_staff_id' => $ownOnly ? $this->ownStaffId($providerId) : null,
-        ];
-    }
-
-    /** True when the caller holds no workspace-wide operational role. */
-    private function isOrdinaryEmployee(string $providerId): bool
-    {
-        $userId = auth()->id();
-        if (!$userId) {
-            return true;
-        }
-
-        $role = ProviderUser::where('user_id', $userId)
-            ->where('provider_id', $providerId)
-            ->value('role');
-
-        return !in_array($role, ['owner', 'manager', 'receptionist'], true);
-    }
-
-    /** The caller's canonical Staff row for this provider, if linked. */
-    private function ownStaffId(string $providerId): ?string
-    {
-        $userId = auth()->id();
-        if (!$userId) {
-            return null;
-        }
-
-        $staffId = Staff::where('provider_id', $providerId)
-            ->where('user_id', $userId)
-            ->value('id');
-
-        return $staffId ? (string) $staffId : null;
+        ]);
     }
 
     /**
@@ -136,11 +105,7 @@ class RecordsController extends Controller
         }
 
         if ($scope['own_only']) {
-            abort_unless(
-                $scope['own_staff_id'] !== null
-                    && (string) $booking->staff_id === (string) $scope['own_staff_id'],
-                404
-            );
+            abort_unless(EmployeeWorkScope::scopeOwnsBooking($booking, $scope), 404);
         }
     }
 
@@ -186,14 +151,15 @@ class RecordsController extends Controller
         $scope = $this->scope($request);
 
         // Reuse the exact predicate TransactionController@show relies on, plus
-        // the own-staff restriction the financial LIST endpoint enforces: a
-        // direct record id must never broaden an ordinary employee's access.
+        // the own-work restriction the financial LIST endpoint enforces: a
+        // direct record id must never broaden an ordinary employee's access
+        // beyond their own bookings (resolved through the shared scope — staff
+        // row or active specialist assignment — never unrestricted).
         abort_unless(
             Transaction::where('provider_id', $scope['provider_id'])
                 ->atLocation($this->specificLocation($scope))
                 ->when($scope['own_only'], function ($q) use ($scope) {
-                    $own = $scope['own_staff_id'] ?? '__none__';
-                    $q->whereHas('booking', fn ($b) => $b->where('staff_id', $own));
+                    $q->whereHas('booking', fn ($b) => EmployeeWorkScope::applyScopeToQuery($b, $scope));
                 })
                 ->whereKey($transaction->id)
                 ->exists(),

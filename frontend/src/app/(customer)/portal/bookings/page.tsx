@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { CardSkeleton } from '@/components/ui/LoadingSkeleton';
 import { usePolling } from '@/hooks/usePolling';
+import DelayIntelligencePanel from '@/components/delays/DelayIntelligencePanel';
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return '';
@@ -122,6 +123,7 @@ export default function BookingsPage() {
 
   return (
     <div className="space-y-6">
+      <DelayIntelligencePanel audience="customer" />
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}

@@ -15,6 +15,8 @@ class Notification extends Model
         'user_id',
         'customer_id',
         'staff_id',
+        'specialist_id',
+        'dedupe_key',
         'type',
         'category',
         'priority',
@@ -49,6 +51,11 @@ class Notification extends Model
     public function staff(): BelongsTo
     {
         return $this->belongsTo(Staff::class);
+    }
+
+    public function specialist(): BelongsTo
+    {
+        return $this->belongsTo(Specialist::class);
     }
 
     public function markAsRead(): void

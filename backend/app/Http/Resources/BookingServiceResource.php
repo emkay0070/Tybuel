@@ -17,25 +17,79 @@ class BookingServiceResource extends JsonResource
     {
         $expectedEndAt = $this->calculateExpectedEndAt();
         $overrun = $this->calculateOverrun($expectedEndAt);
+        $projection = app(\App\Services\ServiceQueueProjectionService::class)->forLine($this->resource);
 
         return [
             'id' => $this->id,
             'booking_id' => $this->booking_id,
             'service_id' => $this->service_id,
+            // ORIGINAL RESERVATION — the persisted booked interval. Immutable
+            // history: never rewritten when a professional revises an estimate.
             'start_time' => $this->start_time,
             'end_time' => $this->end_time,
             'session_status' => $this->session_status,
+            // ACTUAL OCCUPANCY — persisted real execution timestamps.
             'started_at' => $this->started_at,
             'actual_end_at' => $this->actual_end_at,
             'cancelled_at' => $this->cancelled_at,
+            // EXPECTED OCCUPANCY — canonical current estimate (revised when a
+            // revision exists, otherwise actual start + booked duration).
             'expected_end_at' => $expectedEndAt,
+            'expected_finish_at' => $expectedEndAt,
+            'estimate_revised' => $this->expected_finish_revised_at !== null,
+            'estimate_revised_at' => $this->castTimestamp($this->expected_finish_revised_at),
+            // Derived session state: the estimate has passed while the session
+            // is still running. Never persisted, never a lifecycle transition.
+            'overtime' => $this->isOvertime($expectedEndAt),
             'overrun' => $overrun,
+            // Derived queue forecast. Original and actual timestamps above
+            // remain the immutable reservation and execution record.
+            'queue_projection' => $projection ? [
+                'original_start' => $projection['original_start']?->toIso8601String(),
+                'original_finish' => $projection['original_finish']?->toIso8601String(),
+                'projected_start' => $projection['projected_start']->toIso8601String(),
+                'projected_finish' => $projection['projected_finish']->toIso8601String(),
+                'expected_delay_seconds' => $projection['expected_delay_seconds'],
+                'sequence' => $projection['sequence'],
+                'arrival_state' => $projection['arrival_state'],
+                'uncertain' => $projection['uncertain'],
+            ] : null,
         ];
     }
 
     /**
-     * Calculate expected end time using authoritative duration resolution.
-     * Uses LocationServiceCatalogResolver (same as Session 2).
+     * Normalize an incoming timestamp attribute to ISO-8601.
+     */
+    private function castTimestamp(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return $value instanceof \DateTimeInterface
+            ? \Carbon\Carbon::instance($value)->toIso8601String()
+            : \Carbon\Carbon::parse($value)->toIso8601String();
+    }
+
+    /**
+     * Derived overtime condition: the session is still running and its
+     * current expected finish has already passed.
+     */
+    private function isOvertime(?string $expectedEndAt): bool
+    {
+        if ($this->session_status !== 'in_progress' || !$expectedEndAt || $this->actual_end_at) {
+            return false;
+        }
+
+        return \Carbon\Carbon::parse($expectedEndAt)->lt(\Carbon\Carbon::now());
+    }
+
+    /**
+     * Canonical expected finish (FLOW-01).
+     *
+     * An explicitly revised estimate wins; otherwise the actual start plus
+     * the ORIGINALLY BOOKED service-line duration. Never derived from the
+     * mutable service catalogue or current location duration overrides.
      */
     private function calculateExpectedEndAt(): ?string
     {
@@ -48,28 +102,10 @@ class BookingServiceResource extends JsonResource
             return null;
         }
 
-        $catalogResolver = new \App\Services\LocationServiceCatalogResolver();
-        $booking = $this->booking;
-        $location = $booking->location;
+        $expected = app(\App\Services\SessionOccupancyService::class)
+            ->expectedFinish($this->resource);
 
-        if (!$location) {
-            // Fallback to base service duration
-            $service = $this->service;
-            $effectiveDuration = $service->duration;
-        } else {
-            // Use location-specific duration override if present
-            $resolvedService = $catalogResolver->queryAllServices($location)
-                ->where('services.id', $this->service_id)
-                ->first();
-
-            if ($resolvedService && isset($resolvedService->pivot_duration_override)) {
-                $effectiveDuration = $resolvedService->pivot_duration_override;
-            } else {
-                $effectiveDuration = $this->service->duration;
-            }
-        }
-
-        return Carbon::parse($this->started_at)->addMinutes($effectiveDuration)->toIso8601String();
+        return $expected?->toIso8601String();
     }
 
     /**

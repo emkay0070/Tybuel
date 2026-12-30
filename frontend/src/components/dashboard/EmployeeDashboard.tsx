@@ -15,6 +15,9 @@ import {
 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import DelayIntelligencePanel from '@/components/delays/DelayIntelligencePanel';
+import FlowEmbeddedSession from '@/components/flow/FlowEmbeddedSession';
+import type { FlowSessionSnapshot } from '@/components/flow/flow-state';
 import { useRole } from '@/contexts/RoleContext';
 import { providerRoutes } from '@/lib/routes';
 import { ExpressiveSurface } from '@/components/ui/expressive';
@@ -34,15 +37,6 @@ const NOT_COUNTED = ['cancelled', 'canceled', 'no_show', 'rejected', 'expired'];
 const transitionError = (error: unknown, fallback: string): string => {
   const e = error as { response?: { data?: { message?: string } }; message?: string } | null;
   return e?.response?.data?.message || e?.message || fallback;
-};
-
-const elapsed = (startedAt: string | null, seconds: number): string => {
-  if (!startedAt) return '';
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 };
 
 /**
@@ -126,15 +120,18 @@ const DAY_SURFACE: Record<DaySurface, { headline: string; detail: string; pill: 
   },
 };
 
+type EmployeeSessionLine = { id: string; service_id?: string; status?: string | null; session_status?: string | null; started_at?: string | null; start_time?: string | null; end_time?: string | null; expected_finish_at?: string | null; estimate_revised?: boolean; estimate_revised_at?: string | null; queue_projection?: { original_start?: string | null; original_finish?: string | null } | null; service?: { name?: string | null } | null };
+
 type Row = {
   raw: {
     id: string;
+    location_id?: string | null;
     notes?: string | null;
     customer?: { name?: string; phone?: string } | null;
-    sessions?: { id: string; status?: string | null; session_status?: string | null; started_at?: string | null }[] | null;
+    sessions?: EmployeeSessionLine[] | null;
   };
   a: Appointment;
-  activeLine: { id: string; started_at?: string | null } | null;
+  activeLine: EmployeeSessionLine | null;
   nextLine: { id: string } | null;
 };
 
@@ -233,7 +230,8 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
       const a = normalize(raw as never, timezone, now);
       if (!a) continue;
       const lines = (raw.sessions ?? []).map((line) => ({ ...line, session_status: line.session_status ?? line.status ?? null }));
-      list.push({ raw, a, activeLine: selectActiveSession(lines), nextLine: selectNextScheduledLine(lines) });
+      const activeLine = selectActiveSession(lines);
+      list.push({ raw, a, activeLine: activeLine ? raw.sessions?.find(line => line.id === activeLine.id) ?? null : null, nextLine: selectNextScheduledLine(lines) });
     }
     return list.sort((x, y) => x.a.start - y.a.start);
   }, [bookings, timezone, now]);
@@ -251,25 +249,6 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
   const dayHasWork = (key: string) => normalized.some((r) => r.a.originalDate === key);
 
   const active = rows.find((r) => r.activeLine) ?? null;
-  const activeStartedAt = active?.activeLine?.started_at ?? null;
-
-  // Live elapsed time for the running session, sampled from the real execution
-  // start instant. State is only ever written from timer callbacks, never
-  // synchronously during an effect or render.
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  useEffect(() => {
-    if (!activeStartedAt) return;
-    const tick = () => {
-      const ms = Date.now() - new Date(activeStartedAt).getTime();
-      setElapsedSeconds(Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0);
-    };
-    const kick = setTimeout(tick, 0);
-    const timer = setInterval(tick, 1000);
-    return () => {
-      clearTimeout(kick);
-      clearInterval(timer);
-    };
-  }, [activeStartedAt]);
 
   // Loading, authorization failure and a genuinely missing workforce link are
   // three different states — never present one as another. The shift map is
@@ -312,6 +291,22 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
   // Never fall back to a completed row: with no open work the day surface below
   // (quiet / off-hours / completed) is shown instead of a stale customer card.
   const focused = active ?? arrived ?? waiting ?? startable ?? scheduled ?? null;
+  const activeFlowSession: FlowSessionSnapshot | null = active?.activeLine?.started_at ? {
+    actor: 'employee', bookingId: active.raw.id, serviceLineId: active.activeLine.id,
+    providerId: providerId ?? '', specialistId: currentStaff.specialist_id,
+    workspaceRoot: providerSlug ? `/${providerSlug}` : '/dashboard',
+    originPath: typeof window === 'undefined' ? '/dashboard' : window.location.pathname,
+    staffId: currentStaff.id, workspaceLabel: [providerSlug, activeLocation?.name].filter(Boolean).join(' · ') || null,
+    startedAt: active.activeLine.started_at, originalStartAt: active.activeLine.queue_projection?.original_start || active.activeLine.start_time,
+    originalFinishAt: active.activeLine.queue_projection?.original_finish || active.activeLine.end_time,
+    bookedDurationSeconds: active.activeLine.queue_projection?.original_start && active.activeLine.queue_projection?.original_finish
+      ? (new Date(active.activeLine.queue_projection.original_finish).getTime() - new Date(active.activeLine.queue_projection.original_start).getTime()) / 1000
+      : null,
+    expectedFinishAt: active.activeLine.expected_finish_at,
+    estimateRevisedAt: active.activeLine.estimate_revised_at,
+    estimateRevised: active.activeLine.estimate_revised, customerName: active.a.customerName,
+    customerPhone: active.raw.customer?.phone, serviceName: active.activeLine.service?.name || active.a.service,
+  } : null;
 
   // Shift data comes from the employee's OWN persisted schedule. An empty
   // appointment list never implies availability, and a missing schedule is
@@ -392,6 +387,7 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
     /* Uses the available desktop content area (≈1280px cap; horizontal padding
        is supplied by the workspace shell) while mobile stays naturally compact. */
     <div className="mx-auto w-full max-w-[80rem] space-y-3 text-ink sm:space-y-4">
+      <DelayIntelligencePanel />
       {/* Compact greeting + actual working status */}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0">
@@ -434,7 +430,7 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
                 <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                   active ? 'bg-ok/20 text-ok' : 'bg-panel-2 text-ink-soft'
                 }`}>
-                  {active ? `In service · ${elapsed(activeStartedAt, elapsedSeconds)}` : `${focused.a.time}${focused.a.endTime ? ` – ${focused.a.endTime}` : ''}`}
+                  {active ? 'In service' : `${focused.a.time}${focused.a.endTime ? ` – ${focused.a.endTime}` : ''}`}
                 </span>
                 {!active && focused.a.status === 'arrived' && <span className="rounded-full bg-brand/20 px-2 py-0.5 text-xs font-semibold text-brand-ink">Arrived</span>}
                 {!active && ['waiting', 'checked_in'].includes(focused.a.status) && <span className="rounded-full bg-warn/20 px-2 py-0.5 text-xs font-semibold text-warn">Waiting</span>}
@@ -452,6 +448,8 @@ export default function EmployeeDashboard({ userName }: EmployeeDashboardProps) 
                   </p>
                 </div>
               </div>
+
+              {activeFlowSession && <FlowEmbeddedSession value={activeFlowSession} />}
 
               <div className="mt-4 flex flex-wrap gap-2">
                 {active ? (

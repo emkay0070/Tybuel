@@ -73,8 +73,8 @@ class BookingConflictService
      */
     private function deriveSpecialistLockKey(string $specialistId, string $providerId): int
     {
-        // Use complete namespaced identity: specialist:<specialist_uuid>:<provider_uuid>
-        $identity = "specialist:{$specialistId}:{$providerId}";
+        // Lock the global professional identity across every workplace.
+        $identity = "specialist:{$specialistId}";
 
         // Use PostgreSQL hashtextextended for stable 64-bit hash
         // Fixed seed of 0 for consistent hashing
@@ -214,8 +214,16 @@ class BookingConflictService
     /**
      * Detect interval conflicts including legacy bookings
      *
+     * FLOW-01: professional occupancy follows the GLOBAL specialist identity,
+     * not the location or provider of a single workplace. A professional who
+     * is expected to remain occupied until 10:50 is not available for an
+     * overlapping appointment at another location or provider either. The
+     * $locationId argument is retained for call-site compatibility; the
+     * professional's own reserved intervals are never narrowed by it.
+     * Tenant visibility remains bounded by row-level security.
+     *
      * @param string $specialistId
-     * @param string $locationId
+     * @param string|null $locationId Retained for compatibility (see above)
      * @param Carbon $occupiedStart
      * @param Carbon $occupiedEnd
      * @param string|null $excludeBookingId
@@ -226,12 +234,20 @@ class BookingConflictService
         ?string $locationId,
         Carbon $occupiedStart,
         Carbon $occupiedEnd,
-        ?string $excludeBookingId = null
+        ?string $excludeBookingId = null,
+        ?string $providerId = null
     ): bool {
-        // Get all bookings for this specialist/location that reserve time
+        $providerId ??= $locationId
+            ? \App\Models\Location::whereKey($locationId)->value('provider_id')
+            : \App\Models\SpecialistAssignment::where('specialist_id', $specialistId)
+                ->eligible()->value('provider_id');
+        if (!$providerId || $this->hasGlobalSpecialistConflict($providerId, $specialistId, $occupiedStart, $occupiedEnd, $excludeBookingId)) {
+            return true;
+        }
+
+        // Get all bookings for this specialist that reserve time
         $query = Booking::where('specialist_id', $specialistId)
-            ->where('location_id', $locationId)
-            ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment', 'arrived', 'waiting', 'in_progress'])
+            ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment', 'arrived', 'waiting', 'in_progress', 'completed'])
             ->where(function ($q) {
                 // Lifecycle-aware check for reserved status
                 $q->where('status', '!=', 'reserved')
@@ -243,14 +259,19 @@ class BookingConflictService
             $query->where('id', '!=', $excludeBookingId);
         }
 
-        $bookings = $query->with(['bookingServices.service','service'])->get();
+        $bookings = $query->with(['bookingServices.service', 'service'])->get();
+        $lines = $bookings->flatMap(fn (Booking $booking) => $booking->bookingServices->map(
+            fn (BookingService $line) => $line->setRelation('booking', $booking)
+        ));
+        $projections = app(ServiceQueueProjectionService::class)->project($lines);
 
-        foreach ($bookings as $booking) {
-            // Calculate occupied interval for this booking
-            $bookingOccupied = $this->calculateBookingOccupiedInterval($booking);
-
-            // Check for overlap
-            if ($this->intervalsOverlap($occupiedStart, $occupiedEnd, $bookingOccupied['start'], $bookingOccupied['end'])) {
+        foreach ($projections as $projection) {
+            if ($this->intervalsOverlap(
+                $occupiedStart,
+                $occupiedEnd,
+                $projection['occupied_start'],
+                $projection['occupied_finish']
+            )) {
                 return true;
             }
         }
@@ -258,41 +279,95 @@ class BookingConflictService
         return false;
     }
 
+    /** Boolean-only cross-organization check. No booking details leave the database. */
+    public function hasGlobalSpecialistConflict(
+        string $providerId,
+        string $specialistId,
+        Carbon $start,
+        Carbon $end,
+        ?string $excludeBookingId = null
+    ): bool {
+        $format = fn (Carbon $time) => $time->copy()->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        $row = DB::selectOne(
+            'SELECT public.specialist_occupancy_conflicts(?::uuid, ?::uuid, ?::timestamp, ?::timestamp, ?::timestamp, ?::integer, ?::uuid) AS conflict',
+            [$providerId, $specialistId, $format($start), $format($end), $format(Carbon::now()),
+                app(SessionOccupancyService::class)->overtimeWindowMinutes(), $excludeBookingId]
+        );
+        return (bool) $row->conflict;
+    }
+
     /**
      * Calculate occupied interval for a booking (handles both new and legacy)
+     *
+     * FLOW-01: the per-line end comes from the canonical occupancy resolver —
+     * an active session occupies until its (possibly revised) expected finish
+     * or the bounded overtime window, and a completed / early-terminated
+     * session releases the unused part of its original reservation. Buffers
+     * are applied on top exactly as before, so occupancy is never
+     * double-counted.
      *
      * @param Booking $booking
      * @return array ['start' => Carbon, 'end' => Carbon]
      */
-    private function calculateBookingOccupiedInterval(Booking $booking): array
+    public function calculateBookingOccupiedInterval(Booking $booking): array
     {
         $service = $booking->service;
+        $occupancy = app(\App\Services\SessionOccupancyService::class);
 
-        if ($booking->bookingServices->isNotEmpty() && $booking->bookingServices->every(fn($r)=>$r->start_time && $r->end_time)) {
+        if ($booking->bookingServices->isNotEmpty()) {
             $providerBuffer = $this->resolveProviderBufferMinutes($booking->provider_id);
-            $intervals = $booking->bookingServices->sortBy('start_time')->values()->map(function ($row,$i) use ($booking, $providerBuffer) {
+            $intervals = $booking->bookingServices->sortBy('start_time')->values()->map(function ($row,$i) use ($booking, $providerBuffer, $occupancy) {
                 $line = $booking->payment_snapshot['service_lines'][$i] ?? [];
                 $bufferAfter = (int) ($line['buffer_after'] ?? $row->service?->buffer_after ?? 0);
                 if ($bufferAfter === 0 && $providerBuffer > 0) {
                     $bufferAfter = $providerBuffer;
                 }
+                $startTime = $row->start_time;
                 $endTime = $row->end_time;
-                if ($endTime->lte($row->start_time)) {
-                    $duration = (int) ($row->service?->duration ?? 60);
-                    $endTime = $row->start_time->copy()->addMinutes($duration > 0 ? $duration : 60);
+                if (!$startTime || !$endTime || $endTime->lte($startTime)) {
+                    $startTime ??= Carbon::parse($booking->date)->setTimeFromTimeString($booking->time);
+                    $authoritativeEnd = $row->session_status === 'completed'
+                        ? $row->actual_end_at
+                        : ($row->session_status === 'in_progress' ? $occupancy->occupancyEnd($row) : null);
+                    if ($authoritativeEnd) {
+                        return [
+                            'start' => $startTime->copy()->subMinutes($line['buffer_before'] ?? $row->service?->buffer_before ?? 0),
+                            'end' => $authoritativeEnd->copy()->addMinutes($bufferAfter),
+                        ];
+                    }
+                    return [
+                        'start' => $startTime->copy()->subMinutes($line['buffer_before'] ?? $row->service?->buffer_before ?? 0),
+                        'end' => Carbon::create(9999, 12, 31, 23, 59, 59, 'UTC'),
+                    ];
+                } else {
+                    // Authoritative session occupancy (revised estimate,
+                    // overtime safeguard, or released actual end).
+                    $sessionEnd = $occupancy->occupancyEnd($row);
+                    if ($sessionEnd) {
+                        $endTime = $row->session_status === 'completed'
+                            ? $sessionEnd
+                            : ($sessionEnd->gt($endTime) ? $sessionEnd : $endTime);
+                    }
                 }
                 return [
-                    'start'=>$row->start_time->copy()->subMinutes($line['buffer_before'] ?? $row->service?->buffer_before ?? 0),
+                    'start'=>$startTime->copy()->subMinutes($line['buffer_before'] ?? $row->service?->buffer_before ?? 0),
                     'end'=>$endTime->copy()->addMinutes($bufferAfter),
                 ];
             });
             return ['start'=>$intervals->min('start'),'end'=>$intervals->max('end')];
         } else {
-            // Legacy booking without BookingService records
-            // Extract date portion only to avoid double time specification
-            $dateOnly = Carbon::parse($booking->date)->toDateString();
-            $serviceStart = Carbon::parse("{$dateOnly} {$booking->time}");
-            $serviceEnd = $serviceStart->copy()->addMinutes($service->duration);
+            // A legacy row can only release capacity when it has a persisted
+            // interval. The mutable service catalogue is not historical data.
+            $serviceStart = $booking->start_time
+                ? Carbon::parse($booking->start_time)
+                : Carbon::parse(Carbon::parse($booking->date)->toDateString().' '.$booking->time);
+            $serviceEnd = $booking->end_time ? Carbon::parse($booking->end_time) : null;
+            if (!$serviceEnd || $serviceEnd->lte($serviceStart)) {
+                return [
+                    'start' => $serviceStart,
+                    'end' => Carbon::create(9999, 12, 31, 23, 59, 59, 'UTC'),
+                ];
+            }
         }
 
         return $this->calculateOccupiedInterval($serviceStart, $serviceEnd, $service);

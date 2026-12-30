@@ -9,6 +9,7 @@ import { providerRoutes } from '@/lib/routes';
 import { usePulseSnapshot } from '@/components/pulse/usePulseSnapshot';
 import PulseInteractive from '@/components/pulse/PulseInteractive';
 import FloorDisplay from '@/components/pulse/FloorDisplay';
+import DelayIntelligencePanel from '@/components/delays/DelayIntelligencePanel';
 
 export default function SalonPulsePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -89,11 +90,10 @@ export default function SalonPulsePage({ params }: { params: Promise<{ slug: str
 
   return (
     <DashboardLayout>
-      <PulseInteractive
-        snapshot={snapshot}
-        bookingsHref={routes.bookings}
-        onOpenFloorDisplay={openFloorDisplay}
-      />
+      <div className="space-y-3">
+        <DelayIntelligencePanel />
+        <PulseInteractive snapshot={snapshot} bookingsHref={routes.bookings} onOpenFloorDisplay={openFloorDisplay} />
+      </div>
     </DashboardLayout>
   );
 }

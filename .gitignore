@@ -1,0 +1,3 @@
+# Local Codex/tool session dumps; never include these in application releases.
+/k-session
+/k-session-02

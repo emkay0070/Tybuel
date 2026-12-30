@@ -121,12 +121,24 @@ function Workspace({slug}: {slug:string}) {
 
   const updateBookingMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Record<string, unknown> }) => {
-      const sessions = bookings.data?.find(row => row.id === id)?.service_sessions;
-      if (sessions?.length && (data.status === 'in_progress' || data.status === 'completed')) {
-        const starting = data.status === 'in_progress';
-        const line = sessions.find(item => item.status === (starting ? 'scheduled' : 'in_progress'));
-        if (!line) throw new Error('Refresh the appointment before continuing.');
-        return starting ? apiClient.floorStartSession(id,line.id) : apiClient.floorCompleteSession(id,line.id);
+      const booking = bookings.data?.find(row => row.id === id);
+      const sessions = booking?.sessions?.length ? booking.sessions : booking?.service_sessions ?? [];
+      if (data.status === 'in_progress') {
+        const line = sessions.find(item => item.status === 'scheduled');
+        if (!line) throw new Error('No scheduled service is available to start. Refresh the appointment and try again.');
+        return apiClient.floorStartSession(id,line.id);
+      }
+      if (data.status === 'completed') {
+        const line = sessions.find(item => item.status === 'in_progress');
+        if (!line) throw new Error('No active service is available to complete. Refresh the appointment and try again.');
+        return apiClient.floorCompleteSession(id,line.id);
+      }
+      if (data.status === 'end_early') {
+        const line = sessions.find(item => item.status === 'in_progress');
+        const reason = typeof data.reason === 'string' ? data.reason.trim() : '';
+        if (!line) throw new Error('No active service is available to end. Refresh the appointment and try again.');
+        if (reason.length < 3) throw new Error('Enter a reason of at least 3 characters.');
+        return apiClient.floorEndSessionEarly(id,line.id,reason);
       }
       return await apiClient.updateBooking(id, data);
     },
@@ -134,8 +146,11 @@ function Workspace({slug}: {slug:string}) {
       queryClient.invalidateQueries({ queryKey: ['bookings', providerId, locationId] });
     },
     onError: (error) => {
-      console.error('Failed to update booking:', error);
-      alert('Failed to update booking. Please try again.');
+      const response = (error as {response?: {data?: {message?: string; errors?: Record<string, string[]>}}})?.response?.data;
+      const validationMessage = response?.errors ? Object.values(response.errors).flat()[0] : undefined;
+      const message = validationMessage || response?.message || (error instanceof Error ? error.message : 'Please try again.');
+      console.error('Failed to update booking:', response ?? error);
+      alert(message);
     },
   });
 
@@ -164,6 +179,16 @@ function Workspace({slug}: {slug:string}) {
       data: { status: 'completed' },
     });
     setIsDrawerOpen(false);
+  };
+
+  const handleEndServiceEarly = () => {
+    if (!selectedBooking) return;
+    const reason = window.prompt('Reason for ending the service early:');
+    if (reason === null) return;
+    updateBookingMutation.mutate({
+      id: selectedBooking.id,
+      data: { status: 'end_early', reason },
+    });
   };
 
 
@@ -401,6 +426,7 @@ function Workspace({slug}: {slug:string}) {
             onCheckIn={handleCheckIn}
             onStartService={handleStartService}
             onCompleteService={handleCompleteService}
+            onEndServiceEarly={handleEndServiceEarly}
             onCancel={handleCancel}
             onReschedule={handleReschedule}
             onAssignStaff={handleAssignStaff}

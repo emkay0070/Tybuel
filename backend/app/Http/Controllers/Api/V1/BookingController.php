@@ -12,7 +12,9 @@ use App\Models\SpecialistAssignment;
 use App\Domain\Catalog\Queries\BranchCatalogQuery;
 use App\Domain\Catalog\Engines\BookingEngine;
 use App\Services\BookingService;
+use App\Services\EmployeeWorkScope;
 use App\Services\NotificationService;
+use App\Services\SessionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -33,6 +35,46 @@ class BookingController extends Controller
             ?? auth()->user()?->currentProvider()?->id;
     }
 
+    /**
+     * The shared employee ownership resolver for the current request.
+     *
+     * All own-work decisions (list, detail, floor actions, records) resolve
+     * through this one mechanism so they can never drift apart.
+     */
+    private function employeeScope(Request $request): EmployeeWorkScope
+    {
+        return EmployeeWorkScope::forProvider($this->currentProviderId($request), auth()->id());
+    }
+
+    /**
+     * Apply a generic booking status change.
+     *
+     * A status update is an authenticated human action, so it is attributed to
+     * the calling staff member rather than to the system.
+     *
+     * in_progress is never applied directly: an appointment only reaches
+     * in_progress because a real service session started. The transition is
+     * routed through the canonical SessionService (which advances the parent
+     * and stamps the start timestamp), and is rejected with a validation
+     * response when no eligible service line can be started — rather than
+     * inventing a service start.
+     */
+    private function performStatusTransition(Request $request, Booking $booking, string $newStatus, ?\App\Models\User $actor): void
+    {
+        if ($newStatus === 'in_progress') {
+            app(SessionService::class)->startNextScheduledSession($booking, $actor);
+
+            return;
+        }
+
+        $this->bookingService->transitionStatus(
+            $booking,
+            $newStatus,
+            $actor ? 'staff' : 'system',
+            $actor ? $this->employeeScope($request)->ownStaffId() : null,
+        );
+    }
+
     private function bookingBelongsToProvider(Request $request, Booking $booking): bool
     {
         $providerId = $this->currentProviderId($request);
@@ -46,118 +88,16 @@ class BookingController extends Controller
             return false;
         }
 
+        $scope = $this->employeeScope($request);
+
         // Ordinary employees (any role outside owner/manager/receptionist,
         // including unknown roles — fail closed) may only act on their OWN
         // assigned work. Managers/receptionists keep their existing authority.
-        if ($this->isOrdinaryEmployee($request)) {
-            return $this->employeeOwnsBooking($request, $booking);
+        if ($scope->isOrdinaryEmployee()) {
+            return $scope->ownsBooking($booking);
         }
 
         return true;
-    }
-
-    /** True when the caller holds no workspace-wide operational role. */
-    private function isOrdinaryEmployee(Request $request): bool
-    {
-        $providerId = $this->currentProviderId($request);
-        $userId = auth()->id();
-
-        if (!$providerId || !$userId) {
-            return true;
-        }
-
-        $role = \App\Models\ProviderUser::where('user_id', $userId)
-            ->where('provider_id', $providerId)
-            ->value('role');
-
-        return !in_array($role, ['owner', 'manager', 'receptionist'], true);
-    }
-
-    /** The caller's canonical Staff row for this provider, if linked. */
-    private function ownStaffId(Request $request): ?string
-    {
-        $providerId = $this->currentProviderId($request);
-        $userId = auth()->id();
-
-        if (!$providerId || !$userId) {
-            return null;
-        }
-
-        $staffId = \App\Models\Staff::where('provider_id', $providerId)
-            ->where('user_id', $userId)
-            ->value('id');
-
-        return $staffId ? (string) $staffId : null;
-    }
-
-    /**
-     * The Specialist rows the caller's Staff membership is actively assigned to.
-     *
-     * A booking in this workspace is attributed by `specialist_id`; the
-     * assignment flow does not populate the `staff_id` column. An employee's
-     * own work is therefore resolved through the same staff ↔ specialist link
-     * the team directory uses, rather than through `bookings.staff_id` alone.
-     *
-     * @return array<int, string>
-     */
-    private function ownSpecialistIds(Request $request): array
-    {
-        $providerId = $this->currentProviderId($request);
-        $staffId = $this->ownStaffId($request);
-
-        if (!$providerId || !$staffId) {
-            return [];
-        }
-
-        return SpecialistAssignment::where('provider_id', $providerId)
-            ->where('staff_id', $staffId)
-            ->whereIn('status', ['active', 'ACTIVE'])
-            ->pluck('specialist_id')
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
-    }
-
-    /** True when the booking is part of the caller's own assigned work. */
-    private function employeeOwnsBooking(Request $request, Booking $booking): bool
-    {
-        $ownStaffId = $this->ownStaffId($request);
-
-        if ($ownStaffId === null) {
-            return false;
-        }
-
-        if ((string) $booking->staff_id === $ownStaffId) {
-            return true;
-        }
-
-        return $booking->specialist_id !== null
-            && in_array((string) $booking->specialist_id, $this->ownSpecialistIds($request), true);
-    }
-
-    /**
-     * Restrict a bookings query to the caller's own assigned work (fail closed).
-     * Matches the employee's Staff row directly, or any specialist their active
-     * assignment covers.
-     */
-    private function scopeToOwnWork($query, Request $request): void
-    {
-        $ownStaffId = $this->ownStaffId($request);
-
-        if ($ownStaffId === null) {
-            $query->whereRaw('1 = 0');
-            return;
-        }
-
-        $specialistIds = $this->ownSpecialistIds($request);
-
-        $query->where(function ($q) use ($ownStaffId, $specialistIds) {
-            $q->where('staff_id', $ownStaffId);
-            if ($specialistIds !== []) {
-                $q->orWhereIn('specialist_id', $specialistIds);
-            }
-        });
     }
 
     public function index(Request $request): JsonResponse
@@ -187,7 +127,8 @@ class BookingController extends Controller
             $query->where('location_id', $locationId);
         }
 
-        $ownOnly = $this->isOrdinaryEmployee($request);
+        $scope = $this->employeeScope($request);
+        $ownOnly = $scope->isOrdinaryEmployee();
 
         // An explicit staff filter is a workspace-wide (owner/manager/
         // receptionist) affordance. For an ordinary employee the server-side
@@ -200,7 +141,7 @@ class BookingController extends Controller
         // Ordinary employees only ever see their OWN assigned bookings —
         // enforced server-side regardless of any client-supplied filter.
         if ($ownOnly) {
-            $this->scopeToOwnWork($query, $request);
+            $scope->applyToBookingsQuery($query);
         }
 
         if ($request->has('date')) {
@@ -262,7 +203,7 @@ class BookingController extends Controller
         // walk-ins) is restricted to roles that already hold operational
         // authority — owner, manager, receptionist. Ordinary employees are
         // denied regardless of payload shape (fail closed, no info leak).
-        if ($this->isOrdinaryEmployee($request)) {
+        if ($this->employeeScope($request)->isOrdinaryEmployee()) {
             return response()->json(['message' => 'You do not have permission to create bookings.'], 403);
         }
 
@@ -638,12 +579,12 @@ class BookingController extends Controller
                                 $booking = $booking->fresh(['location', 'customer', 'specialist', 'service', 'staff', 'resolution']);
                             } else {
                                 // For statuses not mapped to outcomes (e.g., in_progress), use regular transition
-                                $this->bookingService->transitionStatus($booking, $validated['status']);
+                                $this->performStatusTransition($request, $booking, $validated['status'], $request->user());
                                 $booking = $booking->fresh(['location', 'customer', 'specialist', 'service', 'staff']);
                             }
                         } else {
                             // Regular status transition for non-needs_resolution bookings
-                            $this->bookingService->transitionStatus($booking, $validated['status']);
+                            $this->performStatusTransition($request, $booking, $validated['status'], $request->user());
                             $booking = $booking->fresh(['location', 'customer', 'specialist', 'service', 'staff']);
                         }
                     } catch (\Illuminate\Validation\ValidationException $e) {
@@ -694,18 +635,18 @@ class BookingController extends Controller
                             $outcomeMap[$validated['status']],
                             $this->mapStatusToReasonCode($validated['status']),
                             'staff',
-                            $actor?->id,
+                            $this->employeeScope($request)->ownStaffId(),
                             ['notes' => $validated['notes'] ?? null]
                         );
                         $booking = $booking->fresh(['location', 'customer', 'specialist', 'service', 'staff', 'resolution']);
                     } else {
                         // For statuses not mapped to outcomes (e.g., in_progress), use regular transition
-                        $this->bookingService->transitionStatus($booking, $validated['status']);
+                        $this->performStatusTransition($request, $booking, $validated['status'], $request->user());
                         $booking = $booking->fresh(['location', 'customer', 'specialist', 'service', 'staff']);
                     }
                 } else {
                     // Regular status transition for non-needs_resolution bookings
-                    $this->bookingService->transitionStatus($booking, $validated['status']);
+                    $this->performStatusTransition($request, $booking, $validated['status'], $request->user());
                     $booking = $booking->fresh(['location', 'customer', 'specialist', 'service', 'staff']);
                 }
             } catch (\Illuminate\Validation\ValidationException $e) {

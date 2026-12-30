@@ -163,6 +163,33 @@ return [
             ],
         ],
 
+        // ───────────────────────────────────────────────────────────────────
+        // TYBUEL — one-off PostgreSQL superuser CLI connection
+        //
+        // Role: postgres (existing PostgreSQL superuser)
+        // Purpose: exceptional, explicitly authorized administrative DDL only.
+        // Supply TYBUEL_SUPERUSER_DB_* only to the one-off CLI process.
+        // Never place these credentials in the web / worker environment or
+        // build a production config cache while they are present.
+        // This connection is never a default or runtime fallback.
+        // ───────────────────────────────────────────────────────────────────
+        'pgsql_tybuel_superuser' => [
+            'driver' => 'pgsql',
+            'host' => env('TYBUEL_SUPERUSER_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('TYBUEL_SUPERUSER_DB_PORT', env('DB_PORT', '5432')),
+            'database' => env('TYBUEL_SUPERUSER_DB_DATABASE', 'tybuel'),
+            'username' => env('TYBUEL_SUPERUSER_DB_USERNAME', ''),
+            'password' => env('TYBUEL_SUPERUSER_DB_PASSWORD', ''),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'disable'),
+            'options' => [
+                PDO::ATTR_EMULATE_PREPARES => true,
+            ],
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

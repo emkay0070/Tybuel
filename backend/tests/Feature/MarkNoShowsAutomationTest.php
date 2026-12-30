@@ -9,6 +9,8 @@ use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Provider;
 use App\Models\Service;
+use App\Models\Specialist;
+use App\Models\SpecialistAssignment;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -305,6 +307,54 @@ class MarkNoShowsAutomationTest extends TestCase
         $this->assertSame('resolved', $fresh->operational_state);
         $this->assertDatabaseHas('booking_activities', [
             'booking_id' => $booking->id,
+            'type' => 'no_show_marked',
+        ]);
+    }
+
+    public function test_a_business_caused_queue_delay_does_not_mark_the_next_customer_as_a_no_show(): void
+    {
+        $provider = Provider::factory()->create();
+        $location = Location::factory()->create(['provider_id' => $provider->id, 'timezone' => 'UTC']);
+        $service = Service::factory()->create(['provider_id' => $provider->id, 'duration' => 60]);
+        $specialist = Specialist::factory()->create(['active' => true]);
+        SpecialistAssignment::factory()->create([
+            'provider_id' => $provider->id,
+            'location_id' => $location->id,
+            'specialist_id' => $specialist->id,
+            'status' => 'ACTIVE',
+        ]);
+        $customer = Customer::factory()->create();
+
+        $running = Booking::create([
+            'provider_id' => $provider->id, 'location_id' => $location->id,
+            'customer_id' => $customer->id, 'specialist_id' => $specialist->id,
+            'service_id' => $service->id, 'date' => '2026-12-25',
+            'time' => '10:00:00', 'status' => 'in_progress',
+        ]);
+        BookingServiceModel::create([
+            'booking_id' => $running->id, 'service_id' => $service->id,
+            'start_time' => '2026-12-25 10:00:00', 'end_time' => '2026-12-25 11:00:00',
+            'started_at' => '2026-12-25 10:00:00', 'expected_finish_at' => '2026-12-25 12:30:00',
+            'session_status' => 'in_progress',
+        ]);
+
+        $delayed = Booking::create([
+            'provider_id' => $provider->id, 'location_id' => $location->id,
+            'customer_id' => Customer::factory()->create()->id,
+            'specialist_id' => $specialist->id, 'service_id' => $service->id,
+            'date' => '2026-12-25', 'time' => '11:00:00', 'status' => 'confirmed',
+        ]);
+        BookingServiceModel::create([
+            'booking_id' => $delayed->id, 'service_id' => $service->id,
+            'start_time' => '2026-12-25 11:00:00', 'end_time' => '2026-12-25 12:00:00',
+            'session_status' => 'scheduled',
+        ]);
+
+        $this->artisan('bookings:mark-no-shows')->assertExitCode(0);
+
+        $this->assertSame('confirmed', $delayed->fresh()->status);
+        $this->assertDatabaseMissing('booking_activities', [
+            'booking_id' => $delayed->id,
             'type' => 'no_show_marked',
         ]);
     }

@@ -143,15 +143,16 @@ class SessionApiTest extends TestCase
         Carbon::setTestNow();
     }
 
-    public function test_expected_end_at_respects_location_duration_override()
+    public function test_expected_end_at_uses_the_persisted_booked_interval_after_catalogue_changes()
     {
         ['bookingService' => $bookingService, 'location' => $location, 'service' => $service] = $this->createBookingWithSession();
 
-        // Insert location service override
+        // A catalogue override changed after the booking cannot rewrite the
+        // booked historical interval of 10:00–11:00.
         \DB::table('location_service')->insert([
             'location_id' => $location->id,
             'service_id' => $service->id,
-            'duration_override' => 90, // 90 minutes instead of base 60
+            'duration_override' => 90,
         ]);
 
         $startTime = Carbon::parse('2026-12-01 10:00:00');
@@ -162,7 +163,7 @@ class SessionApiTest extends TestCase
 
         $data = $response->json();
         $expectedEnd = Carbon::parse($data['expected_end_at']);
-        $calculatedEnd = $startTime->copy()->addMinutes(90); // Should use override
+        $calculatedEnd = $startTime->copy()->addMinutes(60);
 
         $this->assertEquals($calculatedEnd, $expectedEnd);
 

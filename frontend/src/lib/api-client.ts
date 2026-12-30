@@ -2011,6 +2011,17 @@ class ApiClient {
     return response.data;
   }
 
+  /** POST /bookings/{id}/services/{bookingServiceId}/end-early — end an active service session with a reason */
+  async floorEndSessionEarly(bookingId: string, bookingServiceId: string, reason: string) {
+    const config = { includeLocationContext: true } as unknown as CustomAxiosRequestConfig;
+    const response = await this.client.post(
+      `/v1/bookings/${bookingId}/services/${bookingServiceId}/end-early`,
+      { reason },
+      config
+    );
+    return response.data;
+  }
+
   /** POST /floor/recovery/{id}/assign — safely move waiting customer into released slot */
   async assignFloorRecovery(recommendationId: string) {
     const config: CustomAxiosRequestConfig = { includeLocationContext: true } as any;

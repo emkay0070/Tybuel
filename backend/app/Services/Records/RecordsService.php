@@ -10,6 +10,7 @@ use App\Models\BookingService;
 use App\Models\Media;
 use App\Models\Provider;
 use App\Models\Transaction;
+use App\Services\EmployeeWorkScope;
 use App\Services\Finance\BookingObligations;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -59,9 +60,16 @@ class RecordsService
         return $scope['location_id'] ?? null;
     }
 
-    private function ownStaff(array $scope): ?string
+    /**
+     * Apply the caller's own-work scope to a query that selects bookings. The
+     * predicate is the shared one (Staff row or active Specialist Assignment),
+     * so records ownership can never drift from the booking list/detail, and it
+     * never widens access: an own-only caller with neither linkage matches
+     * nothing.
+     */
+    private function applyOwnWork($query, array $scope, string $staffColumn = 'staff_id', string $specialistColumn = 'specialist_id'): void
     {
-        return !empty($scope['own_only']) ? ($scope['own_staff_id'] ?? '__none__') : null;
+        EmployeeWorkScope::applyScopeToQuery($query, $scope, $staffColumn, $specialistColumn);
     }
 
     // ----------------------------------------------------------------------
@@ -85,9 +93,10 @@ class RecordsService
         if ($loc = $this->specificLocation($scope)) {
             $q->where('location_id', $loc);
         }
-        if ($own = $this->ownStaff($scope)) {
-            $q->where('staff_id', $own);
-        }
+
+        // Own-work scope (staff row or active specialist assignment); no-op for
+        // workspace-wide roles.
+        $this->applyOwnWork($q, $scope);
 
         if (!empty($filters['q'])) {
             $search = $filters['q'];
@@ -124,8 +133,6 @@ class RecordsService
 
     public function financialQuery(array $scope, array $filters): Builder
     {
-        $own = $this->ownStaff($scope);
-
         $q = Transaction::query()
             ->with(['booking:id,date,time,status,customer_id,location_id', 'customer:id,name,phone', 'paymentMethod'])
             ->where('provider_id', $scope['provider_id'])
@@ -133,9 +140,10 @@ class RecordsService
 
         // Ordinary employees may only read financial movements attached to their
         // OWN bookings. Centralised retrieval must never broaden access, so the
-        // same own-staff predicate used everywhere else is applied here too.
-        if ($own) {
-            $q->whereHas('booking', fn ($b) => $b->where('staff_id', $own));
+        // same shared own-work predicate used everywhere else is applied here
+        // too — and it is applied to the related booking, never unrestricted.
+        if (!empty($scope['own_only'])) {
+            $q->whereHas('booking', fn ($b) => $this->applyOwnWork($b, $scope));
         }
 
         if (!empty($filters['type_csv'])) {
@@ -162,7 +170,6 @@ class RecordsService
     public function serviceQuery(array $scope, array $filters): Builder
     {
         $loc = $this->specificLocation($scope);
-        $own = $this->ownStaff($scope);
 
         $q = BookingService::query()
             ->with([
@@ -170,14 +177,14 @@ class RecordsService
                 'booking:id,provider_id,location_id,staff_id,status,date,time,customer_id',
                 'booking.customer:id,name',
             ])
-            ->whereHas('booking', function ($b) use ($scope, $loc, $own) {
+            ->whereHas('booking', function ($b) use ($scope, $loc) {
                 $b->where('provider_id', $scope['provider_id']);
                 if ($loc) {
                     $b->where('location_id', $loc);
                 }
-                if ($own) {
-                    $b->where('staff_id', $own);
-                }
+                // Own-work scope resolves through the parent booking (staff row
+                // or active specialist assignment) — never the service line.
+                $this->applyOwnWork($b, $scope);
             });
 
         if (!empty($filters['session_status'])) {
@@ -251,13 +258,13 @@ class RecordsService
     {
         $pid = $scope['provider_id'];
         $loc = $this->specificLocation($scope);
-        $own = $this->ownStaff($scope);
+        $ownOnly = !empty($scope['own_only']);
 
         $bookings = DB::table('bookings as b')
             ->leftJoin('customers as bc', 'bc.id', '=', 'b.customer_id')
             ->where('b.provider_id', $pid)
             ->when($loc, fn ($q) => $q->where('b.location_id', $loc))
-            ->when($own, fn ($q) => $q->where('b.staff_id', $own))
+            ->when($ownOnly, fn ($q) => $this->applyOwnWork($q, $scope, 'b.staff_id', 'b.specialist_id'))
             ->selectRaw(
                 "b.id::text as id, 'booking' as record_type, " .
                 "COALESCE(bc.name,'') as title, COALESCE(bc.phone,'') as subtitle, " .
@@ -269,10 +276,13 @@ class RecordsService
 
         $financials = DB::table('transactions as t')
             ->where('t.provider_id', $pid)
-            // Own-staff scope mirrors the typed financial list: an ordinary
-            // employee only ever sees movements tied to their own bookings.
-            ->when($own, fn ($q) => $q->whereExists(fn ($sub) => $sub->select(DB::raw(1))->from('bookings as ob')
-                ->whereColumn('ob.id', 't.booking_id')->where('ob.staff_id', $own)))
+            // Own-work scope mirrors the typed financial list: an ordinary
+            // employee only ever sees movements tied to their own bookings
+            // (staff row or active specialist assignment).
+            ->when($ownOnly, fn ($q) => $q->whereExists(function ($sub) use ($scope) {
+                $sub->select(DB::raw(1))->from('bookings as ob')->whereColumn('ob.id', 't.booking_id');
+                $this->applyOwnWork($sub, $scope, 'ob.staff_id', 'ob.specialist_id');
+            }))
             ->when($loc, fn ($q) => $q->where(fn ($x) => $x
                 ->whereExists(fn ($sub) => $sub->select(DB::raw(1))->from('bookings as tb')
                     ->whereColumn('tb.id', 't.booking_id')->where('tb.location_id', $loc))
@@ -289,7 +299,7 @@ class RecordsService
             ->leftJoin('services as sv', 'sv.id', '=', 'bs.service_id')
             ->where('sb.provider_id', $pid)
             ->when($loc, fn ($q) => $q->where('sb.location_id', $loc))
-            ->when($own, fn ($q) => $q->where('sb.staff_id', $own))
+            ->when($ownOnly, fn ($q) => $this->applyOwnWork($q, $scope, 'sb.staff_id', 'sb.specialist_id'))
             ->selectRaw(
                 "bs.id::text as id, 'service' as record_type, " .
                 "COALESCE(sv.name,'') as title, sb.status as subtitle, " .

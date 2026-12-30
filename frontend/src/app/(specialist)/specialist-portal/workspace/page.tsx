@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { apiClient } from '@/lib/api-client';
+import FlowEmbeddedSession from '@/components/flow/FlowEmbeddedSession';
+import DelayIntelligencePanel from '@/components/delays/DelayIntelligencePanel';
 import { specialistWorkspaceApi } from '@/services/specialist/api/workspace';
 import { BreakWidget, SpecialistStatusPill, type SpecialistFloorState } from '@/components/specialist/BreakWidget';
 import {
@@ -82,6 +84,8 @@ export default function WorkspacePage() {
 
           return {
             id: b.id,
+            providerId: b.provider_id,
+            locationId: b.location_id,
             date: b.date,
             time: b.time,
             customer: b.customer?.name || 'Walk-in',
@@ -90,6 +94,8 @@ export default function WorkspacePage() {
             // Explicit targets: start the next scheduled line, complete the running one
             nextScheduledId: nextScheduled?.id || null,
             activeSessionId: activeSession?.id || null,
+            activeLine: activeSession ? lines.find((line: any) => line.id === activeSession.id) : null,
+            customerPhone: b.customer?.phone ?? null,
             bookingServiceId: nextScheduled?.id || activeSession?.id || null,
             sessionStatus: sessionStatus,
             sessionStartedAt: sessionStartedAt(lines),
@@ -126,15 +132,6 @@ export default function WorkspacePage() {
     d.setHours(parseInt(h, 10));
     d.setMinutes(parseInt(m, 10));
     return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  };
-
-  const getSessionDuration = (startedAt: string) => {
-    if (!startedAt) return null;
-    const start = new Date(startedAt);
-    const now = new Date();
-    const diffMs = now.getTime() - start.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    return `${diffMins} min`;
   };
 
   const handleStartSession = async (bookingServiceId: string) => {
@@ -204,6 +201,7 @@ export default function WorkspacePage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      <DelayIntelligencePanel audience="specialist" />
       {/* Greeting */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -356,9 +354,24 @@ export default function WorkspacePage() {
                   <p className="text-sm text-ink-soft">{appointment.service}</p>
                   {appointment.status === 'in-progress' && appointment.sessionStartedAt && (
                     <p className="text-xs text-blue-400 font-mono mt-1">
-                      In session · {getSessionDuration(appointment.sessionStartedAt)}
+                      In session
                     </p>
                   )}
+                  {appointment.activeLine && appointment.sessionStartedAt && <FlowEmbeddedSession value={{
+                    actor: 'specialist', bookingId: appointment.id, serviceLineId: appointment.activeLine.id,
+                    providerId: appointment.providerId, specialistId: specialist?.id, workspaceRoot: '/specialist-portal',
+                    workspaceLabel: currentWorkplace ? [currentWorkplace.provider_name, currentWorkplace.location_name].filter(Boolean).join(' · ') : null,
+                    originPath: '/specialist-portal/workspace', startedAt: appointment.activeLine.started_at,
+                    originalStartAt: appointment.activeLine.queue_projection?.original_start || appointment.activeLine.start_time,
+                    originalFinishAt: appointment.activeLine.queue_projection?.original_finish || appointment.activeLine.end_time,
+                    bookedDurationSeconds: appointment.activeLine.queue_projection?.original_start && appointment.activeLine.queue_projection?.original_finish
+                      ? (new Date(appointment.activeLine.queue_projection.original_finish).getTime() - new Date(appointment.activeLine.queue_projection.original_start).getTime()) / 1000
+                      : null,
+                    expectedFinishAt: appointment.activeLine.expected_finish_at,
+                    estimateRevisedAt: appointment.activeLine.estimate_revised_at,
+                    estimateRevised: appointment.activeLine.estimate_finish_revised ?? appointment.activeLine.estimate_revised,
+                    customerName: appointment.customer, customerPhone: appointment.customerPhone, serviceName: appointment.service,
+                  }} />}
                   {appointment.status === 'cancelled' && (
                     <p className="text-xs text-bad mt-1">Cancelled</p>
                   )}

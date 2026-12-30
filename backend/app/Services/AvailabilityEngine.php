@@ -56,6 +56,23 @@ class AvailabilityEngine
     ): AvailabilityResult {
         $ctx = new ProviderLocationContext($providerId, $locationId);
         if ($sequence) return $this->computeAvailableSlots($ctx,$date,$serviceId,$specialistId,$slotGranularity,$sequence,$exclude);
+
+        // Service occupancy can change in another workplace when a Specialist
+        // session starts, ends or is revised. A local workplace cache cannot
+        // be invalidated safely without revealing all assignment contexts, so
+        // service-specific and Specialist-specific results are derived fresh.
+        if ($specialistId || $serviceId) {
+            return $this->computeAvailableSlots($ctx, $date, $serviceId, $specialistId, $slotGranularity, [], $exclude);
+        }
+
+        // FLOW-01: a session in OVERTIME occupies on a rolling, time-derived
+        // window. A cached snapshot would freeze that window and advertise
+        // availability the safeguard is meant to protect, so such contexts
+        // are computed fresh instead of being read from / written to cache.
+        if ($this->hasOvertimeSession($ctx, $date, $specialistId)) {
+            return $this->computeAvailableSlots($ctx, $date, $serviceId, $specialistId, $slotGranularity);
+        }
+
         $cacheKey = $this->getContextCacheKey($ctx, $date, $serviceId, $specialistId);
 
         $cachedData = Cache::remember($cacheKey, 300, function () use (
@@ -208,21 +225,6 @@ class AvailabilityEngine
 
         if ($exclude) $existingBookings = array_filter($existingBookings, fn($b)=>($b['id'] ?? null) !== $exclude);
 
-        // Get live session extensions as an operational extension layer
-        $liveSessionExtensions = $this->getLiveSessionExtensionsByContext($ctx, $date, $specialistId);
-
-        // Apply live session extensions to existing booking blocks
-        foreach ($existingBookings as &$booking) {
-            if (isset($liveSessionExtensions[$booking['id']])) {
-                $liveEnd = $liveSessionExtensions[$booking['id']];
-                $bookingEnd = $booking['end_time'];
-                if ($liveEnd > $bookingEnd) {
-                    $booking['end_time'] = $liveEnd;
-                }
-            }
-        }
-        unset($booking);
-
         $availableSpecialists = []; // Disabled legacy specialist_schedules query
 
         $timezone = $ctx->timezone ?? $location?->timezone ?? $provider->timezone ?? 'Africa/Kampala';
@@ -238,6 +240,39 @@ class AvailabilityEngine
             sequence: $sequence,
             location: $location
         );
+
+        // RLS correctly hides other organizations' booking rows, so it cannot
+        // be used alone for global Specialist capacity. Ask the database's
+        // boolean-only definer check for each candidate interval. It returns
+        // no booking identifiers or customer information.
+        if ($specialistId && $service) {
+            $bufferBefore = (int) ($service->buffer_before ?? 0);
+            $bufferAfter = (int) ($service->buffer_after ?? 0);
+            if ($location) {
+                $resolved = (new LocationServiceCatalogResolver())->queryAllServices($location)
+                    ->where('services.id', $service->id)->first();
+                $bufferBefore = (int) ($resolved?->pivot_buffer_before_override ?? $bufferBefore);
+                $bufferAfter = (int) ($resolved?->pivot_buffer_after_override ?? $bufferAfter);
+            }
+            if ($bufferAfter === 0) {
+                $bufferAfter = app(BookingConflictService::class)->resolveProviderBufferMinutes($ctx->providerId);
+            }
+            $slots = $slots->map(function (array $slot) use ($ctx, $specialistId, $service, $timezone, $bufferBefore, $bufferAfter) {
+                $start = Carbon::parse($slot['start'], $timezone)->subMinutes($bufferBefore);
+                $end = Carbon::parse($slot['start'], $timezone)->addMinutes(
+                    (int) $service->duration + $bufferBefore + $bufferAfter
+                );
+                if (app(BookingConflictService::class)->hasGlobalSpecialistConflict(
+                    $ctx->providerId,
+                    $specialistId,
+                    $start,
+                    $end
+                )) {
+                    $slot['available'] = false;
+                }
+                return $slot;
+            });
+        }
 
         return $this->finalizeResult(
             [
@@ -462,9 +497,8 @@ class AvailabilityEngine
         try {
             $loadBookingServices = function () use ($ctx, $date, $specialistId) {
                 return \App\Models\BookingService::with(['booking', 'service'])
-                    ->whereHas('booking', function ($q) use ($ctx, $date) {
-                        $q->where('provider_id', $ctx->providerId)
-                          ->where('date', $date)
+                    ->whereHas('booking', function ($q) use ($ctx, $date, $specialistId) {
+                        $q->where('date', $date)
                           ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment','arrived','waiting','in_progress'])
                           ->where(function ($query) {
                               // Lifecycle-aware check for reserved status
@@ -473,14 +507,20 @@ class AvailabilityEngine
                                     ->orWhere('slot_locked_until', '>', Carbon::now());
                           });
 
-                        if ($ctx->locationId) {
-                            $q->where('location_id', $ctx->locationId);
-                        }
-                    })
-                    ->when($specialistId, function ($q) use ($specialistId) {
-                        $q->whereHas('booking', function ($q) use ($specialistId) {
+                        if ($specialistId) {
+                            // FLOW-01: professional occupancy follows the GLOBAL
+                            // specialist identity — the same professional is never
+                            // treated as free at another location or provider just
+                            // because the workplaces differ. Tenant visibility stays
+                            // bounded by row-level security.
                             $q->where('specialist_id', $specialistId);
-                        });
+                        } else {
+                            $q->where('provider_id', $ctx->providerId);
+
+                            if ($ctx->locationId) {
+                                $q->where('location_id', $ctx->locationId);
+                            }
+                        }
                     })
                     ->get();
             };
@@ -501,45 +541,22 @@ class AvailabilityEngine
                 $bookingServices = $loadBookingServices();
             }
 
-            $result = $bookingServices->map(function ($bs) use ($location, $ctx) {
-                $startTime = $bs->start_time;
-                $endTime = $bs->end_time;
-                $providerBuffer = app(BookingConflictService::class)->resolveProviderBufferMinutes($ctx->providerId);
-
-                // If end_time is missing or invalid (<= start_time), calculate it with the booking's own service buffers
-                if ((!$endTime || ($startTime && $endTime->lte($startTime))) && $bs->service) {
-                    $bufferBefore = $bs->service->buffer_before ?? 0;
-                    $bufferAfter = $bs->service->buffer_after ?? 0;
-
-                    // Apply location-specific buffer overrides if available
-                    if ($location && $bs->service) {
-                        $catalogResolver = new LocationServiceCatalogResolver();
-                        $resolvedService = $catalogResolver->queryAllServices($location)
-                            ->where('services.id', $bs->service->id)
-                            ->first();
-                        $bufferBefore = $resolvedService?->pivot_buffer_before_override ?? $bufferBefore;
-                        $bufferAfter = $resolvedService?->pivot_buffer_after_override ?? $bufferAfter;
-                    }
-                    if ((int) $bufferAfter === 0 && $providerBuffer > 0) {
-                        $bufferAfter = $providerBuffer;
-                    }
-
-                    $totalDuration = ($bs->service->duration ?? 60) + $bufferBefore + $bufferAfter;
-                    $endTime = $startTime->copy()->addMinutes($totalDuration);
-                } elseif ($endTime && $providerBuffer > 0) {
-                    // Ensure Booking Rules buffer between consecutive appointments blocks adjacent windows
-                    $serviceBufferAfter = (int) ($bs->service?->buffer_after ?? 0);
-                    if ($serviceBufferAfter === 0) {
-                        $endTime = $endTime->copy()->addMinutes($providerBuffer);
-                    }
+            // One projection per Specialist queue keeps each slot check
+            // consistent with the same cascading sequence. Only rows visible
+            // under the current RLS context reach this API; cross-workplace
+            // conflicts remain a boolean-only database check below.
+            $projections = app(ServiceQueueProjectionService::class)->project($bookingServices);
+            $result = $bookingServices->map(function ($bs) use ($projections) {
+                $projection = $projections[$bs->id] ?? null;
+                if (!$projection) {
+                    return null;
                 }
-
                 return [
                     'id' => $bs->booking->id,
-                    'start_time' => $startTime ? $startTime->format('Y-m-d H:i:s') : null,
-                    'end_time' => $endTime ? $endTime->format('Y-m-d H:i:s') : null,
+                    'start_time' => $projection['occupied_start']->format('Y-m-d H:i:s'),
+                    'end_time' => $projection['occupied_finish']->format('Y-m-d H:i:s'),
                 ];
-            })->toArray();
+            })->filter()->values()->toArray();
 
             // Inject ad-hoc SpecialistBreaks as blocked slots if a specialist is resolved
             if ($specialistId) {
@@ -575,67 +592,65 @@ class AvailabilityEngine
     }
 
     /**
-     * Get live session extensions for in-progress sessions.
-     * This is an operational extension layer over existing Booking reservations.
-     * It only extends occupancy when live execution exceeds the scheduled reservation.
+     * FLOW-01 — does this context have a session in OVERTIME?
      *
-     * Returns a map of booking_id -> extended_end_time for bookings that need extension.
+     * An overtime session occupies on a rolling, time-derived window, so its
+     * availability must never be served from (or stored in) the timed cache
+     * snapshot: the snapshot would freeze the window and advertise capacity
+     * the uncertainty safeguard exists to protect.
      *
-     * @param string $salonId
-     * @param string $date
-     * @param string|null $specialistId
-     * @return array
+     * The expected finish is evaluated in SQL from the same canonical rule
+     * the PHP resolver uses: revised estimate when present, otherwise actual
+     * start + originally booked line interval.
      */
-    private function getLiveSessionExtensionsByContext(
+    private function hasOvertimeSession(
         ProviderLocationContext $ctx,
         string $date,
         ?string $specialistId = null
-    ): array {
-        $query = \App\Models\BookingService::whereHas('booking', function ($q) use ($ctx, $date, $specialistId) {
-            $q->where('provider_id', $ctx->providerId)
-              ->where('date', $date);
+    ): bool {
+        try {
+            $load = function () use ($ctx, $date, $specialistId) {
+                return \App\Models\BookingService::where('session_status', 'in_progress')
+                    ->whereNotNull('started_at')
+                    ->whereNull('actual_end_at')
+                    ->whereHas('booking', function ($q) use ($ctx, $date, $specialistId) {
+                        $q->where('date', $date)
+                          ->where('status', 'in_progress');
 
-            if ($ctx->locationId) {
-                $q->where('location_id', $ctx->locationId);
+                        if ($specialistId) {
+                            // Global professional identity (FLOW-01).
+                            $q->where('specialist_id', $specialistId);
+                        } else {
+                            $q->where('provider_id', $ctx->providerId);
+                            if ($ctx->locationId) {
+                                $q->where('location_id', $ctx->locationId);
+                            }
+                        }
+                    })
+                    ->whereRaw(
+                        "COALESCE(expected_finish_at, started_at + COALESCE(end_time - start_time, interval '60 minutes')) < ?",
+                        [now()]
+                    )
+                    ->exists();
+            };
+
+            $currentOrg = null;
+            try {
+                $currentOrg = \DB::selectOne("SELECT NULLIF(current_setting('app.current_organization_id', true), '') AS org_id")?->org_id;
+            } catch (\Throwable) {
+                $currentOrg = null;
             }
 
-            if ($specialistId) {
-                $q->where('specialist_id', $specialistId);
-            }
-        })->where('session_status', 'in_progress')
-          ->whereNotNull('started_at')
-          ->where(function ($q) {
-              $q->whereNull('actual_end_at')
-                  ->orWhere('actual_end_at', '>=', Carbon::now());
-          });
-
-        $sessions = $query->with(['booking', 'service'])->get();
-
-        $extensions = [];
-        foreach ($sessions as $session) {
-            $location = $ctx->locationId ? \App\Models\Location::find($ctx->locationId) : null;
-
-            if (!$location) {
-                $effectiveDuration = $session->service->duration;
-            } else {
-                $catalogResolver = new \App\Services\LocationServiceCatalogResolver();
-                $resolvedService = $catalogResolver->queryAllServices($location)
-                    ->where('services.id', $session->service_id)
-                    ->first();
-
-                $effectiveDuration = $resolvedService
-                    ? ($resolvedService->pivot_duration_override ?? $resolvedService->duration)
-                    : $session->service->duration;
+            $providerOrgId = $currentOrg ?: \App\Models\Provider::whereKey($ctx->providerId)->value('organization_id');
+            if (!$currentOrg && $providerOrgId) {
+                return (bool) \App\Support\RlsContext::run($providerOrgId, $load);
             }
 
-            $expectedEnd = $session->started_at->addMinutes($effectiveDuration);
-            $actualEnd   = $session->actual_end_at ?? Carbon::now();
-            $liveEnd     = $actualEnd->gt($expectedEnd) ? $actualEnd : $expectedEnd;
-
-            $extensions[$session->booking_id] = $liveEnd->format('H:i:s');
+            return (bool) $load();
+        } catch (\Throwable $e) {
+            \Log::warning('hasOvertimeSession fallback', ['error' => $e->getMessage()]);
+            return false;
         }
-
-        return $extensions;
     }
 
     private function getAvailableSpecialistsByContext(

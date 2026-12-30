@@ -35,6 +35,21 @@ class NotificationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $specialistAccount = auth('specialist')->user();
+        if ($specialistAccount) {
+            $query = Notification::query();
+            if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'specialist_id')) {
+                $query->where('specialist_id', $specialistAccount->specialist_id);
+            } else {
+                $query->whereJsonContains('data->audience_specialist_id', $specialistAccount->specialist_id);
+            }
+            $query->orderByDesc('created_at');
+            $unread = clone $query;
+            return response()->json([
+                'notifications' => $query->paginate(20),
+                'unread_count' => $unread->whereNull('read_at')->count(),
+            ]);
+        }
         [$user, $customer] = $this->classifyPrincipal(auth()->user(), auth()->guard('portal')->user());
 
         $query = Notification::query();
@@ -81,6 +96,16 @@ class NotificationController extends Controller
     {
         $notification = Notification::findOrFail($id);
 
+        $specialistAccount = auth('specialist')->user();
+        if ($specialistAccount) {
+            $audience = \Illuminate\Support\Facades\Schema::hasColumn('notifications', 'specialist_id')
+                ? $notification->specialist_id
+                : ($notification->data['audience_specialist_id'] ?? null);
+            abort_unless((string) $audience === (string) $specialistAccount->specialist_id, 403);
+            $notification->markAsRead();
+            return response()->json(['message' => 'Notification marked as read']);
+        }
+
         [$user, $customer] = $this->classifyPrincipal(auth()->user(), auth()->guard('portal')->user());
         
         // Check authorization based on user type and provider context
@@ -105,6 +130,14 @@ class NotificationController extends Controller
 
     public function markAllAsRead(): JsonResponse
     {
+        $specialistAccount = auth('specialist')->user();
+        if ($specialistAccount) {
+            $query = Notification::query();
+            if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'specialist_id')) $query->where('specialist_id', $specialistAccount->specialist_id);
+            else $query->whereJsonContains('data->audience_specialist_id', $specialistAccount->specialist_id);
+            $query->whereNull('read_at')->update(['read_at' => now()]);
+            return response()->json(['message' => 'All notifications marked as read']);
+        }
         [$user, $customer] = $this->classifyPrincipal(auth()->user(), auth()->guard('portal')->user());
 
         $query = Notification::query();

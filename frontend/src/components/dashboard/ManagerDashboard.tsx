@@ -19,6 +19,7 @@ import { useRole } from '@/contexts/RoleContext';
 import { useCategory } from '@/contexts/CategoryContext';
 import { providerRoutes } from '@/lib/routes';
 import WalkInModal from '@/components/booking/WalkInModal';
+import DelayIntelligencePanel from '@/components/delays/DelayIntelligencePanel';
 import FloatingControlCentre, { type ControlCentreAction } from '@/components/ui/FloatingControlCentre';
 import type { ApiBooking } from '@/app/[slug]/(business)/dashboard/page';
 import { isActiveSessionRow, isBetweenServiceRow, type PulseBooking } from '@/components/pulse/usePulseSnapshot';
@@ -703,6 +704,7 @@ export default function ManagerDashboard({
 
   return (
     <div className="mx-auto max-w-6xl min-w-0 space-y-4 px-1.5 py-2 pb-28 text-ink tabular-nums sm:p-4 lg:pb-10">
+      <DelayIntelligencePanel />
       {/* Top context bar: manual view switcher distinct from actual operating state */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">

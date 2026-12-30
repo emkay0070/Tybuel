@@ -1492,7 +1492,22 @@ class SpecialistPortalController extends Controller
         }
 
         try {
-            $booking = $bookingService->transitionStatus($booking, $request->status);
+            if ($request->status === 'in_progress') {
+                // An appointment only reaches in_progress because a real service
+                // session started — route through the canonical SessionService,
+                // or reject when there is no eligible service line to begin.
+                app(\App\Services\SessionService::class)->startNextScheduledSession($booking, $account);
+                $booking = $booking->fresh();
+            } else {
+                // A specialist-driven transition is a human action and must be
+                // attributed to the authenticated specialist, not the system.
+                $booking = $bookingService->transitionStatus(
+                    $booking,
+                    $request->status,
+                    'specialist',
+                    $account->id,
+                );
+            }
 
             return response()->json([
                 'message' => 'Booking status updated successfully',

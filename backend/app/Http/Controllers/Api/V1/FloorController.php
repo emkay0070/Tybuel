@@ -8,6 +8,7 @@ use App\Models\BookingActivity;
 use App\Models\BookingService as BookingServiceModel;
 use App\Services\BookingConflictService;
 use App\Services\BookingService;
+use App\Services\EmployeeWorkScope;
 use App\Services\ProviderUserAuthorityService;
 use App\Services\SequentialBooking;
 use App\Services\SessionService;
@@ -57,38 +58,15 @@ class FloorController extends Controller
         // fail closed) may only run floor actions on their OWN assigned work.
         // A booking here is attributed by `specialist_id` (the assignment flow
         // does not populate `staff_id`), so ownership is resolved through the
-        // staff ↔ specialist assignment link rather than `staff_id` alone.
-        $userId = auth()->id();
-        $role = $userId
-            ? \App\Models\ProviderUser::where('user_id', $userId)
-                ->where('provider_id', $providerId)
-                ->value('role')
-            : null;
+        // shared EmployeeWorkScope — the same mechanism used by the booking
+        // list/detail and the personal records.
+        $scope = EmployeeWorkScope::forProvider($providerId, auth()->id());
 
-        if (in_array($role, ['owner', 'manager', 'receptionist'], true)) {
-            return true;
+        if ($scope->isOrdinaryEmployee()) {
+            return $scope->ownsBooking($booking);
         }
 
-        $ownStaffId = $userId
-            ? \App\Models\Staff::where('provider_id', $providerId)
-                ->where('user_id', $userId)
-                ->value('id')
-            : null;
-
-        if ($ownStaffId === null) {
-            return false;
-        }
-
-        if ($booking->staff_id !== null && (string) $booking->staff_id === (string) $ownStaffId) {
-            return true;
-        }
-
-        return $booking->specialist_id !== null
-            && \App\Models\SpecialistAssignment::where('provider_id', $providerId)
-                ->where('staff_id', $ownStaffId)
-                ->whereIn('status', ['active', 'ACTIVE'])
-                ->where('specialist_id', $booking->specialist_id)
-                ->exists();
+        return true;
     }
 
     /**
@@ -283,6 +261,86 @@ class FloorController extends Controller
             return response()->json([
                 'booking_service' => new \App\Http\Resources\BookingServiceResource($updatedBookingService->load(['booking', 'booking.location', 'service'])),
                 'message'         => 'Service session ended early.',
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors'  => $e->errors(),
+            ], 422);
+        }
+    }
+
+    /**
+     * POST /bookings/{booking}/services/{bookingServiceId}/expected-finish
+     *
+     * FLOW-01 — revise the expected finish of an active service session
+     * (Dynamic Service Occupancy). Accepts either an absolute
+     * `expected_finish_at` or a relative `add_minutes` increment whose base
+     * is resolved inside the authoritative session transaction.
+     *
+     * The revision never restarts the session, never changes the actual
+     * start, the original reservation, prices or payments, and never
+     * modifies any other appointment. Affected reservations are returned as
+     * structured conflict information within the caller's authorized scope.
+     */
+    public function reviseExpectedFinish(Request $request, Booking $booking, string $bookingServiceId): JsonResponse
+    {
+        if (!$this->bookingBelongsToProvider($request, $booking)) {
+            return response()->json(['message' => 'Booking not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'expected_finish_at' => 'nullable|required_without:add_minutes|date',
+            'add_minutes'        => 'nullable|required_without:expected_finish_at|integer|min:1|max:480',
+            'reason'             => 'nullable|string|min:3|max:500',
+        ]);
+
+        if (isset($validated['expected_finish_at']) && isset($validated['add_minutes'])) {
+            return response()->json([
+                'message' => 'Provide either expected_finish_at or add_minutes, not both.',
+                'errors'  => [
+                    'expected_finish_at' => ['Provide either expected_finish_at or add_minutes, not both.'],
+                ],
+            ], 422);
+        }
+
+        $bookingService = BookingServiceModel::with(['booking', 'booking.location', 'service'])
+            ->where('booking_id', $booking->id)
+            ->findOrFail($bookingServiceId);
+
+        try {
+            $actor = $request->user();
+
+            $scope = [
+                'provider_id' => $request->attributes->get('provider_id') ?? $booking->provider_id,
+                'location_id' => $request->attributes->get('location_id'),
+            ];
+
+            $result = isset($validated['add_minutes'])
+                ? $this->sessionService->addMinutesToExpectedFinish(
+                    $bookingService,
+                    $actor,
+                    (int) $validated['add_minutes'],
+                    $validated['reason'] ?? null,
+                    $scope
+                )
+                : $this->sessionService->reviseExpectedFinish(
+                    $bookingService,
+                    $actor,
+                    \Carbon\Carbon::parse($validated['expected_finish_at']),
+                    $validated['reason'] ?? null,
+                    $scope
+                );
+
+            return response()->json([
+                'booking_service' => new \App\Http\Resources\BookingServiceResource(
+                    $result['booking_service']->load(['booking', 'booking.location', 'service'])
+                ),
+                'conflicts' => $result['conflicts'],
+                'revised'   => $result['revised'],
+                'message'   => $result['revised']
+                    ? 'Expected finish revised.'
+                    : 'Expected finish already set to that time.',
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -690,9 +748,15 @@ class FloorController extends Controller
             ->first();
 
         if ($activeSession) {
+            $occupancy = app(\App\Services\SessionOccupancyService::class);
+
             return [
                 'status' => 'BUSY',
-                'expected_end_at' => $activeSession->end_time,
+                // FLOW-01: the professional's expected release time — the
+                // revised estimate when one exists, otherwise actual start +
+                // originally booked duration. Never the raw booked end alone.
+                'expected_end_at' => $occupancy->expectedFinish($activeSession)?->toIso8601String(),
+                'overtime'        => $occupancy->isOvertime($activeSession),
             ];
         }
 
@@ -732,7 +796,10 @@ class FloorController extends Controller
                     // Carbon 3 diffInMinutes() is a signed float → abs() + int cast.
                     ? (int) abs(now()->diffInMinutes($activeSession->started_at))
                     : null,
-                'expected_end' => $activeSession->end_time,
+                'expected_end' => app(\App\Services\SessionOccupancyService::class)
+                    ->expectedFinish($activeSession)?->toIso8601String(),
+                'overtime'     => app(\App\Services\SessionOccupancyService::class)
+                    ->isOvertime($activeSession),
             ] : null,
         ]);
     }

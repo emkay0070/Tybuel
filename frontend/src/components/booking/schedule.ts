@@ -3,6 +3,7 @@ export type Person = { id: string; name: string; specialist_id?: string };
 export type ClientIdentity = { id?: string; name?: string; phone?: string; identity?: 'guest' | 'registered' };
 export interface RawBooking {
   service_sessions?: {id:string; name:string; status:string; start?:string; end?:string}[];
+  sessions?: {id:string; status:string; started_at?:string|null; actual_end_at?:string|null}[];
   balance?: {status:string;payment:string;paid:number|null;due:number|null;remaining:number|null;currency:string};
   booked_price?: number | null; booked_currency?: string | null;
   id: string; date: string; time: string; end_time?: string; status: string;

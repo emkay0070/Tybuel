@@ -11,6 +11,7 @@ import {
 import { apiClient } from '@/lib/api-client';
 import { useRole } from '@/contexts/RoleContext';
 import DashboardLayout from '@/components/DashboardLayout';
+import DelayIntelligencePanel from '@/components/delays/DelayIntelligencePanel';
 import {
   FloorSpecialistCard,
   type SpecialistFloorState,
@@ -437,6 +438,7 @@ export default function PulsePage() {
   return (
     <DashboardLayout>
       <div className="max-w-[1200px] mx-auto pb-20 px-4">
+        <DelayIntelligencePanel />
 
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">

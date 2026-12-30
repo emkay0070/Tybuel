@@ -14,6 +14,7 @@ interface Props {
     customerName: string; customer?: ClientIdentity; date?: string; originalDate?: string;
     time: string; endTime: string; duration?: number; timezone?: string;
     service_sessions?: import('./schedule').RawBooking['service_sessions'];
+    sessions?: import('./schedule').RawBooking['sessions'];
     service: string; staffName: string; phone: string; status: string; notes?: string;
     id?: string; balance?: import('./schedule').RawBooking['balance'];
     booked_price?: number | null; booked_currency?: string | null; location?: {name?: string};
@@ -23,6 +24,7 @@ interface Props {
   onCheckIn?: () => void;
   onStartService?: () => void;
   onCompleteService?: () => void;
+  onEndServiceEarly?: () => void;
   onReschedule?: () => void;
   onCancel?: () => void;
   onAssignStaff?: () => void;
@@ -70,14 +72,16 @@ export default function BookingDetailsDrawer(props: Props) {
   const manage = capabilities?.manage_bookings ?? ['manager','owner','receptionist'].includes(role);
   const floor = capabilities?.operate_floor ?? ['manager','owner','receptionist','staff','employee'].includes(role);
   const decision = b.operational_state === 'needs_resolution' && !b.resolution?.outcome;
-  const multi = !!b.service_sessions?.length;
-  const current = b.service_sessions?.find(s => s.status === 'in_progress');
-  const next = b.service_sessions?.find(s => s.status === 'scheduled');
+  const serviceLines = b.sessions?.length ? b.sessions : b.service_sessions ?? [];
+  const multi = serviceLines.length > 1;
+  const current = serviceLines.find(s => s.status === 'in_progress');
+  const next = serviceLines.find(s => s.status === 'scheduled');
   const actions = [
     {label:'Resolve appointment', show:manage && decision, run:props.onResolve},
     {label:'Check in', show:floor && !decision && status==='confirmed', run:props.onCheckIn},
-    {label:multi ? 'Start next service' : 'Start service', show:floor && !decision && (multi ? (arrived || serving) && next && !current : arrived), run:props.onStartService},
-    {label:multi && next ? 'Complete service' : 'Complete appointment', show:floor && serving && (!multi || current), run:props.onCompleteService},
+    {label:multi ? 'Start next service' : 'Start service', show:floor && !decision && (multi ? (arrived || serving) && next && !current : arrived && next && !current), run:props.onStartService},
+    {label:'Complete service', show:floor && serving && !!current, run:props.onCompleteService},
+    {label:'End service early', show:floor && serving && !!current, run:props.onEndServiceEarly, destructive:true},
     {label:'Assign staff', show:manage && ['owner','manager'].includes(role) && (unattended || arrived) && b.staffName==='Unassigned', run:props.onAssignStaff},
     {label:'Reschedule', show:manage && !decision && unattended, run:props.onReschedule},
     {label:'Mark no-show', show:manage && !decision && b.attention && status==='confirmed', run:props.onNoShow, destructive:true},

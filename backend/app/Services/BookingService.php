@@ -633,6 +633,9 @@ class BookingService
         $serviceId = is_array($data['service_id']) ? $data['service_id'][0] : $data['service_id'];
 
         $booking = DB::transaction(function () use ($data, $portalAccount, $providerId, $locationId, $specialistId, $date, $time, $serviceId) {
+            if ($specialistId) {
+                $this->conflictService->acquireSpecialistLock($specialistId, '');
+            }
             $customer = $portalAccount->customer;
             
             // Validate booking time against effective schedule

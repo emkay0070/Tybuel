@@ -105,4 +105,75 @@ class SessionController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
     }
+
+    /**
+     * Revise the expected finish of an active service session (FLOW-01).
+     *
+     * Independent specialists remain subject to their existing professional
+     * and workplace authorization: SessionService applies the canonical
+     * actor authorization, so a specialist may only revise their own active
+     * session within an eligible assignment.
+     *
+     * @param Request $request
+     * @param string $bookingServiceId
+     * @return JsonResponse
+     */
+    public function reviseExpectedFinish(Request $request, string $bookingServiceId): JsonResponse
+    {
+        $actor = $request->user();
+
+        $validated = $request->validate([
+            'expected_finish_at' => 'nullable|required_without:add_minutes|date',
+            'add_minutes'        => 'nullable|required_without:expected_finish_at|integer|min:1|max:480',
+            'reason'             => 'nullable|string|min:3|max:500',
+        ]);
+
+        if (isset($validated['expected_finish_at']) && isset($validated['add_minutes'])) {
+            return response()->json([
+                'message' => 'Provide either expected_finish_at or add_minutes, not both.',
+                'errors'  => [
+                    'expected_finish_at' => ['Provide either expected_finish_at or add_minutes, not both.'],
+                ],
+            ], 422);
+        }
+
+        $bookingService = BookingService::with(['booking', 'booking.location', 'service'])->findOrFail($bookingServiceId);
+
+        // Disclosure scope: the specialist's own workplace (provider).
+        $scope = [
+            'provider_id' => $bookingService->booking->provider_id,
+            'location_id' => null,
+        ];
+
+        try {
+            $result = isset($validated['add_minutes'])
+                ? $this->sessionService->addMinutesToExpectedFinish(
+                    $bookingService,
+                    $actor,
+                    (int) $validated['add_minutes'],
+                    $validated['reason'] ?? null,
+                    $scope
+                )
+                : $this->sessionService->reviseExpectedFinish(
+                    $bookingService,
+                    $actor,
+                    \Carbon\Carbon::parse($validated['expected_finish_at']),
+                    $validated['reason'] ?? null,
+                    $scope
+                );
+
+            return response()->json([
+                'booking_service' => new BookingServiceResource(
+                    $result['booking_service']->load(['booking', 'booking.location', 'service'])
+                ),
+                'conflicts' => $result['conflicts'],
+                'revised'   => $result['revised'],
+                'message'   => $result['revised']
+                    ? 'Expected finish revised.'
+                    : 'Expected finish already set to that time.',
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
+        }
+    }
 }

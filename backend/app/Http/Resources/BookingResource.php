@@ -92,13 +92,34 @@ class BookingResource extends JsonResource
             // Every service line with its real session execution state/timestamps.
             // Additive: lets consumers distinguish an actively running session from
             // a between-service appointment without relying on booking status alone.
-            'sessions' => $this->when($occurrences->isNotEmpty(), fn () => $occurrences->map(fn ($row) => [
-                'id'            => $row->id,
-                'status'        => $row->session_status,
-                'started_at'    => $row->started_at?->toIso8601String(),
-                'actual_end_at' => $row->actual_end_at?->toIso8601String(),
-                'cancelled_at'  => $row->cancelled_at?->toIso8601String(),
-            ])->values()->all()),
+            'sessions' => $this->when($occurrences->isNotEmpty(), fn () => $occurrences->map(function ($row) {
+                $occupancy = app(\App\Services\SessionOccupancyService::class);
+                $expected = $occupancy->expectedFinish($row);
+                $projection = app(\App\Services\ServiceQueueProjectionService::class)->forLine($row);
+
+                return [
+                    'id'            => $row->id,
+                    'status'        => $row->session_status,
+                    'started_at'    => $row->started_at?->toIso8601String(),
+                    'actual_end_at' => $row->actual_end_at?->toIso8601String(),
+                    'cancelled_at'  => $row->cancelled_at?->toIso8601String(),
+                    // FLOW-01 occupancy contract (additive)
+                    'expected_finish_at'  => $expected?->toIso8601String(),
+                    'estimate_revised'    => $row->expected_finish_revised_at !== null,
+                    'estimate_revised_at' => $row->expected_finish_revised_at?->toIso8601String(),
+                    'overtime'            => $occupancy->isOvertime($row),
+                    'queue_projection' => $projection ? [
+                        'original_start' => $projection['original_start']?->toIso8601String(),
+                        'original_finish' => $projection['original_finish']?->toIso8601String(),
+                        'projected_start' => $projection['projected_start']->toIso8601String(),
+                        'projected_finish' => $projection['projected_finish']->toIso8601String(),
+                        'expected_delay_seconds' => $projection['expected_delay_seconds'],
+                        'sequence' => $projection['sequence'],
+                        'arrival_state' => $projection['arrival_state'],
+                        'uncertain' => $projection['uncertain'],
+                    ] : null,
+                ];
+            })->values()->all()),
             // PSI-04: explicit terminal delivery outcome. `partial` means at
             // least one service was delivered and at least one was cancelled;
             // the parent booking may still read `completed`.

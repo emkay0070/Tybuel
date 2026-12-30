@@ -23,6 +23,36 @@ class SessionService
         return $this->locked($bookingService, $actor, 'start');
     }
 
+    /**
+     * Start the next scheduled service line for a booking — the canonical entry
+     * point for any generic "start this appointment" action that does not
+     * already carry an explicit service line.
+     *
+     * A generic booking-status update must never move an appointment into
+     * in_progress by inventing a service start: it resolves the next scheduled
+     * line and routes it through startSession(). When the appointment has no
+     * eligible service line to begin, the transition is rejected with a
+     * meaningful validation response instead of being fabricated.
+     *
+     * @throws ValidationException
+     */
+    public function startNextScheduledSession(Booking $booking, $actor): BookingService
+    {
+        $line = $booking->bookingServices()
+            ->where('session_status', 'scheduled')
+            ->orderBy('start_time')
+            ->orderBy('id')
+            ->first();
+
+        if (!$line) {
+            throw ValidationException::withMessages([
+                'session' => 'Starting a service requires an eligible service session. This appointment has no scheduled service to start.',
+            ]);
+        }
+
+        return $this->startSession($line, $actor);
+    }
+
     private function startLocked(BookingService $bookingService, $actor, Booking $booking): BookingService
     {
 
@@ -109,6 +139,39 @@ class SessionService
         if ($bookingService->started_at !== null) {
             throw ValidationException::withMessages([
                 'session' => 'Session has already been started.'
+            ]);
+        }
+
+        if ($booking->bookingServices()->where('id', '!=', $bookingService->id)
+            ->where('session_status', 'in_progress')->exists()) {
+            throw ValidationException::withMessages([
+                'session' => 'Complete the current service before starting the next sequential service.',
+            ]);
+        }
+
+        // A service may be started late only when its actual execution window
+        // still fits the dynamically projected queue. The global check returns
+        // a boolean across workplaces; RLS-scoped projection checks preserve
+        // local queue order without disclosing other tenants' appointments.
+        $bookedMinutes = app(\App\Services\SessionOccupancyService::class)
+            ->bookedDurationMinutes($bookingService);
+        if ($bookedMinutes === null) {
+            throw ValidationException::withMessages([
+                'session' => 'This service has no valid persisted booked duration and cannot safely be started.',
+            ]);
+        }
+        $actualStart = now();
+        $actualFinish = $actualStart->copy()->addMinutes($bookedMinutes);
+        if (app(BookingConflictService::class)->hasIntervalConflict(
+            $specialist->id,
+            $booking->location_id,
+            $actualStart,
+            $actualFinish,
+            $booking->id,
+            $booking->provider_id
+        )) {
+            throw ValidationException::withMessages([
+                'session' => 'This service cannot start because the Specialist is still committed to another service.',
             ]);
         }
 
@@ -202,6 +265,26 @@ class SessionService
             'completed_by_actor_id' => $actor->id,
         ]);
 
+        $actorType = $actor instanceof \App\Models\User
+            ? 'staff'
+            : ($actor instanceof \App\Models\SpecialistAccount ? 'specialist' : 'system');
+        $actorId = is_object($actor) && method_exists($actor, 'getKey') ? (string) $actor->getKey() : null;
+
+        \App\Models\BookingActivity::create([
+            'booking_id' => $booking->id,
+            'type' => 'service_session_completed',
+            'title' => 'Service session completed',
+            'description' => 'Service session completed.',
+            'data' => [
+                'booking_service_id' => $bookingService->id,
+                'service_id' => $bookingService->service_id,
+                'performing_specialist_id' => $booking->specialist_id,
+                'actual_end_at' => $bookingService->actual_end_at?->toIso8601String(),
+            ],
+            'actor_type' => $actorType,
+            'actor_id' => $actorId,
+        ]);
+
         // PSI-04: Parent transitions to completed when all service lines are
         // terminal (completed or cancelled). This supports partial delivery
         // where some services were delivered and others cancelled.
@@ -213,8 +296,8 @@ class SessionService
             app(\App\Services\BookingService::class)->transitionStatus(
                 $booking,
                 'completed',
-                'staff',
-                $actor->id,
+                $actorType,
+                $actorId,
                 'All service sessions terminal (completed or cancelled)'
             );
         }
@@ -358,6 +441,77 @@ class SessionService
     }
 
     /**
+     * FLOW-01 — revise the expected finish of an ACTIVE service session.
+     *
+     * Canonical operation for Dynamic Service Occupancy. The revision:
+     *   - persists only the expected finish (original reservation, actual
+     *     start, prices, payments and other appointments are untouched),
+     *   - records a human-attributed BookingActivity revision event,
+     *   - invalidates the availability cache for the booking context,
+     *   - returns the structured occupancy conflicts of the revised
+     *     expectation within the caller's authorized scope.
+     *
+     * $expectedFinish must be an absolute timestamp in the future. Relative
+     * requests ("add 10 minutes") must be resolved by the caller only after
+     * entering the authoritative transaction — use addMinutesToExpectedFinish()
+     * so the base estimate is read under the same locks.
+     *
+     * @param BookingService $bookingService
+     * @param mixed $actor
+     * @param \Carbon\CarbonInterface $expectedFinish
+     * @param string|null $reason
+     * @param array{provider_id?:string|null,location_id?:string|null} $scope Authorized disclosure scope
+     * @return array{booking_service: BookingService, conflicts: array, revised: bool}
+     * @throws ValidationException
+     */
+    public function reviseExpectedFinish(
+        BookingService $bookingService,
+        $actor,
+        \Carbon\CarbonInterface $expectedFinish,
+        ?string $reason = null,
+        array $scope = []
+    ): array {
+        return $this->locked($bookingService, $actor, 'revise_estimate', [
+            'mode'            => 'absolute',
+            'expected_finish' => \Carbon\Carbon::parse($expectedFinish),
+            'reason'          => $reason,
+            'scope'           => $scope,
+        ]);
+    }
+
+    /**
+     * FLOW-01 — relative revision ("Add 5 / 10 / 15 minutes").
+     *
+     * The base estimate is resolved INSIDE the locked transaction so a
+     * concurrent completion, termination or revision can never be added to.
+     *
+     * @param int $minutes
+     * @param array{provider_id?:string|null,location_id?:string|null} $scope
+     * @return array{booking_service: BookingService, conflicts: array, revised: bool}
+     * @throws ValidationException
+     */
+    public function addMinutesToExpectedFinish(
+        BookingService $bookingService,
+        $actor,
+        int $minutes,
+        ?string $reason = null,
+        array $scope = []
+    ): array {
+        if ($minutes < 1 || $minutes > 480) {
+            throw ValidationException::withMessages([
+                'add_minutes' => 'Minutes must be between 1 and 480.',
+            ]);
+        }
+
+        return $this->locked($bookingService, $actor, 'revise_estimate', [
+            'mode'     => 'add',
+            'minutes'  => $minutes,
+            'reason'   => $reason,
+            'scope'    => $scope,
+        ]);
+    }
+
+    /**
      * End a session early (before scheduled completion).
      *
      * Records the actual end time, marks the session completed, and captures
@@ -380,7 +534,8 @@ class SessionService
 
         $specialist = Specialist::findOrFail($booking->specialist_id);
 
-        // Authorize actor — only the assigned specialist may end their own session early
+        // Authorize the assigned specialist or an authorized provider operator
+        // within scope. Both paths keep the booking's assigned professional intact.
         $this->authorizeActorForSession($actor, $booking, $specialist);
 
         // End the session early
@@ -446,14 +601,27 @@ class SessionService
 
     /**
      * Authorize the actor (Specialist or Staff User) for this session operation.
+     *
+     * FLOW-01: `revise_estimate` runs through the exact same transaction,
+     * lock order (booking row → line row → specialist advisory lock) and
+     * authorization path as the canonical lifecycle operations.
+     *
+     * @return BookingService|array
      */
-    private function locked(BookingService $line, $actor, string $action, mixed $context = null): BookingService
+    private function locked(BookingService $line, $actor, string $action, mixed $context = null): BookingService|array
     {
         return \Illuminate\Support\Facades\DB::transaction(function () use ($line,$actor,$action,$context) {
+            // Acquire the same global Specialist advisory lock used by booking
+            // creation before row locks. This keeps revision/start/completion
+            // lock order compatible with booking and rescheduling paths.
+            $specialistId = Booking::whereKey($line->booking_id)->value('specialist_id');
+            if ($specialistId) {
+                app(BookingConflictService::class)->acquireSpecialistLock((string) $specialistId, '');
+            }
             $booking = Booking::lockForUpdate()->findOrFail($line->booking_id);
             $current = $booking->bookingServices()->lockForUpdate()->findOrFail($line->id);
-            if ($booking->specialist_id) {
-                app(BookingConflictService::class)->acquireSpecialistLock($booking->specialist_id,$booking->provider_id);
+            if ($booking->specialist_id && $booking->specialist_id !== $specialistId) {
+                app(BookingConflictService::class)->acquireSpecialistLock($booking->specialist_id, '');
                 $eligible = SpecialistAssignment::eligible()->where('provider_id',$booking->provider_id)
                     ->where('specialist_id',$booking->specialist_id)
                     ->when($booking->location_id,fn($q)=>$q->where(fn($b)=>$b->whereNull('location_id')->orWhere('location_id',$booking->location_id)))
@@ -480,18 +648,233 @@ class SessionService
             // camelCase ('endEarlyLocked'); map explicitly rather than
             // interpolating the raw action into the method name.
             $handler = match ($action) {
-                'start'     => 'startLocked',
-                'complete'  => 'completeLocked',
-                'cancel'    => 'cancelLocked',
-                'end_early' => 'endEarlyLocked',
+                'start'          => 'startLocked',
+                'complete'       => 'completeLocked',
+                'cancel'         => 'cancelLocked',
+                'end_early'      => 'endEarlyLocked',
+                'revise_estimate'=> 'reviseLocked',
                 default     => throw ValidationException::withMessages([
                     'session' => "Unsupported session action: {$action}",
                 ]),
             };
             $result = $this->{$handler}($current,$actor,$booking,$context);
+            if (is_array($result)) {
+                return $result;
+            }
             $line->setRawAttributes($result->getAttributes(),true);
             return $result;
         });
+    }
+
+    /**
+     * FLOW-01 — canonical expected-finish revision, executed inside the
+     * locked session transaction.
+     *
+     * Never restarts the session, never touches the actual start, the
+     * original reservation, prices, payments or any other appointment.
+     */
+    private function reviseLocked(BookingService $current, $actor, Booking $booking, array $context): array
+    {
+        if ($booking->specialist_id === null) {
+            throw ValidationException::withMessages([
+                'specialist' => 'Booking has no assigned specialist.',
+            ]);
+        }
+
+        $specialist = Specialist::findOrFail($booking->specialist_id);
+
+        // Identical authorization path to start / complete / end-early:
+        // own assigned session, or manager-class intervention within scope.
+        $this->authorizeActorForSession($actor, $booking, $specialist);
+
+        // Re-validated UNDER the lock: a session that completed, was
+        // cancelled or never started while this revision waited for its
+        // lock is rejected. A completed session is never revived.
+        if ($current->session_status === 'completed' || $current->actual_end_at !== null) {
+            throw ValidationException::withMessages([
+                'session' => 'A completed session cannot be revised.',
+            ]);
+        }
+
+        if ($current->session_status === 'cancelled') {
+            throw ValidationException::withMessages([
+                'session' => 'A cancelled session cannot be revised.',
+            ]);
+        }
+
+        if ($current->session_status !== 'in_progress' || $current->started_at === null) {
+            throw ValidationException::withMessages([
+                'session' => 'The session has not started, so there is no expected finish to revise.',
+            ]);
+        }
+
+        $occupancy = app(\App\Services\SessionOccupancyService::class);
+        $previous = $occupancy->expectedFinish($current);
+        $now = now();
+
+        // Relative requests ("Add 5 / 10 / 15 minutes") resolve their base
+        // estimate HERE — inside the authoritative transaction and lock, so
+        // they can never be applied to a stale or already-completed session.
+        if (($context['mode'] ?? 'absolute') === 'add') {
+            $base = $previous && $previous->gt($now) ? $previous->copy() : $now->copy();
+            $target = $base->addMinutes((int) $context['minutes']);
+        } else {
+            $target = $context['expected_finish']->copy();
+        }
+
+        if ($target->lte($now)) {
+            throw ValidationException::withMessages([
+                'expected_finish_at' => 'The revised expected finish must be in the future.',
+            ]);
+        }
+
+        $reason = !empty($context['reason']) ? (string) $context['reason'] : null;
+        $changed = $previous === null
+            || $previous->format('Y-m-d H:i:s') !== $target->format('Y-m-d H:i:s');
+
+        if ($changed) {
+            $current->update([
+                'expected_finish_at'         => $target,
+                'expected_finish_revised_at' => $now,
+            ]);
+
+            // Human attribution — never recorded as a system action.
+            $actorType = $actor instanceof \App\Models\User
+                ? 'staff'
+                : ($actor instanceof \App\Models\SpecialistAccount ? 'specialist' : 'system');
+            $actorId = is_object($actor) && method_exists($actor, 'getKey') ? $actor->getKey() : null;
+
+            \App\Models\BookingActivity::create([
+                'booking_id'  => $booking->id,
+                'type'        => 'session_expected_finish_revised',
+                'title'       => 'Expected finish revised',
+                'description' => $reason ?? 'Expected finish revised.',
+                'data'        => [
+                    'booking_service_id'       => $current->id,
+                    'previous_expected_finish' => $previous?->toIso8601String(),
+                    'revised_expected_finish'  => $target->toIso8601String(),
+                    'reason'                   => $reason,
+                    'revised_at'               => $now->toIso8601String(),
+                ],
+                'actor_type'  => $actorType,
+                'actor_id'    => $actorId,
+            ]);
+
+            // Revised occupancy must invalidate cached availability at once.
+            app(\App\Services\AvailabilityEngine::class)->clearAvailabilityCacheForSession(
+                $booking->location_id,
+                \Carbon\Carbon::parse($booking->date)->format('Y-m-d'),
+                $booking->service_id,
+                $booking->specialist_id,
+                $booking->provider_id
+            );
+        }
+
+        return [
+            'booking_service' => $current->fresh(),
+            'conflicts'       => $this->occupancyConflicts($booking, $current, $target, $context['scope'] ?? []),
+            'revised'         => $changed,
+        ];
+    }
+
+    /**
+     * FLOW-01 — structured conflicts produced by a revised expectation.
+     *
+     * Detection follows the professional's global identity across
+     * workplaces (tenant-visible rows). Disclosure is limited to the
+     * caller's authorized provider/location scope: anything outside it is
+     * reported as a restricted indication only — no booking identifier, no
+     * times, no customer information.
+     *
+     * Existing appointments are NEVER modified by this scan.
+     */
+    private function occupancyConflicts(Booking $booking, BookingService $line, \Carbon\Carbon $until, array $scope): array
+    {
+        if (!$booking->specialist_id) {
+            return [];
+        }
+
+        $windowStart = $line->started_at ?? $line->start_time;
+        if (!$windowStart) {
+            return [];
+        }
+
+        $conflictService = app(BookingConflictService::class);
+
+        $others = Booking::where('specialist_id', $booking->specialist_id)
+            ->where('id', '!=', $booking->id)
+            ->where('date', \Carbon\Carbon::parse($booking->date)->format('Y-m-d'))
+            ->whereIn('status', ['confirmed', 'pending', 'reserved', 'pending_payment', 'arrived', 'waiting', 'in_progress'])
+            ->where(function ($q) {
+                $q->where('status', '!=', 'reserved')
+                    ->orWhereNull('slot_locked_until')
+                    ->orWhere('slot_locked_until', '>', now());
+            })
+            ->with(['bookingServices.service', 'service'])
+            ->get();
+
+        $conflicts = [];
+
+        foreach ($others as $other) {
+            $interval = $conflictService->calculateBookingOccupiedInterval($other);
+
+            if (!$this->occupancyIntervalsOverlap($windowStart, $until, $interval['start'], $interval['end'])) {
+                continue;
+            }
+
+            if (!$this->conflictWithinScope($other, $scope)) {
+                $conflicts[] = [
+                    'booking_id' => null,
+                    'scope'      => 'restricted',
+                    'message'    => 'A conflicting reservation exists outside your authorized scope.',
+                ];
+                continue;
+            }
+
+            $overlapStart = $windowStart->gt($interval['start']) ? $windowStart->copy() : $interval['start']->copy();
+            $overlapEnd   = $until->lt($interval['end']) ? $until->copy() : $interval['end']->copy();
+
+            $conflicts[] = [
+                'booking_id'             => $other->id,
+                'scope'                  => 'authorized',
+                'date'                   => \Carbon\Carbon::parse($other->date)->format('Y-m-d'),
+                'start_time'             => $interval['start']->toIso8601String(),
+                'end_time'               => $interval['end']->toIso8601String(),
+                'overlap_start'          => $overlapStart->toIso8601String(),
+                'overlap_end'            => $overlapEnd->toIso8601String(),
+                'expected_delay_minutes' => max(0, (int) round($interval['start']->diffInMinutes($until))),
+            ];
+        }
+
+        return $conflicts;
+    }
+
+    /**
+     * Whether a conflicting reservation may be disclosed in full to the
+     * caller's authorized scope.
+     */
+    private function conflictWithinScope(Booking $other, array $scope): bool
+    {
+        $providerId = $scope['provider_id'] ?? null;
+        if (!$providerId || $other->provider_id !== $providerId) {
+            return false;
+        }
+
+        $locationId = $scope['location_id'] ?? null;
+        if ($locationId && $other->location_id && $other->location_id !== $locationId) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function occupancyIntervalsOverlap(
+        \Carbon\Carbon $start1,
+        \Carbon\Carbon $end1,
+        \Carbon\Carbon $start2,
+        \Carbon\Carbon $end2
+    ): bool {
+        return $start1->lt($end2) && $end1->gt($start2);
     }
 
     private function authorizeActorForSession($actor, Booking $booking, Specialist $specialist)
