@@ -79,7 +79,7 @@ class Media extends Model
         }
 
         return $this->disk === 'public' ? Storage::disk('public')->url($this->path)
-            : ($this->disk === 'local' ? url('/api/v1/public/media/'.$this->id) : null);
+            : ($this->disk === 'local' ? \App\Support\PublicFrontendUrl::to('/backend/api/v1/public/media/' . $this->id) : null);
     }
 
     public static function publishedUrl(?string $id): ?string
@@ -93,7 +93,14 @@ class Media extends Model
 
     public static function projectionUrl(object $row): string
     {
-        return $row->legacy_path ? Storage::disk('public')->url($row->legacy_path) : url('/api/v1/public/media/'.$row->id);
+        if ($row->legacy_path && !\Illuminate\Support\Str::isUuid((string) $row->legacy_path)) {
+            $url = static::legacyImageUrl((string) $row->legacy_path);
+            if ($url !== null) {
+                return $url;
+            }
+        }
+
+        return \App\Support\PublicFrontendUrl::to('/backend/api/v1/public/media/' . $row->id);
     }
 
     /** Historical references may contain a media key, disk path or full URL. */

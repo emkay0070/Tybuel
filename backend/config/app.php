@@ -1,5 +1,7 @@
 <?php
 
+$urlOrigins = require __DIR__ . '/urls.php';
+
 return [
 
     /*
@@ -52,7 +54,9 @@ return [
     |
     */
 
-    'url' => env('APP_URL', 'http://localhost'),
+    'url' => $urlOrigins['backend'] ?? '',
+
+    'frontend_url' => $urlOrigins['frontend'],
 
     /*
     |--------------------------------------------------------------------------

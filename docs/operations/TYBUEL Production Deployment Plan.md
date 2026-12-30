@@ -162,7 +162,7 @@
   APP_NAME=Tybuel
   APP_ENV=production
   APP_DEBUG=false
-  APP_URL=https://<API_HOST>            # DDNS/domain from M2
+  APP_URL=http://<API_HOST>             # Public backend origin (EC2 API)
   APP_KEY=<reused-or-generated>
   FRONTEND_URL=https://tybuel.vercel.app
 
@@ -209,6 +209,30 @@
   SESSION_DOMAIN=<API_HOST>
   SANCTUM_STATEFUL_DOMAINS=tybuel.vercel.app
   ```
+
+For the current public deployment, set the URL values to the actual origins:
+
+```dotenv
+APP_URL=http://16.171.141.237
+FRONTEND_URL=https://tybuel.vercel.app
+```
+
+In Vercel, keep `NEXT_PUBLIC_API_URL=/backend/api` so browser requests use the
+same-origin proxy, and set the server-side `BACKEND_PROXY_URL` to the backend
+origin (`http://16.171.141.237`). Public storage URLs use the same frontend
+proxy at `/backend/storage`, avoiding browser mixed-content requests to the
+HTTP-only backend. After changing backend environment values,
+refresh Laravel's cached configuration:
+
+```sh
+cd /var/www/tybuel/backend
+php artisan config:clear
+php artisan config:cache
+```
+
+Payment redirects remain controlled independently by `FLUTTERWAVE_REDIRECT_URL`
+and gateway callback configuration; do not replace those with `FRONTEND_URL`
+as part of this URL correction.
 - **Dependencies:** M2, M3, M4, M7; §4 provides `<API_HOST>`.
 - **Impact:** defines runtime behaviour; wrong values break auth/payments.
 - **Approval:** required (production config).

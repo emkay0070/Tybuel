@@ -1,5 +1,7 @@
 <?php
 
+$urlOrigins = require __DIR__ . '/urls.php';
+
 return [
 
     /*
@@ -27,7 +29,7 @@ return [
         ]),
         // Explicitly configured frontend origin, e.g. https://tybuel.vercel.app.
         // Never a wildcard; an unset value simply yields no extra origin.
-        env('FRONTEND_URL'),
+        $urlOrigins['frontend'],
     ])),
 
     'allowed_origins_patterns' => [],

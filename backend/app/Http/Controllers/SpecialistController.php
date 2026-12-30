@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Specialist;
+use App\Models\Media;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -138,7 +139,7 @@ class SpecialistController extends Controller
             )
             ->get()
             ->map(function ($service) {
-                $service->image_url = $service->image_path ? asset('storage/' . $service->image_path) : null;
+                $service->image_url = Media::legacyImageUrl($service->image_path);
                 return $service;
             });
 

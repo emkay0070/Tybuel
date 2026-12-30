@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Booking;
 use App\Models\Provider;
 use App\Services\BrandEmailService;
+use App\Support\PublicFrontendUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -66,7 +67,7 @@ class BookingReminder extends Notification implements ShouldQueue
 
         $button = $this->brandEmailService->getButton(
             'Reschedule Appointment',
-            url('/portal/bookings'),
+            PublicFrontendUrl::to('/portal/bookings'),
             $this->provider
         );
 

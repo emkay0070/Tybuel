@@ -58,7 +58,7 @@ class BrandExperience extends Model
             return Media::publishedUrl($this->background_image);
         }
         if ($this->background_image) {
-            return asset('storage/' . $this->background_image);
+            return Media::legacyImageUrl($this->background_image);
         }
         return null;
     }

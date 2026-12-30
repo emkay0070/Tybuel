@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
+const backendProxyUrl = (process.env.BACKEND_PROXY_URL || (isDev ? "http://localhost:8000" : ""))
+  .replace(/\/+$/, "");
+
+if (!isDev && !backendProxyUrl) {
+  throw new Error("BACKEND_PROXY_URL must be set for the production API proxy.");
+}
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: [
@@ -16,12 +22,12 @@ const nextConfig: NextConfig = {
     '*.loca.lt',
   ],
   async rewrites() {
-    const rewrites = [
-      {
-        source: "/backend/:path*",
-        destination: "https://16.171.141.237/:path*",
-      },
-    ];
+    const rewrites = backendProxyUrl
+      ? [{
+          source: "/backend/:path*",
+          destination: `${backendProxyUrl}/:path*`,
+        }]
+      : [];
 
     // Development-only: proxy the local API through Next.js so the browser
     // talks to a single (tunnel) origin and avoids mixed-content/CORS issues.

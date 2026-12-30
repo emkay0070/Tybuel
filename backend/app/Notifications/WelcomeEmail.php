@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Customer;
 use App\Models\Provider;
 use App\Services\BrandEmailService;
+use App\Support\PublicFrontendUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -59,7 +60,7 @@ class WelcomeEmail extends Notification implements ShouldQueue
 
         $button = $this->brandEmailService->getButton(
             'Book Your First Appointment',
-            url('/portal/bookings/new'),
+            PublicFrontendUrl::to('/portal/bookings/new'),
             $this->provider
         );
 

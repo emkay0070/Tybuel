@@ -51,7 +51,7 @@ class CraftTaxonomy extends Model
             return $this->imageMedia?->url;
         }
         if ($this->image) {
-            return asset('storage/' . $this->image);
+            return Media::legacyImageUrl($this->image);
         }
         return null;
     }

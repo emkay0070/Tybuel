@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantBootstrap;
+use App\Support\PublicFrontendUrl;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -153,17 +154,15 @@ class Invitation extends Model
      */
     public function publicJoinUrl(string $rawToken): string
     {
-        $frontendUrl = config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000'));
-
         $role = strtolower($this->role);
 
         if ($role === 'customer') {
-            return $frontendUrl . '/portal/invite/' . $rawToken;
+            return PublicFrontendUrl::to('/portal/invite/' . $rawToken);
         } elseif ($role === 'specialist') {
-            return $frontendUrl . '/specialist-portal/invite/' . $rawToken;
+            return PublicFrontendUrl::to('/specialist-portal/invite/' . $rawToken);
         }
         // staff, manager, receptionist all go to salon workspace
-        return $frontendUrl . '/invite/' . $rawToken;
+        return PublicFrontendUrl::to('/invite/' . $rawToken);
     }
 
     // ── Relationships ──────────────────────────────────────────────────

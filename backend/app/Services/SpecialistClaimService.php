@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\IdentityLock;
+use App\Support\PublicFrontendUrl;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -135,11 +136,7 @@ class SpecialistClaimService
      */
     private function deliverClaimToken(string $to, string $rawToken): void
     {
-        $frontendUrl = rtrim(
-            (string) config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')),
-            '/'
-        );
-        $claimUrl = $frontendUrl . '/specialist-portal/claim?token=' . urlencode($rawToken);
+        $claimUrl = PublicFrontendUrl::to('/specialist-portal/claim?token=' . urlencode($rawToken));
 
         $message = "You requested to claim your Tybuel specialist profile.\n\n"
             . "Open the link below to verify this e-mail address and set your password:\n\n"
