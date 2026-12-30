@@ -455,6 +455,7 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [addError, setAddError] = useState('');
   const [staffForm, setStaffForm] = useState({ name: '', professionId: '', jobTitle: '', email: '', phone: '' });
+  const [staffInviteRole, setStaffInviteRole] = useState<'staff' | 'receptionist'>('staff');
   const [invitationLink, setInvitationLink] = useState('');
   const [editing,setEditing]=useState<Member>();
   const [inviteOpen,setInviteOpen]=useState(false);
@@ -466,19 +467,23 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
     setEditing(member);
     setPhoto(undefined);
     setAddError('');
+    setStaffInviteRole('staff');
     setStaffForm({name:member?.name??'',jobTitle:member?.job_title??'',email:member?.email??'',phone:member?.phone??'',professionId:''});
     setIsAddModalOpen(true);
   }
   const [photo,setPhoto]=useState<File>();
   const staffPhotoPreview=useMemo(()=>photo?URL.createObjectURL(photo):undefined,[photo]);
   useEffect(()=>()=>{if(staffPhotoPreview)URL.revokeObjectURL(staffPhotoPreview)},[staffPhotoPreview]);
-  // Invitation configuration is split exactly as the workspace models it:
-  // position/profession (identity only), workspace access authority (the
-  // supported access roles), and authorized location scope. A position or
-  // profession NEVER derives elevated permissions — only the access choice does.
+  // Invitation configuration separates position/profession from workspace
+  // access. The Receptionist position selects the matching receptionist access
+  // role so the invite cannot silently become an ordinary employee invite.
   const FIXED_POSITIONS = ['Receptionist', 'Manager', 'General team member'];
   const [invitePosition, setInvitePosition] = useState('');
   const [inviteAccess, setInviteAccess] = useState<'team' | 'manager' | 'receptionist'>('team');
+  const handleInvitePositionChange = (position: string) => {
+    setInvitePosition(position);
+    if (position === 'pos:Receptionist') setInviteAccess('receptionist');
+  };
   const [inviteLocation, setInviteLocation] = useState('');
   const inviteRoleFor = (access: typeof inviteAccess, position: string): 'staff' | 'manager' | 'receptionist' | 'specialist' =>
     access === 'manager' ? 'manager'
@@ -502,9 +507,8 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
   };
   // The three staff concepts are independent (PR-2 D6): profession (canonical
   // registry → real Specialist + assignment), job title (free text on
-  // staff.job_title), and access role (never collected here — it lives in
-  // ProviderUser.role). The generated invitation always carries the canonical
-  // 'staff' access role.
+  // staff.job_title), and access role (ProviderUser.role). The optional
+  // invitation access is selected independently below.
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if(!canManage||isSubmitting)return;
@@ -527,11 +531,12 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
       void cache.invalidateQueries({queryKey:['staff',providerId]});
       setIsAddModalOpen(false);
       setStaffForm({ name: '', professionId: '', jobTitle: '', email: '', phone: '' });
+      setStaffInviteRole('staff');
       // Auto-generate invitation link if email provided
       if (!editing && canInvite && staffForm.email) {
         try {
           const result = await apiClient.createInvitation({
-            role: 'staff',
+            role: staffInviteRole,
             email: staffForm.email,
             target_id: String(newMember.id),
           });
@@ -730,6 +735,11 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
                       options={[{value:'',label:'Select profession'},...professions.map(p=>({value:p.id,label:p.name}))]}/>
                   </div>}
                   <RoundedInput label="Job title (optional)" maxLength={80} placeholder="e.g. Senior stylist" value={staffForm.jobTitle} onChange={e=>setStaffForm({...staffForm,jobTitle:e.target.value})}/>
+                  {!editing && <div className="space-y-1.5">
+                    <p className="text-sm text-ink-soft">Invitation workspace access</p>
+                    <ResponsiveChoice title="Invitation workspace access" value={staffInviteRole} change={value=>setStaffInviteRole(value as typeof staffInviteRole)}
+                      options={[{value:'staff',label:'Employee'},{value:'receptionist',label:'Receptionist'}]}/>
+                  </div>}
                 </section>
                 <section className="grid gap-4 rounded-[22px] bg-panel p-4">
                   <h3 className="font-display font-semibold">Contact information</h3>
@@ -742,8 +752,11 @@ export default function SalonStaffPage({ params }: { params: Promise<{ slug: str
               <div className="grid gap-4">
                 <div className="space-y-1.5">
                   <p className="text-sm text-ink-soft">Position or profession</p>
-                  <ResponsiveChoice title="Position or profession" value={invitePosition} change={setInvitePosition}
+                  <ResponsiveChoice title="Position or profession" value={invitePosition} change={handleInvitePositionChange}
                     options={positionOptions}/>
+                  {invitePosition === 'pos:Receptionist' && (
+                    <p className="text-xs text-ink-mute">Receptionist workspace access is included with this position.</p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <p className="text-sm text-ink-soft">Workspace access</p>

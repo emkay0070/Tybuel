@@ -580,6 +580,7 @@ export default function StaffPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [addError, setAddError] = useState('');
   const [staffForm, setStaffForm] = useState({ name: '', professionId: '', jobTitle: '', email: '', phone: '' });
+  const [staffInviteRole, setStaffInviteRole] = useState<'staff' | 'receptionist'>('staff');
   const [invitationLink, setInvitationLink] = useState('');
   const [isCopyLinkModalOpen, setIsCopyLinkModalOpen] = useState(false);
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
@@ -641,13 +642,14 @@ export default function StaffPage() {
       setStaff(prev => [mapped, ...prev]);
       setIsAddModalOpen(false);
       setStaffForm({ name: '', professionId: '', jobTitle: '', email: '', phone: '' });
+      setStaffInviteRole('staff');
 
       // Invitation is optional/deferred (PR-2 D6): generated only when an
-      // email was supplied, always with the canonical 'staff' access role.
+      // email was supplied, using the separately selected workspace access.
       if (staffForm.email) {
         try {
           const result = await apiClient.createInvitation({
-            role: 'staff',
+            role: staffInviteRole,
             email: staffForm.email,
             target_id: String(newMember.id),
           });
@@ -1067,6 +1069,21 @@ export default function StaffPage() {
                   <p className="text-white/30 text-xs mt-1.5">
                     Your own wording for the profile — not an authorization role.
                   </p>
+                </div>
+
+                <div>
+                  <label className="block text-text-secondary text-xs font-semibold uppercase tracking-wider mb-1.5">
+                    Invitation workspace access
+                  </label>
+                  <select
+                    value={staffInviteRole}
+                    onChange={e => setStaffInviteRole(e.target.value as typeof staffInviteRole)}
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-text-primary focus:outline-none focus:border-accent-gold/50 transition-all text-sm cursor-pointer"
+                  >
+                    <option value="staff" className="bg-[#161616]">Employee</option>
+                    <option value="receptionist" className="bg-[#161616]">Receptionist</option>
+                  </select>
+                  <p className="text-white/30 text-xs mt-1.5">This controls workspace permissions and is separate from job title and profession.</p>
                 </div>
 
                 {/* Email */}
