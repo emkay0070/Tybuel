@@ -191,28 +191,28 @@ export default function PortalLoginPage() {
 
         {/* Footer */}
         <p className="text-[10px] text-ink-mute font-mono">
-          Powered by TYBUEL &middot; EOXY STUDIO &middot; SSL Secured
+          Powered by TYBUEL &middot; SSL Secured
         </p>
       </div>
 
       {/* ── RIGHT PANEL (dark cinematic showcase) ── */}
-      <div className="hidden md:block md:col-span-7 lg:col-span-8 relative h-screen overflow-hidden bg-canvas">
+      <div className="portal-login-showcase hidden md:block md:col-span-7 lg:col-span-8 relative h-screen overflow-hidden">
         <img
           src="/images/salon-auth.jpg"
           alt="Premium Salon Interior"
-          className="absolute inset-0 w-full h-full object-cover opacity-55 mix-blend-luminosity hover:mix-blend-normal transition-all duration-1000"
+          className="portal-login-photo absolute inset-0 w-full h-full object-cover transition-all duration-700"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-canvas via-[#0F0224]/45 to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-canvas/80 via-transparent to-transparent z-10 pointer-events-none" />
+        <div className="portal-login-shade portal-login-shade-bottom absolute inset-0 z-10 pointer-events-none" />
+        <div className="portal-login-shade portal-login-shade-side absolute inset-0 z-10 pointer-events-none" />
 
         <div className="absolute bottom-12 left-12 right-12 z-20 max-w-lg">
-          <div className="p-8 rounded-2xl border border-white/15 backdrop-blur-xl bg-[#0F0224]/75 shadow-2xl">
+          <div className="portal-login-testimonial p-8 rounded-2xl border backdrop-blur-xl shadow-2xl">
             <div className="flex gap-1 mb-4">
               {[...Array(5)].map((_, i) => (
                 <Star key={i} className="w-4 h-4 text-[#F59E0B] fill-[#F59E0B]" />
               ))}
             </div>
-            <p className="text-ink/90 text-sm leading-relaxed mb-6 font-medium font-sans italic">
+            <p className="portal-login-testimonial-copy text-sm leading-relaxed mb-6 font-medium font-sans italic">
               &ldquo;TYBUEL transformed how we interact with our customers. The connected booking
               interface alone increased our client retention and reservations by 34% in less than three weeks.&rdquo;
             </p>
@@ -221,8 +221,8 @@ export default function PortalLoginPage() {
                 JN
               </div>
               <div className="flex flex-col">
-                <span className="text-xs font-bold text-ink">Julian Noir</span>
-                <span className="text-[10px] text-ink-soft">Master Stylist, The Atelier Noir</span>
+                <span className="portal-login-testimonial-name text-xs font-bold">Julian Noir</span>
+                <span className="portal-login-testimonial-role text-[10px]">Master Stylist, The Atelier Noir</span>
               </div>
             </div>
           </div>

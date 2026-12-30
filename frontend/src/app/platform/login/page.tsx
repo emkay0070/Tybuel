@@ -184,7 +184,7 @@ export default function PlatformLoginPage() {
           </div>
 
           <p className="text-center text-ink-mute text-[11px] tracking-[0.26em] uppercase font-mono mt-6">
-            EOXY STUDIO · YO.EXPERIENCE
+            TYBUEL
           </p>
         </div>
       </div>

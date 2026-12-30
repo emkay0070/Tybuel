@@ -238,7 +238,7 @@ export default function PortalInvitePage({ params }: { params: Promise<{ token: 
           </div>
 
           <div className="text-center lg:text-left">
-            <p className="text-ink-mute text-xs font-mono">TYBUEL &middot; EOXY STUDIO</p>
+            <p className="text-ink-mute text-xs font-mono">TYBUEL</p>
           </div>
         </div>
       </div>
@@ -352,7 +352,7 @@ export default function PortalInvitePage({ params }: { params: Promise<{ token: 
         </motion.div>
 
         <div className="text-center">
-          <p className="text-ink-mute text-xs font-mono">TYBUEL &middot; EOXY STUDIO</p>
+          <p className="text-ink-mute text-xs font-mono">TYBUEL</p>
         </div>
       </div>
     </div>

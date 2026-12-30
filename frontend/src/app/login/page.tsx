@@ -62,13 +62,13 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex relative overflow-hidden bg-canvas text-ink">
       {/* Left side - Editorial brand experience (always dark atmospheric panel over photo) */}
-      <div className="hidden lg:flex lg:w-1/2 relative min-h-screen overflow-hidden bg-canvas">
+      <div className="login-brand-panel hidden lg:flex lg:w-1/2 relative min-h-screen overflow-hidden bg-canvas">
         <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-55"
+          className="login-brand-photo absolute inset-0 bg-cover bg-center bg-no-repeat opacity-55"
           style={{ backgroundImage: `url('/images/salon-dark.jpg')` }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-canvas/95 via-[#0F0224]/75 to-[#1A073D]/55" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_25%,rgba(124,28,240,0.28)_0%,rgba(14,13,18,0.65)_70%)]" />
+        <div className="login-brand-overlay absolute inset-0" />
+        <div className="login-brand-glow absolute inset-0" />
 
         <motion.div
           className="relative z-10 flex flex-col justify-between p-14 xl:p-16 h-full w-full"
@@ -105,7 +105,7 @@ export default function LoginPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.55 }}
-            className="pt-8 border-t border-white/10"
+            className="login-brand-testimonial pt-8 border-t"
           >
             <div className="flex items-center gap-1 mb-3">
               {[...Array(5)].map((_, i) => (
@@ -116,7 +116,7 @@ export default function LoginPage() {
               &ldquo;Cinematic, refined and remarkably powerful. An entire ecosystem in our hands.&rdquo;
             </p>
             <p className="text-ink-mute text-xs mt-2 tracking-wide font-mono uppercase">
-              — TYBUEL by EOXY STUDIO
+              — TYBUEL
             </p>
           </motion.div>
         </motion.div>
@@ -248,7 +248,7 @@ export default function LoginPage() {
 
         <div className="text-center">
           <p className="text-ink-mute text-xs tracking-[0.26em] uppercase font-mono">
-            EOXY STUDIO &middot; YO.EXPERIENCE
+            TYBUEL
           </p>
         </div>
       </div>

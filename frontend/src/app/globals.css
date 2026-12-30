@@ -3,6 +3,409 @@
 @import "tw-animate-css";
 @import "mapbox-gl/dist/mapbox-gl.css";
 
+/* Public landing scene material: the customer world shifts with the active
+   public theme while retaining its ocean-silk identity in both presentations. */
+.landing-ocean {
+  --landing-ocean-accent: #8ee4d4;
+  background-color: #153938;
+  color: #e2fbf5;
+}
+
+.landing-ocean-accent {
+  color: var(--landing-ocean-accent);
+}
+
+[data-theme="light"] .landing-ocean {
+  --landing-ocean-accent: #28766c;
+  background-color: #dceee9;
+  color: #153c3a;
+}
+
+.landing-eyebrow-light {
+  color: rgb(255 255 255 / 68%);
+}
+
+.landing-portal-heading {
+  color: #fff;
+  text-shadow: 0 2px 22px rgb(5 1 18 / 34%);
+}
+
+.landing-eyebrow-theme {
+  color: #ead6fb;
+}
+
+.landing-nav {
+  background-color: rgb(19 9 29 / 82%);
+  border-color: rgb(255 255 255 / 15%);
+  color: #fff;
+}
+
+.landing-nav-link,
+.landing-mobile-link {
+  color: rgb(255 255 255 / 82%);
+}
+
+.landing-nav-link:hover,
+.landing-mobile-link:hover {
+  color: #fff;
+}
+
+.landing-nav-cta {
+  background-color: #a323ed;
+  color: #fff;
+}
+
+.landing-nav-cta:hover {
+  background-color: #b33bfa;
+}
+
+.landing-nav-menu {
+  border-color: rgb(255 255 255 / 20%);
+  color: #fff;
+}
+
+.landing-mobile-nav {
+  border-color: rgb(255 255 255 / 15%);
+  background-color: rgb(22 10 32 / 95%);
+  color: #fff;
+}
+
+.landing-invitation {
+  background-color: #13081e;
+  color: #fff;
+}
+
+.landing-invitation-art {
+  opacity: .45;
+}
+
+.landing-invitation-atmosphere {
+  background: radial-gradient(ellipse at 50% 40%, rgb(72 25 103 / 50%), rgb(16 7 25 / 90%) 78%);
+}
+
+.landing-invitation-orbit {
+  border-color: rgb(178 125 222 / 35%);
+}
+
+.landing-invitation-orbit-soft {
+  border-color: rgb(178 125 222 / 20%);
+}
+
+.landing-invitation-accent {
+  color: #d7a4ff;
+}
+
+.landing-invitation-copy,
+.landing-final-secondary {
+  color: rgb(255 255 255 / 80%);
+}
+
+.landing-final-primary {
+  background-color: #f0ddff;
+  color: #251034;
+}
+
+.landing-final-primary:hover {
+  background-color: #fff;
+}
+
+[data-theme="light"] .landing-nav {
+  background-color: rgb(248 245 253 / 91%);
+  border-color: rgb(48 34 71 / 15%);
+  color: #211431;
+}
+
+[data-theme="light"] .landing-nav-link,
+[data-theme="light"] .landing-mobile-link {
+  color: #493761;
+}
+
+[data-theme="light"] .landing-nav-link:hover,
+[data-theme="light"] .landing-mobile-link:hover {
+  color: #211431;
+}
+
+[data-theme="light"] .landing-nav-menu {
+  border-color: rgb(48 34 71 / 18%);
+  color: #342347;
+}
+
+.landing-nav[data-over-hero="true"] {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: #fff;
+  transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+}
+
+.landing-nav[data-over-hero="true"] .landing-nav-brand span {
+  color: #fff !important;
+}
+
+.landing-nav[data-over-hero="true"] .landing-nav-link,
+.landing-nav[data-over-hero="true"] .landing-nav-link:hover {
+  color: rgb(255 255 255 / 88%);
+}
+
+.landing-nav[data-over-hero="true"] .landing-nav-menu {
+  border-color: rgb(255 255 255 / 24%);
+  color: #fff;
+}
+
+[data-theme="light"] .landing-mobile-nav {
+  border-color: rgb(48 34 71 / 15%);
+  background-color: rgb(248 245 253 / 97%);
+  color: #211431;
+}
+
+[data-theme="light"] .landing-invitation {
+  background-color: #e9e6ef;
+  color: #201735;
+}
+
+[data-theme="light"] .landing-invitation-art {
+  opacity: .13;
+}
+
+[data-theme="light"] .landing-invitation-atmosphere {
+  background: radial-gradient(ellipse at 50% 40%, rgb(238 221 255 / 75%), rgb(239 236 246 / 94%) 78%);
+}
+
+[data-theme="light"] .landing-invitation-orbit {
+  border-color: rgb(110 69 151 / 35%);
+}
+
+[data-theme="light"] .landing-invitation-orbit-soft {
+  border-color: rgb(110 69 151 / 21%);
+}
+
+[data-theme="light"] .landing-invitation-accent,
+[data-theme="light"] .landing-eyebrow-theme {
+  color: #6931a0;
+}
+
+[data-theme="light"] .landing-invitation-copy,
+[data-theme="light"] .landing-final-secondary {
+  color: #55476a;
+}
+
+[data-theme="light"] .landing-final-primary {
+  background-color: #7c1cf0;
+  color: #fff;
+}
+
+[data-theme="light"] .landing-final-primary:hover {
+  background-color: #6120b8;
+}
+
+.login-brand-panel {
+  background-color: #0e0d12;
+}
+
+.login-brand-photo {
+  opacity: .52;
+}
+
+.login-brand-overlay {
+  background: linear-gradient(to top, rgb(14 13 18 / 96%), rgb(15 2 36 / 74%), rgb(26 7 61 / 50%));
+}
+
+.login-brand-glow {
+  background: radial-gradient(circle at 25% 25%, rgb(124 28 240 / 24%), rgb(14 13 18 / 58%) 70%);
+}
+
+.login-brand-testimonial {
+  border-color: rgb(255 255 255 / 12%);
+}
+
+.portal-login-showcase {
+  background-color: #10051a;
+}
+
+.portal-login-photo {
+  opacity: .6;
+  mix-blend-mode: luminosity;
+}
+
+.portal-login-shade-bottom {
+  background: linear-gradient(to top, rgb(15 2 36 / 85%), rgb(15 2 36 / 20%) 58%, transparent);
+}
+
+.portal-login-shade-side {
+  background: linear-gradient(to right, rgb(15 2 36 / 48%), transparent 60%);
+}
+
+.portal-login-testimonial {
+  border-color: rgb(255 255 255 / 16%);
+  background-color: rgb(15 2 36 / 78%);
+}
+
+.portal-login-testimonial-copy {
+  color: #f0eaf8;
+}
+
+.portal-login-testimonial-name {
+  color: #fff;
+}
+
+.portal-login-testimonial-role {
+  color: #c9bdd9;
+}
+
+[data-theme="light"] .login-brand-panel {
+  background-color: #e9e6ef;
+}
+
+[data-theme="light"] .login-brand-photo {
+  opacity: .46;
+}
+
+[data-theme="light"] .login-brand-overlay {
+  background:
+    linear-gradient(100deg, rgb(233 230 239 / 70%), rgb(236 232 244 / 58%) 56%, rgb(233 230 239 / 42%)),
+    linear-gradient(to top, rgb(233 230 239 / 44%), rgb(236 232 244 / 18%) 58%, rgb(233 230 239 / 34%));
+}
+
+[data-theme="light"] .login-brand-glow {
+  background: radial-gradient(circle at 25% 25%, rgb(196 156 232 / 14%), rgb(233 230 239 / 8%) 70%);
+}
+
+[data-theme="light"] .login-brand-testimonial {
+  border-color: rgb(40 29 60 / 16%);
+}
+
+[data-theme="light"] .portal-login-showcase {
+  background-color: #e9e6ef;
+}
+
+[data-theme="light"] .portal-login-photo {
+  opacity: .86;
+  mix-blend-mode: normal;
+}
+
+[data-theme="light"] .portal-login-shade-bottom {
+  background: linear-gradient(to top, rgb(233 230 239 / 26%), rgb(233 230 239 / 5%) 60%, transparent);
+}
+
+[data-theme="light"] .portal-login-shade-side {
+  background: linear-gradient(to right, rgb(233 230 239 / 28%), transparent 64%);
+}
+
+[data-theme="light"] .portal-login-testimonial {
+  border-color: rgb(48 34 71 / 16%);
+  background-color: rgb(250 248 255 / 93%);
+}
+
+[data-theme="light"] .portal-login-testimonial-copy {
+  color: #34264b;
+}
+
+[data-theme="light"] .portal-login-testimonial-name {
+  color: #211431;
+}
+
+[data-theme="light"] .portal-login-testimonial-role {
+  color: #5e4c78;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-hero-enter] {
+    animation: landing-hero-enter 900ms cubic-bezier(.2, .7, .15, 1) both;
+  }
+
+  .landing-portal-art {
+    animation: landing-portal-art 1500ms cubic-bezier(.16, .65, .2, 1) both;
+  }
+
+  main[data-motion-ready="true"] [data-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(.985);
+    transition: opacity 680ms cubic-bezier(.2, .7, .15, 1), transform 760ms cubic-bezier(.2, .7, .15, 1);
+    transition-delay: var(--landing-reveal-delay, 0ms);
+    pointer-events: none;
+  }
+
+  main[data-motion-ready="true"] [data-reveal][data-visible="true"],
+  main[data-motion-ready="true"] [data-reveal]:focus-within {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    pointer-events: auto;
+  }
+
+  main[data-motion-ready="true"] [data-reveal-delay="1"] {
+    --landing-reveal-delay: 110ms;
+  }
+
+  main[data-motion-ready="true"] [data-reveal-delay="2"] {
+    --landing-reveal-delay: 210ms;
+  }
+
+  main[data-motion-ready="true"] [data-float] {
+    opacity: 0;
+    transition: opacity 700ms ease;
+  }
+
+  main[data-motion-ready="true"] [data-float][data-visible="true"] {
+    opacity: 1;
+    animation: landing-fragment-drift 6s ease-in-out infinite;
+    animation-play-state: running;
+  }
+
+  main[data-motion-ready="true"] [data-float]:nth-child(2) {
+    animation-delay: -1.2s;
+  }
+
+  main[data-motion-ready="true"] [data-float]:nth-child(3) {
+    animation-delay: -2.6s;
+  }
+
+  main[data-motion-ready="true"] [data-float]:nth-child(4) {
+    animation-delay: -3.8s;
+  }
+}
+
+@keyframes landing-hero-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes landing-portal-art {
+  from {
+    opacity: .35;
+    transform: scale(1.035);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes landing-fragment-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-hero-enter],
+  .landing-portal-art,
+  [data-float] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* ============================================================================
    SEMANTIC THEME TOKENS — TYBUEL OFFICIAL BRAND SYSTEM
    ----------------------------------------------------------------------------

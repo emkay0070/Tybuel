@@ -185,7 +185,7 @@ export default function ForgotPasswordPage() {
 
         <div className="text-center">
           <p className="text-ink-mute text-xs tracking-[0.26em] uppercase font-mono">
-            TYBUEL &middot; EOXY STUDIO
+            TYBUEL
           </p>
         </div>
       </div>

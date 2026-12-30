@@ -31,10 +31,10 @@ const fontPlayfair = Playfair_Display({
 
 export const metadata: Metadata = {
   title: "TYBUEL — The Beauty & Wellness Ecosystem",
-  description: "Beauty & Wellness, Connected. The Beauty & Wellness Business Experience and client booking ecosystem under EOXY STUDIO — Yo.Experience.",
+  description: "Beauty & Wellness, Connected. The Beauty & Wellness Business Experience and client booking ecosystem.",
   openGraph: {
     title: "TYBUEL — The Beauty & Wellness Ecosystem",
-    description: "Beauty & Wellness, Connected. A New World Is Coming. By EOXY STUDIO — Yo.Experience.",
+    description: "Beauty & Wellness, Connected. Discover experiences, manage your business and connect with the people who make it all possible.",
     siteName: "TYBUEL",
     type: "website",
   },

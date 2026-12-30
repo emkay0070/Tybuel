@@ -85,7 +85,7 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
     return (
       <div className="min-h-screen bg-canvas flex flex-col items-center justify-center text-ink">
         <h1 className="text-3xl font-display font-bold mb-4">Destination Not Found</h1>
-        <p className="text-ink-soft">We couldn't find a beauty or wellness destination with this URL.</p>
+        <p className="text-ink-soft">We couldn&apos;t find a beauty or wellness destination with this URL.</p>
       </div>
     );
   }
@@ -485,7 +485,7 @@ function SalonLandingPageContent({ params }: { params: Promise<{ slug: string }>
       </section>
       
       <footer className="py-8 border-t border-edge-soft text-center text-ink-mute text-sm">
-        <p>Powered by TYBUEL &middot; EOXY STUDIO</p>
+        <p>Powered by TYBUEL</p>
       </footer>
     </div>
   );

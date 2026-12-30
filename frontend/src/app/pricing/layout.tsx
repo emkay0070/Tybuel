@@ -3,11 +3,11 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Pricing — TYBUEL',
   description:
-    'Transparent TYBUEL package pricing for beauty and wellness businesses. Every package starts with a 30-day free trial.',
+    'Explore live TYBUEL packages for beauty and wellness businesses and independent specialists. Eligible new workspaces can start a 30-day trial.',
   openGraph: {
     title: 'Pricing — TYBUEL',
     description:
-      'Transparent TYBUEL package pricing for beauty and wellness businesses. Every package starts with a 30-day free trial.',
+      'Explore live TYBUEL packages for beauty and wellness businesses and independent specialists. Eligible new workspaces can start a 30-day trial.',
   },
 };
 

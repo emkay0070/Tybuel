@@ -400,7 +400,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
           </div>
 
           <div className="text-center lg:text-left">
-            <p className="text-ink-mute text-xs font-mono">TYBUEL &middot; EOXY STUDIO</p>
+            <p className="text-ink-mute text-xs font-mono">TYBUEL</p>
           </div>
         </div>
       </div>
@@ -629,7 +629,7 @@ export default function StaffInvitePage({ params }: { params: Promise<{ token: s
         </motion.div>
 
         <div className="text-center">
-          <p className="text-ink-mute text-xs font-mono">TYBUEL &middot; EOXY STUDIO</p>
+          <p className="text-ink-mute text-xs font-mono">TYBUEL</p>
         </div>
       </div>
     </div>

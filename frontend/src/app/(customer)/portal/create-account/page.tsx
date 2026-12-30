@@ -360,7 +360,7 @@ function CreateAccountContent() {
         {/* Bottom Footer Section */}
         <div className="text-left">
           <p className="text-[10px] text-ink-mute font-mono">
-            Powered by TYBUEL &middot; EOXY STUDIO. Secure SSL Encrypted.
+            Powered by TYBUEL &middot; Secure SSL Encrypted.
           </p>
         </div>
       </div>
