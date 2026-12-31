@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { X, CheckCircle2, ChevronRight, Scissors, Users, Calendar, CreditCard, Wallet, AlertCircle } from 'lucide-react';
+import { X, CheckCircle2, ChevronRight, Scissors, Users, Calendar, Wallet, AlertCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
 import { useCategory } from '@/contexts/CategoryContext';
+import { useRole } from '@/contexts/RoleContext';
+import { providerRoutes } from '@/lib/routes';
 
 interface ChecklistItem {
   id: string;
@@ -35,6 +37,8 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
   const { terminology } = useCategory();
+  const { providerSlug, isLoading: isRoleLoading } = useRole();
+  const routes = useMemo(() => providerRoutes(providerSlug), [providerSlug]);
 
   const defaultChecklist = useMemo<ChecklistItem[]>(() => [
     {
@@ -42,7 +46,7 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
       label: `${terminology.business} Created`,
       description: `Your ${terminology.business.toLowerCase()} profile is set up`,
       completed: false,
-      action: '/settings',
+      action: `${routes.settings}?tab=salon-profile`,
       icon: 'Scissors',
     },
     {
@@ -50,7 +54,7 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
       label: 'Team Added',
       description: `Add your ${terminology.specialistPlural.toLowerCase()}`,
       completed: false,
-      action: '/staff',
+      action: routes.staff,
       icon: 'Users',
     },
     {
@@ -58,7 +62,7 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
       label: 'Services Added',
       description: 'Configure your service menu',
       completed: false,
-      action: '/services',
+      action: routes.services,
       icon: 'Calendar',
     },
     {
@@ -66,21 +70,15 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
       label: 'Configure Wallet',
       description: 'Set up payment methods',
       completed: false,
-      action: '/settings/membership',
+      action: `${routes.settings}?tab=payment-methods`,
       icon: 'Wallet',
     },
-    {
-      id: 'booking',
-      label: `Create First ${terminology.appointment}`,
-      description: `Book your first ${terminology.appointment.toLowerCase()}`,
-      completed: false,
-      action: '/bookings',
-      icon: 'CreditCard',
-    },
-  ], [terminology]);
+  ], [routes, terminology]);
 
   // Fetch onboarding status from backend
   useEffect(() => {
+    if (isRoleLoading) return;
+
     const fetchOnboardingStatus = async () => {
       try {
         const session = await apiClient.getOnboardingSession();
@@ -115,31 +113,42 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
         
         setChecklist(updatedChecklist);
         
-        // Only show if not 100% complete and user hasn't dismissed it
+        // The onboarding wizard is authoritative. Once it is completed, do
+        // not keep asking the owner to repeat optional setup or create a booking.
         const dismissed = localStorage.getItem('onboarding_checklist_dismissed');
-        const allComplete = updatedChecklist.every(item => item.completed);
+        const allComplete = session.completed || updatedChecklist.every(item => item.completed);
         
         if (!dismissed && !allComplete) {
           setIsVisible(true);
+        } else {
+          setIsVisible(false);
         }
       } catch (error) {
         console.error('Failed to fetch onboarding status:', error);
-        // Fallback to localStorage if backend fails
+        // Retain locally saved completion flags, but always use the canonical
+        // task set and provider-scoped destinations above.
         const saved = localStorage.getItem('onboarding_checklist');
-        if (saved) {
-          setChecklist(JSON.parse(saved));
-          const dismissed = localStorage.getItem('onboarding_checklist_dismissed');
-          if (!dismissed) {
-            setIsVisible(true);
-          }
+        let savedItems: ChecklistItem[] = [];
+        try {
+          savedItems = saved ? JSON.parse(saved) as ChecklistItem[] : [];
+        } catch {
+          savedItems = [];
         }
+        const completedById = new Map(savedItems.map((item) => [item.id, item.completed]));
+        const fallbackChecklist = defaultChecklist.map((item) => ({
+          ...item,
+          completed: completedById.get(item.id) ?? false,
+        }));
+        setChecklist(fallbackChecklist);
+        const dismissed = localStorage.getItem('onboarding_checklist_dismissed');
+        setIsVisible(!dismissed && !fallbackChecklist.every((item) => item.completed));
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchOnboardingStatus();
-  }, []);
+  }, [defaultChecklist, isRoleLoading]);
 
   const handleDismiss = () => {
     setIsVisible(false);
@@ -153,7 +162,8 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
   };
 
   const completedCount = checklist.filter((item) => item.completed).length;
-  const progress = (completedCount / checklist.length) * 100;
+  const progress = checklist.length ? (completedCount / checklist.length) * 100 : 100;
+  const nextAction = checklist.find((item) => !item.completed)?.action ?? routes.settings;
 
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -241,7 +251,7 @@ export default function OnboardingChecklist({ variant = 'full' }: OnboardingChec
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Link href="/settings" className="w-full sm:w-auto text-center px-3.5 py-2 bg-warn text-on-brand text-xs sm:text-sm font-semibold rounded-xl hover:brightness-110 transition whitespace-nowrap">
+          <Link href={nextAction} className="w-full sm:w-auto text-center px-3.5 py-2 bg-warn text-on-brand text-xs sm:text-sm font-semibold rounded-xl hover:brightness-110 transition whitespace-nowrap">
             Complete Setup
           </Link>
           <button
