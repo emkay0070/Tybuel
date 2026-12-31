@@ -45,6 +45,12 @@ class FloorController extends Controller
     {
         $providerId = $request->attributes->get('provider_id');
 
+        if (!$providerId || !app(ProviderUserAuthorityService::class)->userCanPerformAction(
+            $providerId, $request->user()?->id, 'operate_floor', $request->attributes->get('location_id'),
+        )) {
+            return false;
+        }
+
         if ($providerId === null || $booking->provider_id !== $providerId) {
             return false;
         }
@@ -417,6 +423,9 @@ class FloorController extends Controller
     {
         $locationId = $request->attributes->get('location_id');
         $providerId = $request->attributes->get('provider_id');
+        abort_unless($providerId && app(ProviderUserAuthorityService::class)->userCanPerformAction(
+            $providerId, $request->user()?->id, 'operate_floor', $locationId,
+        ), 403);
 
         $query = Booking::with(['customer', 'specialist', 'service', 'bookingServices.service'])
             ->whereIn('status', ['arrived', 'waiting'])
@@ -429,6 +438,8 @@ class FloorController extends Controller
         } else {
             return response()->json(['message' => 'No location context.'], 400);
         }
+
+        EmployeeWorkScope::forProvider($providerId, $request->user()?->id)->applyToBookingsQuery($query);
 
         $queue = $query
             ->orderByRaw("CASE WHEN status = 'waiting' THEN 1 ELSE 2 END") // waiting first
@@ -453,6 +464,9 @@ class FloorController extends Controller
     {
         $locationId = $request->attributes->get('location_id');
         $providerId = $request->attributes->get('provider_id');
+        abort_unless($providerId && app(ProviderUserAuthorityService::class)->userCanPerformAction(
+            $providerId, $request->user()?->id, 'operate_floor', $locationId,
+        ), 403);
 
         $query = Booking::with(['customer', 'specialist', 'service', 'bookingServices.service'])
             ->where('status', 'in_progress')
@@ -465,6 +479,8 @@ class FloorController extends Controller
         } else {
             return response()->json(['message' => 'No location context.'], 400);
         }
+
+        EmployeeWorkScope::forProvider($providerId, $request->user()?->id)->applyToBookingsQuery($query);
 
         $sessions = $query->get()->map(fn($b) => $this->formatLiveSession($b));
 
@@ -485,11 +501,16 @@ class FloorController extends Controller
     {
         $locationId = $request->attributes->get('location_id');
         $providerId = $request->attributes->get('provider_id');
+        abort_unless($providerId && app(ProviderUserAuthorityService::class)->userCanPerformAction(
+            $providerId, $request->user()?->id, 'operate_floor', $locationId,
+        ), 403);
 
-        $baseQuery = fn() => Booking::with(['customer', 'specialist', 'service', 'bookingServices.service'])
+        $employeeScope = EmployeeWorkScope::forProvider($providerId, $request->user()?->id);
+
+        $baseQuery = fn() => $employeeScope->applyToBookingsQuery(Booking::with(['customer', 'specialist', 'service', 'bookingServices.service'])
             ->whereDate('date', now()->toDateString())
             ->when($locationId, fn($q) => $q->where('location_id', $locationId))
-            ->when(!$locationId && $providerId, fn($q) => $q->where('provider_id', $providerId));
+            ->when(!$locationId && $providerId, fn($q) => $q->where('provider_id', $providerId)));
 
         $confirmed  = (clone $baseQuery())->where('status', 'confirmed')->orderBy('time')->get();
         $arrived    = (clone $baseQuery())->where('status', 'arrived')->orderBy('arrived_at')->get();
@@ -502,14 +523,16 @@ class FloorController extends Controller
             ->pluck('specialist.id')->filter()->unique()->values();
 
         if ($providerId) {
-            $specialistIds = $specialistIds->merge(
-                \App\Models\SpecialistAssignment::eligible()
+            $assignments = \App\Models\SpecialistAssignment::eligible()
                     ->where('provider_id', $providerId)
                     ->when($locationId, fn($q) => $q->where(
                         fn($b) => $b->whereNull('location_id')->orWhere('location_id', $locationId)
                     ))
-                    ->pluck('specialist_id')
-            )->unique()->values();
+                    ->pluck('specialist_id');
+            if ($employeeScope->isOrdinaryEmployee()) {
+                $assignments = $assignments->intersect($employeeScope->ownSpecialistIds());
+            }
+            $specialistIds = $specialistIds->merge($assignments)->unique()->values();
         }
 
         $specialists = $specialistIds->map(fn($id) => [

@@ -17,7 +17,6 @@ import BookingRulesTab from '@/components/settings/BookingRulesTab';
 import PaymentMethodsTab from '@/components/settings/PaymentMethodsTab';
 import StaffRosterTab from '@/components/settings/StaffRosterTab';
 import ScheduleExceptionsTab from '@/components/settings/ScheduleExceptionsTab';
-import { useTheme as useNextTheme } from 'next-themes';
 import Link from 'next/link';
 import { useRole } from '@/contexts/RoleContext';
 import { useCategory } from '@/contexts/CategoryContext';
@@ -85,9 +84,18 @@ const SELF_HEADING_TABS = new Set([
 export default function ProviderSettingsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{tab?:string}> }) {
   const { slug } = use(params);
   const { tab } = use(searchParams);
-  const initialTab = tab && SETTINGS_TAB_IDS.includes(tab) ? tab : 'my-profile';
-  const deepLinked = initialTab !== 'my-profile';
+  const initialTab = tab && SETTINGS_TAB_IDS.includes(tab) ? tab : 'salon-profile';
+  if (['my-profile', 'notifications', 'security', 'appearance'].includes(initialTab)) {
+    return <PersonalSettingsRedirect />;
+  }
+  const deepLinked = initialTab !== 'salon-profile';
   return <ProviderSettingsForm key={slug + ':' + initialTab} slug={slug} initialTab={initialTab} deepLinked={deepLinked} />;
+}
+
+function PersonalSettingsRedirect() {
+  const router = useRouter();
+  useEffect(() => router.replace('/personal-settings'), [router]);
+  return null;
 }
 
 function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; initialTab: string; deepLinked: boolean }) {
@@ -337,13 +345,17 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
     }
   };
 
-  // Workspace settings (business + membership) are visible only to roles that
-  // may administer the workspace. Employees — and any unknown or missing role —
-  // fail closed to the PERSONAL group only, so no admin section (and therefore
-  // no admin API request) is ever rendered for them.
+  // Business settings are an administrative capability. Personal account
+  // settings live at /personal-settings for every TYBUEL role.
   const { role: accessRole } = useRole();
   const workspaceSettingsVisible = ['owner', 'manager', 'receptionist'].includes(accessRole ?? '');
-  const personalTabIds = ['my-profile', 'notifications', 'security', 'appearance'];
+  const visibleTab = activeTab;
+
+  useEffect(() => {
+    if (!isRoleLoading && !workspaceSettingsVisible) {
+      router.replace('/personal-settings');
+    }
+  }, [isRoleLoading, workspaceSettingsVisible, router]);
 
   // Load brand experience data — administrative resource, only when the
   // workspace settings are visible to this role (never fetched for employees).
@@ -409,19 +421,8 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
     }
   };
   
-  const { theme: nextTheme, setTheme: setNextTheme } = useNextTheme();
 
   const settingsGroups = [
-    {
-      id: 'personal',
-      label: 'PERSONAL',
-      items: [
-        { id: 'my-profile', label: 'My profile', icon: User },
-        { id: 'notifications', label: 'Notifications', icon: Bell },
-        { id: 'security', label: 'Security', icon: Lock },
-        { id: 'appearance', label: 'Appearance', icon: Palette },
-      ],
-    },
     ...(workspaceSettingsVisible ? [
     {
       id: 'business',
@@ -448,14 +449,6 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
     ] : []),
   ];
 
-  // A deep-linked or stale tab pointing at a hidden section falls back to the
-  // personal group instead of rendering admin content or firing admin requests.
-  useEffect(() => {
-    if (!workspaceSettingsVisible && !personalTabIds.includes(activeTab)) {
-      setActiveTab('my-profile');
-    }
-  }, [workspaceSettingsVisible, activeTab]);
-
   /** Heading and supporting copy shown above every section's own content. */
   const sectionMeta: Record<string, { title: string; description: string }> = {
     'my-profile': { title: 'My profile', description: 'Manage your personal identity across TYBUEL.' },
@@ -473,7 +466,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
     membership: { title: 'Membership', description: 'Your TYBUEL membership and included capabilities.' },
     'add-ons': { title: 'Add-ons & credits', description: 'Extend your workspace when you need more.' },
   };
-  const meta = sectionMeta[activeTab] ?? { title: 'Settings', description: '' };
+  const meta = sectionMeta[visibleTab] ?? { title: 'Settings', description: '' };
 
   const SettingRow = ({ label, value, onClick }: { label: string, value?: string, onClick?: () => void }) => (
     <div 
@@ -487,6 +480,8 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
       </div>
     </div>
   );
+
+  if (isRoleLoading || !workspaceSettingsVisible) return null;
 
   return (
     <DashboardLayout>
@@ -515,7 +510,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
                   </div>
                   <div className="flex flex-col gap-0.5">
                     {group.items.map((item) => {
-                      const active = activeTab === item.id;
+                      const active = visibleTab === item.id;
                       return (
                         <button
                           key={item.id}
@@ -582,15 +577,15 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               <nav aria-label="Breadcrumb" className="text-xs text-ink-mute">
                 Settings <span aria-hidden>/</span> {meta.title}
               </nav>
-              {!SELF_HEADING_TABS.has(activeTab) && (
+              {!SELF_HEADING_TABS.has(visibleTab) && (
                 <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-ink">{meta.title}</h2>
               )}
-              {!SELF_HEADING_TABS.has(activeTab) && meta.description && (
+              {!SELF_HEADING_TABS.has(visibleTab) && meta.description && (
                 <p className="mt-1 text-sm text-ink-soft">{meta.description}</p>
               )}
             </div>
 
-            {activeTab === 'my-profile' && (
+            {visibleTab === 'my-profile' && (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -756,7 +751,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'salon-profile' && (
+            {visibleTab === 'salon-profile' && (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -1216,7 +1211,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'notifications' && (
+            {visibleTab === 'notifications' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1240,7 +1235,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'security' && (
+            {visibleTab === 'security' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1264,7 +1259,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'staff-roster' && (
+            {visibleTab === 'staff-roster' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1273,7 +1268,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'operating-hours' && (
+            {visibleTab === 'operating-hours' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1282,7 +1277,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'holidays-closures' && (
+            {visibleTab === 'holidays-closures' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1291,7 +1286,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'booking-rules' && (
+            {visibleTab === 'booking-rules' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1300,7 +1295,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'payment-methods' && (
+            {visibleTab === 'payment-methods' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1309,7 +1304,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'add-ons' && (
+            {visibleTab === 'add-ons' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1318,7 +1313,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'appearance' && (
+            {visibleTab === 'appearance' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1348,7 +1343,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'branding' && (
+            {visibleTab === 'branding' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1469,7 +1464,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'locations' && (
+            {visibleTab === 'locations' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -1532,7 +1527,7 @@ function ProviderSettingsForm({ slug, initialTab, deepLinked }: { slug: string; 
               </motion.div>
             )}
 
-            {activeTab === 'membership' && (
+            {visibleTab === 'membership' && (
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}

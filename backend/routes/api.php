@@ -547,8 +547,12 @@ Route::prefix('v1')->group(function () {
         // User profile routes (no salon context required)
         Route::get('/me', [UserController::class, 'me']);
         Route::patch('/me', [UserController::class, 'updateMe']);
-        Route::post('/me/profile-photo', [UserController::class, 'uploadProfilePhoto'])->middleware(['organization.context', 'organization.db_context', \App\Http\Middleware\MediaScope::class]);
-        Route::delete('/me/profile-photo', [UserController::class, 'removeProfilePhoto'])->middleware(['organization.context', 'organization.db_context', \App\Http\Middleware\MediaScope::class]);
+        Route::get('/me/preferences', [UserController::class, 'personalPreferences']);
+        Route::patch('/me/preferences', [UserController::class, 'updatePersonalPreferences']);
+        Route::post('/me/profile-photo', [UserController::class, 'uploadProfilePhoto'])->middleware(\App\Http\Middleware\MediaScope::class.':personal');
+        Route::delete('/me/profile-photo', [UserController::class, 'removeProfilePhoto'])->middleware(\App\Http\Middleware\MediaScope::class.':personal');
+        Route::post('/me/password', [UserController::class, 'changePassword'])->middleware('throttle:5,1');
+        Route::post('/me/email/verification-notification', [UserController::class, 'resendEmailVerification'])->middleware('throttle:6,1');
 
         // PO-4 — Accept a platform administrator invitation. Not gated by
         // `platform.role`: the invitee holds no platform authority yet.
@@ -1020,6 +1024,8 @@ Route::prefix('v1')->group(function () {
         });
     });
     Route::get('/public/media/{media}', [MediaController::class, 'published'])->whereUuid('media');
+    Route::get('/personal-profile/{user}/{media}', [MediaController::class, 'personalProfile'])
+        ->whereNumber('user')->whereUuid('media')->middleware('signed:relative')->name('media.profile-photo');
     Route::get('/public/providers/{provider}/gallery', [GalleryController::class, 'published'])->whereUuid('provider');
 
     // Shared universal authenticated routes (accessible by salon admin, specialist, or portal customer)

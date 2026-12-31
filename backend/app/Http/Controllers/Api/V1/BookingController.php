@@ -395,6 +395,34 @@ class BookingController extends Controller
             'notes'        => 'nullable|string',
         ]);
 
+        $bookingMutationFields = ['location_id', 'customer_id', 'specialist_id', 'staff_id', 'service_id', 'date', 'time', 'status'];
+        if (array_intersect($bookingMutationFields, array_keys($validated))) {
+            $authority = app(\App\Services\ProviderUserAuthorityService::class);
+            abort_unless($authority->userCanPerformAction(
+                $booking->provider_id, $request->user()?->id, 'manage_bookings', $booking->location_id,
+            ), 403, 'Only an authorized booking operator can change appointment details.');
+            if (!empty($validated['location_id'])) {
+                abort_unless($authority->userCanPerformAction(
+                    $booking->provider_id, $request->user()?->id, 'manage_bookings', $validated['location_id'],
+                ), 403, 'You do not have permission to operate at the selected location.');
+            }
+        }
+
+        $isProfessionalAssignment = array_key_exists('specialist_id', $validated)
+            && (string) $validated['specialist_id'] !== (string) $booking->specialist_id;
+        if ($isProfessionalAssignment) {
+            $authority = app(\App\Services\ProviderUserAuthorityService::class);
+            $targetLocationId = $validated['location_id'] ?? $booking->location_id;
+            abort_unless($authority->userCanPerformAction(
+                $booking->provider_id, $request->user()?->id, 'assign_professional', $targetLocationId,
+            ), 403, 'You do not have permission to assign a professional at this location.');
+
+            $hasStartedOrDeliveredService = $booking->bookingServices()
+                ->where('session_status', '!=', 'scheduled')->exists();
+            abort_if($hasStartedOrDeliveredService || in_array($booking->status, ['in_progress', 'completed'], true),
+                422, 'A professional cannot be reassigned after service delivery has started.');
+        }
+
         if ($booking->bookingServices()->count() > 1) {
             abort_if(array_key_exists('staff_id',$validated) && $validated['staff_id'] !== $booking->staff_id,422,'Use the appointment specialist assignment.');
             abort_if(isset($validated['status']) && $validated['status'] !== $booking->status
@@ -425,6 +453,7 @@ class BookingController extends Controller
         if (!empty($validated['specialist_id'])) {
             $specialistAssigned = SpecialistAssignment::where('specialist_id', $validated['specialist_id'])
                 ->where('provider_id', $booking->provider_id)
+                ->where(fn ($q) => $q->whereNull('location_id')->orWhere('location_id', $validated['location_id'] ?? $booking->location_id))
                 ->eligible()
                 ->exists();
 
@@ -494,6 +523,7 @@ class BookingController extends Controller
                 $request,
                 $booking,
                 $validated,
+                $isProfessionalAssignment,
                 $conflictService,
                 $newDate,
                 $newTime,
@@ -502,7 +532,7 @@ class BookingController extends Controller
                 $providerId,
                 $originalLifecycle
             ) {
-                if ($booking->bookingServices()->count() > 1) {
+                if ($booking->bookingServices()->count() > 1 || $isProfessionalAssignment) {
                     app(\App\Services\SequentialBooking::class)->move($booking,$validated);
                 } else {
                 // Acquire lock for the NEW interval
@@ -605,7 +635,7 @@ class BookingController extends Controller
 
                 // Multi-service moves are recorded by SequentialBooking::move();
                 // single-service edits are applied here, so record them here.
-                if ($booking->bookingServices()->count() <= 1) {
+                if ($booking->bookingServices()->count() <= 1 && !$isProfessionalAssignment) {
                     BookingActivity::recordLifecycleChange($booking, $originalLifecycle, 'staff', $request->user()?->id);
                 }
 
@@ -684,6 +714,9 @@ class BookingController extends Controller
         if (!$this->bookingBelongsToProvider($request, $booking)) {
             return response()->json(['message' => 'Booking not found'], 404);
         }
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)->userCanPerformAction(
+            $booking->provider_id, $request->user()?->id, 'manage_bookings', $booking->location_id,
+        ), 403);
 
         $validated = $request->validate([
             'outcome'      => 'required|in:NO_SHOW,CANCELLED,RESCHEDULED,COMPLETED_LATE,CUSTOMER_ARRIVED',
@@ -844,6 +877,9 @@ class BookingController extends Controller
         if (!$this->bookingBelongsToProvider($request, $booking)) {
             return response()->json(['message' => 'Booking not found'], 404);
         }
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)->userCanPerformAction(
+            $booking->provider_id, $request->user()?->id, 'manage_bookings', $booking->location_id,
+        ), 403);
 
         $booking->delete();
         return response()->json(null, 204);

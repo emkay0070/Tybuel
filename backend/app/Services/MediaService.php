@@ -44,7 +44,14 @@ class MediaService
         }
 
         $actor = auth()->user();
-        $scope = $this->authorization->scope($actor,$options['provider_id'] ?? null,$options['location_id'] ?? null);
+        $personalProfile = !empty($options['personal_profile']);
+        unset($options['personal_profile']);
+        if ($personalProfile) {
+            abort_unless($actor instanceof \App\Models\User && $purpose==='profile' && empty($options['attachable']), 403);
+            $scope = $this->authorization->personalScope($actor);
+        } else {
+            $scope = $this->authorization->scope($actor,$options['provider_id'] ?? null,$options['location_id'] ?? null);
+        }
         $kind = $scope['owner_kind'];
         $target = $options['attachable'] ?? null;
         if ($target) {
@@ -52,6 +59,7 @@ class MediaService
         }
         abort_if($purpose==='timeline' && (!$target instanceof \App\Models\CustomerTimeline || $kind!=='customer'),403);
         abort_if($kind==='customer' && !in_array($purpose,['timeline','image'],true),403);
+        abort_if($kind==='user' && $purpose!=='profile',403);
         abort_if($kind==='specialist' && !in_array($purpose,['portrait','portfolio','service','image'],true),403);
         abort_if($kind==='organization' && !$scope['wide'] && !in_array($purpose,['gallery','image'],true),403);
         if ($purpose==='portrait' && $kind==='organization') {

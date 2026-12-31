@@ -12,6 +12,19 @@ use Illuminate\Http\JsonResponse;
 
 class NotificationController extends Controller
 {
+    private function applyPersonalDeliveryPreferences($query, $user): void
+    {
+        $preferences = $user->notification_preferences ?? [];
+        $muted = [];
+        if (($preferences['in_app_bookings'] ?? true) === false) $muted[] = 'booking';
+        if (($preferences['in_app_service_updates'] ?? true) === false) $muted[] = 'flow_delay';
+        if ($muted) {
+            $query->where(function ($visible) use ($muted) {
+                $visible->whereNull('category')->orWhereNotIn('category', $muted);
+            });
+        }
+    }
+
     /**
      * Classify the authenticated principal for notification scoping.
      *
@@ -62,6 +75,7 @@ class NotificationController extends Controller
                 $query->where('provider_id', $provider->id);
             }
             $query->where('user_id', $user->id);
+            $this->applyPersonalDeliveryPreferences($query, $user);
         } elseif ($customer) {
             // Customer portal - filter by customer only.
             // The portal guard returns a PortalAccount; notifications are keyed
@@ -81,6 +95,7 @@ class NotificationController extends Controller
                 $unreadQuery->where('provider_id', $provider->id);
             }
             $unreadQuery->where('user_id', $user->id);
+            $this->applyPersonalDeliveryPreferences($unreadQuery, $user);
         } elseif ($customer) {
             $unreadQuery->where('customer_id', $customer->customer_id ?? $customer->id);
         }
@@ -164,12 +179,7 @@ class NotificationController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $preferences = $user->notification_preferences ?? [
-            'emailBookings' => true,
-            'smsReminders' => true,
-            'pushUpdates' => false,
-            'weeklyReports' => true,
-        ];
+        $preferences = array_merge(['in_app_bookings'=>true, 'in_app_service_updates'=>true], $user->notification_preferences ?? []);
 
         return response()->json(['preferences' => $preferences]);
     }
@@ -182,14 +192,13 @@ class NotificationController extends Controller
         }
 
         $validated = $request->validate([
-            'emailBookings' => 'boolean',
-            'smsReminders' => 'boolean',
-            'pushUpdates' => 'boolean',
-            'weeklyReports' => 'boolean',
+            'in_app_bookings' => 'sometimes|boolean',
+            'in_app_service_updates' => 'sometimes|boolean',
         ]);
 
-        $user->update(['notification_preferences' => $validated]);
+        $preferences = array_merge(['in_app_bookings'=>true, 'in_app_service_updates'=>true], $user->notification_preferences ?? [], $validated);
+        $user->forceFill(['notification_preferences' => $preferences])->saveOrFail();
 
-        return response()->json(['message' => 'Preferences updated', 'preferences' => $validated]);
+        return response()->json(['message' => 'Preferences updated', 'preferences' => $preferences]);
     }
 }

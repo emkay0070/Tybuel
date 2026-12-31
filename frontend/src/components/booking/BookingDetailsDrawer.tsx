@@ -16,7 +16,7 @@ interface Props {
     service_sessions?: import('./schedule').RawBooking['service_sessions'];
     sessions?: import('./schedule').RawBooking['sessions'];
     service: string; staffName: string; phone: string; status: string; notes?: string;
-    id?: string; balance?: import('./schedule').RawBooking['balance'];
+    id?: string; serviceId?: string; balance?: import('./schedule').RawBooking['balance'];
     booked_price?: number | null; booked_currency?: string | null; location?: {name?: string};
     attention?: boolean; upcoming?: boolean; operational_state?: string;
     resolution?: { outcome?: string; reason_code?: string; notes?: string; follow_up_required?: boolean; follow_up_status?: string } | null;
@@ -82,7 +82,7 @@ export default function BookingDetailsDrawer(props: Props) {
     {label:multi ? 'Start next service' : 'Start service', show:floor && !decision && (multi ? (arrived || serving) && next && !current : arrived && next && !current), run:props.onStartService},
     {label:'Complete service', show:floor && serving && !!current, run:props.onCompleteService},
     {label:'End service early', show:floor && serving && !!current, run:props.onEndServiceEarly, destructive:true},
-    {label:'Assign staff', show:manage && ['owner','manager'].includes(role) && (unattended || arrived) && b.staffName==='Unassigned', run:props.onAssignStaff},
+    {label:b.staffName && b.staffName !== 'Unassigned' ? 'Change professional' : 'Assign professional', show:(capabilities?.assign_professional ?? ['owner','manager','receptionist'].includes(role)) && !decision && (unattended || arrived), run:props.onAssignStaff},
     {label:'Reschedule', show:manage && !decision && unattended, run:props.onReschedule},
     {label:'Mark no-show', show:manage && !decision && b.attention && status==='confirmed', run:props.onNoShow, destructive:true},
     {label:'Cancel appointment', show:manage && !decision && (unattended || arrived), run:props.onCancel, destructive:true},

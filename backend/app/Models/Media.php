@@ -59,7 +59,7 @@ class Media extends Model
         'visibility',
     ];
 
-    protected $hidden = ['path','disk','filename','uploader_id','uploader_type','uploaded_by','attachable_id','attachable_type'];
+    protected $hidden = ['path','disk','filename','uploader_id','uploader_type','uploaded_by','attachable_id','attachable_type','owner_user_id'];
 
     protected $casts = [
         'metadata' => 'array',
@@ -89,6 +89,15 @@ class Media extends Model
         }
         $row = \Illuminate\Support\Facades\DB::table('published_images')->where('id',$id)->first(['id','legacy_path']);
         return $row ? self::projectionUrl($row) : null;
+    }
+
+    public static function personalProfileUrl(int|string $userId, ?string $mediaId): ?string
+    {
+        if (!\Illuminate\Support\Str::isUuid($mediaId)) return null;
+        $relative = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'media.profile-photo', now()->addDays(7), ['user'=>$userId, 'media'=>$mediaId], false,
+        );
+        return \App\Support\PublicFrontendUrl::to('/backend' . $relative);
     }
 
     public static function projectionUrl(object $row): string

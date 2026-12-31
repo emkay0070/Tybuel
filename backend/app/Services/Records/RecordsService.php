@@ -276,6 +276,7 @@ class RecordsService
 
         $financials = DB::table('transactions as t')
             ->where('t.provider_id', $pid)
+            ->when(empty($scope['include_financial_records']), fn ($q) => $q->whereRaw('1 = 0'))
             // Own-work scope mirrors the typed financial list: an ordinary
             // employee only ever sees movements tied to their own bookings
             // (staff row or active specialist assignment).

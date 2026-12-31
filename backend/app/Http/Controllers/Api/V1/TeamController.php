@@ -33,11 +33,17 @@ class TeamController extends Controller
             return response()->json(['message' => 'Unauthorized access to provider team.'], 403);
         }
 
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($provider->id, $request->user()?->id, 'view_financial_reports', $request->attributes->get('location_id')),
+            403, 'You do not have permission to view team compensation and payables.');
+
+        $locationId = $request->attributes->get('location_id') ?: $provider->location_id;
+
         $members = collect();
 
         // ── 1. Staff (employees, receptionists, managers) ──────────────────────
         $staff = Staff::where('provider_id', $provider->id)
-            ->when($provider->location_id, fn($q) => $q->where('location_id', $provider->location_id))
+            ->when($locationId, fn($q) => $q->where('location_id', $locationId))
             ->where('active', true)
             ->get();
 
@@ -65,7 +71,7 @@ class TeamController extends Controller
         //   (b) Employed specialists     — assignment.staff_id IS NOT NULL
         // Both belong on the Team Payments screen as they both earn from the provider.
         $assignments = SpecialistAssignment::where('provider_id', $provider->id)
-            ->when($provider->location_id, fn($q) => $q->where('location_id', $provider->location_id))
+            ->when($locationId, fn($q) => $q->where(fn ($scope) => $scope->whereNull('location_id')->orWhere('location_id', $locationId)))
             ->eligible()
             ->with('specialist')
             ->get();

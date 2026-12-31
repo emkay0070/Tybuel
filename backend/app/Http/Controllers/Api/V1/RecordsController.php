@@ -50,11 +50,21 @@ class RecordsController extends Controller
         abort_if($providerId === null, 403, 'Provider context not found.');
 
         $employee = EmployeeWorkScope::forProvider($providerId, auth()->id());
+        $canViewFinancialReports = app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction(
+                $providerId,
+                auth()->id(),
+                'view_financial_reports',
+                $request->attributes->get('location_id'),
+            );
 
         return array_merge($employee->toScopeArray(), [
             'provider_id' => $providerId,
             'location_id' => $request->attributes->get('location_id'),
             'location_scope' => $request->attributes->get('location_scope', 'all'),
+            // Employees retain their own-work finance view. Workspace-wide
+            // financial records remain limited to owners and managers.
+            'include_financial_records' => $canViewFinancialReports || $employee->isOrdinaryEmployee(),
         ]);
     }
 
@@ -141,6 +151,7 @@ class RecordsController extends Controller
     public function financial(Request $request, RecordsService $records): JsonResponse
     {
         $scope = $this->scope($request);
+        abort_unless($scope['include_financial_records'], 403, 'You do not have permission to view these financial records.');
 
         return response()->json($records->financialList($scope, $this->filters($request)));
     }
@@ -149,6 +160,7 @@ class RecordsController extends Controller
     public function financialRecord(Request $request, Transaction $transaction, RecordsService $records): JsonResponse
     {
         $scope = $this->scope($request);
+        abort_unless($scope['include_financial_records'], 403, 'You do not have permission to view this financial record.');
 
         // Reuse the exact predicate TransactionController@show relies on, plus
         // the own-work restriction the financial LIST endpoint enforces: a

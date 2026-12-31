@@ -121,7 +121,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={onClose}
-            className="spatial-overlay fixed inset-0 z-50"
+            className="spatial-overlay fixed inset-0 z-[55]"
           />
 
           {/* Compact neutral spatial glass dialog */}
@@ -130,7 +130,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
             transition={{ duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-2 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-4"
             onClick={onClose}
           >
             <div
@@ -138,7 +138,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, initialStaffId
               aria-modal="true"
               aria-labelledby="walk-in-dialog-title"
               onClick={e => e.stopPropagation()}
-              className="spatial-dialog flex w-full max-w-[440px] max-h-[88dvh] flex-col overflow-hidden rounded-[26px]"
+              className="spatial-dialog flex max-h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-[440px] flex-col overflow-hidden rounded-[26px]"
             >
               {/* Header */}
               <div className="flex shrink-0 items-center gap-3 px-5 pt-5 pb-4">

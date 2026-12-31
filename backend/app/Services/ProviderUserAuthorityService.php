@@ -33,6 +33,14 @@ class ProviderUserAuthorityService
                 'manage_services' => $this->canPerformAction($providerUser, 'manage_services'),
                 'manage_settings' => $this->canPerformAction($providerUser, 'manage_settings'),
                 'manage_invitations' => $this->canPerformAction($providerUser, 'manage_invitations'),
+                'view_operational_team' => $this->canPerformAction($providerUser, 'view_operational_team'),
+                'assign_professional' => $this->canPerformAction($providerUser, 'assign_professional'),
+                'record_booking_payment' => $this->canPerformAction($providerUser, 'record_booking_payment'),
+                'view_payment_receipts' => $this->canPerformAction($providerUser, 'view_payment_receipts'),
+                'refund_booking_payment' => $this->canPerformAction($providerUser, 'refund_booking_payment'),
+                'manage_payment_methods' => $this->canPerformAction($providerUser, 'manage_payment_methods'),
+                'view_financial_reports' => $this->canPerformAction($providerUser, 'view_financial_reports'),
+                'manage_financial_records' => $this->canPerformAction($providerUser, 'manage_financial_records'),
             ],
         ];
     }
@@ -63,13 +71,43 @@ class ProviderUserAuthorityService
 
         return match ($action) {
             'view_staff', 'manage_staff' => in_array($role, ['owner', 'manager']),
-            'view_bookings', 'manage_bookings' => in_array($role, ['owner', 'manager', 'staff', 'receptionist']),
+            'view_bookings' => in_array($role, ['owner', 'manager', 'staff', 'receptionist']),
+            'manage_bookings' => in_array($role, ['owner', 'manager', 'receptionist']),
             'operate_floor' => in_array($role, ['owner', 'manager', 'receptionist', 'staff']),
             'manage_services' => in_array($role, ['owner', 'manager']),
             'manage_settings' => in_array($role, ['owner', 'manager']),
             'manage_invitations' => in_array($role, ['owner', 'manager']),
+            'view_operational_team' => in_array($role, ['owner', 'manager', 'receptionist']),
+            'assign_professional' => in_array($role, ['owner', 'manager', 'receptionist']),
+            'record_booking_payment', 'view_payment_receipts' => in_array($role, ['owner', 'manager', 'receptionist']),
+            'refund_booking_payment', 'view_financial_reports', 'manage_financial_records' => in_array($role, ['owner', 'manager']),
+            'manage_payment_methods' => $role === 'owner' && $providerUser->isProviderWide(),
             default => false,
         };
+    }
+
+    /** Resolve and check a provider user's action and optional location in one place. */
+    public function userCanPerformAction(string $providerId, ?string $userId, string $action, ?string $locationId = null): bool
+    {
+        if (!$userId) {
+            return false;
+        }
+
+        $providerUser = ProviderUser::where('provider_id', $providerId)
+            ->where('user_id', $userId)
+            ->first();
+
+        if (!$providerUser || !$this->canPerformAction($providerUser, $action)) {
+            return false;
+        }
+
+        if ($locationId) {
+            return $this->canAccessLocation($providerUser, $locationId);
+        }
+
+        // Location-scoped memberships must never be treated as provider-wide
+        // when a controller receives an "all locations" context.
+        return !$providerUser->isLocationScoped();
     }
 
     /**

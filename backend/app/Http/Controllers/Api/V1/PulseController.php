@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use App\Models\Booking;
 use App\Models\Location;
 use App\Models\Staff;
+use App\Services\EmployeeWorkScope;
+use App\Services\ProviderUserAuthorityService;
 use Carbon\Carbon;
 
 class PulseController extends Controller
@@ -43,6 +45,12 @@ class PulseController extends Controller
             return response()->json(['error' => 'No location found for provider'], 404);
         }
 
+        abort_unless(app(ProviderUserAuthorityService::class)->userCanPerformAction(
+            (string) $providerId, $user?->id, 'operate_floor', (string) $locationId,
+        ), 403);
+
+        $employeeScope = EmployeeWorkScope::forProvider((string) $providerId, $user?->id);
+
         $today = Carbon::today();
         $currentTime = Carbon::now();
 
@@ -50,13 +58,17 @@ class PulseController extends Controller
         $staffMembers = Staff::where('provider_id', $providerId)
             ->where('location_id', $locationId)
             ->get();
+        if ($employeeScope->isOrdinaryEmployee()) {
+            $staffMembers = $staffMembers->where('id', $employeeScope->ownStaffId())->values();
+        }
 
         // 2. Fetch Today's Bookings (with persisted service-session state)
         $bookings = Booking::with(['customer', 'service', 'staff', 'bookingServices'])
             ->where('location_id', $locationId)
             ->whereDate('date', $today)
-            ->orderBy('time', 'asc')
-            ->get();
+            ->orderBy('time', 'asc');
+        $employeeScope->applyToBookingsQuery($bookings);
+        $bookings = $bookings->get();
 
         // 3. Process Stations & Active Sessions
         $stations = [];

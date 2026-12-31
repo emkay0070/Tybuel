@@ -227,7 +227,7 @@ export default function SalonDashboardPage({ params }: { params: Promise<{ slug:
       case 'employee':
         return <EmployeeDashboard userName={userName} />;
       case 'receptionist':
-        return <ReceptionistDashboard userName={userName} />;
+        return <ReceptionistDashboard userName={userName} bookings={bookings} staff={staff} />;
       case 'platform_admin':
         return <PlatformAdminDashboard userName={userName} />;
       default:

@@ -28,7 +28,7 @@ import type { RecordKind } from '@/components/records/types';
 export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const router = useRouter();
-  const { providerId, organizationId, locationId, user, activeProvider, providerAccessError, isLoading: isRoleLoading } = useRole();
+  const { providerId, organizationId, locationId, user, activeProvider, providerAccessError, isLoading: isRoleLoading, role } = useRole();
   const queryClient = useQueryClient();
 
   const isContextReady = !isRoleLoading && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
@@ -66,7 +66,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
   const { data: bookingConfigData } = useQuery({
     queryKey: ['booking-config', providerId],
     queryFn: () => apiClient.getBookingConfig(providerId!),
-    enabled: isContextReady,
+    enabled: isContextReady && role !== 'receptionist',
   });
 
   const { data: paymentMethods = [], isLoading: isMethodsLoading, isError: methodsError } = useQuery<Method[]>({
@@ -78,13 +78,13 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
   const today = useQuery<Period>({
     queryKey: [...scope,'today'],
     queryFn: () => apiClient.paymentPeriod(providerId!,locationId),
-    enabled: isContextReady,
+    enabled: isContextReady && role !== 'receptionist',
     refetchInterval: 60000,
   });
   const history = useQuery<Period>({
     queryKey: [...scope,dates],
     queryFn: () => apiClient.paymentPeriod(providerId!,locationId,dates),
-    enabled: isContextReady && !!dates,
+    enabled: isContextReady && role !== 'receptionist' && !!dates,
   });
   const ledger = dates ? history : today;
   const activeMethod = paymentMethods.find(m=>String(m.id)===drawerId);
@@ -106,7 +106,7 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
   const { data: settlements } = useQuery({
     queryKey: ['settlements', providerId, organizationId, locationId, user?.id],
     queryFn: () => apiClient.getSettlements({ provider_id: providerId }),
-    enabled: isContextReady && !locationId,
+    enabled: isContextReady && role !== 'receptionist' && !locationId,
   });
 
   const handleOpenDepositModal = () => {
@@ -191,6 +191,24 @@ export default function SalonPaymentsPage({ params }: { params: Promise<{ slug: 
   const hasMethods = paymentMethods.length>0;
   const ready = isContextReady && !isMethodsLoading;
   const policy = bookingConfigData?.configuration?.payment_policy;
+
+  if (role === 'receptionist') {
+    return <DashboardLayout>
+      <main className="mx-auto max-w-3xl space-y-5 pb-24 text-ink">
+        <header className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-ink">Front Desk · Checkout</p>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Record a customer payment</h1>
+          <p className="text-sm text-ink-soft">Collect an outstanding booking payment using an enabled in-person method.</p>
+        </header>
+        {!ready ? <LoadingSkeleton className="h-40 w-full rounded-3xl"/> : methodsError ?
+          <p role="alert" className="rounded-2xl bg-panel p-5 text-sm text-bad">Payment methods are unavailable. Refresh and try again.</p> :
+          <section className="rounded-3xl bg-panel p-2" aria-label="Customer checkout">
+            <Suspense><Collections key={[organizationId,providerId,locationId,user?.id].join(':')} scopeKey={[organizationId,user?.id].join(':')} provider={providerId!}
+              location={locationId ?? null} slug={slug} methods={paymentMethods}/></Suspense>
+          </section>}
+      </main>
+    </DashboardLayout>;
+  }
 
   return <DashboardLayout>
     <div className="mx-auto min-w-0 max-w-7xl space-y-5 pb-24 text-ink tabular-nums">

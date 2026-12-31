@@ -30,6 +30,8 @@ class TransactionController extends Controller
     public function obligations(Request $request, BookingObligations $service): JsonResponse
     {
         $provider = $request->attributes->get('provider_id');
+        abort_unless($provider && app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($provider, $request->user()?->id, 'record_booking_payment', $request->attributes->get('location_id')), 403);
         abort_unless($provider && $request->attributes->get('location_scope'), 403);
         $rows = $service->bookings($provider, $request->attributes->get('location_id'))
             ->with(['customer'=>fn ($q) => $q->where(fn ($c) => $c->where('guest_provider_id',$provider)
@@ -53,6 +55,8 @@ class TransactionController extends Controller
     {
         $providerId = $request->attributes->get('provider_id');
         if (!$providerId) return response()->json(['message' => 'No provider associated with your account'], 403);
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($providerId, $request->user()?->id, 'view_financial_reports', $request->attributes->get('location_id')), 403);
 
         $query = Transaction::with(['booking', 'customer', 'paymentMethod'])
             ->where('provider_id', $providerId)
@@ -149,6 +153,12 @@ class TransactionController extends Controller
             'notes'             => 'nullable|string',
             'provider_reference'=> 'nullable|string',
         ]);
+
+        $permission = $validated['type'] === 'payment'
+            ? 'record_booking_payment'
+            : ($validated['type'] === 'refund' ? 'refund_booking_payment' : 'manage_financial_records');
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($providerId, $request->user()?->id, $permission, $request->attributes->get('location_id')), 403);
 
         $locationId = $request->attributes->get('location_id');
         return DB::transaction(function () use ($providerId, $locationId, $validated) {
@@ -321,6 +331,8 @@ class TransactionController extends Controller
 
     public function show(Request $request, Transaction $transaction): JsonResponse
     {
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($request->attributes->get('provider_id'), $request->user()?->id, 'view_financial_reports', $request->attributes->get('location_id')), 403);
         abort_unless(Transaction::where('provider_id', $request->attributes->get('provider_id'))
             ->atLocation($request->attributes->get('location_id'))->whereKey($transaction->id)->exists(), 404);
         return response()->json($transaction->load(['booking', 'customer', 'paymentMethod', 'provider']));
@@ -333,6 +345,8 @@ class TransactionController extends Controller
     {
         $providerId = $request->attributes->get('provider_id');
         if (!$providerId) return response()->json(['message' => 'No provider associated with your account'], 403);
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($providerId, $request->user()?->id, 'view_financial_reports', $request->attributes->get('location_id')), 403);
 
         $request->validate(['date' => 'sometimes|date_format:Y-m-d']);
         $timezone = app(\App\Services\TimezoneResolverService::class)->resolveBusinessTimezoneById($providerId, $request->attributes->get('location_id'));

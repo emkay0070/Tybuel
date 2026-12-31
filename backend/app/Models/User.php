@@ -9,14 +9,15 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailActions;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'status', 'notification_preferences', 'photo_url', 'my_view_timezone'])]
+#[Fillable(['name', 'email', 'password', 'status', 'notification_preferences', 'personal_preferences', 'photo_url', 'my_view_timezone', 'phone'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, MustVerifyEmailActions;
 
     /**
      * The "booted" method of the model.
@@ -48,6 +49,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'notification_preferences' => 'array',
+            'personal_preferences' => 'array',
         ];
     }
 
@@ -88,7 +90,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function loadProfilePhoto(): void
     {
         // Account reads have no provider media scope. Only project a published avatar.
-        $url = Media::publishedUrl($this->profile_media_id);
+        $url = Media::personalProfileUrl($this->id, $this->profile_media_id);
         $this->setRelation('profile_photo', $url ? new \Illuminate\Support\Fluent([
             'id' => $this->profile_media_id,
             'url' => $url,

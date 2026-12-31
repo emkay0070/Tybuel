@@ -58,11 +58,21 @@ class StaffController extends Controller
             return response()->json(['message' => 'No provider user association found'], 403);
         }
 
+        $authority = app(\App\Services\ProviderUserAuthorityService::class);
+        $canViewOperationalTeam = $authority->canPerformAction($providerUser, 'view_operational_team');
+        $ownOnly = !$canViewOperationalTeam;
+
         $locationId = $request->attributes->get('location_id');
         $locationScope = $request->attributes->get('location_scope', 'all');
 
         $query = Staff::with('provider', 'location', 'user')
             ->where('provider_id', $provider->id);
+
+        // Employee workspace bootstrapping may resolve the caller's own staff
+        // and schedule rows, but must not fetch unrelated people.
+        if ($ownOnly) {
+            $query->where('user_id', auth()->id());
+        }
 
         // If location_scope is 'specific' and location_id is provided, filter by that location
         // This applies to both provider_wide and location_scoped users when they explicitly request a specific location
@@ -94,7 +104,7 @@ class StaffController extends Controller
 
         $staff = $query->get();
 
-        if ($request->boolean('directory')) {
+        if ($request->boolean('directory') || $providerUser->role === 'receptionist' || $ownOnly) {
             return $this->directory($provider, $staff, $locationId);
         }
 
@@ -194,6 +204,8 @@ class StaffController extends Controller
     {
         $provider = $request->attributes->get('provider') ?? auth()->user()->currentProvider();
         if (!$provider) return response()->json(['message' => 'No provider associated with your account'], 403);
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($provider->id, auth()->id(), 'manage_staff'), 403);
 
         // Wrap in transaction to prevent race conditions on capacity checks
         return DB::transaction(function () use ($request, $provider) {
@@ -504,6 +516,8 @@ class StaffController extends Controller
         if (!$this->staffBelongsToCurrentProvider($staff)) {
             return response()->json(['message' => 'Staff member not found'], 404);
         }
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($staff->provider_id, $request->user()?->id, 'manage_staff', $staff->location_id), 403);
 
         [$denied, $actor] = $this->workforceActor($staff);
         if ($denied) {
@@ -605,6 +619,8 @@ class StaffController extends Controller
         if (!$this->staffBelongsToCurrentProvider($staff)) {
             return response()->json(['message' => 'Staff member not found'], 404);
         }
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($staff->provider_id, $request->user()?->id, 'manage_staff', $staff->location_id), 403);
 
         [$denied] = $this->workforceActor($staff);
         if ($denied) {
@@ -678,6 +694,8 @@ class StaffController extends Controller
         if (!$this->staffBelongsToCurrentProvider($staff)) {
             return response()->json(['message' => 'Staff member not found'], 404);
         }
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($staff->provider_id, auth()->id(), 'manage_staff'), 403);
 
         $validated = $request->validate([
             'provider_id' => 'sometimes|uuid|exists:providers,id',
@@ -737,6 +755,8 @@ class StaffController extends Controller
         if (!$this->staffBelongsToCurrentProvider($staff)) {
             return response()->json(['message' => 'Staff member not found'], 404);
         }
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($staff->provider_id, auth()->id(), 'manage_staff'), 403);
 
         // Unassign only. Referenced files may be shared or held for reconciliation.
         $staff->delete();

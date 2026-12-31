@@ -23,6 +23,13 @@ class BookingPaymentController extends Controller
         return auth()->user()?->currentProvider()?->id;
     }
 
+    private function authorizeWorkspaceAction(Request $request, string $action, ?string $locationId = null): void
+    {
+        $providerId = $request->attributes->get('provider_id') ?: $this->providerId();
+        abort_unless($providerId && app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($providerId, $request->user()?->id, $action, $locationId), 403);
+    }
+
     /**
      * Initialize payment for a booking.
      * This is used when customers pay for their appointments.
@@ -32,6 +39,7 @@ class BookingPaymentController extends Controller
      */
     public function initializeBookingPayment(Request $request): JsonResponse
     {
+        $this->authorizeWorkspaceAction($request, 'record_booking_payment', $request->attributes->get('location_id'));
         $validated = $request->validate([
             'booking_id' => 'required|exists:bookings,id',
             'payment_method_id' => 'required|exists:payment_methods,id',
@@ -46,6 +54,12 @@ class BookingPaymentController extends Controller
             $booking = Booking::find($validated['booking_id']);
             if (!$booking || $booking->provider_id !== $providerId) {
                 return response()->json(['success' => false, 'message' => 'Booking not found'], 404);
+            }
+
+            if (!app(\App\Services\ProviderUserAuthorityService::class)->userCanPerformAction(
+                $providerId, $request->user()?->id, 'record_booking_payment', $booking->location_id,
+            )) {
+                return response()->json(['success' => false, 'message' => 'You do not have permission to record payment at this location.'], 403);
             }
 
             $paymentMethod = \App\Models\PaymentMethod::where('id', $validated['payment_method_id'])
@@ -95,6 +109,7 @@ class BookingPaymentController extends Controller
      */
     public function verifyBookingPayment(Request $request): JsonResponse
     {
+        $this->authorizeWorkspaceAction($request, 'view_payment_receipts', $request->attributes->get('location_id'));
         $validated = $request->validate([
             'reference' => 'required|string',
         ]);
@@ -143,8 +158,10 @@ class BookingPaymentController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
+        $this->authorizeWorkspaceAction($request, 'record_booking_payment', $request->attributes->get('location_id'));
+
         try {
-            $providerId = $this->providerId();
+            $providerId = $request->attributes->get('provider_id') ?: $this->providerId();
 
             $booking = null;
             if (!empty($validated['booking_id'])) {
@@ -157,6 +174,9 @@ class BookingPaymentController extends Controller
             // Derive the location from the booking when omitted.
             $locationId = $validated['location_id'] ?? $booking?->location_id;
 
+            if ($request->attributes->get('location_id') && $locationId !== $request->attributes->get('location_id')) {
+                return response()->json(['success' => false, 'message' => 'Payment location does not match the active location.'], 403);
+            }
             $location = \App\Models\Location::find($locationId);
             if (!$location || $location->provider_id !== $providerId) {
                 return response()->json(['success' => false, 'message' => 'Location not found'], 404);
@@ -197,9 +217,13 @@ class BookingPaymentController extends Controller
             'amount' => 'nullable|numeric|min:0',
         ]);
 
+        $this->authorizeWorkspaceAction($request, 'refund_booking_payment', $request->attributes->get('location_id'));
+
         try {
+            $providerId = $request->attributes->get('provider_id') ?: $this->providerId();
             $transaction = \App\Models\Transaction::where('id', $validated['transaction_id'])
-                ->where('provider_id', $this->providerId())
+                ->where('provider_id', $providerId)
+                ->atLocation($request->attributes->get('location_id'))
                 ->first();
 
             if (!$transaction) {
@@ -232,12 +256,14 @@ class BookingPaymentController extends Controller
      * @param string $bookingId
      * @return JsonResponse
      */
-    public function getBookingPaymentStatus(string $bookingId): JsonResponse
+    public function getBookingPaymentStatus(Request $request, string $bookingId): JsonResponse
     {
+        $this->authorizeWorkspaceAction($request, 'view_payment_receipts', $request->attributes->get('location_id'));
         try {
             $booking = Booking::with(['paymentRequest', 'transactions'])
-                ->where('id', $bookingId)
-                ->where('provider_id', $this->providerId())
+                ->whereKey($bookingId)
+                ->where('provider_id', $request->attributes->get('provider_id') ?: $this->providerId())
+                ->when($request->attributes->get('location_id'), fn ($q, $id) => $q->where('location_id', $id))
                 ->first();
 
             if (!$booking) {

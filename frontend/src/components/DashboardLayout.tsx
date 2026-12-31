@@ -53,7 +53,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const { sidebarOpen, setSidebarOpen } = useSidebar();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { provider, colors, isWhiteLabel } = useProviderBranding();
-  const { providerSlug, activeProvider, role, platformCapabilities, adaptiveWorkspace } = useRole();
+  const { providerSlug, activeProvider, role, user, platformCapabilities, adaptiveWorkspace } = useRole();
   const { terminology, setCategorySlug } = useCategory();
 
   const categorySlug = activeProvider?.business_category?.slug ?? activeProvider?.businessCategory?.slug ?? activeProvider?.category_slug ?? null;
@@ -91,12 +91,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     // Receptionist: Limited access
     if (role === 'receptionist') {
       return [
-        ...baseItems,
-        { icon: Calendar, label: terminology.appointmentPlural, routeKey: 'bookings', href: '/bookings' },
-        { icon: Users, label: terminology.customerPlural, routeKey: 'customers', href: '/customers' },
-        { icon: UserCheck, label: terminology.specialistPlural, routeKey: 'staff', href: '/staff' },
+        { icon: LayoutDashboard, label: 'Front Desk', routeKey: 'dashboard', href: '/dashboard' },
+        { icon: Calendar, label: 'Appointments', routeKey: 'bookings', href: '/bookings' },
+        { icon: Users, label: 'Clients', routeKey: 'customers', href: '/customers' },
+        { icon: UserCheck, label: 'Team', routeKey: 'staff', href: '/staff' },
         { icon: FileClock, label: 'Records', routeKey: 'records', href: '/records' },
-        { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
       ];
     }
 
@@ -107,7 +106,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         { icon: LayoutDashboard, label: 'My Work', routeKey: 'dashboard', href: '/dashboard' },
         { icon: Calendar, label: 'Schedule', routeKey: 'bookings', href: '/bookings' },
         { icon: FileClock, label: 'My Records', routeKey: 'records', href: '/records' },
-        { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
       ];
     }
 
@@ -117,7 +115,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       { icon: LayoutDashboard, label: 'My Work', routeKey: 'dashboard', href: '/dashboard' },
       { icon: Calendar, label: 'Schedule', routeKey: 'bookings', href: '/bookings' },
       { icon: FileClock, label: 'My Records', routeKey: 'records', href: '/records' },
-      { icon: Settings, label: 'Settings', routeKey: 'settings', href: '/settings' },
     ];
   };
 
@@ -253,6 +250,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         </nav>
 
         <div className="mt-auto space-y-2 pt-4 border-t border-edge-soft">
+          <Link href="/personal-settings" className="flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 hover:bg-panel-2" aria-label="Personal settings">
+            {user?.profile_photo?.url ? <img src={user.profile_photo.url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand/15 text-sm font-semibold text-brand-ink">{String(user?.name ?? 'T').trim().charAt(0).toUpperCase()}</span>}
+            {sidebarOpen && <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{user?.name ?? 'Your account'}</span><span className="block truncate text-xs capitalize text-ink-soft">{role?.replaceAll('_', ' ') ?? 'Personal settings'}</span></span>}
+          </Link>
           <button onClick={handleLogout} className="w-full flex items-center gap-3 p-3 rounded-2xl hover:bg-bad/10 hover:text-bad transition-all duration-300 group cursor-pointer">
             <LogOut className="w-6 h-6 text-ink-soft group-hover:text-bad flex-shrink-0" />
             {sidebarOpen && <span className="font-medium text-ink-soft group-hover:text-bad whitespace-nowrap">Logout</span>}

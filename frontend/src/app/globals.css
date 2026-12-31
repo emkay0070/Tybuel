@@ -1661,3 +1661,21 @@ dialog.spatial-native-dialog::backdrop {
     backdrop-filter: none;
   }
 }
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+html[data-workspace-atmosphere='quiet'] .workspace-spatial .workspace-ambient,
+html[data-workspace-atmosphere='quiet'] .workspace-spatial .ambient-orb,
+html[data-workspace-atmosphere='quiet'] .workspace-spatial .ambient-glow {
+  opacity: 0.25;
+}
+
+html[data-workspace-atmosphere='quiet'] .workspace-spatial .x-material {
+  --x-pattern-opacity: 0.12;
+}

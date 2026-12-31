@@ -8,6 +8,12 @@ use Illuminate\Support\Facades\DB;
 
 class MediaAuthorizationService
 {
+    public function personalScope(User $actor): array
+    {
+        abort_unless($actor->isActive(), 403);
+        return ['owner_kind'=>'user', 'owner_user_id'=>(string)$actor->id];
+    }
+
     /** Only authenticated identities and verified provider membership can establish a scope. */
     public function scope(mixed $actor, ?string $provider = null, ?string $location = null): array
     {
@@ -53,7 +59,7 @@ class MediaAuthorizationService
             return $db->transaction(function () use ($db,$scope,$action) {
                 $actor = auth()->user();
                 $settings = [
-                    'app.media_user'=>$actor instanceof User ? (string)$actor->id : '',
+                    'app.media_user'=>$scope['owner_user_id'] ?? ($actor instanceof User ? (string)$actor->id : ''),
                     'app.media_actor'=>$actor ? get_class($actor).':'.$actor->getKey() : '',
                     'app.current_organization_id'=>$scope['organization_id'] ?? '',
                     'app.current_specialist_id'=>$scope['specialist_id'] ?? '',
@@ -83,8 +89,11 @@ class MediaAuthorizationService
         if (!$actor || $media->trashed() || $media->owner_kind === 'unresolved') {
             return false;
         }
-        $scope = $this->scope($actor);
+        $scope = $media->owner_kind === 'user' && $actor instanceof User
+            ? $this->personalScope($actor)
+            : $this->scope($actor);
         return $scope['owner_kind'] === $media->owner_kind && match ($media->owner_kind) {
+            'user' => $actor instanceof User && ($scope['owner_user_id'] ?? null) === (string)$media->owner_user_id,
             'organization' => $scope['organization_id'] === $media->organization_id
                 && $scope['provider_id'] === $media->provider_id
                 && ($scope['wide'] || $scope['location_id'] === $media->location_id),

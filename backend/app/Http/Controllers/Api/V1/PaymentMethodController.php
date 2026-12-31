@@ -52,6 +52,7 @@ class PaymentMethodController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        abort_unless($this->canManage($request), 403, 'Only a provider owner may manage payment methods.');
         $providerId = $request->attributes->get('provider_id');
         if (!$providerId) return response()->json(['message' => 'No provider associated with your account'], 403);
 
@@ -139,9 +140,9 @@ class PaymentMethodController extends Controller
 
     private function canManage(Request $request): bool
     {
-        return \App\Models\ProviderUser::where('provider_id', $request->attributes->get('provider_id'))
-            ->where('user_id', $request->user()->id)->where('role', 'owner')
-            ->where('authority_scope', 'provider_wide')->exists();
+        $providerId = $request->attributes->get('provider_id');
+        return $providerId && app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($providerId, $request->user()?->id, 'manage_payment_methods');
     }
 
     public function update(Request $request, PaymentMethod $paymentMethod): JsonResponse
@@ -199,6 +200,7 @@ class PaymentMethodController extends Controller
     public function destroy(PaymentMethod $paymentMethod): JsonResponse
     {
         $this->ensureProviderOwns($paymentMethod);
+        abort_unless($this->canManage(request()), 403, 'Only a provider owner may manage payment methods.');
 
         $paymentMethod->update(['is_active' => false]); // Soft-disable, don't delete (preserve history)
         return response()->json(['message' => 'Payment method deactivated.']);
@@ -211,6 +213,7 @@ class PaymentMethodController extends Controller
     public function verifyCredentials(Request $request, PaymentMethod $paymentMethod): JsonResponse
     {
         $this->ensureProviderOwns($paymentMethod);
+        abort_unless($this->canManage($request), 403, 'Only a provider owner may manage payment methods.');
 
         $validated = $request->validate([
             'merchant_id'          => 'required|string|max:100',
@@ -268,6 +271,7 @@ class PaymentMethodController extends Controller
      */
     public function testConnection(Request $request): JsonResponse
     {
+        abort_unless($this->canManage($request), 403, 'Only a provider owner may manage payment methods.');
         $validated = $request->validate([
             'provider'             => 'required|in:mtn_momo,airtel_money,flutterwave',
             'merchant_id'          => 'nullable|string|max:100',

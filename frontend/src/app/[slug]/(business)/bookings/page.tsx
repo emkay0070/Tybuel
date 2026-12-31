@@ -60,6 +60,7 @@ function Workspace({slug}: {slug:string}) {
   // accessible without leaving the workspace (BRX §2). Read-only.
   const [showRecords,setShowRecords] = useState(false);
   const [recordDetail,setRecordDetail] = useState<{kind:DetailKind;id:string}|null>(null);
+  const openedDeepLink = useRef<string | null>(null);
   const [now,setNow] = useState(()=>new Date());
   const mobile = useSyncExternalStore(subscribe,compact,()=>false);
   useEffect(()=>{
@@ -228,6 +229,25 @@ function Workspace({slug}: {slug:string}) {
   if (loadingRole || !user) return <p role="status">Loading workspace…</p>;
   if (!ready || !providerId) return <p role="alert">This business schedule is unavailable. <button className="underline" onClick={()=>router.push('/'+slug+'/dashboard')}>Dashboard</button></p>;
   const all = (bookings.data || []).map(b=>normalize(b,timezone,now)).filter((b): b is Appointment => !!b);
+  useEffect(()=>{
+    if (bookings.isLoading || !all.length) return;
+    const params = new URLSearchParams(window.location.search);
+    const bookingId = params.get('booking');
+    if (!bookingId) return;
+    const action = params.get('action') === 'assign' ? 'assign' : 'open';
+    const key = `${bookingId}:${action}`;
+    if (openedDeepLink.current === key) return;
+    const target = all.find(item => item.id === bookingId);
+    if (!target) return;
+    openedDeepLink.current = key;
+    setSelectedBooking(target);
+    if (action === 'assign') setIsAssignStaffModalOpen(true);
+    else setIsDrawerOpen(true);
+    params.delete('booking');
+    params.delete('action');
+    const query = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  },[all,bookings.isLoading]);
   const people = new Map<string,Person>();
   for (const p of specialists.data || []) {
     const id = p.specialist_id || p.id;

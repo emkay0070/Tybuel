@@ -12,7 +12,6 @@ import BookingRulesTab from '@/components/settings/BookingRulesTab';
 import PaymentMethodsTab from '@/components/settings/PaymentMethodsTab';
 import StaffRosterTab from '@/components/settings/StaffRosterTab';
 import ScheduleExceptionsTab from '@/components/settings/ScheduleExceptionsTab';
-import { useTheme as useNextTheme } from 'next-themes';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRole } from '@/contexts/RoleContext';
@@ -47,7 +46,9 @@ export default function SettingsPage() {
       console.log('[SettingsPage] Redirecting to slug-based URL (fallback):', providerSlug);
       router.push(`/${providerSlug}/settings`);
     } else {
-      console.warn('[SettingsPage] No active provider found, showing settings');
+      // Account identity and preferences have a dedicated shared route.
+      // Business settings require a selected provider workspace.
+      router.replace('/personal-settings');
     }
   }, [activeProvider, providerSlug, isLoading, router]);
 
@@ -73,7 +74,6 @@ export default function SettingsPage() {
     updatePrefsMutation.mutate(newPrefs);
   };
   
-  const { theme: nextTheme, setTheme: setNextTheme } = useNextTheme();
 
   const tabs = [
     { id: 'profile', label: 'Profile', icon: User },

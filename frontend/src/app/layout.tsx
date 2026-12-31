@@ -62,6 +62,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-theme="noir"
       suppressHydrationWarning
       className={`h-full antialiased ${fontSpaceGrotesk.variable} ${fontJakarta.variable} ${fontOutfit.variable} ${fontPlayfair.variable}`}
     >

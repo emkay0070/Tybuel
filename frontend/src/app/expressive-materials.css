@@ -149,6 +149,38 @@
   border: 1px solid color-mix(in srgb, var(--x-rich-ink) 14%, transparent);
 }
 
+/* Personal workspace material preference: low-contrast ambient washes on the
+   shared workspace canvas. Operational cards, business branding and status
+   colours remain owned by their existing components. */
+html[data-workspace-material="quiet"] .workspace-spatial,
+html[data-workspace-material="adaptive"] .workspace-spatial {
+  background-image: none;
+}
+html[data-workspace-material="soft-atmosphere"] .workspace-spatial {
+  background-image: radial-gradient(ellipse 70% 55% at 4% 0%, light-dark(rgba(168,104,249,.13),rgba(168,104,249,.10)),transparent 72%), linear-gradient(130deg,light-dark(rgba(228,216,249,.18),rgba(38,33,48,.35)),transparent 60%);
+}
+html[data-workspace-material="luminous-iris"] .workspace-spatial {
+  background-image: radial-gradient(ellipse 70% 50% at 8% 0%, light-dark(rgba(124,58,237,.13),rgba(91,33,182,.15)),transparent 72%);
+}
+html[data-workspace-material="ocean-silk"] .workspace-spatial {
+  background-image: radial-gradient(ellipse 70% 55% at 0% 0%, light-dark(rgba(3,105,161,.12),rgba(7,89,133,.16)),transparent 72%);
+}
+html[data-workspace-material="frosted-light"] .workspace-spatial {
+  background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(255,255,255,.16),transparent 75%);
+}
+html[data-workspace-material="titanium"] .workspace-spatial {
+  background-image: linear-gradient(155deg,light-dark(rgba(255,255,255,.20),rgba(46,52,66,.16)),transparent 58%);
+}
+html[data-workspace-material="satin-bloom"] .workspace-spatial {
+  background-image: radial-gradient(ellipse 70% 50% at 100% 0%, light-dark(rgba(219,39,119,.10),rgba(190,24,93,.14)),transparent 75%);
+}
+html[data-workspace-material="solid-indigo"] .workspace-spatial {
+  background-image: radial-gradient(ellipse 65% 55% at 100% 0%, light-dark(rgba(67,56,202,.12),rgba(49,46,129,.18)),transparent 75%);
+}
+html[data-workspace-material="solid-teal"] .workspace-spatial {
+  background-image: radial-gradient(ellipse 65% 55% at 100% 0%, light-dark(rgba(15,118,110,.12),rgba(17,94,89,.18)),transparent 75%);
+}
+
 /* ── Geometric expressions ───────────────────────────────────────────────── */
 .x-pattern {
   position: absolute;

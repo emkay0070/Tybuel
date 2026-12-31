@@ -19,6 +19,10 @@ class MediaScope
                 fn($r)=>app(SetOrganizationDatabaseContext::class)->handle($r,$next));
         }
         $access = app(MediaAuthorizationService::class);
+        if ($mode==='personal') {
+            abort_unless($request->user() instanceof \App\Models\User, 403);
+            return $access->within($access->personalScope($request->user()), fn() => $next($request));
+        }
         return $access->within($access->scope($request->user()), fn() => $next($request));
     }
 }

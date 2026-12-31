@@ -17,6 +17,7 @@ interface AssignStaffModalProps {
     customerName: string;
     service: string;
     staffName: string;
+    serviceId?: string;
   };
   onSuccess?: () => void;
 }
@@ -39,7 +40,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
 
   const { data: specialists = [] } = useQuery({
     queryKey: ['assignable-specialists', providerId, locationId],
-    queryFn: () => providerId ? apiClient.getAssignableSpecialists(providerId, locationId || undefined) : Promise.resolve([]),
+    queryFn: () => providerId ? apiClient.getAssignableSpecialists(providerId, locationId || undefined, booking.serviceId) : Promise.resolve([]),
     enabled: isOpen && !!providerId,
   });
 
@@ -58,7 +59,8 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
     },
     onError: (error) => {
       console.error('[AssignStaffModal] Failed to assign specialist:', error);
-      alert('Failed to assign specialist. Please try again.');
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      alert(message || 'Failed to assign professional. Refresh availability and try again.');
     },
   });
 
@@ -67,6 +69,9 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
       alert('Please select a specialist');
       return;
     }
+
+    if (booking.staffName !== 'Unassigned' && booking.staffName !== selectedSpecialist.name
+      && !confirm(`Reassign this appointment from ${booking.staffName} to ${selectedSpecialist.name}?`)) return;
 
     updateBookingMutation.mutate({
       specialist_id: selectedSpecialist.id,
@@ -282,7 +287,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
                             disabled={updateBookingMutation.isPending}
                             className="w-full py-3 px-10 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl font-medium bg-gradient-to-r from-brand/30 to-brand/30 text-white hover:from-brand/50 hover:to-brand/50 transition-all shadow-2xl shadow-brand/30 hover:shadow-brand/50 text-base disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            {updateBookingMutation.isPending ? 'Assigning...' : `Assign ${selectedSpecialist.name}`}
+                            {updateBookingMutation.isPending ? 'Saving...' : `Assign ${selectedSpecialist.name}`}
                           </button>
                         </motion.div>
                       )}
@@ -299,7 +304,7 @@ export default function AssignStaffModal({ isOpen, onClose, booking, onSuccess }
                             disabled={updateBookingMutation.isPending}
                             className="w-full py-4 px-10 rounded-2xl font-medium bg-brand-gradient text-on-brand hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand/30 text-lg"
                           >
-                            {updateBookingMutation.isPending ? 'Assigning...' : `Assign ${selectedSpecialist.name}`}
+                            {updateBookingMutation.isPending ? 'Saving...' : `Assign ${selectedSpecialist.name}`}
                           </button>
                         </motion.div>
                       )}

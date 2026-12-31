@@ -168,6 +168,19 @@ class MediaController extends Controller
         return $this->stream('media/'.$row->id.'.'.$ext,$row->mime_type);
     }
 
+    public function personalProfile(string $user, string $media)
+    {
+        $scope = ['owner_kind'=>'user', 'owner_user_id'=>$user];
+        return $this->auth->within($scope, function () use ($user, $media) {
+            $account = \App\Models\User::on(DB::getDefaultConnection())->findOrFail($user);
+            abort_unless((string)$account->profile_media_id === $media, 404);
+            $asset = Media::whereKey($media)->where('owner_kind','user')
+                ->where('owner_user_id',$user)->where('purpose','profile')->firstOrFail();
+            abort_unless($asset->disk === 'local' && $asset->visibility === Media::VISIBILITY_PRIVATE, 404);
+            return $this->stream($asset->path, $asset->mime_type);
+        });
+    }
+
     private function stream(string $path,string $mime)
     {
         $disk = Storage::disk('local');

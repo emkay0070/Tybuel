@@ -44,14 +44,13 @@ function Workspace({ slug }: { slug: string }) {
   const { user, providerId, providerAccessError, isLoading: loadingRole, activeProvider, role } = useRole();
   const documentsBase = `/${slug}/media`;
 
-  // Ordinary employees (any role outside owner/manager/receptionist, unknown
-  // roles fail closed) get a personal history only: their own appointments and
-  // service execution. Business financial records and customer documents are
-  // never surfaced — the backend enforces the same scope independently.
+  // Receptionists and ordinary employees keep operational records only.
+  // Financial records and customer documents remain owner/manager surfaces.
   const isOrdinaryEmployee = !['owner', 'manager', 'receptionist'].includes(role ?? '');
+  const isReceptionist = role === 'receptionist';
   const tabs = useMemo(
-    () => (isOrdinaryEmployee ? TABS.filter((entry) => entry.value === 'booking' || entry.value === 'service') : TABS),
-    [isOrdinaryEmployee],
+    () => (isOrdinaryEmployee || isReceptionist ? TABS.filter((entry) => entry.value === 'booking' || entry.value === 'service') : TABS),
+    [isOrdinaryEmployee, isReceptionist],
   );
 
   const [requestedTab, setRequestedTab] = useState<RecordKind>('all');
@@ -62,6 +61,7 @@ function Workspace({ slug }: { slug: string }) {
   const [detail, setDetail] = useState<{ kind: DetailKind; id: string } | null>(initial);
 
   const ready = !loadingRole && !!user && !!providerId && !providerAccessError && activeProvider?.slug?.toLowerCase() === slug.toLowerCase();
+  const detailAllowed = ready && !!detail && tabs.some((entry) => entry.value === detail.kind);
 
   useEffect(() => {
     if (!loadingRole && !user) router.push(`/login?returnTo=/${slug}/records`);
@@ -69,12 +69,13 @@ function Workspace({ slug }: { slug: string }) {
 
   // Keep the deep link in sync without triggering a route navigation/refetch.
   useEffect(() => {
+    if (!ready) return;
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
-    if (detail) url.searchParams.set('record', `${detail.kind}:${detail.id}`);
+    if (detail && tabs.some((entry) => entry.value === detail.kind)) url.searchParams.set('record', `${detail.kind}:${detail.id}`);
     else url.searchParams.delete('record');
     window.history.replaceState(null, '', url.toString());
-  }, [detail]);
+  }, [detail, ready, tabs]);
 
   const openRecord = useCallback((kind: RecordKind, id: string) => {
     if (kind === 'document' || kind === 'all') return;
@@ -89,12 +90,14 @@ function Workspace({ slug }: { slug: string }) {
         </span>
         <div className="min-w-0">
           <h1 className="font-display text-xl font-bold tracking-tight text-ink">
-            {isOrdinaryEmployee ? 'My records' : 'Records'}
+            {isOrdinaryEmployee ? 'My records' : isReceptionist ? 'Front Desk records' : 'Records'}
           </h1>
           <p className="text-sm text-ink-soft">
             {isOrdinaryEmployee
               ? 'Your appointments and service history. Read-only.'
-              : 'Permanent, authorized history of bookings, financial movements and service delivery.'}
+              : isReceptionist
+                ? 'Operational history of bookings and service delivery.'
+                : 'Permanent, authorized history of bookings, financial movements and service delivery.'}
           </p>
         </div>
       </header>
@@ -123,11 +126,11 @@ function Workspace({ slug }: { slug: string }) {
       </Tabs>
 
       <RecordDetailDrawer
-        kind={detail?.kind ?? null}
-        id={detail?.id ?? null}
+        kind={detailAllowed ? detail?.kind ?? null : null}
+        id={detailAllowed ? detail?.id ?? null : null}
         onClose={() => setDetail(null)}
         onOpenRelated={(kind, id) => setDetail({ kind, id })}
-        restricted={isOrdinaryEmployee}
+        restricted={isOrdinaryEmployee || isReceptionist}
       />
     </div>
   );

@@ -1,7 +1,6 @@
 'use client';
 
-import { createContext, useContext, ReactNode } from 'react';
-import { useTheme as useNextTheme } from 'next-themes';
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, ReactNode } from 'react';
 
 export type ThemePreset = 'noir' | 'apple-store' | 'vision-pro' | 'modern-glass' | 'light';
 
@@ -126,19 +125,38 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+let currentTheme: ThemePreset = 'noir';
+const themeListeners = new Set<() => void>();
+const subscribeToTheme = (listener: () => void) => {
+  themeListeners.add(listener);
+  return () => themeListeners.delete(listener);
+};
+const readTheme = () => currentTheme;
+const readServerTheme = (): ThemePreset => 'noir';
+
+function applyTheme(theme: ThemePreset, persist = true) {
+  currentTheme = theme;
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme === 'light' || theme === 'apple-store' ? 'light' : 'dark';
+  }
+  if (persist && typeof localStorage !== 'undefined') {
+    try { localStorage.setItem('theme', theme); } catch { /* Storage may be disabled. */ }
+  }
+  themeListeners.forEach((listener) => listener());
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const { theme: nextTheme, setTheme: setNextTheme } = useNextTheme();
-
-  // Map next-themes to our preset system
-  const theme = (nextTheme as ThemePreset) || 'noir';
-  const setTheme = (newTheme: ThemePreset) => setNextTheme(newTheme);
-  const themeConfig = THEME_PRESETS[theme];
-
-  return (
-    <ThemeContext.Provider value={{ theme, setTheme, themeConfig, allPresets: THEME_PRESETS }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  const theme = useSyncExternalStore(subscribeToTheme, readTheme, readServerTheme);
+  const setTheme = useCallback((next: ThemePreset) => applyTheme(next), []);
+  useEffect(() => {
+    let stored: string | null = null;
+    try { stored = localStorage.getItem('theme'); } catch { /* Storage may be disabled. */ }
+    if (stored && Object.hasOwn(THEME_PRESETS, stored)) applyTheme(stored as ThemePreset, false);
+    else applyTheme('noir', false);
+  }, []);
+  const value = useMemo(() => ({ theme, setTheme, themeConfig: THEME_PRESETS[theme], allPresets: THEME_PRESETS }), [theme, setTheme]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

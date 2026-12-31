@@ -814,6 +814,16 @@ class ApiClient {
     return response.data;
   }
 
+  async getPersonalPreferences() {
+    const response = await this.client.get('/v1/me/preferences');
+    return response.data;
+  }
+
+  async updatePersonalPreferences(data: Record<string, unknown>) {
+    const response = await this.client.patch('/v1/me/preferences', data);
+    return response.data;
+  }
+
   async uploadProfilePhoto(file: File) {
     const formData = new FormData();
     formData.append('file', file);
@@ -827,6 +837,16 @@ class ApiClient {
 
   async removeProfilePhoto() {
     const response = await this.client.delete('/v1/me/profile-photo');
+    return response.data;
+  }
+
+  async changeMyPassword(data: { current_password: string; password: string; password_confirmation: string }) {
+    const response = await this.client.post('/v1/me/password', data);
+    return response.data;
+  }
+
+  async resendMyEmailVerification() {
+    const response = await this.client.post('/v1/me/email/verification-notification');
     return response.data;
   }
 

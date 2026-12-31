@@ -103,6 +103,9 @@ class PaymentRequestController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $providerId = $request->attributes->get('provider_id');
+        abort_unless($providerId && app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($providerId, $request->user()?->id, 'record_booking_payment', $request->attributes->get('location_id')), 403);
         if ($request->boolean('collection')) return $this->requestInPerson($request);
         abort_if(str_starts_with((string)$request->input('idempotency_key'),'counter:'),422);
         return \DB::transaction(fn () => $this->dispatchRequest($request));
@@ -282,6 +285,8 @@ class PaymentRequestController extends Controller
     public function show(PaymentRequest $paymentRequest): JsonResponse
     {
         $this->ensureProviderOwns($paymentRequest);
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($paymentRequest->provider_id, request()->user()?->id, 'view_payment_receipts', $paymentRequest->location_id), 403);
 
         return response()->json($paymentRequest->load(['booking', 'customer', 'paymentMethod']));
     }
@@ -293,6 +298,8 @@ class PaymentRequestController extends Controller
     public function checkStatus(PaymentRequest $paymentRequest): JsonResponse
     {
         $this->ensureProviderOwns($paymentRequest);
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($paymentRequest->provider_id, request()->user()?->id, 'view_payment_receipts', $paymentRequest->location_id), 403);
 
         // Only return current status from database
         // Webhook is the source of truth for payment status
@@ -311,6 +318,8 @@ class PaymentRequestController extends Controller
     public function updateStatus(Request $request, PaymentRequest $paymentRequest): JsonResponse
     {
         $this->ensureProviderOwns($paymentRequest);
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($paymentRequest->provider_id, $request->user()?->id, 'record_booking_payment', $paymentRequest->location_id), 403);
 
         $validated = $request->validate([
             'status'             => 'required|in:failed,cancelled,expired',
@@ -341,6 +350,8 @@ class PaymentRequestController extends Controller
     public function cancel(PaymentRequest $paymentRequest): JsonResponse
     {
         $this->ensureProviderOwns($paymentRequest);
+        abort_unless(app(\App\Services\ProviderUserAuthorityService::class)
+            ->userCanPerformAction($paymentRequest->provider_id, request()->user()?->id, 'record_booking_payment', $paymentRequest->location_id), 403);
 
         if (!in_array($paymentRequest->status, ['pending', 'sent'])) {
             return response()->json(['message' => 'Only pending or sent requests can be cancelled.'], 422);
