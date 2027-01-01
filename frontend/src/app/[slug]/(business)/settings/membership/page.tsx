@@ -1165,8 +1165,8 @@ export default function SalonMembershipPage({ params }: { params: Promise<{ slug
             Usage Overview
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {usage.map((metric: UsageMetric) => (
-              <UsageCard key={metric.metric} metric={metric} />
+            {usage.map((metric: UsageMetric, index: number) => (
+              <UsageCard key={`${metric.metric}-${index}`} metric={metric} />
             ))}
           </div>
         </div>
