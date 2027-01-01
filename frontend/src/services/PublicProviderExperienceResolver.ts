@@ -14,10 +14,13 @@ export interface Provider {
   whatsapp?: string;
   lat?: number;
   lng?: number;
-  opening_hours?: any;
   category?: string;
   vibe?: string;
   timezone?: string;
+  primary_location_id?: string | null;
+  locations?: Array<{ id: string; name: string; slug?: string; address?: string | null; city?: string | null; phone?: string | null; email?: string | null; timezone?: string | null; is_primary?: boolean }>;
+  opening_hours?: Array<{ day_of_week: number; open?: string | null; close?: string | null; is_closed: boolean }>;
+  business_category?: { default_specialist_label?: string; default_appointment_label?: string } | null;
 }
 
 export interface Brand {
@@ -135,18 +138,52 @@ export class PublicProviderExperienceResolver {
   /**
    * Get final CSS variables from the configuration
    */
-  static getCssVariables(config: EffectiveWebsiteConfiguration): Record<string, string> {
+  static getCssVariables(
+    config: EffectiveWebsiteConfiguration,
+    appearance?: { background?: string; surface?: string; text?: string; textSecondary?: string; border?: string },
+  ): Record<string, string> {
     const { colors, theme, brand } = config;
-    
+    const foreground = (hex?: string) => {
+      const value = (hex || '').replace('#', '');
+      if (!/^[0-9a-f]{6}$/i.test(value)) return '#171321';
+      const channels = [0, 2, 4].map(index => parseInt(value.slice(index, index + 2), 16) / 255)
+        .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+      return (0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]) > 0.42 ? '#171321' : '#FFFFFF';
+    };
+    const background = appearance?.background || colors.background || 'var(--canvas)';
+    const surface = appearance?.surface || colors.surface || 'var(--panel)';
+    const text = appearance?.text || foreground(background);
+    const fontFamily = (font: string | undefined, fallback: string) => {
+      const normalized = (font || '').trim().toLowerCase().replace(/[ _-]+/g, '');
+      const fontTokens: Record<string, string> = {
+        sora: 'var(--font-space-grotesk)',
+        spacegrotesk: 'var(--font-space-grotesk)',
+        inter: 'var(--font-jakarta)',
+        plusjakartasans: 'var(--font-jakarta)',
+        jakarta: 'var(--font-jakarta)',
+        playfair: 'var(--font-playfair)',
+        playfairdisplay: 'var(--font-playfair)',
+        outfit: 'var(--font-outfit)',
+        poppins: 'var(--font-jakarta)',
+      };
+      return fontTokens[normalized] || fallback;
+    };
     return {
       '--primary': colors.primary,
       '--secondary': colors.secondary,
       '--accent': colors.accent,
-      '--background': colors.background || 'var(--canvas)',
-      '--surface': colors.surface || 'var(--panel)',
+      '--background': background,
+      '--surface': surface,
+      '--public-background': background,
+      '--public-surface': surface,
+      '--public-text': text,
+      '--public-on-primary': foreground(colors.primary),
+      '--public-accent-ink': foreground(colors.primary),
+      '--public-muted': appearance?.textSecondary || `color-mix(in srgb, ${text} 72%, ${background})`,
+      '--public-border': appearance?.border || `color-mix(in srgb, ${text} 12%, transparent)`,
       '--border-radius': `${theme.border_radius}${theme.border_radius_unit}`,
-      '--font-heading': brand.font_heading,
-      '--font-body': brand.font_body,
+      '--font-heading': fontFamily(brand.font_heading, 'var(--font-space-grotesk)'),
+      '--font-body': fontFamily(brand.font_body, 'var(--font-jakarta)'),
       '--glass-opacity': theme.glass_opacity.toString(),
       '--glass-blur': theme.glass_blur.toString(),
     };

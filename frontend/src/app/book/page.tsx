@@ -40,6 +40,7 @@ interface Provider {
   active?: boolean; // Whether the provider is accepting bookings
   status?: string; // 'active' | 'pending' | 'inactive' | 'suspended'
   primary_location_id?: string | null; // Server-resolved primary branch for this provider
+  locations?: Array<{ id: string; name: string; address?: string | null; city?: string | null; is_primary?: boolean; timezone?: string | null }>;
 }
 
 interface PaymentMethod {
@@ -79,24 +80,18 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
   const contextServiceId = searchParams.get('service_id');
   const contextSpecialistId = searchParams.get('specialist_id');
   const contextProviderId = searchParams.get('provider_id');
+  const contextLocationId = searchParams.get('location_id');
 
   // Check if we're on a /[slug]/book route by examining the current path
   const isSlugRoute = typeof window !== 'undefined' && window.location.pathname.match(/^\/[^/]+\/book$/);
   const slugFromPath = isSlugRoute ? window.location.pathname.split('/')[1] : null;
 
   const [step, setStep] = useState<'provider' | 'service' | 'staff' | 'time' | 'details' | 'payment' | 'confirm' | 'success'>(() => {
-    if (contextProviderId || contextProviderSlug) {
-      if (contextServiceId) {
-        if (preloadedProvider?.provider_type === 'independent_specialist') {
-          return 'time';
-        }
-        return contextSpecialistId ? 'time' : 'staff';
-      }
-      return 'service';
-    }
+    if (preloadedProvider || contextProviderId || contextProviderSlug) return 'service';
     return 'provider';
   });
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
+  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(contextLocationId);
   const [selectedServices, setSelectedServices] = useState<Service[]>([]);
   const [selectedSpecialist, setSelectedSpecialist] = useState<Specialist | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
@@ -134,6 +129,17 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
   const [showFindDetails, setShowFindDetails] = useState(false);
   const [foundCustomer, setFoundCustomer] = useState<{ id: string; name: string; phone: string; email: string } | null>(null);
 
+  const resolveProviderLocation = (provider: Provider) => {
+    const requested = contextLocationId ? provider.locations?.find((row) => row.id === contextLocationId) : undefined;
+    if (contextLocationId && !requested) return { locationId: null, invalid: true };
+    const location = requested
+      || (provider.locations?.length === 1 ? provider.locations[0] : provider.locations?.find((row) => row.is_primary));
+    return {
+      locationId: location?.id || (!provider.locations?.length ? provider.primary_location_id || null : null),
+      invalid: false,
+    };
+  };
+
   // ── Helper data-loaders (defined before the useEffect that calls them) ──
 
   const loadAllProviders = useCallback(async () => {
@@ -145,22 +151,46 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     }
   }, []);
 
-  const loadProviderData = useCallback(async (providerId: string, providerSlug?: string) => {
+  const loadProviderData = useCallback(async (providerId: string, providerSlug?: string, locationId?: string | null) => {
     if (!providerId) {
       console.warn('loadProviderData called with empty providerId — skipping');
       return;
     }
+    if (!locationId) {
+      setServices([]);
+      setSpecialists([]);
+      setIsLoading(false);
+      return;
+    }
+    setError('');
+    setIsLoading(true);
     try {
       const [servicesData, specialistsData] = await Promise.all([
-        apiClient.getProviderServices(providerSlug || providerId),
-        apiClient.getAssignableSpecialists(providerSlug || providerId),
+        apiClient.getPublicBranchServices(providerId, locationId),
+        apiClient.getAssignableSpecialists(providerId, locationId, contextServiceId || undefined),
       ]);
       setServices(servicesData);
       setSpecialists(specialistsData);
+      if (contextServiceId) {
+        const service = servicesData.find((row: Service) => String(row.id) === String(contextServiceId));
+        if (service) {
+          setSelectedServices([service]);
+          setStep(contextSpecialistId ? 'time' : 'staff');
+        }
+        else setError('That service is not available for online booking at this location.');
+      }
+      if (contextSpecialistId) {
+        const preferred = specialistsData.find((row: Specialist) => String(row.id) === String(contextSpecialistId));
+        if (preferred) setSelectedSpecialist(preferred);
+        else setError('That professional is not available for the selected business and location.');
+      }
     } catch (err) {
       console.error('Failed to load salon data:', err);
+      setError('We couldn’t load services or professionals for this location. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
-  }, []);
+  }, [contextServiceId, contextSpecialistId]);
 
   const loadSpecialistData = useCallback(async (specialistId: string) => {
     try {
@@ -179,32 +209,42 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
   // Load data based on context
   useEffect(() => {
     async function loadData() {
-      // If on /[slug]/book route, extract slug from path
-      if (slugFromPath) {
+      // The public slug route is business-scoped and never falls back to
+      // destination discovery if its context lookup fails.
+      if (preloadedProvider || slugFromPath) {
         try {
-          const provider = await apiClient.getProviderBySlug(slugFromPath);
+          const provider: Provider = preloadedProvider || await apiClient.getPublicProviderExperience(slugFromPath!) as Provider;
           setSelectedProvider(provider);
-          loadProviderData(provider.id);
+          const { locationId, invalid } = resolveProviderLocation(provider);
+          if (invalid) {
+            setError('This location is not available for this business. Please choose a location from its storefront.');
+            return;
+          }
+          setSelectedLocationId(locationId);
+          setStep('service');
+          loadProviderData(provider.id, provider.slug, locationId);
           return;
         } catch (err) {
           console.error('Failed to load salon from slug:', err);
+          setError('This business could not be loaded for booking. Please return to the storefront and try again.');
+          return;
         }
-      }
-
-      // Use preloaded provider if available (from props)
-      if (preloadedProvider) {
-        setSelectedProvider(preloadedProvider);
-        loadProviderData(preloadedProvider.id, preloadedProvider.slug);
-        return;
       }
 
       if (contextProviderSlug) {
         try {
-          const provider = await apiClient.getProviderBySlug(contextProviderSlug);
+          const provider: Provider = await apiClient.getPublicProviderExperience(contextProviderSlug) as Provider;
           setSelectedProvider(provider);
-          loadProviderData(provider.id, provider.slug);
+          const { locationId, invalid } = resolveProviderLocation(provider);
+          if (invalid) {
+            setError('This location is not available for this business. Please choose a location from its storefront.');
+            return;
+          }
+          setSelectedLocationId(locationId);
+          loadProviderData(provider.id, provider.slug, locationId);
         } catch (err) {
           console.error('Failed to load salon:', err);
+          setError('This business could not be loaded for booking. Please try again.');
         }
       } else if (contextProviderId) {
         try {
@@ -212,7 +252,9 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
           // Load provider's locations
           if (provider.salon) {
             setSelectedProvider(provider.salon);
-            loadProviderData(contextProviderId, provider.salon?.slug);
+            const locationId = contextLocationId || provider.salon?.primary_location_id || null;
+            setSelectedLocationId(locationId);
+            loadProviderData(contextProviderId, provider.salon?.slug, locationId);
           } else if (provider.locations && provider.locations.length > 0) {
             setProviders(provider.locations);
           } else {
@@ -225,24 +267,42 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
       } else if (contextServiceId) {
         try {
           const service = await apiClient.getPublicService(contextServiceId);
-          const provider = await apiClient.getProviderBySlug(service.provider.slug);
+          const provider: Provider = await apiClient.getPublicProviderExperience(service.provider.slug) as Provider;
           if (provider.id !== service.provider.id) throw new Error('Service provider mismatch');
           setProviders([provider]);
           setSelectedProvider(provider);
-          setSelectedServices([service]);
-          setServices(provider.services);
-          setSpecialists(await apiClient.getAssignableSpecialists(provider.slug, undefined, contextServiceId));
+          const { locationId, invalid } = resolveProviderLocation(provider);
+          if (invalid) throw new Error('Invalid public booking location');
+          setSelectedLocationId(locationId);
+          const branchServices = locationId ? await apiClient.getPublicBranchServices(provider.id, locationId) : [];
+          const branchService = branchServices.find((row: Service) => String(row.id) === String(contextServiceId));
+          if (!branchService) throw new Error('Service unavailable at selected location');
+          setSelectedServices([branchService]);
+          setServices(branchServices);
+          setSpecialists(await apiClient.getAssignableSpecialists(provider.id, locationId || undefined, contextServiceId));
           setStep(provider.provider_type === 'independent_specialist' ? 'time' : 'staff');
         } catch (err) {
           console.error('Failed to load service:', err);
+          setError('This service is unavailable for online booking at the selected location.');
         }
       } else if (contextSpecialistId) {
         try {
           const specialist = await apiClient.get(`/v1/specialists/${contextSpecialistId}`);
           setSelectedSpecialist(specialist);
-          loadSpecialistData(specialist.id);
+          const workplace = specialist.provider;
+          if (workplace?.id && workplace?.slug) {
+            const provider: Provider = await apiClient.getProviderBySlug(workplace.slug) as Provider;
+            setSelectedProvider(provider);
+            const { locationId: resolvedLocationId, invalid } = resolveProviderLocation(provider);
+            if (invalid) throw new Error('Invalid public booking location');
+            const locationId = resolvedLocationId || workplace.location_id || provider.primary_location_id || null;
+            setSelectedLocationId(locationId);
+            loadProviderData(provider.id, provider.slug, locationId);
+            setStep('service');
+          }
         } catch (err) {
           console.error('Failed to load specialist:', err);
+          setError('This professional profile is unavailable for booking right now.');
         }
       } else {
         // No context, load all providers
@@ -251,7 +311,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     }
     
     loadData();
-  }, [contextServiceId, contextSpecialistId, contextProviderSlug, contextProviderId, preloadedProvider, slugFromPath, loadProviderData, loadSpecialistData, loadAllProviders]);
+  }, [contextServiceId, contextSpecialistId, contextLocationId, contextProviderSlug, contextProviderId, preloadedProvider, slugFromPath, loadProviderData, loadSpecialistData, loadAllProviders]);
 
   // ── Service allocation filter ──────────────────────────────────────────────
   // Only professionals allocated to the chosen service(s) may be offered as
@@ -259,11 +319,13 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
   useEffect(()=>{
     if(step!=='staff'||!selectedProvider||selectedServices.length===0)return;
     let cancelled=false;
-    apiClient.getAssignableSpecialists(selectedProvider.slug||selectedProvider.id,undefined,selectedServices[0].id)
+    setIsLoading(true);
+    apiClient.getAssignableSpecialists(selectedProvider.slug||selectedProvider.id,selectedLocationId || undefined,selectedServices[0].id)
       .then(rows=>{if(!cancelled&&Array.isArray(rows))setSpecialists(rows);})
-      .catch(()=>{});
+      .catch((err)=>{if(!cancelled){console.error('Failed to load eligible professionals:',err);setSpecialists([]);setError('We couldn’t load eligible professionals for this service. Please try again.');}})
+      .finally(()=>{if(!cancelled)setIsLoading(false);});
     return ()=>{cancelled=true};
-  },[step,selectedProvider,selectedServices]);
+  },[step,selectedProvider,selectedServices,selectedLocationId]);
 
   // Fetch availability when time step is active and date changes
   useEffect(() => {
@@ -286,7 +348,8 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
           const availability = await apiClient.getProviderAvailability(selectedProvider.id, {
             date: selectedDate,
             service_id: serviceId,
-            specialist_id: specialistId
+            specialist_id: specialistId,
+            location_id: selectedLocationId || undefined,
           });
           
           console.log('Availability response:', availability);
@@ -300,8 +363,6 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               available: s.available !== false,
               availableSpecialists: s.availableSpecialists ?? s.available_specialists,
             }));
-            setTimeSlots(normalized);
-
             const rawStatus = (availability.status as string) || (availability.is_closed ? 'closed' : 'available');
             const lowerStatus = rawStatus.toLowerCase();
 
@@ -317,6 +378,9 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
               reason: availability.reason ?? availability.domain_status ?? null,
             };
 
+            // The canonical engine can return candidate slots alongside a
+            // configuration gate. Never present those candidates as bookable.
+            setTimeSlots(normalizedStatus === 'available' ? normalized : []);
             setAvailabilityStatus(publicStatus);
           } else {
             console.log('No slots in availability response:', availability);
@@ -334,7 +398,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     }
     
     fetchAvailability();
-  }, [step, selectedProvider, selectedDate, selectedServices, selectedSpecialist]);
+  }, [step, selectedProvider, selectedDate, selectedServices, selectedSpecialist, selectedLocationId]);
 
   const handleServiceSelect = (service: Service) => {
     const isSelected = selectedServices.some(s => s.id === service.id);
@@ -364,10 +428,45 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
     setStep('details');
   };
 
-  const handleProviderSelect = (provider: Provider) => {
-    setSelectedProvider(provider);
+  const handleProviderSelect = async (provider: Provider) => {
+    setServices([]);
+    setSpecialists([]);
+    setSelectedServices([]);
+    setSelectedSpecialist(null);
+    setError('');
+    setIsLoading(true);
+    let resolvedProvider = provider;
+    try {
+      if (provider.slug) {
+        resolvedProvider = await apiClient.getPublicProviderExperience(provider.slug) as Provider;
+        if (!resolvedProvider?.id || resolvedProvider.id !== provider.id) throw new Error('Public business context mismatch');
+      }
+    } catch (err) {
+      console.error('Could not resolve public business context:', err);
+      setSelectedProvider(provider);
+      setStep('service');
+      setError('This business booking page is temporarily unavailable. Please try again from its storefront.');
+      setIsLoading(false);
+      return;
+    }
+    setSelectedProvider(resolvedProvider);
+    const location = resolvedProvider.locations?.length === 1
+      ? resolvedProvider.locations[0]
+      : resolvedProvider.locations?.find((row) => row.is_primary);
+    const locationId = location?.id || (!resolvedProvider.locations?.length ? resolvedProvider.primary_location_id || null : null);
+    setSelectedLocationId(locationId);
     setStep('service');
-    loadProviderData(provider.id, provider.slug);
+    loadProviderData(resolvedProvider.id, resolvedProvider.slug, locationId);
+  };
+
+  const handleLocationSelect = (locationId: string) => {
+    setSelectedLocationId(locationId);
+    setServices([]);
+    setSpecialists([]);
+    setSelectedServices([]);
+    setSelectedSpecialist(null);
+    setError('');
+    if (selectedProvider) loadProviderData(selectedProvider.id, selectedProvider.slug, locationId);
   };
 
   /** Returns true when the provider's own record flags it as closed for bookings. */
@@ -514,6 +613,12 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
           })}
         </div>
 
+        {error && step !== 'confirm' && (
+          <div role="alert" className="mb-6 rounded-2xl border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad">
+            {error}
+          </div>
+        )}
+
         {/* Dynamic content rendering */}
         <AnimatePresence mode="wait">
           {step === 'provider' && (
@@ -649,6 +754,21 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                 <p className="text-ink-soft text-sm">Select the experience you&apos;d like to reserve</p>
               </div>
 
+              {!!selectedProvider?.locations?.length && selectedProvider.locations.length > 1 && (
+                <section aria-labelledby="booking-location-heading" className="mb-6 rounded-2xl border border-edge-soft bg-panel/80 p-4">
+                  <h3 id="booking-location-heading" className="mb-3 text-sm font-semibold text-ink">Choose a location</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedProvider.locations.map((location) => (
+                      <button key={location.id} type="button" onClick={() => handleLocationSelect(location.id)}
+                        aria-pressed={selectedLocationId === location.id}
+                        className={`rounded-xl border px-4 py-2 text-sm transition-colors ${selectedLocationId === location.id ? 'border-brand bg-brand/10 text-brand-ink' : 'border-edge bg-panel-2 text-ink-soft hover:text-ink'}`}>
+                        {location.name}{location.city ? ` · ${location.city}` : ''}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {/* ── Provider Closed Banner ── */}
               {isProviderClosed(selectedProvider) ? (
                 <div className="text-center py-16 px-8 rounded-2xl bg-panel/60 border border-edge-soft">
@@ -670,6 +790,14 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                   >
                     ← Browse Other Destinations
                   </button>
+                </div>
+              ) : isLoading ? (
+                <div role="status" className="flex items-center justify-center gap-3 rounded-2xl border border-edge-soft bg-panel/80 px-6 py-10 text-sm text-ink-soft"><Loader2 className="h-5 w-5 animate-spin text-brand-ink" />Loading services and professionals for this location…</div>
+              ) : !!selectedProvider?.locations?.length && !selectedLocationId ? (
+                <div className="rounded-2xl border border-edge-soft bg-panel/80 px-6 py-8 text-center">
+                  <MapPin className="mx-auto mb-3 h-7 w-7 text-brand-ink" />
+                  <h3 className="font-display text-lg font-semibold text-ink">Choose a location to continue</h3>
+                  <p className="mt-1 text-sm text-ink-soft">Services and appointment times depend on the business location.</p>
                 </div>
               ) : services.length === 0 ? (
                 <div className="text-center py-16 px-8 rounded-2xl bg-panel/60 border border-edge-soft">
@@ -769,6 +897,11 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                 </div>
               ) : (
                 <>
+                  {isLoading ? (
+                    <div className="flex items-center justify-center gap-3 rounded-2xl border border-edge-soft bg-panel/80 px-5 py-8 text-sm text-ink-soft"><Loader2 className="h-5 w-5 animate-spin text-brand-ink" />Loading eligible professionals…</div>
+                  ) : specialists.length === 0 ? (
+                    <div className="rounded-2xl border border-edge-soft bg-panel/80 px-5 py-8 text-center text-sm text-ink-soft">No professionals are currently eligible for this service at this location. You can continue only if the business permits automatic assignment.</div>
+                  ) : (
                   <div className="grid md:grid-cols-3 gap-4">
                     {Array.isArray(specialists) && specialists.map((specialist) => (
                       <motion.button
@@ -790,6 +923,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                       </motion.button>
                     ))}
                   </div>
+                  )}
 
                   <div className="flex justify-between items-center mt-6">
                     <button
@@ -1271,7 +1405,7 @@ function BookingPageContent({ preloadedProvider }: BookingPageContentProps = {})
                         provider_id: selectedProvider?.id,
                         // Explicit branch so the booking is visible in the owner's
                         // location-scoped dashboard. Backend resolves a fallback if absent.
-                        location_id: selectedProvider?.primary_location_id || undefined,
+                        location_id: selectedLocationId || selectedProvider?.primary_location_id || undefined,
                         service_id: selectedServices.map(s => s.id),
                         specialist_id: selectedSpecialist?.id || null,
                         date: selectedDate,

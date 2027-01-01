@@ -120,58 +120,49 @@ class SpecialistController extends Controller
             return response()->json(['message' => 'Specialist not found'], 404);
         }
 
-        // Get services offered by this specialist with skill levels
-        $services = \DB::table('services')
-            ->join('specialist_service', 'services.id', '=', 'specialist_service.service_id')
-            ->where('specialist_service.specialist_id', $specialist->id)
-            ->where('services.active', true)
-            ->select(
-                'services.id',
-                'services.name',
-                'services.description',
-                'services.category',
-                'services.price',
-                'services.duration',
-                'services.image_path',
-                'specialist_service.skill_level',
-                'specialist_service.price_override',
-                'specialist_service.is_primary'
-            )
-            ->get()
-            ->map(function ($service) {
-                $service->image_url = Media::legacyImageUrl($service->image_path);
-                return $service;
-            });
-
-        // Get specialist schedule
-        $schedule = \App\Models\SpecialistSchedule::where('specialist_id', $specialist->id)
-            ->where('effective_date', '<=', now()->toDateString())
-            ->where(function ($query) {
-                $query->whereNull('expires_date')
-                    ->orWhere('expires_date', '>=', now()->toDateString());
-            })
-            ->orderByDesc('effective_date')
-            ->get();
-
-        $operatingHours = [];
-        for ($day = 0; $day <= 6; $day++) {
-            $daySchedule = $schedule->firstWhere('day_of_week', $day);
-            $dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-            $operatingHours[] = [
-                'day' => $dayNames[$day],
-                'day_of_week' => $day,
-                'start' => $daySchedule && $daySchedule->is_available ? $daySchedule->start_time : null,
-                'end' => $daySchedule && $daySchedule->is_available ? $daySchedule->end_time : null,
-                'break_start' => $daySchedule ? $daySchedule->break_start_time : null,
-                'break_end' => $daySchedule ? $daySchedule->break_end_time : null,
-                'is_available' => $daySchedule ? $daySchedule->is_available : false,
-            ];
+        // Public service cards must reflect active assignments and the branch
+        // catalog. Global specialist_service rows alone can expose unrelated
+        // provider services and ignore branch availability/pricing.
+        $services = collect();
+        $specialistServiceIds = \DB::table('specialist_service')->where('specialist_id', $specialist->id)->pluck('service_id');
+        foreach ($specialist->assignments as $assignment) {
+            $locations = $assignment->location_id
+                ? collect([$assignment->location])
+                : \App\Models\Location::query()->where('provider_id', $assignment->provider_id)
+                    ->where('is_active', true)->where('accepting_online_bookings', true)->get();
+            foreach ($locations->filter() as $location) {
+                $branchServices = app(\App\Domain\Catalog\Queries\BranchCatalogQuery::class)
+                    ->queryAvailableServices($assignment->provider_id, $location->id)
+                    ->whereIn('services.id', $specialistServiceIds)
+                    ->where('services.active', true)
+                    ->where(fn ($query) => $query->whereNull('location_service.online_booking_enabled')->orWhere('location_service.online_booking_enabled', true))
+                    ->get();
+                foreach ($branchServices as $service) {
+                    $service->image_url = Media::legacyImageUrl($service->image_path);
+                    $service->price = $service->pivot_price_override ?? $service->price;
+                    $service->duration = $service->pivot_duration_override ?? $service->duration;
+                    $service->currency = 'UGX';
+                    $service->provider_id = $assignment->provider_id;
+                    $service->provider_slug = $assignment->provider?->slug;
+                    $service->provider_name = $assignment->provider?->display_name;
+                    $service->location_id = $location->id;
+                    $service->location_name = $location->name;
+                    $services->push($service);
+                }
+            }
         }
+        $services = $services->unique(fn ($service) => $service->id . ':' . $service->location_id)->values();
+
+        // Availability is resolved by the shared booking engine at the
+        // selected assignment and location. Do not query the absent legacy
+        // specialist_schedules table or imply independent hours here.
+        $operatingHours = [];
 
         // Get reviews for this specialist
         $reviews = \DB::table('reviews')
             ->join('customers', 'reviews.customer_id', '=', 'customers.id')
             ->where('reviews.specialist_id', $specialist->id)
+            ->where('reviews.status', 'approved')
             ->select('reviews.id', 'reviews.rating', 'reviews.comment', 'customers.name as customer_name', 'reviews.created_at')
             ->orderBy('reviews.created_at', 'desc')
             ->limit(10)
@@ -207,21 +198,18 @@ class SpecialistController extends Controller
             });
 
         // Get similar specialists based on specialties and services
+        $providerIds = $specialist->assignments->pluck('provider_id')->filter()->unique()->values();
         $similarSpecialists = Specialist::where('active', true)
             ->where('id', '!=', $specialist->id)
-            ->where(function ($q) use ($specialist) {
-                // Match by specialties
-                $specialties = is_array($specialist->specialties) ? $specialist->specialties : [];
-                if (!empty($specialties)) {
+            ->where(function ($matches) use ($specialist, $providerIds) {
+                $matches->where(function ($q) use ($specialist) {
+                    $specialties = is_array($specialist->specialties) ? $specialist->specialties : [];
                     foreach ($specialties as $specialty) {
                         $q->orWhereJsonContains('specialties', $specialty);
                     }
-                }
-            })
-            ->orWhereHas('assignments', function ($q) use ($specialist) {
-                // Match by same providers
-                $providerIds = $specialist->assignments()->pluck('provider_id');
-                $q->whereIn('provider_id', $providerIds);
+                })->orWhereHas('assignments', function ($assignmentQuery) use ($providerIds) {
+                    $assignmentQuery->eligible()->whereIn('provider_id', $providerIds);
+                });
             })
             ->with(['provider', 'assignments' => function ($q) {
                 $q->where('specialist_assignments.status', 'active')->with('provider');
@@ -245,6 +233,8 @@ class SpecialistController extends Controller
                 ];
             });
 
+        $primaryAssignment = $specialist->assignments->first();
+        $primaryProvider = $primaryAssignment?->provider;
         return response()->json([
             'id' => $specialist->id,
             'name' => $specialist->name,
@@ -269,13 +259,18 @@ class SpecialistController extends Controller
             'achievements' => $specialist->achievements,
             'career_timeline' => $specialist->career_timeline,
             'active' => $specialist->is_active,
-            'provider' => $specialist->provider ? [
-                'id' => $specialist->provider->id,
-                'name' => $specialist->provider->name,
-                'display_name' => $specialist->provider->display_name,
-                'slug' => $specialist->provider->slug,
-                'logo' => $specialist->provider->logo_url,
-                'provider_type' => $specialist->provider->providerTypeKey(),
+            'provider' => $primaryProvider ? [
+                'id' => $primaryProvider->id,
+                'name' => $primaryProvider->name,
+                'display_name' => $primaryProvider->display_name,
+                'slug' => $primaryProvider->slug,
+                'logo' => $primaryProvider->logo_url,
+                'provider_type' => $primaryProvider->providerTypeKey(),
+                'location_id' => $primaryAssignment->location_id,
+                'location_name' => $primaryAssignment->location?->name,
+                'address' => $primaryAssignment->location?->address,
+                'phone' => $primaryAssignment->location?->phone ?? $primaryProvider->phone,
+                'timezone' => $primaryAssignment->location?->timezone ?? $primaryProvider->timezone,
             ] : null,
             'salons' => $specialist->assignments->map(function ($assignment) {
                 return [
@@ -283,6 +278,8 @@ class SpecialistController extends Controller
                     'name' => $assignment->provider->display_name,
                     'slug' => $assignment->provider->slug,
                     'logo' => $assignment->provider->logo_url,
+                    'location_id' => $assignment->location_id,
+                    'location_name' => $assignment->location?->name,
                     'address' => $assignment->location?->address,
                     'phone' => $assignment->location?->phone ?? $assignment->provider->phone,
                 ];

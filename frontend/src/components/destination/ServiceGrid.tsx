@@ -1,14 +1,18 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Clock, DollarSign, ArrowRight } from 'lucide-react';
+import { Clock, ArrowRight } from 'lucide-react';
+import { formatCurrency } from '@/lib/currency';
 
 interface Service {
   id: string;
   name: string;
   category?: string;
   price: number;
+  currency?: string;
   duration: number;
+  location_id?: string | null;
+  provider_slug?: string | null;
   image?: string;
 }
 
@@ -37,7 +41,7 @@ export function ServiceGrid({ services, onServiceClick, variant = 'full', column
       <div className={`grid ${gridCols} gap-4`}>
         {services.map((service, index) => (
           <motion.div
-            key={service.id}
+            key={`${service.id}:${service.location_id || index}`}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.05 }}
@@ -71,8 +75,7 @@ export function ServiceGrid({ services, onServiceClick, variant = 'full', column
                   <span className="text-sm">{service.duration} min</span>
                 </div>
                 <div className="flex items-center gap-1 font-semibold" style={{ color: 'var(--brand-primary, var(--brand))' }}>
-                  <DollarSign className="w-4 h-4" />
-                  <span className="text-sm">{service.price.toLocaleString('en-UG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                  <span className="text-sm">{formatCurrency(service.price, service.currency || 'UGX')}</span>
                 </div>
               </div>
               

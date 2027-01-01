@@ -35,6 +35,7 @@ interface SpecialistData {
   is_active: boolean;
   provider: any;
   services: any[];
+  salons?: Array<{ id: string; slug: string; name: string; location_id?: string | null; location_name?: string | null; address?: string | null; phone?: string | null }>;
   operating_hours: any[];
   reviews: any[];
   followers?: number;
@@ -53,6 +54,13 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
   const [error, setError] = useState('');
   const [isFavorited, setIsFavorited] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
+
+  const bookingPath = (location: NonNullable<SpecialistData['salons']>[number], serviceId?: string) => {
+    const query = new URLSearchParams({ specialist_id: specialist!.id });
+    if (location.location_id) query.set('location_id', location.location_id);
+    if (serviceId) query.set('service_id', serviceId);
+    return `/${location.slug}/book?${query.toString()}`;
+  };
 
   useEffect(() => {
     async function loadSpecialist() {
@@ -91,7 +99,16 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
 
   const handleBook = () => {
     if (!specialist) return;
-    router.push(`/book?specialist_id=${specialist.id}`);
+    const workplaces = specialist.salons || [];
+    if (workplaces.length === 1 && workplaces[0].slug) {
+      router.push(bookingPath(workplaces[0]));
+      return;
+    }
+    if (workplaces.length > 1) {
+      document.getElementById('specialist-workplaces')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    setError('This professional does not currently have a public booking location.');
   };
 
   const handleFavorite = async () => {
@@ -126,7 +143,7 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen bg-canvas text-ink flex items-center justify-center">
         <Loader2 className="w-10 h-10 animate-spin" style={{ color: 'var(--brand-primary, var(--brand))' }} />
       </div>
     );
@@ -134,7 +151,7 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
 
   if (error || !specialist) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center text-text-primary">
+      <div className="min-h-screen bg-canvas flex flex-col items-center justify-center text-ink">
         <h1 className="text-3xl font-bold mb-4">Specialist Not Found</h1>
         <p className="text-text-secondary mb-4">{error || "We couldn't find this specialist."}</p>
         <button
@@ -163,7 +180,7 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <div className="min-h-screen bg-canvas text-ink pb-24">
       <div className="container mx-auto px-6 max-w-5xl py-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
           <button
@@ -275,8 +292,11 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
         {specialist.services && specialist.services.length > 0 && (
           <motion.section initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mb-12">
             <ServiceGrid
-              services={specialist.services.map(s => ({ id: s.id, name: s.name, category: s.category, price: s.price_override || s.price, duration: s.duration }))}
-              onServiceClick={(service) => router.push(`/services/${service.id}`)}
+              services={specialist.services.map(s => ({ id: s.id, name: s.name, category: s.category, price: s.price, currency: s.currency || 'UGX', duration: s.duration, location_id: s.location_id, provider_slug: s.provider_slug }))}
+              onServiceClick={(service) => {
+                const workplace = specialist.salons?.find((row) => row.slug && row.location_id === service.location_id && (!service.provider_slug || row.slug === service.provider_slug));
+                if (workplace) router.push(bookingPath(workplace, service.id));
+              }}
               columns={2}
             />
           </motion.section>
@@ -288,20 +308,20 @@ function SpecialistProfilePageContent({ params }: { params: { handle: string } }
           </motion.section>
         )}
 
-        {specialist.provider && (
-          <motion.section initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="mb-12">
-            <h3 className="text-xl font-semibold text-text-primary mb-4">Current Workplace</h3>
-            <LocationCard
-              name={specialist.provider.display_name}
-              address={specialist.provider.address}
-              phone={specialist.provider.phone}
-              rating={specialist.provider.rating}
-              isOpen={specialist.provider.is_open}
-              openingHours={specialist.provider.opening_hours}
-              onBook={handleBook}
-              onNavigate={() => window.open(specialist.provider.maps_url, '_blank')}
-              variant="full"
-            />
+        {!!specialist.salons?.length && (
+          <motion.section id="specialist-workplaces" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="mb-12">
+            <h3 className="text-xl font-semibold text-text-primary mb-4">Book with {specialist.name}</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {specialist.salons.filter((row, index, all) => all.findIndex((item) => item.id === row.id && item.location_id === row.location_id) === index).map((workplace) => (
+                <button key={`${workplace.id}:${workplace.location_id || 'any'}`} type="button" onClick={() => router.push(bookingPath(workplace))}
+                  className="rounded-2xl border border-edge bg-panel p-4 text-left transition-colors hover:border-brand">
+                  <span className="block font-semibold text-ink">{workplace.name}</span>
+                  {workplace.location_name && <span className="mt-1 block text-sm text-ink-soft">{workplace.location_name}</span>}
+                  {workplace.address && <span className="mt-1 block text-xs text-ink-mute">{workplace.address}</span>}
+                  <span className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-brand-ink">Choose this location <ArrowRight className="h-4 w-4" /></span>
+                </button>
+              ))}
+            </div>
           </motion.section>
         )}
 

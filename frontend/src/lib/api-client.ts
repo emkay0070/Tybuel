@@ -549,6 +549,11 @@ class ApiClient {
     return response.data;
   }
 
+  async getPublicProviderExperience(slug: string) {
+    const response = await this.client.get(`/v1/providers/${slug}/website`);
+    return response.data?.provider;
+  }
+
   async checkSlug(slug: string) {
     // Returns { available: boolean, slug: string, suggestions?: string[] }
     try {
@@ -581,6 +586,11 @@ class ApiClient {
     const response = await this.client.get(`/v1/providers/${slug}/services`);
     // The show endpoint returns the full provider object with services nested
     return response.data?.services || response.data || [];
+  }
+
+  async getPublicBranchServices(providerIdOrSlug: string, locationId: string) {
+    const response = await this.client.get(`/v1/providers/${providerIdOrSlug}/locations/${locationId}/public-services`);
+    return Array.isArray(response.data) ? response.data : [];
   }
 
   async getProviderStaff(slug: string) {

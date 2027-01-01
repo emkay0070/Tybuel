@@ -89,12 +89,14 @@ class AvailabilityController extends Controller
         $date = $request->input('date') ?? ($params['date'] ?? null);
         $serviceId = $request->input('service_id') ?? ($params['service_id'] ?? null);
         $specialistId = $request->input('specialist_id') ?? ($params['specialist_id'] ?? null);
+        $requestedLocationId = $request->input('location_id') ?? ($params['location_id'] ?? null);
         $slotGranularity = $request->input('slot_granularity') ?? ($params['slot_granularity'] ?? 15);
 
         $request->merge([
             'date' => $date,
             'service_id' => $serviceId,
             'specialist_id' => $specialistId,
+            'location_id' => $requestedLocationId,
             'slot_granularity' => $slotGranularity,
         ]);
 
@@ -102,15 +104,18 @@ class AvailabilityController extends Controller
             'date' => 'required|date|after_or_equal:today',
             'service_id' => 'nullable|uuid|exists:services,id',
             'specialist_id' => 'nullable|uuid|exists:specialists,id',
+            'location_id' => 'nullable|uuid|exists:locations,id',
             'slot_granularity' => 'nullable|integer|in:15,30,60',
         ]);
 
         try {
             $sequence = [];
-            $locationId = null;
+            $bookingContext = ['location_id' => $requestedLocationId];
+            $locationId = app(\App\Services\BookingOrchestrator::class)
+                ->resolveAndValidateLocation($bookingContext, $providerId);
             $ids = $request->input('service_ids') ?? ($params['service_ids'] ?? null);
             if ($ids !== null) {
-                $context = ['location_id'=>$request->input('location_id') ?? ($params['location_id'] ?? null),'service_ids'=>$ids];
+                $context = ['location_id'=>$locationId,'service_ids'=>$ids];
                 validator($context,['service_ids'=>'array|min:2','service_ids.*'=>'required|uuid','location_id'=>'nullable|uuid'])->validate();
                 abort_unless(($ids[0] ?? null) === $serviceId,422);
                 $locationId = app(\App\Services\BookingOrchestrator::class)->resolveAndValidateLocation($context,$providerId);

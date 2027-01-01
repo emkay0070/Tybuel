@@ -49,7 +49,7 @@ export default function TestimonialsSection({ provider, theme, brand, colors }: 
       <section 
         className="py-20 px-8"
         style={{ 
-          background: colors.background || '#0A0A0A',
+          background: 'var(--public-background)', color: 'var(--public-text)',
           fontFamily: brand.font_body,
         }}
       >
@@ -68,7 +68,7 @@ export default function TestimonialsSection({ provider, theme, brand, colors }: 
     <section 
       className="py-20 px-8"
       style={{ 
-        background: colors.background || '#0A0A0A',
+        background: 'var(--public-background)', color: 'var(--public-text)',
         fontFamily: brand.font_body,
       }}
     >
@@ -83,7 +83,7 @@ export default function TestimonialsSection({ provider, theme, brand, colors }: 
           <h2 
             className="text-3xl md:text-4xl font-bold mb-4"
             style={{ 
-              color: colors.text || '#FFFFFF',
+              color: 'var(--public-text)',
               fontFamily: brand.font_heading,
             }}
           >
@@ -91,7 +91,7 @@ export default function TestimonialsSection({ provider, theme, brand, colors }: 
           </h2>
           <p 
             className="text-lg"
-            style={{ color: `${colors.text || '#FFFFFF'}80` }}
+            style={{ color: 'var(--public-muted)' }}
           >
             Real reviews from real customers
           </p>
@@ -107,8 +107,8 @@ export default function TestimonialsSection({ provider, theme, brand, colors }: 
               transition={{ delay: index * 0.1, duration: 0.5 }}
               className="p-6 rounded-2xl relative"
               style={{
-                background: colors.surface || '#1A1A1A',
-                border: `1px solid ${colors.primary}20`,
+                background: 'var(--public-surface)',
+                border: '1px solid var(--public-border)',
               }}
             >
               <Quote 
@@ -128,14 +128,14 @@ export default function TestimonialsSection({ provider, theme, brand, colors }: 
 
               <p 
                 className="mb-4 leading-relaxed"
-                style={{ color: colors.text || '#FFFFFF' }}
+                style={{ color: 'var(--public-text)' }}
               >
                 "{testimonial.text}"
               </p>
 
               <p 
                 className="text-sm font-medium"
-                style={{ color: colors.secondary }}
+                style={{ color: 'var(--public-accent-ink)' }}
               >
                 — {testimonial.name}
               </p>

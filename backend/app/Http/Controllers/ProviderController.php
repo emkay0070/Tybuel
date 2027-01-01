@@ -217,6 +217,12 @@ class ProviderController extends Controller
             'website' => $provider->website,
             'location' => $provider->location,
             'primary_location_id' => $provider->location_id,
+            'locations' => \App\Models\Location::where('provider_id', $provider->id)
+                ->where('is_active', true)
+                ->where('accepting_online_bookings', true)
+                ->orderByDesc('is_primary')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'address', 'city', 'timezone', 'is_primary']),
             'social_links' => $provider->social_links,
             'timezone' => $provider->timezone,
             'rating' => $provider->rating,
@@ -262,29 +268,53 @@ class ProviderController extends Controller
         // Query specialists with active assignments for this provider
         // Use ONLY the assignments relationship (canonical domain model)
         // Specialists work for providers via SpecialistAssignment, not direct ownership
-        $specialists = \App\Models\Specialist::where('active', true)
-            ->whereHas('assignments', function ($assignmentQuery) use ($providerRecord, $locationId) {
-                // Central eligibility predicate (case-insensitive ACTIVE + dates)
-                $assignmentQuery->where('provider_id', $providerRecord->id)
-                               ->eligible();
-
-                // Canonical location semantics (same contract as
-                // BookingOrchestrator): a location-scoped assignment only
-                // authorizes its own location, while a provider-wide
-                // assignment (location_id = NULL) authorizes every location
-                // OF THIS PROVIDER — never any other provider's locations.
-                if ($locationId) {
-                    $assignmentQuery->where(fn ($q) => $q
-                        ->whereNull('location_id')
-                        ->orWhere('location_id', $locationId));
-                }
-            })
-            ->when($serviceId, fn ($q) => $q->whereIn('id', function ($sub) use ($serviceId) {
-                $sub->select('specialist_id')->from('specialist_service')->where('service_id', $serviceId);
-            }))
-            ->get();
+        if ($serviceId && $locationId) {
+            $specialists = app(\App\Services\EligibleSpecialistService::class)
+                ->forService($providerRecord->id, $locationId, $serviceId);
+        } else {
+            $specialists = \App\Models\Specialist::where('active', true)
+                ->whereHas('assignments', function ($assignmentQuery) use ($providerRecord, $locationId) {
+                    $assignmentQuery->where('provider_id', $providerRecord->id)->eligible();
+                    if ($locationId) {
+                        $assignmentQuery->where(fn ($q) => $q->whereNull('location_id')->orWhere('location_id', $locationId));
+                    }
+                })
+                ->when($serviceId, fn ($q) => $q->whereIn('id', fn ($sub) => $sub->select('specialist_id')->from('specialist_service')->where('service_id', $serviceId)))
+                ->orderBy('name')->get();
+        }
 
         return response()->json($specialists);
+    }
+
+    /** Public online-bookable services for one validated provider location. */
+    public function publicBranchServices(string $provider, string $location): JsonResponse
+    {
+        $providerQuery = Provider::query()->where('active', true);
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $provider)) {
+            $providerQuery->whereKey($provider);
+        } else {
+            $providerQuery->where('slug', $provider);
+        }
+        $providerRecord = $providerQuery->firstOrFail();
+        $locationRecord = \App\Models\Location::query()->whereKey($location)
+            ->where('provider_id', $providerRecord->id)->where('is_active', true)
+            ->where('accepting_online_bookings', true)->firstOrFail();
+
+        $services = app(\App\Domain\Catalog\Queries\BranchCatalogQuery::class)
+            ->queryAvailableServices($providerRecord->id, $locationRecord->id)
+            ->where('services.active', true)
+            ->where(fn ($query) => $query->whereNull('location_service.online_booking_enabled')->orWhere('location_service.online_booking_enabled', true))
+            ->orderBy('services.name')->get()
+            ->map(function ($service) use ($locationRecord) {
+                $row = $service->toArray();
+                $row['price'] = $service->pivot_price_override ?? $service->price;
+                $row['duration'] = $service->pivot_duration_override ?? $service->duration;
+                $row['currency'] = 'UGX';
+                $row['location_id'] = $locationRecord->id;
+                return $row;
+            });
+
+        return response()->json($services);
     }
 
     private function canManageProvider(Provider $provider): bool

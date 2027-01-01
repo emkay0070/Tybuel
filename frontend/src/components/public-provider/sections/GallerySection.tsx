@@ -35,7 +35,7 @@ export default function GallerySection({ provider, brand, colors }: GallerySecti
       <section 
         className="py-20 px-8"
         style={{ 
-          background: colors.surface || '#1A1A1A',
+          background: 'var(--public-surface)', color: 'var(--public-text)',
           fontFamily: brand.font_body,
         }}
       >
@@ -54,7 +54,7 @@ export default function GallerySection({ provider, brand, colors }: GallerySecti
     <section 
       className="py-20 px-8"
       style={{ 
-        background: colors.surface || '#1A1A1A',
+          background: 'var(--public-surface)', color: 'var(--public-text)',
         fontFamily: brand.font_body,
       }}
     >
@@ -69,7 +69,7 @@ export default function GallerySection({ provider, brand, colors }: GallerySecti
           <h2 
             className="text-3xl md:text-4xl font-bold mb-4"
             style={{ 
-              color: colors.text || '#FFFFFF',
+              color: 'var(--public-text)',
               fontFamily: brand.font_heading,
             }}
           >
@@ -77,7 +77,7 @@ export default function GallerySection({ provider, brand, colors }: GallerySecti
           </h2>
           <p 
             className="text-lg"
-            style={{ color: `${colors.text || '#FFFFFF'}80` }}
+            style={{ color: 'var(--public-muted)' }}
           >
             Take a look at our work
           </p>
@@ -93,7 +93,7 @@ export default function GallerySection({ provider, brand, colors }: GallerySecti
               transition={{ delay: index * 0.1, duration: 0.5 }}
               className="aspect-square rounded-2xl overflow-hidden relative group"
               style={{
-                background: colors.background || '#0A0A0A',
+                background: 'var(--public-background)',
                 border: `1px solid ${colors.primary}20`,
               }}
             >
@@ -102,11 +102,11 @@ export default function GallerySection({ provider, brand, colors }: GallerySecti
               {/* Hover overlay */}
               <div 
                 className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center"
-                style={{ background: `${colors.primary}40` }}
+                style={{ background: `color-mix(in srgb, ${colors.primary} 32%, transparent)` }}
               >
                 <span 
                   className="text-sm font-medium"
-                  style={{ color: colors.background || '#0A0A0A' }}
+                  style={{ color: 'var(--public-on-primary)' }}
                 >
                   {image.caption || image.alt}
                 </span>

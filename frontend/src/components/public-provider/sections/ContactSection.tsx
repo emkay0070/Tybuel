@@ -1,204 +1,23 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { MapPin, Phone, Mail, Clock } from 'lucide-react';
+import Link from 'next/link';
+import { Clock3, Mail, MapPin, Phone, ArrowRight } from 'lucide-react';
 import { Provider, Theme, Brand, Colors } from '@/services/PublicProviderExperienceResolver';
 
-interface ContactSectionProps {
-  provider: Provider;
-  theme: Theme;
-  brand: Brand;
-  colors: Colors;
-  bookingUrl: string;
-}
+interface ContactSectionProps { provider: Provider; theme: Theme; brand: Brand; colors: Colors; bookingUrl: string }
 
 export default function ContactSection({ provider, theme, brand, colors, bookingUrl }: ContactSectionProps) {
-  return (
-    <section 
-      className="py-20 px-8"
-      style={{ 
-        background: colors.surface || '#1A1A1A',
-        fontFamily: brand.font_body,
-      }}
-    >
-      <div className="max-w-6xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-12"
-        >
-          <h2 
-            className="text-3xl md:text-4xl font-bold mb-4"
-            style={{ 
-              color: theme.text,
-              fontFamily: theme.font_heading,
-            }}
-          >
-            Get in Touch
-          </h2>
-          <p 
-            className="text-lg"
-            style={{ color: `${theme.text}80` }}
-          >
-            Visit us or book an appointment
-          </p>
-        </motion.div>
-
-        <div className="grid md:grid-cols-2 gap-8">
-          {/* Contact Info */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="space-y-6"
-          >
-            {provider.address && (
-              <div className="flex items-start gap-4">
-                <div 
-                  className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
-                  style={{ background: `${theme.primary}20` }}
-                >
-                  <MapPin className="w-5 h-5" style={{ color: theme.primary }} />
-                </div>
-                <div>
-                  <h3 
-                    className="font-semibold mb-1"
-                    style={{ color: theme.text }}
-                  >
-                    Address
-                  </h3>
-                  <p 
-                    className="text-sm"
-                    style={{ color: `${theme.text}70` }}
-                  >
-                    {provider.address}
-                    {provider.city && `, ${provider.city}`}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {provider.phone && (
-              <div className="flex items-start gap-4">
-                <div 
-                  className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
-                  style={{ background: `${theme.primary}20` }}
-                >
-                  <Phone className="w-5 h-5" style={{ color: theme.primary }} />
-                </div>
-                <div>
-                  <h3 
-                    className="font-semibold mb-1"
-                    style={{ color: theme.text }}
-                  >
-                    Phone
-                  </h3>
-                  <a 
-                    href={`tel:${provider.phone}`}
-                    className="text-sm hover:underline"
-                    style={{ color: `${theme.text}70` }}
-                  >
-                    {provider.phone}
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {provider.email && (
-              <div className="flex items-start gap-4">
-                <div 
-                  className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
-                  style={{ background: `${theme.primary}20` }}
-                >
-                  <Mail className="w-5 h-5" style={{ color: theme.primary }} />
-                </div>
-                <div>
-                  <h3 
-                    className="font-semibold mb-1"
-                    style={{ color: theme.text }}
-                  >
-                    Email
-                  </h3>
-                  <a 
-                    href={`mailto:${provider.email}`}
-                    className="text-sm hover:underline"
-                    style={{ color: `${theme.text}70` }}
-                  >
-                    {provider.email}
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {provider.timezone && (
-              <div className="flex items-start gap-4">
-                <div 
-                  className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
-                  style={{ background: `${theme.primary}20` }}
-                >
-                  <Clock className="w-5 h-5" style={{ color: theme.primary }} />
-                </div>
-                <div>
-                  <h3 
-                    className="font-semibold mb-1"
-                    style={{ color: theme.text }}
-                  >
-                    Timezone
-                  </h3>
-                  <p 
-                    className="text-sm"
-                    style={{ color: `${theme.text}70` }}
-                  >
-                    {provider.timezone}
-                  </p>
-                </div>
-              </div>
-            )}
-          </motion.div>
-
-          {/* Book Now CTA */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="p-8 rounded-2xl text-center"
-            style={{
-              background: theme.background,
-              border: `1px solid ${theme.primary}20`,
-            }}
-          >
-            <h3 
-              className="text-2xl font-bold mb-4"
-              style={{ 
-                color: theme.text,
-                fontFamily: theme.font_heading,
-              }}
-            >
-              Ready to Book?
-            </h3>
-            <p 
-              className="mb-6"
-              style={{ color: `${theme.text}70` }}
-            >
-              Schedule your appointment online in just a few clicks.
-            </p>
-            <a
-              href={bookingUrl}
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-semibold text-lg transition-all hover:scale-105"
-              style={{
-                background: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`,
-                color: theme.background,
-              }}
-            >
-              Book Now
-            </a>
-          </motion.div>
+  const locations = provider.locations || [];
+  const hours = provider.opening_hours || [];
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  return <footer id="contact" className="px-5 py-16 sm:px-8 sm:py-20" style={{ background: 'var(--public-surface)', color: 'var(--public-text)', fontFamily: 'var(--font-body)' }}>
+      <div className="mx-auto max-w-6xl"><div className="mb-10 flex flex-wrap items-end justify-between gap-5"><div><p className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: 'var(--public-accent-ink)' }}>We’re here for you</p><h2 className="mt-2 text-3xl font-semibold sm:text-4xl" style={{ fontFamily: 'var(--font-heading)' }}>Visit or get in touch</h2></div><Link href={bookingUrl} className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold" style={{ background: colors.primary, color: 'var(--public-on-primary)' }}>Book an appointment <ArrowRight className="h-4 w-4" /></Link></div>
+      <div className="grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
+        <div className="grid gap-4 sm:grid-cols-2">{locations.length ? locations.map(location => <article key={location.id} className="rounded-3xl border p-5" style={{ background: 'var(--public-background)', borderColor: 'var(--public-border)', borderRadius: theme.border_radius }}><h3 className="font-semibold" style={{ fontFamily: 'var(--font-heading)' }}>{location.name}</h3>{(location.address || location.city) && <p className="mt-3 flex items-start gap-2 text-sm" style={{ color: 'var(--public-muted)' }}><MapPin className="mt-0.5 h-4 w-4 shrink-0" style={{ color: colors.primary }} />{[location.address, location.city].filter(Boolean).join(', ')}</p>}{location.phone && <a className="mt-3 flex items-center gap-2 text-sm hover:underline" style={{ color: 'var(--public-text)' }} href={`tel:${location.phone}`}><Phone className="h-4 w-4" style={{ color: colors.primary }} />{location.phone}</a>}{location.email && <a className="mt-2 flex items-center gap-2 break-all text-sm hover:underline" style={{ color: 'var(--public-text)' }} href={`mailto:${location.email}`}><Mail className="h-4 w-4 shrink-0" style={{ color: colors.primary }} />{location.email}</a>}</article>) : <article className="rounded-3xl border p-5" style={{ background: 'var(--public-background)', borderColor: 'var(--public-border)' }}><h3 className="font-semibold">{provider.name}</h3>{provider.address && <p className="mt-3 flex items-start gap-2 text-sm" style={{ color: 'var(--public-muted)' }}><MapPin className="mt-0.5 h-4 w-4 shrink-0" />{provider.address}</p>}{provider.phone && <a className="mt-3 flex items-center gap-2 text-sm" href={`tel:${provider.phone}`}><Phone className="h-4 w-4" />{provider.phone}</a>}{provider.email && <a className="mt-2 flex items-center gap-2 text-sm" href={`mailto:${provider.email}`}><Mail className="h-4 w-4" />{provider.email}</a>}</article>}
+          <article className="rounded-3xl border p-5" style={{ background: 'var(--public-background)', borderColor: 'var(--public-border)', borderRadius: theme.border_radius }}><h3 className="flex items-center gap-2 font-semibold" style={{ fontFamily: 'var(--font-heading)' }}><Clock3 className="h-4 w-4" style={{ color: colors.primary }} />Opening hours</h3>{hours.length ? <ul className="mt-3 space-y-2 text-sm">{hours.slice().sort((a,b) => a.day_of_week - b.day_of_week).map(day => <li key={day.day_of_week} className="flex justify-between gap-4" style={{ color: 'var(--public-muted)' }}><span>{days[day.day_of_week] || 'Day'}</span><span className="text-right">{day.is_closed || !day.open ? 'Closed' : `${day.open.slice(0,5)}–${day.close?.slice(0,5) || ''}`}</span></li>)}</ul> : <p className="mt-3 text-sm" style={{ color: 'var(--public-muted)' }}>Hours are not listed yet.</p>}</article>
         </div>
-      </div>
-    </section>
-  );
+        <div className="flex flex-col justify-between rounded-3xl border p-6 sm:p-8" style={{ background: 'var(--public-background)', borderColor: 'var(--public-border)', borderRadius: theme.border_radius }}><div><h3 className="text-2xl font-semibold" style={{ fontFamily: 'var(--font-heading)' }}>Ready when you are.</h3><p className="mt-3 max-w-md text-sm leading-relaxed" style={{ color: 'var(--public-muted)' }}>Choose a service and a time that works for you. Your booking is confirmed only after the business accepts it.</p></div><Link href={bookingUrl} className="mt-7 inline-flex w-fit items-center gap-2 rounded-full px-6 py-3 font-semibold" style={{ background: colors.primary, color: 'var(--public-on-primary)' }}>Book Now <ArrowRight className="h-4 w-4" /></Link></div>
+      </div><div className="mt-10 border-t pt-5 text-xs" style={{ borderColor: 'var(--public-border)', color: 'var(--public-muted)' }}>© {new Date().getFullYear()} {provider.name} <span className="px-2">·</span> Powered by TYBUEL</div>
+    </div>
+  </footer>;
 }

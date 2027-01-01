@@ -14,15 +14,36 @@ class WebsiteConfigurationController extends Controller
         $provider = \App\Models\Provider::active()->where('slug', $slug)->firstOrFail();
         $site = $resolver->resolve($provider);
         $brand = $site['brand'];
-        $site['provider'] = $site['salon'] + [
+        $family = config('experience_families.' . ($site['theme']['family'] ?? 'luxury_noir'), config('experience_families.luxury_noir'));
+        $themeColors = $family['default_colors'] ?? [];
+        $locations = \App\Models\Location::query()->where('provider_id', $provider->id)
+            ->where('is_active', true)->where('accepting_online_bookings', true)
+            ->orderByDesc('is_primary')->orderBy('name')
+            ->get(['id', 'name', 'slug', 'address', 'city', 'phone', 'email', 'timezone', 'is_primary']);
+        $site['provider'] = array_replace($site['salon'], [
+            'id' => $provider->id,
+            'name' => $provider->display_name,
+            'display_name' => $provider->display_name,
+            'slug' => $provider->slug,
             'category_slug' => $provider->businessCategory?->slug,
             'business_category' => $provider->businessCategory?->only(['slug', 'name', 'default_specialist_label', 'default_appointment_label']),
-            'logo_url' => $site['salon']['logo'], 'timezone' => $provider->timezone];
+            'logo_url' => $site['salon']['logo'],
+            'timezone' => $provider->timezone,
+            'primary_location_id' => $locations->firstWhere('is_primary', true)?->id ?? $locations->first()?->id,
+            'locations' => $locations,
+            'opening_hours' => \App\Models\ProviderSchedule::query()->where('provider_id', $provider->id)
+                ->where('effective_date', '<=', now()->toDateString())
+                ->where(fn ($query) => $query->whereNull('expires_date')->orWhere('expires_date', '>=', now()->toDateString()))
+                ->orderByDesc('effective_date')->get()->unique('day_of_week')->values()
+                ->map(fn ($schedule) => ['day_of_week' => $schedule->day_of_week, 'open' => $schedule->is_closed ? null : $schedule->open_time, 'close' => $schedule->is_closed ? null : $schedule->close_time, 'is_closed' => (bool) $schedule->is_closed]),
+        ]);
         unset($site['salon']);
         $site['colors'] = [
             'primary' => $brand['primary_color'],
             'secondary' => $brand['secondary_color'],
             'accent' => $brand['accent_color'],
+            'background' => $themeColors['background'] ?? null,
+            'surface' => $themeColors['surface'] ?? null,
         ];
         return response()->json($site);
     }

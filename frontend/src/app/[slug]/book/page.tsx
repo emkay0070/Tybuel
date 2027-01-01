@@ -22,8 +22,16 @@ export default function SalonBookingPage() {
 
       try {
         setLoading(true);
-        const salonData = await apiClient.getProviderBySlug(slug);
-        setSalon(salonData);
+        const provider = await apiClient.getPublicProviderExperience(slug);
+        if (!provider?.id || provider.slug !== slug) {
+          throw new Error('Public business context is unavailable');
+        }
+        setSalon({
+          ...provider,
+          display_name: provider.display_name || provider.name,
+          active: true,
+          status: 'active',
+        });
       } catch (err: any) {
         console.error('Failed to load salon:', err);
         setError('Salon not found');

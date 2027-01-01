@@ -147,6 +147,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/providers', [ProviderController::class, 'index']);
     // Provider sub-resources - must come BEFORE generic /providers/{id} route
     Route::get('/providers/{provider}/assignable-specialists', [ProviderController::class, 'assignableSpecialists']);
+    Route::get('/providers/{provider}/locations/{location}/public-services', [ProviderController::class, 'publicBranchServices']);
     Route::get('/providers/{slug}/specialists', [ProviderController::class, 'show']);
     Route::get('/providers/{slug}/services', [ProviderController::class, 'show']);
     // Generic provider show route (must come last)
@@ -424,6 +425,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/portal/notifications', [NotificationController::class, 'index']);
             Route::post('/portal/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
             Route::post('/portal/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+            Route::get('/portal/notifications/preferences', [NotificationController::class, 'getPreferences']);
+            Route::put('/portal/notifications/preferences', [NotificationController::class, 'updatePreferences']);
             
             // Portal loyalty
             Route::get('/portal/loyalty', [LoyaltyController::class, 'summary']);
@@ -501,6 +504,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/portal/gift-cards/purchase', [GiftCardController::class, 'purchase']);
             Route::get('/portal/gift-cards/purchased', [GiftCardController::class, 'purchased']);
             Route::get('/portal/gift-cards/redeemed', [GiftCardController::class, 'redeemed']);
+            Route::get('/portal/gift-cards/mine', [GiftCardController::class, 'mine']);
             
             // Portal specialist relationships
             Route::get('/portal/specialists/followed', [CustomerSpecialistController::class, 'followed']);

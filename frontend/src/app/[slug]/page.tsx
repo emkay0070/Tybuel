@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { PublicProviderExperienceResolver, EffectiveWebsiteConfiguration } from '@/services/PublicProviderExperienceResolver';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useTheme } from '@/contexts/ThemeContext';
 
 // Section components
 import HeroSection from '@/components/public-provider/sections/HeroSection';
@@ -28,6 +29,7 @@ const sectionComponents: Record<string, any> = {
 export default function PublicSalonPage() {
   const params = useParams();
   const router = useRouter();
+  const { themeConfig } = useTheme();
   const slug = params.slug as string;
 
   const [experience, setExperience] = useState<EffectiveWebsiteConfiguration | null>(null);
@@ -86,7 +88,13 @@ export default function PublicSalonPage() {
 
   const { provider, theme, sections, navigation, colors, brand } = experience;
   const orderedSections = PublicProviderExperienceResolver.getOrderedSections(sections);
-  const cssVariables = PublicProviderExperienceResolver.getCssVariables(experience);
+  const cssVariables = PublicProviderExperienceResolver.getCssVariables(experience, {
+    background: themeConfig.colors.background,
+    surface: themeConfig.colors.surface,
+    text: themeConfig.colors.text,
+    textSecondary: themeConfig.colors.textSecondary,
+    border: themeConfig.colors.border,
+  });
 
   return (
     <div 
