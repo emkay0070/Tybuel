@@ -29,7 +29,7 @@ const sectionComponents: Record<string, any> = {
 export default function PublicSalonPage() {
   const params = useParams();
   const router = useRouter();
-  const { themeConfig } = useTheme();
+  const { theme: activeTheme, themeConfig } = useTheme();
   const slug = params.slug as string;
 
   const [experience, setExperience] = useState<EffectiveWebsiteConfiguration | null>(null);
@@ -88,12 +88,19 @@ export default function PublicSalonPage() {
 
   const { provider, theme, sections, navigation, colors, brand } = experience;
   const orderedSections = PublicProviderExperienceResolver.getOrderedSections(sections);
-  const cssVariables = PublicProviderExperienceResolver.getCssVariables(experience, {
-    background: themeConfig.colors.background,
-    surface: themeConfig.colors.surface,
-    text: themeConfig.colors.text,
-    textSecondary: themeConfig.colors.textSecondary,
-    border: themeConfig.colors.border,
+  const isLightTheme = activeTheme === 'light' || activeTheme === 'apple-store';
+  const cssVariables = PublicProviderExperienceResolver.getCssVariables(experience, isLightTheme ? {
+    background: '#F3EEE7',
+    surface: '#FAF7F2',
+    text: '#241F1A',
+    textSecondary: '#71685E',
+    border: 'rgba(60, 45, 30, 0.16)',
+  } : {
+    background: '#15120F',
+    surface: '#201B16',
+    text: '#F7F1E9',
+    textSecondary: '#B9AC9D',
+    border: 'rgba(247, 235, 220, 0.15)',
   });
 
   return (

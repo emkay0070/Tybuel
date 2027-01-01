@@ -832,11 +832,11 @@ export default function MembershipPage() {
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {plans.map((plan: Plan) => {
+              {plans.map((plan: Plan, index: number) => {
                 const paidBlocked = !canStartTrial && (!anyPaymentAvailable || !!manualBilling.activeInvoice);
                 return (
                   <PlanCard
-                    key={plan.id}
+                    key={`${plan.id}-${plan.slug}-${index}`}
                     plan={plan}
                     billingCycle={manualBilling.billingCycle}
                     isCurrent={false}
@@ -1194,8 +1194,8 @@ export default function MembershipPage() {
           <div className="bg-panel border border-edge rounded-2xl p-6">
             {timeline.length > 0 ? (
               <div className="max-h-64 overflow-y-auto">
-                {timeline.map((event: TimelineEvent) => (
-                  <TimelineEvent key={event.id} event={event} />
+                {timeline.map((event: TimelineEvent, index: number) => (
+                  <TimelineEvent key={`${event.id}-${event.type}-${event.created_at}-${index}`} event={event} />
                 ))}
               </div>
             ) : (
@@ -1290,7 +1290,7 @@ export default function MembershipPage() {
               )}
 
               <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 max-h-[60vh] overflow-y-auto">
-                {plans.map((plan: Plan) => {
+                {plans.map((plan: Plan, index: number) => {
                   const isCurrentPlan = plan.id === subscription.plan_id;
                   const sameCycle = (subscription.billing_cycle || 'monthly') === manualBilling.billingCycle;
                   const activePaid = subscription.status === 'active' && !isExpired;
@@ -1318,7 +1318,7 @@ export default function MembershipPage() {
 
                   return (
                     <PlanCard
-                      key={plan.id}
+                      key={`${plan.id}-${plan.slug}-${index}`}
                       plan={plan}
                       billingCycle={manualBilling.billingCycle}
                       isCurrent={isCurrentPlan}
